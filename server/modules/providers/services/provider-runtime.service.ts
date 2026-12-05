@@ -112,6 +112,10 @@ export function createProviderRuntimeService(
       return Boolean(await runtime.steer?.(sessionId, command, options));
     },
 
+    getActiveTurnId(providerName: LLMProvider, sessionId: string): string | null {
+      return dependencies.resolveProvider(providerName).runtime.getActiveTurnId?.(sessionId) ?? null;
+    },
+
     hasBackgroundWork(sessionId: string): boolean {
       return dependencies.listProviders().some((provider) =>
         (provider.runtime.listBackgroundWork?.() ?? []).some((entry) => entry.sessionId === sessionId));

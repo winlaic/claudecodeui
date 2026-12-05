@@ -62,7 +62,8 @@
     "prepublishOnly": "npm run build",
     "postinstall": "node scripts/fix-node-pty.js",
     "prepare": "husky",
-    "update:platform": "./update-platform.sh"
+    "update:platform": "./update-platform.sh",
+    "test:browser": "playwright test"
   },
   "build": {
     "appId": "ai.cloudcli.desktop",
@@ -237,6 +238,7 @@
   "devDependencies": {
     "@commitlint/cli": "^20.5.0",
     "@commitlint/config-conventional": "^20.5.0",
+    "@playwright/test": "^1.65.2",
     "@release-it/conventional-changelog": "^10.0.5",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",

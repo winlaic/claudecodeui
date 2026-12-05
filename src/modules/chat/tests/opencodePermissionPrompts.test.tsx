@@ -177,3 +177,14 @@ test('a Claude question keeps Skip and its answers keyed by question text', () =
   });
   assert.equal(decisions[1].decision.allow, true);
 });
+
+test('native one-time approvals do not offer or save Claude allow rules', () => {
+  const { getByText, queryByText, decisions, grants } = renderBanner([{
+    requestId: 'codex_1', toolName: 'Bash', input: { command: 'git status' }, context: { rememberable: false },
+  }], 'Codex');
+  assert.equal(queryByText('Allow & remember') === null, true);
+  assert.equal(queryByText(/Allow rule/) === null, true);
+  fireEvent.click(getByText('Allow once'));
+  assert.deepEqual(decisions, [{ ids: 'codex_1', decision: { allow: true } }]);
+  assert.deepEqual(grants, []);
+});

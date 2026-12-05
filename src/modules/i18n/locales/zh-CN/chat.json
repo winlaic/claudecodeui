@@ -169,11 +169,14 @@
       "dismiss": "关闭"
     },
     "steer": {
-      "label": "追加指令",
+      "label": "插话",
       "sending": "发送中…",
       "willRead": "{{provider}} 将在下次调用工具时读取",
       "attachments_one": "已附加 {{count}} 个文件",
-      "attachments_other": "已附加 {{count}} 个文件"
+      "attachments_other": "已附加 {{count}} 个文件",
+      "unknown": "正在核对是否送达，原文已保留，请先不要重复发送。",
+      "refused": "运行中的回合已结束、切换或未能接收插话。草稿已保留，请检查对话后再决定如何发送。",
+      "disconnected": "连接已断开，草稿已保留，请重连后再插话。"
     }
   },
   "providerSelection": {
@@ -421,7 +424,7 @@
       "descriptionBackground": "后台任务结束后发送"
     },
     "steer": {
-      "label": "追加指令",
+      "label": "插话",
       "description": "追加到本轮，在下次调用工具时读取"
     },
     "sideQuestion": {
@@ -500,5 +503,14 @@
     "tokensLabel_other": "个 Token",
     "escClosesModal": "按 Esc 关闭窗口。",
     "close": "关闭"
+  },
+  "asyncQuestions": {
+    "pending": "{{count}} 道待答题",
+    "expand": "展开",
+    "collapse": "收起",
+    "later": "稍后回答",
+    "submitting": "正在确认提交…",
+    "submit": "提交答案",
+    "disconnected": "连接已断开，答案已保存，请重连后再提交。"
   }
 }

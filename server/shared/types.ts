@@ -808,6 +808,32 @@ export type ProviderRuntimeWriter = {
   isWebSocketWriter?: boolean;
 };
 
+//----------------- CODEX BIDIRECTIONAL CHAT ------------
+/** JSON-RPC connection owned by one Codex main run; server requests retain their original id. */
+export type CodexAppServerConnection = {
+  call(method: string, params: unknown): Promise<unknown>;
+  onNotification(handler: (method: string, params: unknown) => void): () => void;
+  onExit(handler: (reason: string) => void): () => void;
+  onRequest(handler: (id: string | number, method: string, params: unknown) => void): () => void;
+  respond(id: string | number, result: unknown): void;
+  reject(id: string | number, message: string): void;
+};
+
+/** Durable asynchronous question group. IDs follow the official terminal convention; answers are accepted only after RPC acknowledgement. */
+export type AsyncQuestionMessage = {
+  sessionId: string;
+  threadId: string;
+  messageId: string;
+  createdAt: string;
+  questions: Array<{ id: string; question: string; options: string[] }>;
+  status: 'pending' | 'submitting' | 'answered';
+  submissionId?: string;
+  answers?: string[];
+  error?: string;
+};
+
+// ---------------------------
+
 export type ProviderPermissionDecision = {
   allow: boolean;
   updatedInput?: unknown;
@@ -1852,3 +1878,27 @@ export type CliApplication = {
 export type SandboxCommandService = {
   execute(argumentsList: string[]): Promise<number>;
 };
+
+//----------------- CHAT RUNTIME GATEWAY ------------
+/** Application boundary for dispatching provider runs and approvals. */
+export type ProviderRuntimeGateway = SideQuestionRuntime & {
+  hasRuntime(provider: string): boolean;
+  run(
+    provider: LLMProvider,
+    command: string,
+    options: AnyRecord,
+    writer: ProviderRuntimeWriter,
+  ): Promise<unknown>;
+  abort(provider: LLMProvider, sessionId: string): Promise<boolean>;
+  stopBackgroundTask(provider: LLMProvider, sessionId: string, taskId: string): Promise<boolean>;
+  /** Delivers a message into the session's running turn; false when no turn can take it. */
+  steer(provider: LLMProvider, sessionId: string, command: string, options: AnyRecord): Promise<boolean>;
+  /** Native turn precondition returned on subscribe; optional for other provider gateways. */
+  getActiveTurnId?(provider: LLMProvider, sessionId: string): string | null;
+  /** Whether a provider runtime still holds background work for the session after its turn ended. */
+  hasBackgroundWork(sessionId: string): boolean;
+  resolveToolApproval(requestId: string, payload: ProviderPermissionDecision): void;
+  getPendingApprovalsForSession(sessionId: string): unknown[];
+};
+
+// ---------------------------

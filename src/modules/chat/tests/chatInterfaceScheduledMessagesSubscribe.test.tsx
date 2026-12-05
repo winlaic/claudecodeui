@@ -60,7 +60,7 @@ vi.mock('@/modules/chat/hooks/useChatRealtimeHandlers', () => ({ useChatRealtime
 vi.mock('@/modules/chat/hooks/useChatComposerState', () => ({
   useChatComposerState: () => ({ input: '', setInput: () => {}, textareaRef: { current: null } }),
 }));
-vi.mock('@/modules/chat/hooks/useSessionStore', () => ({ useSessionStore: () => ({}) }));
+vi.mock('@/modules/chat/hooks/useSessionStore', () => ({ useSessionStore: () => ({ getMessages: () => [] }) }));
 vi.mock('@/modules/chat/transcript/ChatMessagesPane', () => ({ default: () => null }));
 vi.mock('@/modules/chat/composer/ChatComposer', () => ({ default: () => null }));
 vi.mock('@/modules/chat/modals/CommandResultModal', () => ({ default: () => null }));

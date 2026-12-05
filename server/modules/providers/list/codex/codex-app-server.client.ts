@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import readline from 'node:readline';
 
+import type { CodexAppServerConnection } from '@/shared/types.js';
 import { createCodexProcessEnv, resolveCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
 import {
   AppError,
@@ -13,20 +14,12 @@ import {
 /**
  * Minimal JSON-RPC client for `codex app-server`.
  *
- * Codex ships two entry points and they expose different things. The
- * `@openai/codex-sdk` this app runs conversations through is a wrapper around
- * `codex exec`, and its whole surface is `startThread` and `resumeThread` —
- * there is no way to branch a thread or to resume one partway. The same
- * binary's `app-server` subcommand speaks JSON-RPC and does have that
- * primitive, `thread/fork`, which is what the Codex IDE clients build their
- * own "fork" and "edit an earlier message" on top of.
- *
- * So this is a second transport to the same CLI, opened only for the
- * operations the SDK cannot express. Everything else still goes through the
- * SDK.
+ * Main chat owns one connection for the whole turn, allowing native steering
+ * and server requests alongside streaming notifications. Forks and side
+ * questions use independent connections with interactive requests rejected.
  */
 
-/** How long a single request may take before the child is killed. */
+/** RPC deadline; an uncertain submission is reconciled rather than resent. */
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
@@ -46,7 +39,7 @@ type JsonRpcResponse = {
 
 /** A line from the app-server: a reply to us, a notification, or a server request. */
 type JsonRpcLine = {
-  id?: number;
+  id?: number | string;
   method?: string;
   params?: unknown;
   result?: unknown;
@@ -78,21 +71,11 @@ export type CodexThreadFork = {
  * the model turn that follows.
  */
 async function withAppServer<T>(
-  run: (helpers: {
-    call: (method: string, params: unknown) => Promise<unknown>;
-    /** Registers a handler for every notification (no `id`) the app-server sends. Returns a function that removes it. */
-    onNotification: (handler: NotificationHandler) => () => void;
-    /**
-     * Registers a handler for the child exiting or erroring. Separate from
-     * `call()`'s own rejection: a waiter that is not sitting on a pending
-     * request (e.g. `askSideQuestion` waiting on a `turn/completed`
-     * notification) would otherwise only learn the child is gone once its
-     * own timeout fires, minutes later.
-     */
-    onExit: (handler: (reason: string) => void) => () => void;
-  }) => Promise<T>,
+  run: (helpers: CodexAppServerConnection) => Promise<T>,
   signal?: AbortSignal,
+  experimentalApi = false,
 ): Promise<T> {
+  if (signal?.aborted) throw new AppError('Codex operation was aborted.', { code: 'CODEX_APP_SERVER_ABORTED', statusCode: 499 });
   // Resolved through the exported object, not a module-local function, so
   // tests can replace `codexAppServer.resolveCommand` with a fake app-server
   // script the same way they already replace `forkThread`.
@@ -113,6 +96,13 @@ async function withAppServer<T>(
   let nextRequestId = 1;
   const pending = new Map<number, (response: JsonRpcResponse) => void>();
   const notificationListeners = new Set<NotificationHandler>();
+  const requestListeners = new Set<(id: string | number, method: string, params: unknown) => void>();
+  const respond = (id: string | number, result: unknown) => {
+    child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
+  };
+  const reject = (id: string | number, message: string) => {
+    child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message } })}\n`);
+  };
   let exitReason: string | null = null;
 
   const onNotification = (handler: NotificationHandler): (() => void) => {
@@ -143,7 +133,11 @@ async function withAppServer<T>(
     // match one of our own pending requests (the app-server reuses our
     // `turn/start` id when it turns around and asks *us* something).
     if (typeof message.method === 'string') {
-      if (typeof message.id === 'number') {
+      if (typeof message.id === 'number' || typeof message.id === 'string') {
+        if (requestListeners.size) {
+          for (const handler of requestListeners) handler(message.id, message.method, message.params);
+          return;
+        }
         // A server request (`item/tool/requestUserInput`,
         // `mcpServer/elicitation/request`, `item/tool/call`, …) that
         // `approvalPolicy: 'never'` does not suppress. A side question has no
@@ -165,7 +159,7 @@ async function withAppServer<T>(
     if (typeof message.id !== 'number') {
       return;
     }
-    pending.get(message.id)?.(message);
+    pending.get(message.id)?.(message as JsonRpcResponse);
     pending.delete(message.id);
   });
 
@@ -215,7 +209,7 @@ async function withAppServer<T>(
         clearTimeout(timer);
         if (response.error) {
           reject(new AppError(response.error.message || `Codex app-server rejected "${method}".`, {
-            code: 'CODEX_APP_SERVER_ERROR',
+            code: typeof response.error.code === 'number' ? 'CODEX_APP_SERVER_ERROR' : 'CODEX_APP_SERVER_UNAVAILABLE',
             statusCode: 502,
             details: { method, rpcCode: response.error.code },
           }));
@@ -235,16 +229,18 @@ async function withAppServer<T>(
   signal?.addEventListener('abort', killOnAbort, { once: true });
 
   try {
-    // `capabilities` is deliberately empty. `thread/fork` with `lastTurnId` is
-    // in the stable protocol; only `beforeTurnId` and the turn-listing methods
-    // are gated behind `experimentalApi`, and neither is needed here.
+    // Native steering and user-input requests are experimental on bundled
+    // 0.166.0. The same capability also enables them on newer installations.
     await call('initialize', {
       clientInfo: { name: 'cloudcli', title: 'CloudCLI', version: '1' },
-      capabilities: {},
+      capabilities: experimentalApi ? { experimentalApi: true } : {},
     });
     child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'initialized', params: {} })}\n`);
 
-    return await run({ call, onNotification, onExit });
+    return await run({ call, onNotification, onExit, respond, reject, onRequest(handler) {
+      requestListeners.add(handler);
+      return () => requestListeners.delete(handler);
+    } });
   } catch (error) {
     if (error instanceof AppError && exitReason) {
       throw new AppError(`${error.message}${stderr ? ` — ${stderr.trim().split('\n').slice(-1)[0]}` : ''}`, {
@@ -260,8 +256,12 @@ async function withAppServer<T>(
   }
 }
 
-/** Used by the Codex fork, sessions and runtime providers for forks, edits and side questions, which the SDK cannot express. */
+/** Used by Codex runtime and sessions providers for bidirectional chat, forks, edits and side questions. */
 export const codexAppServer = {
+  /** Main runtime owns this connection until its turn completes; fork/side-question callers keep their default request rejection. */
+  withConnection<T>(run: (connection: CodexAppServerConnection) => Promise<T>, signal?: AbortSignal): Promise<T> {
+    return withAppServer(run, signal, true);
+  },
   /**
    * Resolves how to start the Codex that chats run, without its `app-server`
    * argument. That is never older than the bundled `@openai/codex`, the

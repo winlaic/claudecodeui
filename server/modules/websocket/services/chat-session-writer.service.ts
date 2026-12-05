@@ -140,6 +140,13 @@ export class ChatSessionWriter {
     this.connections.add(newConnection);
   }
 
+  /** Run registry keeps session subscribers attached when queued or idle continuations start a new turn. */
+  inheritSubscribers(previous: ChatSessionWriter): void {
+    for (const connection of previous.connections) {
+      if (connection.readyState === WS_OPEN_STATE) this.connections.add(connection);
+    }
+  }
+
   setSessionId(sessionId: string): void {
     this.captureProviderSessionId(sessionId);
   }

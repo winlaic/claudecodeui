@@ -88,8 +88,12 @@ export default function PermissionRequestsBanner({
 
         const rawInput = formatToolInputForDisplay(request.input);
         const alwaysPatterns = readContextPatterns(request.context, 'always');
+        // Providers with native one-time approvals must not save another
+        // provider's allow rules through the shared banner.
+        const rememberable = !(request.context && typeof request.context === 'object'
+          && (request.context as Record<string, unknown>).rememberable === false);
         const requestedPatterns = readContextPatterns(request.context, 'patterns') ?? [];
-        const permissionEntry = alwaysPatterns ? null : buildClaudeToolPermissionEntry(request.toolName, rawInput);
+        const permissionEntry = alwaysPatterns || !rememberable ? null : buildClaudeToolPermissionEntry(request.toolName, rawInput);
         const settings = getClaudeSettings();
         const alreadyAllowed = permissionEntry ? settings.allowedTools.includes(permissionEntry) : false;
         const rememberLabel = alreadyAllowed ? 'Allow (saved)' : 'Allow & remember';
@@ -160,7 +164,7 @@ export default function PermissionRequestsBanner({
                 >
                   {t('chat:agentPrompts.alwaysAllow', { defaultValue: 'Always allow' })}
                 </ConfirmationAction>
-              ) : (
+              ) : rememberable ? (
                 <ConfirmationAction
                   variant="outline"
                   onClick={() => {
@@ -173,7 +177,7 @@ export default function PermissionRequestsBanner({
                 >
                   {rememberLabel}
                 </ConfirmationAction>
-              )}
+              ) : null}
               <ConfirmationAction
                 variant="default"
                 onClick={() => handlePermissionDecision(request.requestId, { allow: true })}

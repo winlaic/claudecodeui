@@ -5,8 +5,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { Codex } from '@openai/codex-sdk';
-import type { Thread } from '@openai/codex-sdk';
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import type { CodexAppServerConnection } from '@/shared/types.js';
 import type { WebSocket } from 'ws';
 
 import {
@@ -261,38 +261,33 @@ test('opencode: a turn whose server dies is still reported as failed', async () 
   }));
 });
 
-/** A Codex thread whose stream starts, then waits for the abort signal and ends the way `mode` says. */
-function createAbortableThread(mode: 'throws' | 'yields'): Thread {
+/** A native connection that completes or reports process exit after an explicit abort. */
+function createAbortableCodexConnection(mode: 'throws' | 'yields', signal: AbortSignal): CodexAppServerConnection {
+  let notify: (method: string, params: unknown) => void = () => {};
+  let exited: (reason: string) => void = () => {};
+  signal.addEventListener('abort', () => {
+    if (mode === 'throws') exited('The operation was aborted');
+    else notify('turn/completed', { threadId: 'codex-native-1', turn: { id: 'turn-1', status: 'interrupted' } });
+  }, { once: true });
   return {
-    id: 'codex-native-1',
-    async runStreamed(_input: unknown, options?: { signal?: AbortSignal }) {
-      const signal = options?.signal;
-      return {
-        events: (async function* () {
-          yield { type: 'thread.started', thread_id: 'codex-native-1' };
-          await new Promise<void>((resolve) => {
-            if (signal?.aborted) {
-              resolve();
-              return;
-            }
-            signal?.addEventListener('abort', () => resolve(), { once: true });
-          });
-          if (mode === 'throws') {
-            // What the SDK does: the spawn signal kills the CLI and the
-            // generator rethrows the AbortError once stdout closes.
-            throw Object.assign(new Error('The operation was aborted'), { name: 'AbortError' });
-          }
-          yield { type: 'item.completed', item: { id: 'late', type: 'agent_message', text: 'late' } };
-        })(),
-      };
+    async call(method) {
+      if (method === 'turn/start') {
+        notify('turn/started', { threadId: 'codex-native-1', turn: { id: 'turn-1' } });
+        return { turn: { id: 'turn-1' } };
+      }
+      return { thread: { id: 'codex-native-1' } };
     },
-  } as unknown as Thread;
+    onNotification(handler) { notify = handler; return () => {}; },
+    onExit(handler) { exited = handler; return () => {}; },
+    onRequest() { return () => {}; },
+    respond() {}, reject() {},
+  };
 }
 
 for (const mode of ['throws', 'yields'] as const) {
   test(`codex: a cancelled run is reported as stopped/aborted (stream ${mode} after abort)`, async (t) => {
     await withDesktopListener(async ({ userId, payloads }) => {
-      t.mock.method(Codex.prototype, 'startThread', () => createAbortableThread(mode));
+      t.mock.method(codexAppServer, 'withConnection', async (run: (connection: CodexAppServerConnection) => Promise<unknown>, signal: AbortSignal) => run(createAbortableCodexConnection(mode, signal)));
       const sessionId = `codex-abort-session-${mode}`;
       const writer = createWriter(userId);
 
@@ -312,17 +307,7 @@ for (const mode of ['throws', 'yields'] as const) {
 
 test('codex: an error that only mentions "aborted", with no user abort, is not reported as a cancellation', async (t) => {
   await withDesktopListener(async ({ userId, payloads }) => {
-    t.mock.method(Codex.prototype, 'startThread', () => ({
-      id: 'codex-native-2',
-      async runStreamed() {
-        return {
-          events: (async function* () {
-            yield { type: 'thread.started', thread_id: 'codex-native-2' };
-            throw new Error('stream aborted by the upstream proxy');
-          })(),
-        };
-      },
-    }) as unknown as Thread);
+    t.mock.method(codexAppServer, 'withConnection', async () => { throw new Error('stream aborted by the upstream proxy'); });
     const writer = createWriter(userId);
 
     await codexRuntime.run('hello', { sessionId: 'codex-not-aborted', cwd: process.cwd() }, writer, runtimeContext).catch(() => {});

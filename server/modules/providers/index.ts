@@ -31,3 +31,5 @@ export {
   MAX_SIDE_QUESTIONS_PER_SESSION,
   sideQuestionsService,
 } from './services/side-questions.service.js';
+// WebSocket and provider routes expose persisted asynchronous question state.
+export { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';

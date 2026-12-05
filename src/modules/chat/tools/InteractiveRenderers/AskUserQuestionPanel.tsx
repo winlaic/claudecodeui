@@ -14,16 +14,20 @@ const NO_QUESTIONS: Question[] = [];
  */
 const wantsLabelLists = (context: unknown): boolean =>
   Boolean(context && typeof context === 'object'
-    && (context as Record<string, unknown>).answerFormat === 'label-lists');
+    && ['label-lists', 'codex-rpc'].includes(String((context as Record<string, unknown>).answerFormat)));
 
 /**
  * Registered by chat's PermissionRequestsBanner as the permission panel for
  * AskUserQuestion requests, so the user answers the model's questions inline.
  */
-export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
+export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
+  /** Async cards keep editable answers separate from the composer and never focus themselves. */
+  asyncAnswers?: { initial: string[]; onChange(answers: string[]): void };
+}> = ({
   request,
   agentLabel,
   onDecision,
+  asyncAnswers,
 }) => {
   const { t } = useTranslation();
   const input = request.input as { questions?: Question[] } | undefined;
@@ -32,7 +36,8 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
 
   const [currentStep, setCurrentStep] = useState(0);
   const [selections, setSelections] = useState<Map<number, Set<string>>>(() => new Map());
-  const [otherTexts, setOtherTexts] = useState<Map<number, string>>(() => new Map());
+  // Keep editable answers mounted across collapse and initialize from saved drafts.
+  const [otherTexts, setOtherTexts] = useState<Map<number, string>>(() => new Map(asyncAnswers?.initial.map((answer, index) => [index, answer]) ?? []));
   const [otherActive, setOtherActive] = useState<Map<number, boolean>>(() => new Map());
   const [mounted, setMounted] = useState(false);
 
@@ -45,18 +50,27 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
 
   // Focus the container for keyboard events when step changes
   useEffect(() => {
-    if (!otherActive.get(currentStep)) {
+    if (!asyncAnswers && !otherActive.get(currentStep)) {
       containerRef.current?.focus();
     }
-  }, [currentStep, otherActive]);
+  }, [currentStep, otherActive, asyncAnswers]);
 
   useEffect(() => {
-    if (otherActive.get(currentStep)) {
+    if (!asyncAnswers && otherActive.get(currentStep)) {
       otherInputRef.current?.focus();
     }
-  }, [otherActive, currentStep]);
+  }, [otherActive, currentStep, asyncAnswers]);
+
+  const setOtherText = useCallback((qIdx: number, text: string) => {
+    const next = new Map(otherTexts).set(qIdx, text);
+    setOtherTexts(next);
+    // Persist actual edits only. An untouched form in another tab must not
+    // overwrite a newer draft when history or submission status is refreshed.
+    asyncAnswers?.onChange(questions.map((_, index) => next.get(index) ?? ''));
+  }, [otherTexts, questions, asyncAnswers]);
 
   const toggleOption = useCallback((qIdx: number, label: string, multiSelect: boolean) => {
+    if (asyncAnswers) setOtherText(qIdx, label);
     setSelections(prev => {
       const next = new Map(prev);
       const current = new Set(next.get(qIdx) || []);
@@ -71,7 +85,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
       next.set(qIdx, current);
       return next;
     });
-  }, []);
+  }, [asyncAnswers, setOtherText]);
 
   const toggleOther = useCallback((qIdx: number, multiSelect: boolean) => {
     setOtherActive(prev => {
@@ -83,10 +97,6 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
       }
       return next;
     });
-  }, []);
-
-  const setOtherText = useCallback((qIdx: number, text: string) => {
-    setOtherTexts(prev => { const next = new Map(prev); next.set(qIdx, text); return next; });
   }, []);
 
   const buildAnswers = useCallback(() => {
@@ -111,22 +121,27 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
   }), [questions, selections, otherActive, otherTexts]);
 
   const handleSubmit = useCallback(() => {
+    if (asyncAnswers) {
+      onDecision(request.requestId, { allow: true, updatedInput: { answers: questions.map((_, index) => (otherTexts.get(index) ?? '').trim()) } });
+      return;
+    }
     if (answersAsLabelLists) {
       onDecision(request.requestId, { allow: true, updatedInput: { answers: buildLabelLists() } });
       return;
     }
     onDecision(request.requestId, { allow: true, updatedInput: { ...input, answers: buildAnswers() } });
-  }, [onDecision, request.requestId, input, buildAnswers, buildLabelLists, answersAsLabelLists]);
+  }, [onDecision, request.requestId, input, buildAnswers, buildLabelLists, answersAsLabelLists, asyncAnswers, questions, otherTexts]);
 
   // Claude carries on without answers; a dismissed OpenCode question is
   // rejected, which ends that turn as OpenCode's own Dismiss does.
   const handleSkip = useCallback(() => {
+    if (asyncAnswers) { onDecision(request.requestId, { allow: false }); return; }
     if (answersAsLabelLists) {
       onDecision(request.requestId, { allow: false });
       return;
     }
     onDecision(request.requestId, { allow: true, updatedInput: { ...input, answers: {} } });
-  }, [onDecision, request.requestId, input, answersAsLabelLists]);
+  }, [onDecision, request.requestId, input, answersAsLabelLists, asyncAnswers]);
 
   // Keyboard handler for number keys and navigation
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -155,6 +170,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
 
     // Enter to advance / submit
     if (e.key === 'Enter') {
+      if (asyncAnswers) return;
       e.preventDefault();
       const isLast = currentStep === questions.length - 1;
       if (isLast) handleSubmit();
@@ -165,10 +181,11 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
     // Escape to skip
     if (e.key === 'Escape') {
       e.preventDefault();
+      if (asyncAnswers) e.stopPropagation();
       handleSkip();
       return;
     }
-  }, [currentStep, questions, toggleOption, toggleOther, handleSubmit, handleSkip]);
+  }, [currentStep, questions, toggleOption, toggleOther, handleSubmit, handleSkip, asyncAnswers]);
 
   if (questions.length === 0) return null;
 
@@ -314,7 +331,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
             })}
 
             {/* "Other" option, unless the question offers its options only */}
-            {q.custom !== false && (
+            {q.custom !== false && !asyncAnswers && (
               <button
                 type="button"
                 onClick={() => toggleOther(currentStep, multi)}
@@ -347,16 +364,18 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
             )}
 
             {/* Other text input — inline */}
-            {q.custom !== false && isOtherOn && (
+            {(asyncAnswers || (q.custom !== false && isOtherOn)) && (
               <div className="pl-[30px] pr-0.5">
                 <div className="relative">
                   <input
                     ref={otherInputRef}
                     type="text"
+                    aria-label={q.question}
                     value={otherTexts.get(currentStep) || ''}
                     onChange={(e) => setOtherText(currentStep, e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
+                        if (asyncAnswers) { e.preventDefault(); return; }
                         e.preventDefault();
                         if (isLast) handleSubmit();
                         else setCurrentStep(s => s + 1);
@@ -367,9 +386,9 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                     placeholder={t('chat:misc.typeAnswer')}
                     className="w-full rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500"
                   />
-                  <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-100 px-1 py-0.5 font-mono text-[9px] text-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600">
+                  {!asyncAnswers && <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-100 px-1 py-0.5 font-mono text-[9px] text-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600">
                     Enter
-                  </kbd>
+                  </kbd>}
                 </div>
               </div>
             )}
@@ -383,7 +402,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
             onClick={handleSkip}
             className="text-[11px] text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
           >
-            {answersAsLabelLists
+            {asyncAnswers ? t('chat:asyncQuestions.later', { defaultValue: 'Answer later' }) : answersAsLabelLists
               ? t('chat:agentPrompts.dismiss', { defaultValue: 'Dismiss' })
               : isSingle ? t('chat:misc.skipOne') : t('chat:misc.skipAll')}
             <span className="ml-1 text-[9px] text-gray-300 dark:text-gray-600">Esc</span>
@@ -407,11 +426,11 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
               <button
                 type="button"
                 onClick={handleSubmit}
-                disabled={!hasCurrentSelection && !Object.keys(buildAnswers()).length}
+                disabled={asyncAnswers ? questions.some((_, index) => !(otherTexts.get(index) ?? '').trim()) : !hasCurrentSelection && !Object.keys(buildAnswers()).length}
                 className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-blue-500 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none dark:from-blue-500 dark:to-blue-600"
               >
-                Submit
-                <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>
+                {asyncAnswers ? t('chat:asyncQuestions.submit', { defaultValue: 'Submit' }) : 'Submit'}
+                {!asyncAnswers && <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>}
               </button>
             ) : (
               <button
@@ -420,7 +439,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps> = ({
                 className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-blue-500 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:shadow-md dark:from-blue-500 dark:to-blue-600"
               >
                 Next
-                <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>
+                {!asyncAnswers && <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>}
               </button>
             )}
           </div>

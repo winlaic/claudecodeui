@@ -22,6 +22,7 @@ import {
   SESSION_MESSAGES_PAGE_SIZE,
 } from '@/modules/chat/utils/sessionMessagePagination';
 import type { SessionMessagesRequestOptions } from '@/modules/chat/utils/sessionMessagePagination';
+import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
 
 // ─── NormalizedMessage (mirrors server/adapters/types.js) ────────────────────
 
@@ -114,6 +115,7 @@ async function requestSessionHistoryPage(
   if (Array.isArray(data.sideQuestions)) {
     sideQuestionStore.replaceForSession(sessionId, data.sideQuestions);
   }
+  if (Array.isArray(data.asyncQuestions)) codexInteractionsStore.replaceQuestions(sessionId, data.asyncQuestions, typeof data.questionThreadId === 'string' ? data.questionThreadId : undefined);
 
   return {
     messages,
@@ -762,7 +764,13 @@ export function useSessionStore() {
       msg.sessionId === sessionId
         ? msg
         : { ...msg, sessionId };
-    let updated = [...slot.realtimeMessages, normalizedMessage];
+    // Providers may send successive snapshots of one native item. Preserve
+    // its position while replacing its content, rather than duplicating a
+    // user receipt, streaming text or tool progress in the transcript.
+    const index = slot.realtimeMessages.findIndex((message) => message.id === normalizedMessage.id);
+    let updated = [...slot.realtimeMessages];
+    if (index < 0) updated.push(normalizedMessage);
+    else updated[index] = normalizedMessage;
     if (updated.length > MAX_REALTIME_MESSAGES) {
       updated = updated.slice(-MAX_REALTIME_MESSAGES);
     }

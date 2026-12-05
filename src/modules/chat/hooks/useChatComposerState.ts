@@ -37,6 +37,8 @@ import { useFileMentions } from '@/modules/chat/hooks/useFileMentions';
 import { useInputHistory } from '@/modules/chat/hooks/useInputHistory';
 import { useSlashCommands } from '@/modules/chat/hooks/useSlashCommands';
 import { useAskSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
+import { createClientMessageId as createSteerMessageId } from '@/shared/utils';
+import { usePendingSteers } from '@/modules/chat/hooks/usePendingSteers';
 
 type UseChatComposerStateArgs = {
   selectedProject: Project | null;
@@ -64,6 +66,10 @@ type UseChatComposerStateArgs = {
   sendByCtrlEnter?: boolean;
   /** From the capability matrix, like `supportsSideQuestions`: whether the provider can take a message into a running turn (`chat.steer`). Gates the send menu's Steer choice. */
   supportsSteering?: boolean;
+  /** Native turn the Codex client has actually observed; never inferred from the loading spinner. */
+  expectedTurnId?: string | null;
+  /** History and live user rows let a reloaded tab reconcile its durable pending submissions. */
+  observedUserMessageIds?: string[];
   onSessionProcessing?: MarkSessionProcessing;
   /**
    * Invoked with the freshly allocated session id when the user sends the
@@ -127,23 +133,6 @@ type SubmitOptions = {
 
 const createFakeSubmitEvent = () => {
   return { preventDefault: () => undefined } as unknown as FormEvent<HTMLFormElement>;
-};
-
-/**
- * A v4 UUID for a steered message or attachment upload request. The id becomes the message's transcript
- * uuid, so it must be a real one. `crypto.randomUUID` only exists in secure
- * contexts, and the app is often opened over plain http on a LAN address
- * (a phone on the same network), so this falls back to `getRandomValues`.
- */
-const createSteerMessageId = (): string => {
-  if (typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
 /** Whether a live user message is the echo of the steered message with this id. */
@@ -253,6 +242,8 @@ export function useChatComposerState({
   supportsSideQuestions = false,
   sendByCtrlEnter,
   supportsSteering = false,
+  expectedTurnId = null,
+  observedUserMessageIds,
   onSessionProcessing,
   onSessionEstablished,
   onFileOpen,
@@ -398,15 +389,7 @@ export function useChatComposerState({
   // session while `queuedDraft` still holds the old session's draft.
   const queuedDraftSessionRef = useRef<string | null>(sessionKey);
 
-  // Messages this tab sent into a running turn that the agent has not read
-  // yet. Each is a card above the composer until its echo reaches the
-  // transcript; the run ending without it puts the text back in the composer,
-  // and a refusal (the turn had already ended) queues it as the next turn.
-  const [pendingSteers, setPendingSteers] = useState<PendingSteer[]>([]);
-  // Read by the outcome handler, which the realtime listener calls between
-  // renders: a refusal can follow an acceptance before React re-renders.
-  // Written only through `updatePendingSteers` below, with the state.
-  const pendingSteersRef = useRef(pendingSteers);
+  const { pendingSteers, pendingSteersRef, updatePendingSteers } = usePendingSteers();
 
   const handleBuiltInCommand = useCallback(
     (result: CommandExecutionResult) => {
@@ -1002,14 +985,6 @@ export function useChatComposerState({
     [addMessage, recordSentMessage, resetCommandMenuState, setInput, t],
   );
 
-  // Every change to the pending steers goes through here so the ref the
-  // outcome handler reads is never behind the state.
-  const updatePendingSteers = useCallback((update: (current: PendingSteer[]) => PendingSteer[]) => {
-    const next = update(pendingSteersRef.current);
-    pendingSteersRef.current = next;
-    setPendingSteers(next);
-  }, []);
-
   // Sends a message into the session's running turn (`chat.steer`): the agent
   // reads it at its next tool call, without the turn stopping. It leaves the
   // composer at once, as a sent message does, and waits as a card until the
@@ -1027,6 +1002,7 @@ export function useChatComposerState({
       }]);
       sendMessage({
         type: 'chat.steer',
+        expectedTurnId,
         sessionId: steerSessionKey,
         messageId,
         content: message.content,
@@ -1054,7 +1030,7 @@ export function useChatComposerState({
         writeDraftText(steerSessionKey, '');
       }
     },
-    [recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingSteers],
+    [recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingSteers, expectedTurnId],
   );
 
   /**
@@ -1062,7 +1038,7 @@ export function useChatComposerState({
    * ChatInterface, which hands it to the realtime handler.
    */
   const handleSteerOutcome = useCallback(
-    (_sessionId: string, messageId: string, outcome: SteerOutcome) => {
+    (outcomeSessionId: string, messageId: string, outcome: SteerOutcome) => {
       if (outcome === 'delivered') {
         if (pendingSteersRef.current.some((steer) => isEchoOfSteer(messageId, steer.messageId))) {
           updatePendingSteers((current) => current.filter((steer) => !isEchoOfSteer(messageId, steer.messageId)));
@@ -1070,7 +1046,7 @@ export function useChatComposerState({
         return;
       }
 
-      const steer = pendingSteersRef.current.find((candidate) => candidate.messageId === messageId);
+      const steer = pendingSteersRef.current.find((candidate) => candidate.messageId === messageId && candidate.sessionKey === outcomeSessionId);
       if (!steer) {
         return;
       }
@@ -1080,20 +1056,32 @@ export function useChatComposerState({
         )));
         return;
       }
+      if (outcome === 'unknown') {
+        updatePendingSteers((current) => current.map((candidate) => candidate.messageId === messageId ? { ...candidate, status: 'unknown' } : candidate));
+        return;
+      }
 
-      // Refused: the turn had already ended when it arrived. The user meant it
-      // for this conversation now, so it goes out as the next turn — the
-      // queue sends it as soon as the session is idle, which it about is.
+      // A stale turn never authorizes a new turn. Preserve the original draft
+      // for review; the ordinary queue remains an explicit send-menu choice.
       updatePendingSteers((current) => current.filter((candidate) => candidate.messageId !== messageId));
-      void queueMessage({
-        content: steer.content,
-        attachments: steer.attachments,
-        uploadedAttachments: steer.uploadedAttachments,
-        options: buildSendOptions(steer.content),
-      }, steer.sessionKey, { fromComposer: false });
+      const existing = sessionKeyRef.current === steer.sessionKey ? inputValueRef.current : readDraftText(steer.sessionKey);
+      const restored = [steer.content, existing].filter((part) => part?.trim()).join('\n\n');
+      writeDraftText(steer.sessionKey, restored);
+      if (sessionKeyRef.current === steer.sessionKey) {
+        setInput(restored);
+        inputValueRef.current = restored;
+        setAttachedFiles((current) => [...steer.attachments, ...current]);
+        addMessage({ type: 'error', content: t('input.steer.refused', { defaultValue: 'The running turn changed or submission could not be confirmed. Your draft has been preserved; check the conversation before sending again.' }), timestamp: new Date() });
+      }
     },
-    [buildSendOptions, queueMessage, updatePendingSteers],
+    [addMessage, setInput, t, updatePendingSteers],
   );
+
+  useEffect(() => {
+    for (const messageId of observedUserMessageIds ?? []) {
+      if (sessionKey) handleSteerOutcome(sessionKey, messageId, 'delivered');
+    }
+  }, [observedUserMessageIds, sessionKey, handleSteerOutcome]);
 
   // The run ended with a steered message the server took but the agent never
   // read — the user stopped the run, or it failed. Nothing will send it now,
@@ -1122,13 +1110,7 @@ export function useChatComposerState({
     writeDraftText(sessionKey, restored);
   }, [isLoading, sessionKey, setInput, updatePendingSteers]);
 
-  // Cards belong to the session they were sent into; switching away drops
-  // them (the messages themselves are already the run's, on the server).
-  useEffect(() => {
-    if (pendingSteersRef.current.some((steer) => steer.sessionKey !== sessionKey)) {
-      updatePendingSteers((current) => current.filter((steer) => steer.sessionKey === sessionKey));
-    }
-  }, [sessionKey, updatePendingSteers]);
+  // Pending cards retain their owning session while another session is open.
 
   // Only the open session's cards are shown.
   const visiblePendingSteers = useMemo(
@@ -1160,6 +1142,14 @@ export function useChatComposerState({
       // The chat this send belongs to: the upload and session allocation below can outlast a
       // chat switch, and the cleanup at the end must not empty whichever chat is open by then.
       const submittedScope = draftScopeRef.current;
+      if (!queuedSubmission && submitOptions?.steerIntoTurn && !isConnected) {
+        addMessage({ type: 'error', content: t('input.steer.disconnected', { defaultValue: 'Disconnected. Your draft is preserved; reconnect before steering.' }), timestamp: new Date() });
+        return;
+      }
+      if (!queuedSubmission && submitOptions?.steerIntoTurn && !isLoading) {
+        addMessage({ type: 'error', content: t('input.steer.refused', { defaultValue: 'The running turn has ended. Your draft is preserved; choose how to send it after reviewing the conversation.' }), timestamp: new Date() });
+        return;
+      }
 
       // `/btw <question>` never becomes a turn: checked before the in-flight
       // queue below, since that branch runs before slash-command
@@ -1470,6 +1460,7 @@ export function useChatComposerState({
       currentSessionId,
       editingAnchorId,
       executeCommand,
+      isConnected,
       isLoading,
       onSessionProcessing,
       onSessionEstablished,

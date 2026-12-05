@@ -138,13 +138,14 @@ test('a steer the runtime refuses (the turn just ended) is reported the same way
   });
 });
 
-test('a message id that is not a UUID is replaced, since it becomes the transcript uuid', async () => {
+test('an invalid message id is refused without inventing another submission identity', async () => {
   await withGateway({ accepts: true, running: true }, async ({ steers, socket }) => {
     socket.emit('message', JSON.stringify({ type: 'chat.steer', sessionId: SESSION_ID, messageId: '../etc', content: 'hi' }));
     await settle();
 
-    assert.equal(steers.length, 1);
-    assert.match(String(steers[0].options.messageId), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.equal(steers.length, 0);
+    assert.equal(socket.frames.at(-1)?.code, 'INVALID_MESSAGE_ID');
+    assert.equal(socket.frames.at(-1)?.messageId, '../etc');
   });
 });
 

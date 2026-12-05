@@ -29,6 +29,8 @@ export default function SteeredMessageCard({ steer, providerLabel }: SteeredMess
             <span className="normal-case text-muted-foreground/70" role="status">
               · {steer.status === 'sending'
                 ? t('input.steer.sending', { defaultValue: 'Sending…' })
+                : steer.status === 'unknown'
+                ? t('input.steer.unknown', { defaultValue: 'Checking delivery; your message is preserved. Do not send it again yet.' })
                 : t('input.steer.willRead', { provider: providerLabel, defaultValue: '{{provider}} reads it at its next tool call' })}
             </span>
           </div>

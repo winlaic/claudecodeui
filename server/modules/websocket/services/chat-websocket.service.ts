@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import type { WebSocket } from 'ws';
@@ -10,6 +9,7 @@ import {
   providerModelsService,
   sessionsService,
   sideQuestionsService,
+  asyncQuestionsService,
 } from '@/modules/providers/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients, WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
@@ -27,9 +27,11 @@ import type {
   ProviderRuntimeWriter,
   SideQuestion,
   SideQuestionEvent,
-  SideQuestionRuntime,
+  ProviderRuntimeGateway,
 } from '@/shared/types.js';
-import { parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN } from '@/shared/utils.js';
+import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN } from '@/shared/utils.js';
+import { AppError } from '@/shared/utils.js';
+import { answerAsyncQuestions } from '@/modules/websocket/services/async-question-answer.service.js';
 
 /**
  * Trust boundary for client-supplied image attachments: chat.send options come
@@ -73,24 +75,7 @@ export function filterImagesToUploadStore(
   return filterAttachmentsToUploadStore(images, assetsRootOverride);
 }
 
-/** Application boundary for dispatching provider runs and approvals. */
-export type ProviderRuntimeGateway = SideQuestionRuntime & {
-  hasRuntime(provider: string): boolean;
-  run(
-    provider: LLMProvider,
-    command: string,
-    options: AnyRecord,
-    writer: ProviderRuntimeWriter,
-  ): Promise<unknown>;
-  abort(provider: LLMProvider, sessionId: string): Promise<boolean>;
-  stopBackgroundTask(provider: LLMProvider, sessionId: string, taskId: string): Promise<boolean>;
-  /** Delivers a message into the session's running turn; false when no turn can take it. */
-  steer(provider: LLMProvider, sessionId: string, command: string, options: AnyRecord): Promise<boolean>;
-  /** Whether a provider runtime still holds background work for the session after its turn ended. */
-  hasBackgroundWork(sessionId: string): boolean;
-  resolveToolApproval(requestId: string, payload: ProviderPermissionDecision): void;
-  getPendingApprovalsForSession(sessionId: string): unknown[];
-};
+export type { ProviderRuntimeGateway } from '@/shared/types.js';
 
 type ChatWebSocketDependencies = {
   /** Central dispatcher for every provider SDK/CLI runtime. */
@@ -587,8 +572,6 @@ async function handleChatEditSend(
 
 // The id a steered message is tracked by becomes its transcript uuid, so it has
 // to be one.
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * Handles `chat.steer`: delivers a message into the session's running turn
  * instead of starting a new one. The model reads it at its next tool-call
@@ -613,7 +596,11 @@ async function handleChatSteer(
 
   const { sessionId, provider } = resolved;
   const requestedId = typeof data.messageId === 'string' ? data.messageId.trim() : '';
-  const messageId = UUID_PATTERN.test(requestedId) ? requestedId : randomUUID();
+  if (!isClientMessageId(requestedId)) {
+    sendProtocolError(ws, 'INVALID_MESSAGE_ID', 'chat.steer requires a stable UUID messageId.', sessionId, { messageId: requestedId });
+    return;
+  }
+  const messageId = requestedId;
   const content = typeof data.content === 'string' ? data.content : '';
   const clientOptions = (data.options ?? {}) as AnyRecord;
   const attachments = readVerifiedAttachments(clientOptions);
@@ -624,13 +611,21 @@ async function handleChatSteer(
   }
 
   const run = chatRunRegistry.getRun(sessionId);
-  const steered = run?.status === 'running'
-    ? await dependencies.runtime.steer(provider, sessionId, content, {
-      images: attachments.filter(isImageAttachmentDescriptor),
-      files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
-      messageId,
-    })
-    : false;
+  let steered = false;
+  try {
+    steered = run?.status === 'running'
+      ? await dependencies.runtime.steer(provider, sessionId, content, {
+        images: attachments.filter(isImageAttachmentDescriptor),
+        files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
+        messageId,
+        expectedThreadId: resolved.session.provider_session_id,
+        ...(typeof data.expectedTurnId === 'string' ? { expectedTurnId: data.expectedTurnId } : {}),
+      })
+      : false;
+  } catch (error) {
+    sendProtocolError(ws, error instanceof AppError && error.code === 'STEER_UNKNOWN' ? 'STEER_UNKNOWN' : 'STEER_FAILED', error instanceof Error ? error.message : String(error), sessionId, { messageId });
+    return;
+  }
 
   if (!steered) {
     sendProtocolError(
@@ -652,6 +647,7 @@ async function handleChatSteer(
     timestamp: new Date().toISOString(),
   });
 }
+
 
 /**
  * Handles `chat.abort`: cancels the run for one app session and emits the
@@ -789,6 +785,7 @@ function handleChatSubscribe(
     // Pending approvals are tracked under the app session id inside the
     // Claude runtime, so they can be looked up directly.
     const pendingPermissions = dependencies.runtime.getPendingApprovalsForSession(sessionId);
+    const provider = (run?.provider ?? sessionsDb.getSessionById(sessionId)?.provider) as LLMProvider | undefined;
 
     sendJson(ws, {
       kind: 'chat_subscribed',
@@ -796,6 +793,9 @@ function handleChatSubscribe(
       isProcessing,
       lastSeq: run?.lastSeq ?? 0,
       pendingPermissions,
+      activeTurnId: provider ? dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? null : null,
+      asyncQuestions: asyncQuestionsService.list(sessionId),
+      questionThreadId: sessionsDb.getSessionById(sessionId)?.provider_session_id ?? undefined,
       timestamp: new Date().toISOString(),
     });
 
@@ -918,6 +918,9 @@ export function handleChatConnection(
 ): void {
   console.log('[INFO] Chat WebSocket connected');
   connectedClients.add(ws);
+  const stopQuestionEvents = asyncQuestionsService.subscribe((questionMessage) => {
+    sendJson(ws, { kind: 'async_question', sessionId: questionMessage.sessionId, questionMessage });
+  });
 
   const userId = readRequestUserId(request);
 
@@ -944,6 +947,15 @@ export function handleChatConnection(
         case 'chat.steer':
           await handleChatSteer(ws, data, dependencies);
           return;
+        case 'chat.answer-question':
+          await answerAsyncQuestions(data, dependencies.runtime, (sessionId, command, extraOptions) => {
+            const resolved = resolveSendTarget(ws, { sessionId }, dependencies, 'chat.answer-question');
+            if (!resolved) return Promise.resolve({ started: false, error: 'Session not found.' });
+            const { session } = resolved;
+            const options = { model: session.model, effort: session.effort, permissionMode: session.permission_mode ?? 'default' };
+            return dispatchRun(ws, readRequestUserId(request), sessionId, session, { content: command, options }, dependencies, extraOptions);
+          }, (sessionId, questionMessageId, error) => sendProtocolError(ws, 'QUESTION_REPLY_FAILED', error, sessionId, { questionMessageId }));
+          return;
         case 'chat.abort':
           await handleChatAbort(ws, data, dependencies);
           return;
@@ -968,6 +980,7 @@ export function handleChatConnection(
   });
 
   ws.on('close', () => {
+    stopQuestionEvents();
     console.log('[INFO] Chat client disconnected');
     connectedClients.delete(ws);
   });

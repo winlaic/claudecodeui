@@ -1,94 +1,199 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import test from 'node:test';
-
-import { Codex } from '@openai/codex-sdk';
-import type { Thread, ThreadOptions } from '@openai/codex-sdk';
-
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
-import type { ProviderRuntimeContext } from '@/shared/index.js';
+import { CodexSessionsProvider } from '@/modules/providers/list/codex/codex-sessions.provider.js';
+import type { AnyRecord, CodexAppServerConnection, ProviderRuntimeContext } from '@/shared/types.js';
+import { AppError } from '@/shared/utils.js';
 
-for (const resumed of [false, true]) {
-  for (const permissionMode of [undefined, 'default', 'unknown', 'acceptEdits', 'bypassPermissions']) {
-    test(`Codex ${resumed ? 'resumes' : 'starts'} with supported permissions (${permissionMode ?? 'omitted'})`, async (t) => {
-      let capturedOptions: ThreadOptions | undefined;
-      let capturedPrompt: unknown;
-      const messages: unknown[] = [];
-      const thread = {
-        id: 'native-thread',
-        async runStreamed(prompt: unknown) {
-          capturedPrompt = prompt;
-          return { events: (async function* () {
-            yield { type: 'thread.started', thread_id: 'native-thread' };
-          })() };
-        },
-      } as unknown as Thread;
+const context: ProviderRuntimeContext = {
+  resolveProviderSessionId: (id) => id ? 'native-thread' : null,
+  resolveResumeModel: async () => 'test-model',
+  getProviderModels: async () => ({ OPTIONS: [], DEFAULT: 'test-model' }),
+  normalizeMessage: (raw, sessionId) => new CodexSessionsProvider().normalizeMessage(raw, sessionId),
+  isProviderInstalled: async () => true,
+};
+type ConnectionRun = (connection: CodexAppServerConnection) => Promise<unknown>;
 
-      const start = t.mock.method(Codex.prototype, 'startThread', (options?: ThreadOptions) => {
-        capturedOptions = options;
-        return thread;
-      });
-      const resume = t.mock.method(Codex.prototype, 'resumeThread', (id: string, options?: ThreadOptions) => {
-        assert.equal(id, 'native-thread');
-        capturedOptions = options;
-        return thread;
-      });
-      const context: ProviderRuntimeContext = {
-        resolveProviderSessionId: () => resumed ? 'native-thread' : null,
-        resolveResumeModel: async () => 'test-model',
-        getProviderModels: async () => ({ OPTIONS: [], DEFAULT: 'test-model' }),
-        normalizeMessage: () => [],
-        isProviderInstalled: async () => true,
-      };
+function connectionHarness() {
+  const calls: Array<{ method: string; params: AnyRecord }> = [];
+  const responses: Array<{ id: string | number; result: unknown }> = [];
+  const notifications = new Set<(method: string, params: unknown) => void>();
+  const requests = new Set<(id: string | number, method: string, params: unknown) => void>();
+  const notify = (method: string, params: AnyRecord) => { for (const handler of notifications) handler(method, { threadId: 'native-thread', ...params }); };
+  const complete = () => notify('turn/completed', { turn: { id: 'turn-1', status: 'completed' } });
+  const connection: CodexAppServerConnection = {
+    async call(method, raw) {
+      const params = raw as AnyRecord;
+      calls.push({ method, params });
+      if (method === 'thread/start' || method === 'thread/resume') return { thread: { id: 'native-thread' } };
+      if (method === 'turn/start') {
+        notify('turn/started', { turn: { id: 'turn-1' } });
+        return { turn: { id: 'turn-1' } };
+      }
+      if (method === 'turn/steer') return { turnId: 'turn-1' };
+      return {};
+    },
+    onNotification(handler) { notifications.add(handler); return () => { notifications.delete(handler); }; },
+    onRequest(handler) { requests.add(handler); return () => { requests.delete(handler); }; },
+    onExit() { return () => {}; },
+    respond(id, result) { responses.push({ id, result }); complete(); },
+    reject() { throw new Error('Unexpected RPC rejection'); },
+  };
+  return { connection, calls, responses, notify, complete, request(id: string | number, method: string, params: AnyRecord) {
+    for (const handler of requests) handler(id, method, { threadId: 'native-thread', ...params });
+  } };
+}
 
-      await codexRuntime.run('hey there', {
-        sessionId: resumed ? 'app-session' : undefined,
-        permissionMode,
-        cwd: process.cwd(),
-      }, { isWebSocketWriter: true, send: (message) => messages.push(message) }, context);
+async function waitFor(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if (condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error('Timed out waiting for runtime');
+}
 
-      assert.equal(start.mock.callCount(), resumed ? 0 : 1);
-      assert.equal(resume.mock.callCount(), resumed ? 1 : 0);
-      assert.equal(capturedPrompt, 'hey there');
-      assert.equal(capturedOptions?.sandboxMode, permissionMode === 'bypassPermissions' ? 'danger-full-access' : 'workspace-write');
-      assert.equal(capturedOptions?.approvalPolicy, permissionMode === 'acceptEdits' || permissionMode === 'bypassPermissions' ? 'never' : 'on-request');
-      assert.ok(messages.some((message: any) => message.kind === 'complete' && message.exitCode === 0));
-      assert.ok(!messages.some((message: any) => message.kind === 'error'));
+for (const permissionMode of ['default', 'acceptEdits', 'bypassPermissions']) {
+  for (const resumed of [false, true]) {
+    test(`Codex app-server preserves ${permissionMode}, resume=${resumed}, images and streamed item identity`, async (t) => {
+      const harness = connectionHarness();
+      t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+      const messages: AnyRecord[] = [];
+      const run = codexRuntime.run('', { sessionId: resumed ? 'app-session' : undefined, permissionMode, cwd: process.cwd(), images: [{ path: 'public/favicon.png', mimeType: 'image/png' }] }, { send: (message) => messages.push(message as AnyRecord) }, context);
+      await waitFor(() => harness.calls.some((call) => call.method === 'turn/start'));
+      harness.notify('item/agentMessage/delta', { itemId: 'message-1', delta: 'hello ' });
+      harness.notify('item/agentMessage/delta', { itemId: 'message-1', delta: 'world' });
+      harness.notify('item/completed', { item: { type: 'agentMessage', id: 'message-1', text: 'hello world' } });
+      harness.complete();
+      await run;
+      assert.equal(harness.calls[0].method, resumed ? 'thread/resume' : 'thread/start');
+      assert.equal(harness.calls[0].params.sandbox, permissionMode === 'bypassPermissions' ? 'danger-full-access' : 'workspace-write');
+      assert.equal(harness.calls[0].params.approvalPolicy, permissionMode === 'default' ? 'on-request' : 'never');
+      const started = harness.calls.find((call) => call.method === 'turn/start')!;
+      assert.equal(started.params.input[0].text, 'Please analyze the attached image(s).');
+      assert.equal(started.params.input[1].type, 'localImage');
+      const textRows = messages.filter((message) => message.role === 'assistant');
+      assert.deepEqual(textRows.map((message) => message.id), ['message-1', 'message-1', 'message-1']);
+      assert.equal(textRows.at(-1)?.content, 'hello world');
+      assert.ok(messages.some((message) => message.kind === 'complete' && message.success));
     });
   }
 }
 
-for (const command of ['', '  \n\t']) {
-  test(`Codex supplies a prompt for an image-only turn (${JSON.stringify(command)})`, async (t) => {
-    let capturedPrompt: unknown;
-    const imagePath = path.join(process.cwd(), 'public', 'favicon.png');
-    const thread = {
-      id: 'native-thread',
-      async runStreamed(prompt: unknown) {
-        capturedPrompt = prompt;
-        return { events: (async function* () {
-          yield { type: 'thread.started', thread_id: 'native-thread' };
-        })() };
-      },
-    } as unknown as Thread;
+test('steering uses the same connection and expected turn, deduplicates IDs and never interrupts', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('original task', { sessionId: 'steer-session' }, { send() {} }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('steer-session') === 'turn-1');
+  const options = { messageId: 'stable-message', expectedTurnId: 'turn-1' };
+  assert.equal(await codexRuntime.steer('steer-session', 'supplement', { ...options, expectedThreadId: 'another-thread' }), false);
+  assert.equal(await codexRuntime.steer('steer-session', 'supplement', { ...options, expectedTurnId: 'old-turn' }), false);
+  assert.deepEqual(await Promise.all([codexRuntime.steer('steer-session', 'supplement', options), codexRuntime.steer('steer-session', 'supplement', options)]), [true, true]);
+  const steers = harness.calls.filter((call) => call.method === 'turn/steer');
+  assert.equal(steers.length, 1);
+  assert.equal(steers[0].params.threadId, 'native-thread');
+  assert.equal(steers[0].params.expectedTurnId, 'turn-1');
+  assert.equal(steers[0].params.clientUserMessageId, 'stable-message');
+  assert.equal(codexRuntime.getActiveTurnId('steer-session'), 'turn-1');
+  assert.equal(harness.calls.filter((call) => call.method === 'turn/start').length, 1);
+  assert.ok(!harness.calls.some((call) => call.method === 'turn/interrupt'));
+  harness.complete();
+  await run;
+  assert.equal(await codexRuntime.steer('steer-session', 'late', options), false);
+});
 
-    t.mock.method(Codex.prototype, 'startThread', () => thread);
-    const context: ProviderRuntimeContext = {
-      resolveProviderSessionId: () => null,
-      resolveResumeModel: async () => 'test-model',
-      getProviderModels: async () => ({ OPTIONS: [], DEFAULT: 'test-model' }),
-      normalizeMessage: () => [],
-      isProviderInstalled: async () => true,
+for (const found of [false, true]) {
+  test(`steer timeout checks thread/read and does not resend; receipt found=${found}`, async (t) => {
+    const harness = connectionHarness();
+    const original = harness.connection.call;
+    harness.connection.call = async (method, params) => {
+      if (method === 'turn/steer') { harness.calls.push({ method, params: params as AnyRecord }); throw new AppError('timeout', { code: 'CODEX_APP_SERVER_TIMEOUT' }); }
+      if (method === 'thread/read') return { thread: { turns: [{ items: found ? [{ clientId: 'stable-id' }] : [] }] } };
+      return original(method, params);
     };
-
-    await codexRuntime.run(command, {
-      cwd: process.cwd(),
-      images: [{ path: imagePath, mimeType: 'image/png' }],
-    }, { isWebSocketWriter: true, send: () => {} }, context);
-
-    assert.deepEqual(capturedPrompt, [
-      { type: 'text', text: 'Please analyze the attached image(s).' },
-      { type: 'local_image', path: imagePath },
-    ]);
+    t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+    const run = codexRuntime.run('task', { sessionId: 'timeout-session' }, { send() {} }, context);
+    await waitFor(() => codexRuntime.getActiveTurnId('timeout-session') === 'turn-1');
+    const send = () => codexRuntime.steer('timeout-session', 'supplement', { messageId: 'stable-id', expectedTurnId: 'turn-1' });
+    if (found) assert.equal(await send(), true);
+    else await assert.rejects(send(), (error: AnyRecord) => error.code === 'STEER_UNKNOWN');
+    if (found) await send(); else await assert.rejects(send());
+    assert.equal(harness.calls.filter((call) => call.method === 'turn/steer').length, 1);
+    harness.complete();
+    await run;
   });
 }
+
+for (const method of ['item/commandExecution/requestApproval', 'item/permissions/requestApproval', 'item/tool/requestUserInput']) {
+  test(`main chat waits for explicit response to ${method} and preserves the original RPC id`, async (t) => {
+    const harness = connectionHarness();
+    t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+    const run = codexRuntime.run('task', { sessionId: 'permission-session' }, { send() {} }, context);
+    await waitFor(() => codexRuntime.getActiveTurnId('permission-session') === 'turn-1');
+    harness.request('native-rpc-id', method, { permissions: { network: { enabled: true } }, questions: [{ id: 'question-id', question: 'Choice?', options: [{ label: 'A' }] }] });
+    assert.equal(harness.responses.length, 0);
+    const requests = codexRuntime.permissions.listPending('permission-session') as AnyRecord[];
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].context.rememberable, false);
+    codexRuntime.permissions.resolve(requests[0].requestId, { allow: false });
+    await run;
+    assert.equal(harness.responses[0].id, 'native-rpc-id');
+    if (method === 'item/permissions/requestApproval') assert.deepEqual(harness.responses[0].result, { permissions: {}, scope: 'turn' });
+    else if (method === 'item/tool/requestUserInput') assert.deepEqual(harness.responses[0].result, { answers: { 'question-id': { answers: [] } } });
+    else assert.deepEqual(harness.responses[0].result, { decision: 'decline' });
+  });
+}
+
+test('native resolution retires a blocking RPC without replying again', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const messages: AnyRecord[] = [];
+  const run = codexRuntime.run('task', { sessionId: 'native-resolution-session' }, { send: (message) => messages.push(message as AnyRecord) }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('native-resolution-session') === 'turn-1');
+  harness.request(73, 'item/tool/requestUserInput', { questions: [{ id: 'q', question: 'Choice?', options: [] }] });
+  const prompts = codexRuntime.permissions.listPending('native-resolution-session') as AnyRecord[];
+  assert.equal(prompts.length, 1);
+  harness.notify('serverRequest/resolved', { requestId: 73 });
+  assert.equal(codexRuntime.permissions.listPending('native-resolution-session').length, 0);
+  codexRuntime.permissions.resolve(prompts[0].requestId, { allow: true });
+  assert.equal(harness.responses.length, 0);
+  assert.ok(messages.some((message) => message.kind === 'permission_cancelled'));
+  harness.complete();
+  await run;
+});
+
+test('empty blocking questions receive an empty answer immediately', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('task', { sessionId: 'empty-question-session' }, { send() {} }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('empty-question-session') === 'turn-1');
+  harness.request('empty-rpc', 'item/tool/requestUserInput', { questions: [] });
+  await run;
+  assert.deepEqual(harness.responses, [{ id: 'empty-rpc', result: { answers: {} } }]);
+  assert.equal(codexRuntime.permissions.listPending('empty-question-session').length, 0);
+});
+
+test('retry notifications do not end the turn and a final failure appears once', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const messages: AnyRecord[] = [];
+  const run = codexRuntime.run('task', { sessionId: 'retry-session' }, { send: (message) => messages.push(message as AnyRecord) }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('retry-session') === 'turn-1');
+  harness.notify('error', { willRetry: true, error: { message: 'temporary network failure' } });
+  assert.equal(messages.filter((message) => message.kind === 'error').length, 0);
+  assert.equal(codexRuntime.getActiveTurnId('retry-session'), 'turn-1');
+  harness.notify('error', { willRetry: false, error: { message: 'final network failure' } });
+  harness.notify('turn/completed', { turn: { id: 'turn-1', status: 'failed', error: { message: 'final network failure' } } });
+  await run;
+  assert.equal(messages.filter((message) => message.kind === 'error').length, 1);
+  assert.ok(messages.some((message) => message.kind === 'complete' && !message.success));
+});
+
+test('idle answer precondition rejects a changed native thread before starting', async (t) => {
+  let connections = 0;
+  t.mock.method(codexAppServer, 'withConnection', async () => { connections++; });
+  let rejected: unknown;
+  await codexRuntime.run('answer', { sessionId: 'changed-session', expectedThreadId: 'previous-thread', onTurnRejected: (error: unknown) => { rejected = error; } }, { send() {} }, context);
+  assert.equal(connections, 0);
+  assert.ok(rejected instanceof AppError && rejected.code === 'QUESTION_THREAD_CHANGED');
+});

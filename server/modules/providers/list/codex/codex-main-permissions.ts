@@ -1,0 +1,84 @@
+import { randomUUID } from 'node:crypto';
+
+import type { AnyRecord, CodexAppServerConnection, ProviderPermissionDecision, ProviderRuntimeWriter } from '@/shared/types.js';
+import { createNormalizedMessage } from '@/shared/utils.js';
+
+const pending = new Map<string, { sessionId: string; rpcId: string | number; prompt: AnyRecord; resolve(decision: ProviderPermissionDecision, canceled?: boolean): void }>();
+
+/** Main runtime exposes native approval and blocking question RPCs through the existing permission UI; side questions never register this handler. */
+export function attachCodexPermissions(connection: CodexAppServerConnection, sessionId: string, threadId: string, writer: ProviderRuntimeWriter): () => void {
+  const unsubscribe = connection.onRequest((rpcId, method, raw) => {
+    const params = raw && typeof raw === 'object' ? raw as AnyRecord : {};
+    if (params.threadId && params.threadId !== threadId) {
+      connection.reject(rpcId, 'This request belongs to another thread.');
+      return;
+    }
+    const isQuestion = method === 'item/tool/requestUserInput';
+    const isPermissions = method === 'item/permissions/requestApproval';
+    const isApproval = method === 'item/commandExecution/requestApproval' || method === 'item/fileChange/requestApproval';
+    const isElicitation = method === 'mcpServer/elicitation/request';
+    if (isQuestion && !params.questions?.length) {
+      connection.respond(rpcId, { answers: {} });
+      return;
+    }
+    if (!isQuestion && !isPermissions && !isApproval && !isElicitation) {
+      connection.reject(rpcId, `CloudCLI does not support ${method}.`);
+      return;
+    }
+    const requestId = randomUUID();
+    const questions = isQuestion ? (params.questions ?? []).map((question: AnyRecord) => ({
+      question: question.question, header: question.header, options: question.options ?? [], custom: !question.options?.length || question.isOther !== false,
+    })) : undefined;
+    const prompt = createNormalizedMessage({ kind: 'permission_request', sessionId, provider: 'codex', requestId,
+      toolName: isQuestion ? 'AskUserQuestion' : isElicitation ? 'McpElicitation' : isPermissions ? 'RequestPermissions' : method.includes('fileChange') ? 'Edit' : 'Bash',
+      input: isQuestion ? { questions } : isElicitation ? params : { command: params.command, ...params },
+      context: { ...params, ...(isQuestion ? { answerFormat: 'codex-rpc' } : {}), rememberable: false }, reason: params.reason || (isPermissions ? JSON.stringify(params.permissions) : undefined),
+    });
+    pending.set(requestId, { sessionId, rpcId, prompt, resolve(decision, canceled = false) {
+      let result: unknown;
+      if (isQuestion) {
+        const input = decision.updatedInput as AnyRecord | undefined;
+        result = { answers: Object.fromEntries((params.questions ?? []).map((question: AnyRecord, index: number) => [question.id, { answers: decision.allow ? (input?.answers?.[index] ?? []) : [] }])) };
+      } else if (isPermissions) {
+        // Grant exactly the requested profile only after an explicit user decision.
+        result = { permissions: decision.allow ? params.permissions : {}, scope: 'turn' };
+      } else if (isElicitation) {
+        result = { action: decision.allow ? 'accept' : 'decline', content: decision.allow ? decision.updatedInput ?? null : null };
+      } else result = { decision: decision.allow ? 'accept' : 'decline' };
+      connection.respond(rpcId, result);
+      writer.send(createNormalizedMessage({ kind: canceled ? 'permission_cancelled' : 'permission_resolved', sessionId, provider: 'codex', requestId }));
+    } });
+    writer.send(prompt);
+  });
+  const stopResolutions = connection.onNotification((method, raw) => {
+    const params = raw as AnyRecord;
+    if (method !== 'serverRequest/resolved' || params?.threadId !== threadId) return;
+    for (const [requestId, entry] of pending) {
+      if (entry.sessionId === sessionId && entry.rpcId === params.requestId) {
+        pending.delete(requestId);
+        writer.send(createNormalizedMessage({ kind: 'permission_cancelled', sessionId, provider: 'codex', requestId }));
+      }
+    }
+  });
+  return () => {
+    unsubscribe();
+    stopResolutions();
+    for (const [requestId, entry] of pending) {
+      if (entry.sessionId === sessionId) {
+        pending.delete(requestId);
+        entry.resolve({ allow: false }, true);
+      }
+    }
+  };
+}
+
+/** ProviderRuntimeService uses this gateway to replay outstanding native requests and resolve their original RPC IDs. */
+export const codexPermissionGateway = {
+  listPending(sessionId: string): unknown[] { return [...pending.values()].filter((entry) => entry.sessionId === sessionId).map((entry) => entry.prompt); },
+  resolve(requestId: string, decision: ProviderPermissionDecision): void {
+    const entry = pending.get(requestId);
+    if (!entry) return;
+    pending.delete(requestId);
+    entry.resolve(decision);
+  },
+};

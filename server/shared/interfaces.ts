@@ -79,6 +79,8 @@ export interface IProviderRuntime {
    * a runtime that keeps its CLI's input open during a turn implements this.
    */
   steer?(sessionId: string, command: string, options: AnyRecord): Promise<boolean>;
+  /** Native active turn precondition exposed to subscribers; absent for providers without native turn IDs. */
+  getActiveTurnId?(sessionId: string): string | null;
 }
 
 /**

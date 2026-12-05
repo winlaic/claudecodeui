@@ -8,6 +8,8 @@ import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { collectRunningBackgroundTasks, listRunningBackgroundLaunches, readBackgroundTaskId, readBackgroundTaskStatus } from '@/modules/chat/utils/backgroundTasks';
+import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
+import type { AsyncQuestionMessage } from '@/shared/types';
 
 const isActionablePermissionRequest = (request: { toolName?: unknown } | null | undefined): boolean => {
   return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
@@ -153,6 +155,8 @@ export function useChatRealtimeHandlers({
           // Ack for chat.subscribe: authoritative processing state plus any
           // pending tool-permission prompts for the run.
           if (!sid) return;
+          codexInteractionsStore.setTurn(sid, typeof msg.activeTurnId === 'string' ? msg.activeTurnId : null, typeof msg.questionThreadId === 'string' ? msg.questionThreadId : undefined);
+          if (Array.isArray(msg.asyncQuestions)) codexInteractionsStore.replaceQuestions(sid, msg.asyncQuestions as AsyncQuestionMessage[]);
 
           if (msg.isProcessing) {
             onSessionProcessing?.(sid);
@@ -189,12 +193,21 @@ export function useChatRealtimeHandlers({
           return;
         }
 
+        case 'async_question': {
+          if (msg.questionMessage) codexInteractionsStore.upsert(msg.questionMessage as AsyncQuestionMessage);
+          return;
+        }
+
         case 'protocol_error': {
-          // A message sent into a turn that had already ended. The run is not
-          // failing — it finished — so nothing is shown or idled here; the
-          // composer sends the message as the next turn instead.
-          if (sid && msg.code === 'STEER_UNAVAILABLE' && typeof msg.messageId === 'string') {
-            onSteerOutcome?.(sid, msg.messageId, 'refused');
+          if (sid && typeof msg.questionMessageId === 'string') {
+            const question = codexInteractionsStore.snapshot(sid).questions.find((item) => item.messageId === msg.questionMessageId);
+            if (question) codexInteractionsStore.upsert({ ...question, status: 'pending', error: String(msg.error) });
+            return;
+          }
+          // Rejected steering restores its draft for review; uncertain
+          // receipt retains the submission instead of starting another turn.
+          if (sid && typeof msg.messageId === 'string') {
+            onSteerOutcome?.(sid, msg.messageId, msg.code === 'STEER_UNKNOWN' ? 'unknown' : 'refused');
             return;
           }
           console.error('[Chat] Protocol error:', msg.code, msg.error);
@@ -273,6 +286,8 @@ export function useChatRealtimeHandlers({
       /* -------------------------------------------------------------- */
       /*  Provider NormalizedMessage handling                            */
       /* -------------------------------------------------------------- */
+      if (sid && msg.kind === 'status' && typeof msg.turnId === 'string') codexInteractionsStore.setTurn(sid, msg.turnId, typeof msg.threadId === 'string' ? msg.threadId : undefined);
+      if (sid && msg.kind === 'complete') codexInteractionsStore.setTurn(sid, null);
 
       // --- Streaming: buffer for performance ---
       if (msg.kind === 'stream_delta') {

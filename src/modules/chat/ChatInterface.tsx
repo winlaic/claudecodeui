@@ -31,6 +31,8 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
+import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
+import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
 
 type ChatInterfaceProps = {
   isActive: boolean;
@@ -150,6 +152,10 @@ function ChatInterface({
     lastSeqRef,
     sessionStore,
   });
+  const codexInteractions = useCodexInteractions(selectedSession?.id ?? currentSessionId);
+  const observedUserMessageIds = useMemo(() => sessionStore.getMessages(selectedSession?.id ?? currentSessionId ?? '')
+    .filter((message) => message.kind === 'text' && message.role === 'user').map((message) => message.id),
+  [chatMessages, selectedSession?.id, currentSessionId, sessionStore.getMessages]);
 
   const {
     provider,
@@ -318,6 +324,8 @@ function ChatInterface({
     isConnected,
     sendByCtrlEnter,
     supportsSteering,
+    expectedTurnId: codexInteractions.turnId,
+    observedUserMessageIds,
     onSessionProcessing,
     onSessionEstablished: handleSessionEstablished,
     onFileOpen,
@@ -589,6 +597,7 @@ function ChatInterface({
             </div>
           )}
 
+          {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage} isConnected={isConnected} />}
           <ChatComposer
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
@@ -628,7 +637,7 @@ function ChatInterface({
           onEditQueuedDraft={editQueuedDraft}
           onDeleteQueuedDraft={deleteQueuedDraft}
           onSendMenuChoice={handleSendMenuChoice}
-          supportsSteering={supportsSteering}
+          supportsSteering={supportsSteering && (provider !== 'codex' || Boolean(codexInteractions.turnId))}
           pendingSteers={pendingSteers}
           attachedFiles={attachedFiles}
           onRemoveAttachment={(index) =>

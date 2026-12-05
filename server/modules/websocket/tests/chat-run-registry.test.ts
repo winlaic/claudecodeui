@@ -311,3 +311,28 @@ test('startRun rejects a second concurrent run for the same session', async () =
     assert.ok(third);
   });
 });
+
+test('a queued continuation inherits only connected subscribers of its own session', async () => {
+  await withIsolatedDatabase(() => {
+    sessionsDb.createAppSession('continued-session', 'codex', '/workspace/demo');
+    const firstTab = new FakeConnection();
+    const secondTab = new FakeConnection();
+    const closedTab = new FakeConnection();
+    const foreignTab = new FakeConnection();
+    sessionsDb.createAppSession('foreign-session', 'codex', '/workspace/demo');
+    chatRunRegistry.startRun({ appSessionId: 'foreign-session', provider: 'codex', providerSessionId: 'foreign-thread', connection: foreignTab, userId: 'user' });
+    const original = chatRunRegistry.startRun({ appSessionId: 'continued-session', provider: 'codex', providerSessionId: 'thread', connection: firstTab, userId: 'user' });
+    assert.ok(original);
+    original.writer.updateWebSocket(secondTab);
+    original.writer.updateWebSocket(closedTab);
+    original.writer.sendComplete({ exitCode: 0 });
+    closedTab.readyState = 3;
+    const continuation = chatRunRegistry.startRun({ appSessionId: 'continued-session', provider: 'codex', providerSessionId: 'thread', connection: null, userId: 'user' });
+    assert.ok(continuation);
+    continuation.writer.send({ kind: 'permission_request', provider: 'codex', sessionId: 'thread', requestId: 'approval', toolName: 'Bash' });
+    assert.equal(firstTab.frames.at(-1)?.requestId, 'approval');
+    assert.equal(secondTab.frames.at(-1)?.requestId, 'approval');
+    assert.equal(closedTab.frames.length, 1);
+    assert.equal(foreignTab.frames.length, 0);
+  });
+});

@@ -5,6 +5,7 @@ import readline from 'node:readline';
 
 import { sessionsDb } from '@/modules/database/index.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import { parseFilesInputTag, toImageAttachments } from '@/shared/image-attachments.js';
 import type { IProviderSessions } from '@/shared/interfaces.js';
 import { prepareTranscriptMessages } from '@/shared/message-unification.js';
@@ -21,6 +22,7 @@ import {
   AppError,
   createNormalizedMessage,
   generateMessageId,
+  formatQuestionReply,
   readObjectRecord,
   sliceTailPage,
   truncateSubagentActivity,
@@ -1452,6 +1454,7 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
               anchoredTurnIds.add(turnId as string);
             }
             const row: AnyRecord = {
+              uuid: readNonEmptyString(item.client_id) ?? readNonEmptyString(item.id),
               type: 'user',
               timestamp,
               message: { role: 'user', content },
@@ -1476,6 +1479,7 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
         }
         messages.push({
           type: 'user',
+          uuid: readNonEmptyString(payload.client_id),
           timestamp,
           message: { role: 'user', content: payload.message },
           images: extractCodexUserImages(payload),
@@ -2027,7 +2031,7 @@ export class CodexSessionsProvider implements IProviderSessions {
   /**
    * Normalizes a persisted Codex JSONL entry.
    *
-   * Live Codex SDK events are transformed before they reach normalizeMessage(),
+   * Live Codex transport events are transformed before they reach normalizeMessage(),
    * while history entries already use the compact message/tool shape produced
    * by getCodexSessionMessages().
    */
@@ -2072,6 +2076,7 @@ export class CodexSessionsProvider implements IProviderSessions {
             .join('\n')
           : String(raw.message.content || '');
       const parsedFiles = parseFilesInputTag(content);
+      if (content.includes('<send_user_message_question_reply>') && sessionId) asyncQuestionsService.observeReply(sessionId, content);
       const rawImages = Array.isArray(raw.images) && raw.images.length > 0 ? raw.images : undefined;
       const files = parsedFiles.attachments.length > 0 ? parsedFiles.attachments : undefined;
       if (!parsedFiles.text.trim() && !rawImages && !files) {
@@ -2084,7 +2089,7 @@ export class CodexSessionsProvider implements IProviderSessions {
         provider: PROVIDER,
         kind: 'text',
         role: 'user',
-        content: parsedFiles.text,
+        content: formatQuestionReply(parsedFiles.text),
         images: rawImages,
         files,
         // The enclosing turn, when the reader could name one. `baseId` is not
