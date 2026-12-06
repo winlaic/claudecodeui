@@ -1,0 +1,23 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { getConnection, sessionsDb } from '@/modules/database/index.js';
+
+/** Browser provider fixture seeds a same-thread native revert whose current index differs from the physical history base. */
+export function seedRevertedHistory(root: string, project: string): void {
+  const threadId = randomUUID();
+  const directory = path.join(root, 'codex-home', 'sessions', '2026', '12', '06');
+  fs.mkdirSync(directory, { recursive: true });
+  const encode = (prompt: string, reply: string, base?: { thread_id: string; end_byte_offset: number }) => [
+    { type: 'session_meta', payload: { id: threadId, cwd: project, history_mode: 'paginated', ...(base ? { history_base: base } : {}) } },
+    { type: 'event_msg', payload: { type: 'user_message', message: prompt } },
+    { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: reply }] } },
+  ].map(entry => JSON.stringify({ timestamp: new Date().toISOString(), ...entry })).join('\n') + '\n';
+  const source = encode('Retained prompt before revert', 'Retained answer before revert');
+  fs.writeFileSync(path.join(directory, `rollout-${threadId}.jsonl`), source);
+  const current = path.join(directory, `rollout-${threadId}_${randomUUID()}.jsonl`);
+  fs.writeFileSync(current, encode('Replacement prompt after revert', 'Replacement answer after revert', { thread_id: threadId, end_byte_offset: Buffer.byteLength(source) }));
+  sessionsDb.createAppSession('e2e-reverted', 'codex', project);
+  getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(threadId, current, 'e2e-reverted');
+}

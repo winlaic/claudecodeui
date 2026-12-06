@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProviderAuth } from '@/modules/providers/list/codex/codex-auth.provider.js';
+import { seedRevertedHistory } from '@/modules/providers/tests/fixtures/codex-reverted-history.fixture.js';
 
 const fixtureRoot = path.resolve('tmp/codex-e2e');
 fs.mkdirSync(fixtureRoot, { recursive: true });
@@ -32,4 +33,5 @@ await initializeDatabase();
 projectsDb.createProjectPath(project, 'Codex interaction test');
 sessionsDb.createAppSession('e2e-main', 'codex', project);
 getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(threadId, historyPath, 'e2e-main');
+seedRevertedHistory(root, project);
 console.log('Browser fixture ready', { sessionId: 'e2e-main', root });

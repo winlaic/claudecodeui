@@ -91,6 +91,13 @@ import the service from `server/modules/providers/index.ts`.
 - `sessions` handles runtime event normalization and history fetches.
 - `sessionSynchronizer` handles file-backed session indexing into `sessionsDb`.
 
+Codex's `codex-rollout-storage.ts` owns native physical rollout discovery and
+frozen `history_base` expansion for history loading and edit anchors. The
+`history_base.thread_id` protocol field denotes a physical rollout ID, which
+may differ from the stable thread ID after a revert. Only use a thread-indexed
+path when its filename has that physical ID; ordinary and reverted rollout
+filenames use `-<id>.jsonl` and `_<id>.jsonl` respectively.
+
 ## How To Add A Provider
 
 1. Add the provider id everywhere it is part of the contract.

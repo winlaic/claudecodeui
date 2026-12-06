@@ -139,3 +139,56 @@ test('missing and invalid inherited history fail visibly instead of returning an
     await assert.rejects(provider.fetchHistory('cycle'), { code: 'CODEX_HISTORY_SOURCE_INVALID' });
   });
 });
+
+async function revertedRollout(root: string, threadId: string, rolloutId: string, sourceId: string, sourceFile: string, rows: Row[]): Promise<string> {
+  const directory = path.dirname(sourceFile);
+  const file = path.join(directory, `rollout-${threadId}_${rolloutId}.jsonl`);
+  const metadata = { id: threadId, cwd: root, ...await reference(sourceId, sourceFile) };
+  await writeFile(file, encode([{ type: 'session_meta', payload: metadata }, ...rows]));
+  sessionsDb.createSession(threadId, 'codex', root, threadId, undefined, undefined, file);
+  return file;
+}
+
+test('same-thread reverted history resolves the frozen source file instead of its indexed current rollout', async () => {
+  await withRollouts(async (root) => {
+    const source = await rollout(root, 'same-thread', turn('turn-a', 'retained prompt'));
+    await revertedRollout(root, 'same-thread', 'revision-a', 'same-thread', source, turn('turn-b', 'replacement prompt'));
+    await appendFile(source, encode(turn('discarded-turn', 'must not return')));
+    const provider = new CodexSessionsProvider();
+    const history = await provider.fetchHistory('same-thread');
+    assert.deepEqual(history.messages.map(message => message.content), ['retained prompt', 'answer: retained prompt', 'replacement prompt', 'answer: replacement prompt']);
+    assert.deepEqual(await provider.resolveEditAnchor('same-thread', 'turn-b'), { found: true, resumeThroughId: 'turn-a' });
+    assert.equal((await provider.resolveEditAnchor('same-thread', 'discarded-turn')).found, false);
+  });
+});
+
+test('physical rollout IDs preserve multiple reverted prefixes and forks without using the stable thread index', async () => {
+  await withRollouts(async (root) => {
+    const source = await rollout(root, 'same-thread', turn('turn-a', 'first'));
+    const revision = await revertedRollout(root, 'same-thread', 'revision-a', 'same-thread', source, turn('turn-b', 'second'));
+    const latest = await revertedRollout(root, 'same-thread', 'revision-b', 'revision-a', revision, turn('turn-c', 'third'));
+    await rollout(root, 'child', turn('turn-d', 'forked'), await reference('revision-b', latest));
+    await appendFile(revision, encode(turn('old-tail', 'excluded')));
+    const provider = new CodexSessionsProvider();
+    const history = await provider.fetchHistory('child');
+    assert.deepEqual(history.messages.map(message => message.content), ['first', 'answer: first', 'second', 'answer: second', 'third', 'answer: third', 'forked', 'answer: forked']);
+    const page = await provider.fetchHistory('child', { limit: 2, offset: 2 });
+    assert.deepEqual(page.messages.map(message => message.content), ['third', 'answer: third']);
+    assert.equal(page.total, 8);
+  });
+});
+
+test('reverted history sources with independent rollout IDs can be recovered from archived storage', async () => {
+  await withRollouts(async (root) => {
+    const source = await rollout(root, 'same-thread', turn('turn-a', 'first'));
+    const revision = await revertedRollout(root, 'same-thread', 'revision-a', 'same-thread', source, turn('turn-b', 'second'));
+    await revertedRollout(root, 'same-thread', 'revision-b', 'revision-a', revision, turn('turn-c', 'third'));
+    const archived = path.join(root, '.codex', 'archived_sessions');
+    await mkdir(archived);
+    await writeFile(path.join(archived, path.basename(revision)), await readFile(revision));
+    await rm(revision);
+    const history = await new CodexSessionsProvider().fetchHistory('same-thread');
+    assert.equal(history.messages.length, 6);
+    assert.equal(history.messages.at(-1)?.content, 'answer: third');
+  });
+});
