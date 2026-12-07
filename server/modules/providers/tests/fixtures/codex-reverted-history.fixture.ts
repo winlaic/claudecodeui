@@ -13,6 +13,9 @@ export function seedRevertedHistory(root: string, project: string): void {
     { type: 'session_meta', payload: { id: threadId, cwd: project, history_mode: 'paginated', ...(base ? { history_base: base } : {}) } },
     { type: 'event_msg', payload: { type: 'user_message', message: prompt } },
     { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: reply }] } },
+    { type: 'response_item', metadata: { compaction_output: true }, payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: `Internal compaction summary for ${prompt}` }] } },
+    { type: 'compacted', payload: { message: `Summary wrapper for ${prompt}`, replacement_history: [] } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'ContextCompaction', id: randomUUID() } } },
   ].map(entry => JSON.stringify({ timestamp: new Date().toISOString(), ...entry })).join('\n') + '\n';
   const source = encode('Retained prompt before revert', 'Retained answer before revert');
   fs.writeFileSync(path.join(directory, `rollout-${threadId}.jsonl`), source);

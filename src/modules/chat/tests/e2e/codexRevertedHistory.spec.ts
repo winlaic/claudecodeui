@@ -10,13 +10,16 @@ test('same-thread reverted history loads retained and replacement messages throu
   await context.addInitScript((token) => localStorage.setItem('auth-token', token), account.token);
   const history = await request.get('http://127.0.0.1:3088/api/providers/sessions/e2e-reverted/messages', { headers });
   expect(history.status()).toBe(200);
-  expect((await history.json()).data.messages.map((message: { content: string }) => message.content)).toEqual([
-    'Retained prompt before revert', 'Retained answer before revert', 'Replacement prompt after revert', 'Replacement answer after revert',
+  expect((await history.json()).data.messages.map((message: { content?: string; summary?: string }) => message.content ?? message.summary)).toEqual([
+    'Retained prompt before revert', 'Retained answer before revert', 'Context compacted',
+    'Replacement prompt after revert', 'Replacement answer after revert', 'Context compacted',
   ]);
   await page.goto('/session/e2e-reverted');
   for (const text of ['Retained prompt before revert', 'Retained answer before revert', 'Replacement prompt after revert', 'Replacement answer after revert']) {
     await expect(page.getByText(text, { exact: true })).toBeVisible({ timeout: 30_000 });
   }
+  await expect(page.getByText('Context compacted', { exact: true })).toHaveCount(2);
   await page.reload();
   await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
+  await expect(page.getByText('Context compacted', { exact: true })).toHaveCount(2);
 });

@@ -418,6 +418,14 @@ test('Codex history attaches a spawned agent\'s own transcript to the Task row',
           payload: { id: agentThreadId, cwd: workspacePath, thread_source: 'subagent', agent_nickname: 'Hegel' },
         }),
         JSON.stringify({
+          type: 'response_item', metadata: { compaction_output: true },
+          payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Internal subagent compaction summary' }] },
+        }),
+        JSON.stringify({
+          type: 'response_item', metadata: { compaction_output: true },
+          payload: { type: 'reasoning', summary: [{ text: 'Internal compaction reasoning' }] },
+        }),
+        JSON.stringify({
           type: 'response_item',
           payload: {
             type: 'custom_tool_call',
@@ -607,6 +615,65 @@ test('Codex history restores user prompts from typed item_completed rows', { con
     });
   } finally {
     restoreHomeDir();
+    await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test('Codex history excludes marked compaction output while retaining literal messages and pagination', { concurrency: false }, async () => {
+  await mkdir(path.resolve('tmp'), { recursive: true });
+  const tempRoot = await mkdtemp(path.join(path.resolve('tmp'), 'codex-compaction-history-'));
+  const transcriptPath = path.join(tempRoot, 'rollout-compaction-thread.jsonl');
+  const summary = '## 当前任务\n\n修复 CloudCLI 的对话显示问题。';
+  const response = (text: string, metadata?: unknown) => ({
+    type: 'response_item', metadata,
+    payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] },
+  });
+  const entries = [
+    { type: 'session_meta', payload: { id: 'compaction-thread', cwd: tempRoot } },
+    { type: 'event_msg', payload: { type: 'user_message', message: 'Original task' } },
+    response('Normal progress'),
+    response(summary, { compaction_output: true }),
+    { type: 'response_item', metadata: { compaction_output: true }, payload: { type: 'reasoning', summary: [{ text: 'Internal compression reasoning' }] } },
+    { type: 'compacted', payload: { message: `Summary wrapper\n${summary}`, replacement_history: [] } },
+    { type: 'event_msg', payload: { type: 'context_compacted' } },
+    response('Another internal summary with arbitrary wording', { compaction_output: true }),
+    { type: 'compacted', payload: { message: 'Second summary wrapper', replacement_history: [] } },
+    { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'ContextCompaction', id: 'native-compaction-2' } } },
+    { type: 'event_msg', payload: { type: 'user_message', message: summary } },
+    response(summary, { compaction_output: false }),
+  ];
+  try {
+    await writeFile(transcriptPath, entries.map((entry, index) => JSON.stringify({
+      timestamp: new Date(Date.UTC(2026, 11, 7, 8, 23, index)).toISOString(), ...entry,
+    })).join('\n') + '\n');
+    await withIsolatedDatabase(async () => {
+      sessionsDb.createAppSession('app-compaction', 'codex', tempRoot);
+      sessionsDb.repointSessionToProviderSession('app-compaction', { providerSessionId: 'compaction-thread', jsonlPath: transcriptPath });
+      const provider = new CodexSessionsProvider();
+      const full = await provider.fetchHistory('app-compaction');
+      assert.deepEqual(full.messages.map(({ role, content, summary: notice }) => ({ role, text: content ?? notice })), [
+        { role: 'user', text: 'Original task' },
+        { role: 'assistant', text: 'Normal progress' },
+        { role: undefined, text: 'Context compacted' },
+        { role: undefined, text: 'Context compacted' },
+        { role: 'user', text: summary },
+        { role: 'assistant', text: summary },
+      ]);
+      assert.equal(full.total, 6);
+      const nativeNotice = full.messages.find(message => message.id === 'native-compaction-2');
+      assert.ok(nativeNotice);
+      assert.equal(nativeNotice?.summary, 'Context compacted');
+      assert.equal(nativeNotice?.kind, 'task_notification');
+      const latest = await provider.fetchHistory('app-compaction', { limit: 2 });
+      assert.equal(latest.total, 6);
+      assert.equal(latest.hasMore, true);
+      assert.deepEqual(latest.messages.map(message => message.role), ['user', 'assistant']);
+      const older = await provider.fetchHistory('app-compaction', { limit: 4, offset: 2 });
+      assert.equal(older.hasMore, false);
+      assert.deepEqual(older.messages.map(message => message.content ?? message.summary), ['Original task', 'Normal progress', 'Context compacted', 'Context compacted']);
+      assert.equal(older.messages.at(-1)?.id, nativeNotice.id);
+    });
+  } finally {
     await rm(tempRoot, { recursive: true, force: true });
   }
 });

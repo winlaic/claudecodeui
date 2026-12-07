@@ -72,6 +72,12 @@ function isVisibleCodexUserMessage(payload: AnyRecord | null | undefined): boole
   return typeof payload.message === 'string' && payload.message.trim().length > 0;
 }
 
+/** The rollout envelope marks internal compaction output independently of its text and payload kind. */
+function isVisibleCodexResponseItem(entry: AnyRecord): boolean {
+  return entry.type === 'response_item'
+    && readObjectRecord(entry.metadata)?.compaction_output !== true;
+}
+
 /**
  * Follows which turn a Codex rollout is inside as its rows stream past.
  *
@@ -983,7 +989,7 @@ async function readCodexSubagentTranscript(filePath: string): Promise<CodexSubag
       continue;
     }
 
-    if (entry.type !== 'response_item') {
+    if (!isVisibleCodexResponseItem(entry)) {
       continue;
     }
 
@@ -1302,8 +1308,13 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
         continue;
       }
 
-      if (payload.type === 'context_compacted') {
-        messages.push({ type: 'status_note', timestamp, content: 'Context compacted' });
+      if (
+        payload.type === 'context_compacted'
+        || (payload.type === 'item_completed' && payload.item?.type === 'ContextCompaction')
+      ) {
+        // Use the native item identity shared by live app-server notifications
+        // so a history refresh retires the live copy of the same notice.
+        messages.push({ type: 'status_note', uuid: readNonEmptyString(payload.item?.id), timestamp, content: 'Context compacted' });
         continue;
       }
 
@@ -1360,7 +1371,7 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
       continue;
     }
 
-    if (entry.type !== 'response_item') {
+    if (!isVisibleCodexResponseItem(entry)) {
       continue;
     }
 
