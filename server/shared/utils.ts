@@ -25,6 +25,8 @@ import type {
   ApiSuccessShape,
   AppErrorOptions,
   CliVersionProbe,
+  CodexConversationMessage,
+  MemoryCitation,
   NormalizedMessage,
   ProviderCurrentActiveModel,
   ProviderModelsDefinition,
@@ -1677,3 +1679,210 @@ export function formatQuestionReply(content: string): string {
 }
 
 // ---------------------------
+
+//----------------- CODEX CONVERSATION PROJECTION ------------
+
+/**
+ * Codex history, subagent timelines and search use the rollout envelope to
+ * exclude internal compaction output, independent of its text or payload kind.
+ */
+export function isVisibleCodexResponseItem(entry: AnyRecord): boolean {
+  return entry.type === 'response_item'
+    && readObjectRecord(entry.metadata)?.compaction_output !== true;
+}
+
+/** Codex history and search read text from canonical message content parts without exposing image payloads. */
+export function extractCodexTextContent(content: unknown): string {
+  if (!Array.isArray(content)) {
+    return typeof content === 'string' ? content : '';
+  }
+
+  return content
+    .map((item) => {
+      if (!item || typeof item !== 'object') {
+        return '';
+      }
+
+      const record = item as AnyRecord;
+      if (
+        (record.type === 'input_text' || record.type === 'output_text' || record.type === 'text')
+        && typeof record.text === 'string'
+      ) {
+        return record.text;
+      }
+
+      return '';
+    })
+    .filter(Boolean)
+    .join('\n');
+}
+
+/**
+ * Reads the markdown out of Codex's `<proposed_plan>` envelope.
+ *
+ * Codex delivers a plan as a wrapped assistant message while Claude delivers
+ * one as an `ExitPlanMode` call. Recognizing the envelope here lets both end up
+ * on the same plan card instead of one provider showing a card and the other
+ * showing prose with a stray tag in it. The closing tag is optional because a
+ * streamed plan exposes the opening tag first.
+ *
+ * Used by Codex history, live message normalization and conversation search.
+ */
+export function readCodexProposedPlan(text: string): string | null {
+  const openingTag = /^\s*<proposed_plan>[ \t]*(?:\r?\n)?/i;
+  if (!openingTag.test(text)) {
+    return null;
+  }
+
+  const body = text
+    .replace(openingTag, '')
+    .replace(/(?:\r?\n)?[ \t]*<\/proposed_plan>\s*$/i, '')
+    .trim();
+
+  return body || null;
+}
+
+/**
+ * The block Codex appends to a reply that leaned on its memory files. It is
+ * always the last thing in the message and is meant for programmatic parsing,
+ * so it reads as raw XML when left in the prose.
+ */
+const CODEX_MEMORY_CITATION_BLOCK = /<oai-mem-citation>([\s\S]*?)<\/oai-mem-citation>\s*$/i;
+
+/**
+ * Lifts Codex's memory citations out of an assistant reply.
+ *
+ * The block names the memory files and line ranges the answer drew on, which is
+ * worth showing — but as a footnote under the reply, not as markup inside it.
+ * The trailing `<rollout_ids>` list is dropped: those are handles to earlier
+ * rollouts that the transcript view has no way to open.
+ *
+ * Used by Codex history, live message normalization and conversation search.
+ */
+export function readCodexMemoryCitations(text: string): { text: string; memoryCitations?: MemoryCitation[] } {
+  const block = CODEX_MEMORY_CITATION_BLOCK.exec(text);
+  if (!block) {
+    return { text };
+  }
+
+  const entries = /<citation_entries>([\s\S]*?)<\/citation_entries>/i.exec(block[1])?.[1] ?? '';
+  const memoryCitations: MemoryCitation[] = [];
+  for (const line of entries.split('\n')) {
+    const entry = line.trim();
+    if (!entry) {
+      continue;
+    }
+
+    const noteMarker = entry.indexOf('|note=');
+    const source = (noteMarker === -1 ? entry : entry.slice(0, noteMarker)).trim();
+    if (!source) {
+      continue;
+    }
+
+    const note = noteMarker === -1
+      ? ''
+      : entry.slice(noteMarker + '|note='.length).trim().replace(/^\[/, '').replace(/\]$/, '').trim();
+    memoryCitations.push(note ? { source, note } : { source });
+  }
+
+  const prose = text.slice(0, block.index).trimEnd();
+  return memoryCitations.length > 0 ? { text: prose, memoryCitations } : { text: prose };
+}
+
+/**
+ * Projects the conversational meaning of a Codex rollout row for history and
+ * search. User prompts come from canonical events, never model-input rows;
+ * reasoning summaries and assistant messages come from visible response items.
+ * Typed image-only user messages retain their identity even with empty text.
+ */
+export function readCodexConversationMessage(entry: AnyRecord): CodexConversationMessage | null {
+  const payload = readObjectRecord(entry.payload);
+  if (!payload) return null;
+  if (entry.type === 'event_msg') {
+    if (payload.type === 'user_message' && (!payload.kind || payload.kind === 'plain')
+      && typeof payload.message === 'string' && payload.message.trim()) {
+      return { role: 'user', kind: 'text', content: payload.message,
+        id: typeof payload.client_id === 'string' && payload.client_id ? payload.client_id : undefined };
+    }
+    const item = readObjectRecord(payload.item);
+    if (payload.type === 'item_completed' && item?.type === 'UserMessage') {
+      return { role: 'user', kind: 'text', content: extractCodexTextContent(item.content),
+        id: (typeof item.client_id === 'string' && item.client_id ? item.client_id : undefined)
+          ?? (typeof item.id === 'string' && item.id ? item.id : undefined) };
+    }
+    return null;
+  }
+  if (!isVisibleCodexResponseItem(entry)) return null;
+  if (payload.type === 'message' && payload.role === 'assistant') {
+    return { role: 'assistant', kind: 'text', content: extractCodexTextContent(payload.content) };
+  }
+  if (payload.type === 'reasoning') {
+    return { role: 'assistant', kind: 'thinking', content: Array.isArray(payload.summary)
+      ? payload.summary.map((part: AnyRecord) => typeof part?.text === 'string' ? part.text : '').filter(Boolean).join('\n') : '' };
+  }
+  return null;
+}
+
+// ---------------------------
+
+//----------------- CODEX FILE DIFF PROJECTION ------------
+
+/**
+ * Rebuilds the before/after text of one unified diff.
+ *
+ * Only the hunks are available — never the whole file — so the reconstruction
+ * keeps context lines in both sides and drops hunk headers. Feeding that pair
+ * to the frontend's line differ reproduces exactly the additions, removals and
+ * surrounding context the patch described, which is what Claude's `Edit` rows
+ * already show.
+ *
+ * Used by Codex history patches and live fileChange item normalization.
+ */
+export function unifiedDiffToTexts(unifiedDiff: string): { oldText: string; newText: string } {
+  const oldLines: string[] = [];
+  const newLines: string[] = [];
+  const lines = unifiedDiff.split(/\r?\n/);
+  // Git-style diffs include file headers. Patch bodies and whole-file changes
+  // can omit them; in both formats only hunk content belongs in the text pair.
+  const hasHunks = lines.some((line) => line.startsWith('@@'));
+  let inHunk = !hasHunks;
+  if (lines.at(-1) === '') lines.pop();
+
+  for (const line of lines) {
+    if (line.startsWith('@@')) {
+      inHunk = true;
+      continue;
+    }
+    if (!inHunk || line.startsWith('\\ No newline')) {
+      continue;
+    }
+    if (line.startsWith('+')) {
+      newLines.push(line.slice(1));
+      continue;
+    }
+    if (line.startsWith('-')) {
+      oldLines.push(line.slice(1));
+      continue;
+    }
+    const contextLine = line.startsWith(' ') ? line.slice(1) : line;
+    oldLines.push(contextLine);
+    newLines.push(contextLine);
+  }
+
+  return { oldText: oldLines.join('\n'), newText: newLines.join('\n') };
+}
+
+/**
+ * Codex live items and historical patch rows use the existing Edit/Write
+ * renderer contract. Write reads content, Edit reads old_string/new_string;
+ * deleted files carry their old text plus a deletion marker.
+ */
+export function createCodexFileChangeInput(filePath: string, changeType: string, oldText: string, newText: string): AnyRecord {
+  return {
+    file_path: filePath,
+    old_string: changeType === 'add' ? '' : oldText,
+    new_string: changeType === 'delete' ? '' : newText,
+    ...(changeType === 'add' ? { content: newText } : {}),
+    ...(changeType === 'delete' ? { deleted: true } : {}),
+  };
+}

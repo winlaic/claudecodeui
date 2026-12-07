@@ -4,8 +4,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 
 import { sessionsDb } from '@/modules/database/index.js';
-import type { AnyRecord } from '@/shared/types.js';
-import { AppError, readObjectRecord } from '@/shared/utils.js';
+import type { AnyRecord } from '@/shared/index.js';
+import { AppError, readObjectRecord } from '@/shared/index.js';
 
 function hasRolloutId(filePath: string, rolloutId: string): boolean {
   const name = path.basename(filePath);
@@ -59,7 +59,19 @@ async function findHistorySource(filePath: string, rolloutId: string): Promise<s
   return null;
 }
 
-async function* readLines(filePath: string, endByteOffset?: number, ancestors = new Set<string>()): AsyncGenerator<string> {
+async function* readPhysicalLines(filePath: string, endByteOffset?: number): AsyncGenerator<string> {
+  const stream = fs.createReadStream(filePath, { ...(endByteOffset !== undefined ? { end: endByteOffset - 1 } : {}) });
+  const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
+  try {
+    yield* lines;
+  } finally {
+    lines.close();
+    stream.destroy();
+  }
+}
+
+/** Resolve the same frozen sources for history reading and search candidate selection. */
+async function* readSources(filePath: string, endByteOffset?: number, ancestors = new Set<string>()): AsyncGenerator<{ filePath: string; endByteOffset?: number }> {
   const canonicalPath = await fsp.realpath(filePath);
   if (ancestors.has(canonicalPath) || ancestors.size >= 128) {
     throw new AppError('Codex history contains a cyclic or excessively deep source chain.', {
@@ -74,47 +86,49 @@ async function* readLines(filePath: string, endByteOffset?: number, ancestors = 
     }
     if (endByteOffset === 0) return;
   }
-  const stream = fs.createReadStream(canonicalPath, { ...(endByteOffset !== undefined ? { end: endByteOffset - 1 } : {}) });
-  const lines = readline.createInterface({ input: stream, crlfDelay: Infinity });
   const nextAncestors = new Set(ancestors).add(canonicalPath);
-  let readMetadata = false;
-  try {
-    for await (const line of lines) {
-      let entry: AnyRecord | undefined;
-      if (!readMetadata) {
-        try { entry = readObjectRecord(JSON.parse(line)) ?? undefined; } catch { /* Preserve malformed rows for the message parser to skip. */ }
-      }
-      if (entry?.type === 'session_meta') {
-        readMetadata = true;
-        const payload = readObjectRecord(entry.payload);
-        if (payload?.history_base != null) {
-          const base = readObjectRecord(payload.history_base);
-          // Despite its historical name, thread_id is a rollout ID in the
-          // native protocol, including snapshots of a reverted same-thread file.
-          const rolloutId = typeof base?.thread_id === 'string' ? base.thread_id.trim() : '';
-          const offset = base?.end_byte_offset;
-          if (!rolloutId || !/^[a-zA-Z0-9-]+$/.test(rolloutId)
-            || typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) {
-            throw new AppError('Codex history has an invalid source boundary.', {
-              code: 'CODEX_HISTORY_SOURCE_INVALID', statusCode: 502,
-            });
-          }
-          const sourcePath = await findHistorySource(canonicalPath, rolloutId);
-          if (!sourcePath) {
-            throw new AppError('The source transcript referenced by this Codex history is unavailable.', {
-              code: 'CODEX_HISTORY_SOURCE_UNAVAILABLE', statusCode: 502,
-            });
-          }
-          yield* readLines(sourcePath, offset, nextAncestors);
+  for await (const line of readPhysicalLines(canonicalPath, endByteOffset)) {
+    let entry: AnyRecord | undefined;
+    try { entry = readObjectRecord(JSON.parse(line)) ?? undefined; } catch { /* Skip malformed metadata rows. */ }
+    if (entry?.type === 'session_meta') {
+      const payload = readObjectRecord(entry.payload);
+      if (payload?.history_base != null) {
+        const base = readObjectRecord(payload.history_base);
+        // Despite its historical name, thread_id is a rollout ID in the
+        // native protocol, including snapshots of a reverted same-thread file.
+        const rolloutId = typeof base?.thread_id === 'string' ? base.thread_id.trim() : '';
+        const offset = base?.end_byte_offset;
+        if (!rolloutId || !/^[a-zA-Z0-9-]+$/.test(rolloutId)
+          || typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < 0) {
+          throw new AppError('Codex history has an invalid source boundary.', {
+            code: 'CODEX_HISTORY_SOURCE_INVALID', statusCode: 502,
+          });
         }
+        const sourcePath = await findHistorySource(canonicalPath, rolloutId);
+        if (!sourcePath) {
+          throw new AppError('The source transcript referenced by this Codex history is unavailable.', {
+            code: 'CODEX_HISTORY_SOURCE_UNAVAILABLE', statusCode: 502,
+          });
+        }
+        yield* readSources(sourcePath, offset, nextAncestors);
       }
-      yield line;
+      break;
     }
-  } finally {
-    lines.close();
-    stream.destroy();
+  }
+  yield { filePath: canonicalPath, endByteOffset };
+}
+
+async function* readLines(filePath: string): AsyncGenerator<string> {
+  for await (const source of readSources(filePath)) {
+    yield* readPhysicalLines(source.filePath, source.endByteOffset);
   }
 }
 
-/** Codex sessions use this native storage adapter for frozen history, edit anchors and subagent rollout discovery. */
-export const codexRolloutStorage = { findFile, readLines };
+async function getSourcePaths(filePath: string): Promise<string[]> {
+  const paths: string[] = [];
+  for await (const source of readSources(filePath)) paths.push(source.filePath);
+  return paths;
+}
+
+/** Codex history, edit anchors, subagent discovery and conversation search share this frozen-source adapter. */
+export const codexRolloutStorage = { findFile, readLines, getSourcePaths };

@@ -6,7 +6,8 @@ import test from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { CodexSessionSynchronizer } from '@/modules/providers/list/codex/codex-session-synchronizer.provider.js';
-import { CodexSessionsProvider, parseCodexExecScript, readCodexMemoryCitations } from '@/modules/providers/list/codex/codex-sessions.provider.js';
+import { CodexSessionsProvider, parseCodexExecScript } from '@/modules/providers/list/codex/codex-sessions.provider.js';
+import { readCodexMemoryCitations } from '@/shared/index.js';
 
 const patchHomeDir = (nextHomeDir: string) => {
   const original = os.homedir;

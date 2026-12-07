@@ -1902,3 +1902,17 @@ export type ProviderRuntimeGateway = SideQuestionRuntime & {
 };
 
 // ---------------------------
+
+//----------------- CODEX CONVERSATION PROJECTION ------------
+
+/**
+ * Conversational content projected from one canonical Codex rollout row.
+ * History and search share this shape to exclude model inputs and internal
+ * compaction output. Only user events with a native/client identity carry id.
+ */
+export type CodexConversationMessage = {
+  role: 'user' | 'assistant';
+  kind: 'text' | 'thinking';
+  content: string;
+  id?: string;
+};

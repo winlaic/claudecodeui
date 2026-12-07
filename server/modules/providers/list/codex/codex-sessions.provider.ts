@@ -7,27 +7,34 @@ import { sessionsDb } from '@/modules/database/index.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { codexRolloutStorage } from '@/modules/providers/list/codex/codex-rollout-storage.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
-import { parseFilesInputTag, toImageAttachments } from '@/shared/image-attachments.js';
-import type { IProviderSessions } from '@/shared/interfaces.js';
-import { prepareTranscriptMessages } from '@/shared/message-unification.js';
 import type {
   AnyRecord,
   FetchHistoryOptions,
   FetchHistoryResult,
-  MemoryCitation,
+  IProviderSessions,
   NormalizedMessage,
   SubagentActivity,
   SubagentInfo,
-} from '@/shared/types.js';
+} from '@/shared/index.js';
 import {
   AppError,
+  parseFilesInputTag,
+  toImageAttachments,
+  prepareTranscriptMessages,
   createNormalizedMessage,
   generateMessageId,
   formatQuestionReply,
   readObjectRecord,
+  isVisibleCodexResponseItem,
+  extractCodexTextContent,
+  readCodexConversationMessage,
+  readCodexMemoryCitations,
+  readCodexProposedPlan,
+  unifiedDiffToTexts,
+  createCodexFileChangeInput,
   sliceTailPage,
   truncateSubagentActivity,
-} from '@/shared/utils.js';
+} from '@/shared/index.js';
 
 const PROVIDER = 'codex';
 
@@ -58,24 +65,6 @@ type CodexHistoryResult = {
 
 function readNonEmptyString(value: unknown): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
-}
-
-function isVisibleCodexUserMessage(payload: AnyRecord | null | undefined): boolean {
-  if (!payload || payload.type !== 'user_message') {
-    return false;
-  }
-
-  if (payload.kind && payload.kind !== 'plain') {
-    return false;
-  }
-
-  return typeof payload.message === 'string' && payload.message.trim().length > 0;
-}
-
-/** The rollout envelope marks internal compaction output independently of its text and payload kind. */
-function isVisibleCodexResponseItem(entry: AnyRecord): boolean {
-  return entry.type === 'response_item'
-    && readObjectRecord(entry.metadata)?.compaction_output !== true;
 }
 
 /**
@@ -201,31 +190,6 @@ export function extractCodexUserImages(
   return attachments.length > 0 ? attachments : undefined;
 }
 
-function extractCodexTextContent(content: unknown): string {
-  if (!Array.isArray(content)) {
-    return typeof content === 'string' ? content : '';
-  }
-
-  return content
-    .map((item) => {
-      if (!item || typeof item !== 'object') {
-        return '';
-      }
-
-      const record = item as AnyRecord;
-      if (
-        (record.type === 'input_text' || record.type === 'output_text' || record.type === 'text')
-        && typeof record.text === 'string'
-      ) {
-        return record.text;
-      }
-
-      return '';
-    })
-    .filter(Boolean)
-    .join('\n');
-}
-
 /** Reads image inputs from a typed UserMessage item. */
 function extractCodexTypedUserImages(
   content: unknown,
@@ -257,78 +221,6 @@ function extractCodexTypedUserImages(
   }
 
   return attachments.length > 0 ? attachments : undefined;
-}
-
-/**
- * Reads the markdown out of Codex's `<proposed_plan>` envelope.
- *
- * Codex delivers a plan as a wrapped assistant message while Claude delivers
- * one as an `ExitPlanMode` call. Recognizing the envelope here lets both end up
- * on the same plan card instead of one provider showing a card and the other
- * showing prose with a stray tag in it. The closing tag is optional because a
- * streamed plan exposes the opening tag first.
- *
- * Exported for tests.
- */
-export function readCodexProposedPlan(text: string): string | null {
-  const openingTag = /^\s*<proposed_plan>[ \t]*(?:\r?\n)?/i;
-  if (!openingTag.test(text)) {
-    return null;
-  }
-
-  const body = text
-    .replace(openingTag, '')
-    .replace(/(?:\r?\n)?[ \t]*<\/proposed_plan>\s*$/i, '')
-    .trim();
-
-  return body || null;
-}
-
-/**
- * The block Codex appends to a reply that leaned on its memory files. It is
- * always the last thing in the message and is meant for programmatic parsing,
- * so it reads as raw XML when left in the prose.
- */
-const CODEX_MEMORY_CITATION_BLOCK = /<oai-mem-citation>([\s\S]*?)<\/oai-mem-citation>\s*$/i;
-
-/**
- * Lifts Codex's memory citations out of an assistant reply.
- *
- * The block names the memory files and line ranges the answer drew on, which is
- * worth showing — but as a footnote under the reply, not as markup inside it.
- * The trailing `<rollout_ids>` list is dropped: those are handles to earlier
- * rollouts that the transcript view has no way to open.
- *
- * Exported for tests.
- */
-export function readCodexMemoryCitations(text: string): { text: string; memoryCitations?: MemoryCitation[] } {
-  const block = CODEX_MEMORY_CITATION_BLOCK.exec(text);
-  if (!block) {
-    return { text };
-  }
-
-  const entries = /<citation_entries>([\s\S]*?)<\/citation_entries>/i.exec(block[1])?.[1] ?? '';
-  const memoryCitations: MemoryCitation[] = [];
-  for (const line of entries.split('\n')) {
-    const entry = line.trim();
-    if (!entry) {
-      continue;
-    }
-
-    const noteMarker = entry.indexOf('|note=');
-    const source = (noteMarker === -1 ? entry : entry.slice(0, noteMarker)).trim();
-    if (!source) {
-      continue;
-    }
-
-    const note = noteMarker === -1
-      ? ''
-      : entry.slice(noteMarker + '|note='.length).trim().replace(/^\[/, '').replace(/\]$/, '').trim();
-    memoryCitations.push(note ? { source, note } : { source });
-  }
-
-  const prose = text.slice(0, block.index).trimEnd();
-  return memoryCitations.length > 0 ? { text: prose, memoryCitations } : { text: prose };
 }
 
 function extractCodexToolOutput(output: unknown): string {
@@ -688,48 +580,6 @@ type CodexFileChange = {
 };
 
 /**
- * Rebuilds the before/after text of one unified diff.
- *
- * Only the hunks are available — never the whole file — so the reconstruction
- * keeps context lines in both sides and drops hunk headers. Feeding that pair
- * to the frontend's line differ reproduces exactly the additions, removals and
- * surrounding context the patch described, which is what Claude's `Edit` rows
- * already show.
- *
- * Exported for tests.
- */
-export function unifiedDiffToTexts(unifiedDiff: string): { oldText: string; newText: string } {
-  const oldLines: string[] = [];
-  const newLines: string[] = [];
-
-  for (const line of unifiedDiff.split('\n')) {
-    if (line.startsWith('@@') || line.startsWith('\\ No newline')) {
-      continue;
-    }
-    if (line.startsWith('+')) {
-      newLines.push(line.slice(1));
-      continue;
-    }
-    if (line.startsWith('-')) {
-      oldLines.push(line.slice(1));
-      continue;
-    }
-    const contextLine = line.startsWith(' ') ? line.slice(1) : line;
-    oldLines.push(contextLine);
-    newLines.push(contextLine);
-  }
-
-  // A unified diff ends with a newline, which would otherwise reconstruct as a
-  // phantom trailing blank line on both sides.
-  if (oldLines[oldLines.length - 1] === '' && newLines[newLines.length - 1] === '') {
-    oldLines.pop();
-    newLines.pop();
-  }
-
-  return { oldText: oldLines.join('\n'), newText: newLines.join('\n') };
-}
-
-/**
  * Splits a `*** Begin Patch` body into one change per file.
  *
  * Exported for tests.
@@ -788,9 +638,13 @@ function readPatchApplyChanges(changes: unknown): CodexFileChange[] {
       continue;
     }
     const changeType = change.type === 'add' || change.type === 'delete' ? change.type : 'update';
-    const { oldText, newText } = unifiedDiffToTexts(
-      typeof change.unified_diff === 'string' ? change.unified_diff : '',
-    );
+    // Native FileChange add/delete variants store content, while update stores
+    // unified_diff. Older transcript adapters can still supply unified_diff.
+    const { oldText, newText } = changeType === 'add' && typeof change.content === 'string'
+      ? { oldText: '', newText: change.content }
+      : changeType === 'delete' && typeof change.content === 'string'
+        ? { oldText: change.content, newText: '' }
+        : unifiedDiffToTexts(typeof change.unified_diff === 'string' ? change.unified_diff : '');
     parsed.push({
       filePath,
       changeType,
@@ -809,12 +663,7 @@ function fileChangeToToolMessage(change: CodexFileChange, timestamp: string, too
     type: 'tool_use',
     timestamp,
     toolName,
-    toolInput: JSON.stringify({
-      file_path: change.filePath,
-      old_string: change.oldText,
-      new_string: change.newText,
-      ...(change.changeType === 'delete' ? { deleted: true } : {}),
-    }),
+    toolInput: JSON.stringify(createCodexFileChangeInput(change.filePath, change.changeType, change.oldText, change.newText)),
     toolCallId,
   };
 }
@@ -1318,55 +1167,22 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
         continue;
       }
 
-      // Paginated rollouts carry user prompts as `item_completed` /
-      // `UserMessage`; wire `response_item` user rows are internal, not prompts.
-      if (payload.type === 'item_completed') {
-        const item = readObjectRecord(payload.item);
-        if (item?.type === 'UserMessage') {
-          const content = extractCodexTextContent(item.content);
-          const images = extractCodexTypedUserImages(item.content);
-          if (content.trim() || images?.length) {
-            // Only the first prompt of a turn is anchored, matching the legacy
-            // `user_message` branch below: a turn can hold several prompts and
-            // the edit cut is per turn.
-            const turnId = readNonEmptyString(payload.turn_id)
-              ?? turns.getCurrentTurnId();
-            const isFirstPromptOfTurn = Boolean(turnId) && !anchoredTurnIds.has(turnId as string);
-            if (isFirstPromptOfTurn) {
-              anchoredTurnIds.add(turnId as string);
-            }
-            const row: AnyRecord = {
-              uuid: readNonEmptyString(item.client_id) ?? readNonEmptyString(item.id),
-              type: 'user',
-              timestamp,
-              message: { role: 'user', content },
-              ...(images ? { images } : {}),
-              ...(isFirstPromptOfTurn ? { turnId } : {}),
-            };
-            messages.push(row);
-          }
+      const conversation = readCodexConversationMessage(entry);
+      if (conversation?.role === 'user') {
+        const typedItem = payload.type === 'item_completed' ? readObjectRecord(payload.item) : null;
+        const images = typedItem ? extractCodexTypedUserImages(typedItem.content) : extractCodexUserImages(payload);
+        if (conversation.content.trim() || images?.length) {
+          // Editing cuts by turn, so only its first prompt owns the anchor.
+          const turnId = readNonEmptyString(payload.turn_id) ?? turns.getCurrentTurnId();
+          const isFirstPromptOfTurn = Boolean(turnId) && !anchoredTurnIds.has(turnId as string);
+          if (isFirstPromptOfTurn) anchoredTurnIds.add(turnId as string);
+          messages.push({
+            type: 'user', uuid: conversation.id, timestamp,
+            message: { role: 'user', content: conversation.content },
+            ...(images ? { images } : {}),
+            ...(isFirstPromptOfTurn ? { turnId } : {}),
+          });
         }
-        continue;
-      }
-
-      if (isVisibleCodexUserMessage(payload)) {
-        // Only the first prompt of a turn is anchored. A turn can hold more
-        // than one — a follow-up queued while the turn was running is written
-        // into it — and the cut is per turn, so anchoring the second would
-        // quietly take the first with it when the user edited only the second.
-        const turnId = turns.getCurrentTurnId();
-        const isFirstPromptOfTurn = Boolean(turnId) && !anchoredTurnIds.has(turnId as string);
-        if (isFirstPromptOfTurn) {
-          anchoredTurnIds.add(turnId as string);
-        }
-        messages.push({
-          type: 'user',
-          uuid: readNonEmptyString(payload.client_id),
-          timestamp,
-          message: { role: 'user', content: payload.message },
-          images: extractCodexUserImages(payload),
-          ...(isFirstPromptOfTurn ? { turnId } : {}),
-        });
       }
       continue;
     }
@@ -1376,8 +1192,9 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
     }
 
     // ── response_item ──────────────────────────────────────────────────────
-    if (payload.type === 'message' && payload.role === 'assistant') {
-      const cited = readCodexMemoryCitations(extractCodexTextContent(payload.content));
+    const conversation = readCodexConversationMessage(entry);
+    if (conversation?.role === 'assistant' && conversation.kind === 'text') {
+      const cited = readCodexMemoryCitations(conversation.content);
       const textContent = cited.text;
       if (!textContent.trim()) {
         continue;
@@ -1407,10 +1224,8 @@ async function getCodexSessionMessages(sessionId: string): Promise<CodexHistoryR
       continue;
     }
 
-    if (payload.type === 'reasoning') {
-      const summaryText = Array.isArray(payload.summary)
-        ? payload.summary.map((item: AnyRecord) => item?.text).filter(Boolean).join('\n')
-        : '';
+    if (conversation?.kind === 'thinking') {
+      const summaryText = conversation.content;
       if (summaryText.trim()) {
         messages.push({
           type: 'thinking',
@@ -2132,17 +1947,32 @@ export class CodexSessionsProvider implements IProviderSessions {
         case 'file_change': {
           // One row per file so each change gets the same diff view as an Edit.
           const changes = Array.isArray(raw.changes) ? raw.changes : [];
-          return changes.map((change: AnyRecord, index: number) => createNormalizedMessage({
-            id: `${itemId}_${index}`,
-            sessionId,
-            timestamp: ts,
-            provider: PROVIDER,
-            kind: 'tool_use',
-            toolName: change?.kind === 'add' ? 'Write' : 'Edit',
-            toolInput: { file_path: change?.path, old_string: '', new_string: '' },
-            toolId: `${itemId}_${index}`,
-            status: raw.status,
-          }));
+          return changes.flatMap((change: AnyRecord, index: number) => {
+            const changeType = typeof change?.kind === 'object' ? change.kind.type : change?.kind;
+            // Native add/delete items carry whole-file content; only updates
+            // carry unified hunks. Preserve literal prefixes and final newlines.
+            const diff = typeof change?.diff === 'string' ? change.diff : '';
+            const { oldText, newText } = changeType === 'add' ? { oldText: '', newText: diff }
+              : changeType === 'delete' ? { oldText: diff, newText: '' }
+                : unifiedDiffToTexts(diff);
+            const toolUse = createNormalizedMessage({
+              id: `${itemId}_${index}`,
+              sessionId,
+              timestamp: ts,
+              provider: PROVIDER,
+              kind: 'tool_use',
+              toolName: changeType === 'add' ? 'Write' : 'Edit',
+              toolInput: createCodexFileChangeInput(change?.path, changeType, oldText, newText),
+              toolId: `${itemId}_${index}`,
+              status: raw.status,
+            });
+            if (raw.status === 'in_progress') return [toolUse];
+            return [toolUse, createNormalizedMessage({
+              id: `${itemId}_${index}_result`, sessionId, timestamp: ts, provider: PROVIDER,
+              kind: 'tool_result', toolId: `${itemId}_${index}`, content: raw.output || '',
+              isError: raw.status === 'failed' || raw.status === 'declined',
+            })];
+          });
         }
         case 'mcp_tool_call': {
           const toolName = raw.server ? `mcp__${String(raw.server)}__${String(raw.tool ?? 'tool')}` : String(raw.tool || 'MCP');

@@ -5,10 +5,11 @@ import readline from 'node:readline';
 import { spawn } from 'cross-spawn';
 import { rgPath } from '@vscode/ripgrep';
 
-import { isClaudeNonTurnMessageRow, stripAnsiSequences } from '@/shared/utils.js';
+import { isClaudeNonTurnMessageRow, stripAnsiSequences, readCodexConversationMessage, readCodexMemoryCitations, readCodexProposedPlan, formatQuestionReply, parseFilesInputTag } from '@/shared/index.js';
+import type { AnyRecord } from '@/shared/index.js';
+import { codexRolloutStorage } from '@/modules/providers/list/codex/codex-rollout-storage.js';
 import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 
-type AnyRecord = Record<string, any>;
 type SearchableProvider = 'claude' | 'codex';
 
 type SearchSnippetHighlight = {
@@ -104,15 +105,6 @@ const INTERNAL_CONTENT_PREFIXES = [
   'Caveat:',
   'Invalid API key',
   '[Request interrupted',
-] as const;
-
-/**
- * Codex includes extra internal metadata tags that should not surface as
- * user-facing searchable conversation content.
- */
-const CODEX_INTERNAL_CONTENT_PREFIXES = [
-  '<environment_context>',
-  '<cwd>',
 ] as const;
 
 function normalizeComparablePath(inputPath: string): string {
@@ -230,11 +222,6 @@ function findSessionTitleResults(
 
 function isInternalContent(content: string): boolean {
   return INTERNAL_CONTENT_PREFIXES.some((prefix) => content.startsWith(prefix));
-}
-
-function isInternalCodexContent(content: string): boolean {
-  const normalized = content.trimStart();
-  return CODEX_INTERNAL_CONTENT_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
 function escapeRegex(value: string): string {
@@ -494,35 +481,6 @@ function extractClaudeSearchableMessage(entry: AnyRecord): ClaudeSearchableMessa
   };
 }
 
-function extractCodexText(content: unknown): string {
-  if (typeof content === 'string') {
-    return content;
-  }
-
-  if (!Array.isArray(content)) {
-    return '';
-  }
-
-  return content
-    .map((item) => {
-      if (!item || typeof item !== 'object') {
-        return '';
-      }
-
-      const record = item as AnyRecord;
-      if (
-        (record.type === 'input_text' || record.type === 'output_text' || record.type === 'text')
-        && typeof record.text === 'string'
-      ) {
-        return record.text;
-      }
-
-      return '';
-    })
-    .filter(Boolean)
-    .join(' ');
-}
-
 function normalizeSearchableSessions(rows: SessionRepositoryRow[]): SearchableSessionRow[] {
   const normalizedRows: SearchableSessionRow[] = [];
   const projectArchiveStateByPath = new Map<string, boolean>();
@@ -651,7 +609,9 @@ async function runRipgrepFilesWithMatches(
       pattern,
       ...filePaths,
     ];
-    const rg = spawn(rgPath, args, {
+    // npm's optional binary download can be unavailable offline. A native rg
+    // on PATH is the same dependency, with the same invocation and semantics.
+    const rg = spawn(fsSync.existsSync(rgPath) ? rgPath : 'rg', args, {
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -1006,31 +966,16 @@ async function parseClaudeSessionMatches(
   return runtime.claudeFileResultsCache.get(fileKey)?.get(session.session_id) ?? null;
 }
 
-function isVisibleCodexUserMessage(payload: AnyRecord | null | undefined): boolean {
-  if (!payload || payload.type !== 'user_message') {
-    return false;
-  }
-
-  if (payload.kind && payload.kind !== 'plain') {
-    return false;
-  }
-
-  return typeof payload.message === 'string' && payload.message.trim().length > 0;
-}
-
 async function parseCodexSessionMatches(
   session: SearchableSessionRow,
   runtime: SearchRuntime,
 ): Promise<SessionConversationResult | null> {
   const matches: SessionConversationMatch[] = [];
   let latestUserMessageText: string | null = null;
-  const seenMessageFingerprints = new Set<string>();
+  const seenMessageIds = new Set<string>();
 
   try {
-    const fileStream = fsSync.createReadStream(session.jsonl_path);
-    const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
-
-    for await (const line of rl) {
+    for await (const line of codexRolloutStorage.readLines(session.jsonl_path)) {
       if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
         break;
       }
@@ -1045,57 +990,20 @@ async function parseCodexSessionMatches(
         continue;
       }
 
-      let text: string | null = null;
-      let role: 'user' | 'assistant' | null = null;
-
-      if (entry.type === 'event_msg' && isVisibleCodexUserMessage(entry.payload as AnyRecord)) {
-        text = String(entry.payload.message);
-        role = 'user';
-      } else if (
-        entry.type === 'event_msg'
-        && entry.payload?.type === 'agent_reasoning'
-        && typeof entry.payload?.text === 'string'
-      ) {
-        text = String(entry.payload.text);
-        role = 'assistant';
-      } else if (entry.type === 'response_item' && entry.payload?.type === 'message') {
-        const payload = entry.payload as AnyRecord;
-        if (payload.role === 'user') {
-          text = extractCodexText(payload.content);
-          role = 'user';
-        } else if (payload.role === 'assistant') {
-          text = extractCodexText(payload.content);
-          role = 'assistant';
-        }
-      } else if (entry.type === 'response_item' && entry.payload?.type === 'reasoning') {
-        const summaryText = Array.isArray(entry.payload.summary)
-          ? entry.payload.summary
-            .map((item: AnyRecord) => (typeof item?.text === 'string' ? item.text : ''))
-            .filter(Boolean)
-            .join('\n')
-          : '';
-
-        if (summaryText.trim()) {
-          text = summaryText;
-          role = 'assistant';
-        }
+      const conversation = readCodexConversationMessage(entry);
+      if (!conversation) continue;
+      const role = conversation.role;
+      // Search the same readable text shown by history, not transport envelopes.
+      const prose = role === 'user'
+        ? formatQuestionReply(parseFilesInputTag(conversation.content).text)
+        : readCodexMemoryCitations(conversation.content).text;
+      const text = role === 'user' ? prose : readCodexProposedPlan(prose) ?? prose;
+      if (!text.trim()) continue;
+      if (role === 'user') latestUserMessageText = text;
+      if (conversation.id) {
+        if (seenMessageIds.has(conversation.id)) continue;
+        seenMessageIds.add(conversation.id);
       }
-
-      if (!text || !role) {
-        continue;
-      }
-      if (isInternalCodexContent(text)) {
-        continue;
-      }
-      if (role === 'user') {
-        latestUserMessageText = text;
-      }
-
-      const fingerprint = `${role}:${text.trim().toLowerCase()}`;
-      if (seenMessageFingerprints.has(fingerprint)) {
-        continue;
-      }
-      seenMessageFingerprints.add(fingerprint);
 
       if (!runtime.matchesQuery(text)) {
         continue;
@@ -1108,6 +1016,7 @@ async function parseCodexSessionMatches(
         highlights,
         timestamp: entry.timestamp ? String(entry.timestamp) : null,
         provider: 'codex',
+        messageUuid: conversation.id ?? null,
       });
     }
   } catch {
@@ -1180,22 +1089,37 @@ export async function searchConversations(
   const sessionsByPathKey = new Map<string, SearchableSessionRow[]>();
   const searchablePathEntries: SearchablePathEntry[] = [];
 
+  const sourcePathsByFile = new Map<string, string[]>();
+  const sourceFiles = [...new Map(searchableSessions.map(session =>
+    [normalizeComparablePath(session.jsonl_path), session],
+  )).entries()];
+  let nextSourceIndex = 0;
+  // Bound metadata reads like the rg workers: source chains are resolved once
+  // per physical root, without serializing every session's filesystem latency.
+  await Promise.all(Array.from({ length: Math.min(RIPGREP_CHUNK_CONCURRENCY, sourceFiles.length) }, async () => {
+    while (nextSourceIndex < sourceFiles.length && !isAborted()) {
+      const [rootKey, session] = sourceFiles[nextSourceIndex++];
+      try {
+        sourcePathsByFile.set(rootKey, session.provider === 'codex'
+          ? await codexRolloutStorage.getSourcePaths(session.jsonl_path)
+          : [session.jsonl_path]);
+      } catch {
+        // An unavailable native snapshot is not searchable as a partial thread.
+        sourcePathsByFile.set(rootKey, []);
+      }
+    }
+  }));
   for (const session of searchableSessions) {
-    const normalizedPath = normalizeComparablePath(session.jsonl_path);
-    if (!normalizedPath) {
-      continue;
+    if (isAborted()) return { results: [], titleResults, totalMatches: 0, query: safeQuery };
+    const rootKey = normalizeComparablePath(session.jsonl_path);
+    for (const sourcePath of sourcePathsByFile.get(rootKey) ?? []) {
+      const normalizedPath = normalizeComparablePath(sourcePath);
+      if (!sessionsByPathKey.has(normalizedPath)) {
+        sessionsByPathKey.set(normalizedPath, []);
+        searchablePathEntries.push({ normalizedPath, absolutePath: sourcePath });
+      }
+      sessionsByPathKey.get(normalizedPath)!.push(session);
     }
-
-    if (!sessionsByPathKey.has(normalizedPath)) {
-      sessionsByPathKey.set(normalizedPath, []);
-      searchablePathEntries.push({
-        normalizedPath,
-        absolutePath: session.jsonl_path,
-      });
-    }
-
-    const pathSessions = sessionsByPathKey.get(normalizedPath) as SearchableSessionRow[];
-    pathSessions.push(session);
   }
 
   const matchedFileKeys = await findMatchedFileKeys(

@@ -3,7 +3,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { randomUUID } from 'node:crypto';
 
-import type { AnyRecord } from '@/shared/types.js';
+import type { AnyRecord } from '@/shared/index.js';
 
 const root = process.env.CODEX_E2E_STATE_DIR!;
 const statePath = path.join(root, 'thread.json');
@@ -28,9 +28,8 @@ function userItem(params: AnyRecord): void {
   const content = params.input.filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
   history('event_msg', { type: 'user_message', client_id: params['clientUserMessageId'], message: content });
 }
-function finish(): void {
+function finish(text = 'Original task finished; received supplements and question replies.'): void {
   if (!active) return;
-  const text = 'Original task finished; received supplements and question replies.';
   addItem({ type: 'agentMessage', id: `final-${active.id}`, text });
   history('response_item', { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] });
   active.status = 'completed';
@@ -74,6 +73,29 @@ reader.on('line', (line) => {
     const text = params.input[0].text;
     if (text.includes('approval')) {
       send({ id: 'native-approval-rpc', method: 'item/commandExecution/requestApproval', params: { threadId: state.id, turnId: turn.id, itemId: 'command-approval', command: 'echo approval-test', reason: 'Explicit approval fixture' } });
+      return;
+    }
+    if (text === 'Verify live file diffs') {
+      const changes = [
+        { path: path.join(state.cwd, 'e2e-update.txt'), kind: { type: 'update', move_path: null }, diff: '--- a/e2e-update.txt\n+++ b/e2e-update.txt\n@@ -1 +1 @@\n-before browser diff\n+after browser diff\n' },
+        { path: path.join(state.cwd, 'e2e-added.txt'), kind: { type: 'add' }, diff: 'added browser content\n' },
+        { path: path.join(state.cwd, 'e2e-deleted.txt'), kind: { type: 'delete' }, diff: 'deleted browser content\n' },
+      ];
+      const item = { type: 'fileChange', id: `patch-${turn.id}`, status: 'inProgress', changes: changes.map(change => ({ ...change, diff: '' })) };
+      turn.items.push(item);
+      save();
+      notify('item/started', { turnId: turn.id, item });
+      setTimeout(() => {
+        if (active?.id !== turn.id) return;
+        notify('item/fileChange/patchUpdated', { turnId: turn.id, itemId: item.id, changes });
+        Object.assign(item, { status: 'completed', changes });
+        save();
+        notify('item/completed', { turnId: turn.id, item });
+        history('event_msg', { type: 'patch_apply_end', call_id: item.id, success: true,
+          changes: Object.fromEntries(changes.map(change => [change.path, { type: change.kind.type,
+            ...(change.kind.type === 'update' ? { unified_diff: change.diff } : { content: change.diff }) }])) });
+      }, 300);
+      finishTimer = setTimeout(() => finish('File diff fixture finished'), 5000);
       return;
     }
     if (!text.includes('<send_user_message_question_reply>') && !text.startsWith('Controls')) setTimeout(() => {

@@ -38,4 +38,19 @@ projectsDb.createProjectPath(project, 'Codex interaction test');
 sessionsDb.createAppSession('e2e-main', 'codex', project);
 getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(threadId, historyPath, 'e2e-main');
 seedRevertedHistory(root, project);
+// A canonical paginated prompt has no response_item user counterpart. Search
+// must find its native event and exclude the adjacent internal model input.
+const searchThreadId = randomUUID();
+const searchPath = path.join(historyDirectory, `rollout-${searchThreadId}.jsonl`);
+fs.writeFileSync(searchPath, [
+  { type: 'session_meta', payload: { id: searchThreadId, cwd: project, history_mode: 'paginated' } },
+  { type: 'event_msg', payload: { type: 'item_completed', item: { type: 'UserMessage', id: 'search-user-id', content: [{ type: 'text', text: 'Canonical user prompt for search fixture' }] } } },
+  { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: '# AGENTS.md hidden input needle' }] } },
+].map(row => JSON.stringify({ timestamp: new Date().toISOString(), ...row })).join('\n') + '\n');
+sessionsDb.createAppSession('e2e-search-typed', 'codex', project);
+getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(searchThreadId, searchPath, 'e2e-search-typed');
+const searchIndexPath = path.join(root, 'thread-index.json');
+const searchIndex = JSON.parse(fs.readFileSync(searchIndexPath, 'utf8'));
+searchIndex[searchThreadId] = { id: searchThreadId, cwd: project, path: searchPath };
+fs.writeFileSync(searchIndexPath, JSON.stringify(searchIndex));
 console.log('Browser fixture ready', { sessionId: 'e2e-main', root });

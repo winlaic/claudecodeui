@@ -1,5 +1,5 @@
-import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/types.js';
-import { createNormalizedMessage } from '@/shared/utils.js';
+import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/index.js';
+import { createNormalizedMessage } from '@/shared/index.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 
 /** Main Codex runtime maps app-server items into existing transcript rows with stable native IDs. */
@@ -52,6 +52,9 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
       } else if (method === 'item/commandExecution/outputDelta') {
         const previous = items.get(params.itemId);
         if (previous) emit({ ...previous, aggregatedOutput: (previous.aggregatedOutput ?? '') + params.delta });
+      } else if (method === 'item/fileChange/patchUpdated') {
+        const previous = items.get(params.itemId) ?? { type: 'fileChange', id: params.itemId, status: 'inProgress' };
+        emit({ ...previous, changes: params.changes });
       } else if (method === 'item/reasoning/summaryTextDelta' || method === 'item/reasoning/textDelta') {
         const previous = items.get(params.itemId) ?? { type: 'reasoning', id: params.itemId, summary: [], content: [] };
         const field = method.includes('summary') ? 'summary' : 'content';
