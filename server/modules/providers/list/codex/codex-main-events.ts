@@ -18,12 +18,11 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
       return;
     }
     if (item.type === 'userMessage') {
-      // Ordinary prompts retain the composer's optimistic echo. Only native
-      // client IDs identify a steer or question reply that needs reconciling.
-      if (typeof item.clientId !== 'string') return;
+      // Ordinary prompts also need receipts: their optimistic row may fall
+      // outside a bounded history page before indexing catches up.
       const content = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
       const images = (item.content ?? []).flatMap((part: AnyRecord) => part.type === 'localImage' ? [{ path: part.path }] : part.type === 'image' && typeof part.url === 'string' ? [{ data: part.url }] : []);
-      const id = item.clientId || item.id;
+      const id = typeof item.clientId === 'string' && item.clientId ? item.clientId : item.id;
       asyncQuestionsService.observeReply(sessionId, content);
       for (const message of context.normalizeMessage({ uuid: id, type: 'user', message: { role: 'user', content }, images }, sessionId)) writer.send(message);
       return;

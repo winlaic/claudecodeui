@@ -70,6 +70,7 @@ for (const permissionMode of ['default', 'acceptEdits', 'bypassPermissions']) {
       assert.equal(harness.calls[0].params.sandbox, permissionMode === 'bypassPermissions' ? 'danger-full-access' : 'workspace-write');
       assert.equal(harness.calls[0].params.approvalPolicy, permissionMode === 'default' ? 'on-request' : 'never');
       const started = harness.calls.find((call) => call.method === 'turn/start')!;
+      assert.equal(typeof started.params.clientUserMessageId, 'string');
       assert.equal(started.params.input[0].text, 'Please analyze the attached image(s).');
       assert.equal(started.params.input[1].type, 'localImage');
       const textRows = messages.filter((message) => message.role === 'assistant');
@@ -100,6 +101,23 @@ test('steering uses the same connection and expected turn, deduplicates IDs and 
   harness.complete();
   await run;
   assert.equal(await codexRuntime.steer('steer-session', 'late', options), false);
+});
+
+test('ordinary native user receipts reach chat with stable IDs before history indexing', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const messages: AnyRecord[] = [];
+  const run = codexRuntime.run('original long task', { sessionId: 'receipt-session' }, { send: (message) => messages.push(message as AnyRecord) }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('receipt-session') === 'turn-1');
+  const item = { type: 'userMessage', id: 'native-original', content: [{ type: 'text', text: 'original long task' }, { type: 'localImage', path: 'image.png' }] };
+  harness.notify('item/started', { item });
+  harness.notify('item/completed', { item });
+  harness.complete();
+  await run;
+  const receipts = messages.filter((message) => message.role === 'user');
+  assert.deepEqual(receipts.map((message) => message.id), ['native-original', 'native-original']);
+  assert.equal(receipts[0].content, 'original long task');
+  assert.equal(receipts[0].images[0].path, 'image.png');
 });
 
 for (const found of [false, true]) {

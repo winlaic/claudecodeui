@@ -114,7 +114,9 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       try {
         submissionAttempted = true;
         const started = await connection.call('turn/start', { threadId, input: inputItems(command, options, cwd),
-          ...(options.messageId ? { clientUserMessageId: options.messageId } : {}), ...(effort ? { effort } : {}),
+          // A normal prompt needs the same receipt identity as steers and
+          // question replies, including rollouts using legacy user events.
+          clientUserMessageId: options.messageId || randomUUID(), ...(effort ? { effort } : {}),
         }) as AnyRecord;
         if (!acceptCalled) announceTurn(started.turn.id);
         const turn = await completion;

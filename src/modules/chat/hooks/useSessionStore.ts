@@ -12,7 +12,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { api } from '@/shared/api';
 import type { LLMProvider, NormalizedMessage } from '@/shared/types';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
-import { removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
+import { createOptimisticUserEchoReconciler, pruneRealtimeSupersededByServer } from '@/modules/chat/utils/sessionMessageReconciliation';
 import {
   hasReachedCachedTailTimeBoundary,
   mergeLatestServerPage,
@@ -38,11 +38,15 @@ export type SessionSlot = {
   /** @internal Cache-invalidation refs for computeMerged */
   _lastServerRef: NormalizedMessage[];
   _lastRealtimeRef: NormalizedMessage[];
+  /** @internal Pagination also determines the visible realtime window. */
+  _lastHasMore: boolean;
   /**
    * @internal Serializes history reads for this session so an older-page
    * request calculates its offset after any latest-page refresh completes.
    */
   _historyMutationQueue: Promise<void>;
+  /** @internal Remembers receipt ownership so one native prompt cannot retire two local sends. */
+  _reconcileUserEchoes: ReturnType<typeof createOptimisticUserEchoReconciler>;
   status: SessionStatus;
   fetchedAt: number;
   total: number;
@@ -61,6 +65,7 @@ function createEmptySlot(): SessionSlot {
     merged: EMPTY,
     _lastServerRef: EMPTY,
     _lastRealtimeRef: EMPTY,
+    _lastHasMore: false,
     status: 'idle',
     fetchedAt: 0,
     total: 0,
@@ -74,6 +79,7 @@ function createEmptySlot(): SessionSlot {
     // endpoint with it.
     tokenUsage: undefined,
     _historyMutationQueue: Promise.resolve(),
+    _reconcileUserEchoes: createOptimisticUserEchoReconciler(),
   };
 }
 
@@ -139,127 +145,6 @@ function readMessageTime(m: NormalizedMessage): number | null {
   return Number.isFinite(time) ? time : null;
 }
 
-function compareMessagesChronologically(a: NormalizedMessage, b: NormalizedMessage): number {
-  const timeA = readMessageTime(a) ?? 0;
-  const timeB = readMessageTime(b) ?? 0;
-  if (timeA !== timeB) {
-    return timeA - timeB;
-  }
-  return 0;
-}
-
-/**
- * The time a row sorts by, which is its own except for one case.
- *
- * The optimistic echo of an edited message is the row whose clock cannot be
- * trusted against the rows around it. Providers that rewind by branching —
- * Codex has no way to resume a transcript partway, so an edit copies the kept
- * history into a new one — write the copy with the timestamps of the copy. So
- * every turn that survived the cut comes back from the next refresh stamped a
- * moment *after* the replacement was typed, and the message the user just sent
- * jumps to the top of the conversation.
- *
- * A replacement is by definition the newest thing in the conversation, so it
- * is sorted as such instead of by what the clock said when it was typed.
- */
-function readSortTime(message: NormalizedMessage, replacementFloor: number): number {
-  const time = readMessageTime(message) ?? 0;
-  return message.replacesAnchorId ? Math.max(time, replacementFloor) : time;
-}
-
-/**
- * Count how many user turns precede `message` in a chronologically merged view
- * of server + realtime rows. Used to match a realtime row to the correct turn
- * on disk when several turns share identical assistant text.
- */
-function getUserTurnOrdinalBefore(
-  message: NormalizedMessage,
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): number {
-  const messageTime = readMessageTime(message);
-  let userCount = 0;
-
-  for (const candidate of [...serverMessages, ...realtimeMessages].sort(compareMessagesChronologically)) {
-    if (candidate.id === message.id) {
-      break;
-    }
-
-    const candidateTime = readMessageTime(candidate);
-    if (
-      messageTime !== null
-      && candidateTime !== null
-      && candidateTime > messageTime
-    ) {
-      break;
-    }
-
-    if (candidate.kind === 'text' && candidate.role === 'user') {
-      userCount++;
-    }
-  }
-
-  return Math.max(0, userCount - 1);
-}
-
-function findServerTurnRangeByOrdinal(
-  serverMessages: NormalizedMessage[],
-  turnOrdinal: number,
-): { start: number; end: number } | null {
-  let userCount = -1;
-  let start = -1;
-
-  for (let index = 0; index < serverMessages.length; index++) {
-    const message = serverMessages[index];
-    if (message.kind === 'text' && message.role === 'user') {
-      userCount++;
-      if (userCount === turnOrdinal) {
-        start = index;
-        break;
-      }
-    }
-  }
-
-  if (start < 0) {
-    return null;
-  }
-
-  let end = serverMessages.length;
-  for (let index = start + 1; index < serverMessages.length; index++) {
-    if (serverMessages[index].kind === 'text' && serverMessages[index].role === 'user') {
-      end = index;
-      break;
-    }
-  }
-
-  return { start, end };
-}
-
-function isAssistantTextEchoedInSameTurnOnServer(
-  message: NormalizedMessage,
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): boolean {
-  const assistantText = (message.content || '').trim();
-  if (!assistantText) {
-    return false;
-  }
-
-  const turnOrdinal = getUserTurnOrdinalBefore(message, serverMessages, realtimeMessages);
-  const turnRange = findServerTurnRangeByOrdinal(serverMessages, turnOrdinal);
-  if (!turnRange) {
-    return false;
-  }
-
-  return serverMessages
-    .slice(turnRange.start + 1, turnRange.end)
-    .some((serverMessage) =>
-      serverMessage.kind === 'text'
-      && serverMessage.role === 'assistant'
-      && (serverMessage.content || '').trim() === assistantText,
-    );
-}
-
 /**
  * After `finalizeStreaming`, the client holds a synthetic assistant `text` row
  * while the sessions API soon returns the same reply with a different id.
@@ -298,56 +183,25 @@ function dedupeAdjacentAssistantEchoes(merged: NormalizedMessage[]): NormalizedM
 }
 
 /**
- * After a server refresh, drop only the realtime rows the persisted transcript
- * already owns. Anything not yet on disk (common right after `complete`, while
- * JSONL indexing lags) stays in `realtimeMessages` so the chat pane never
- * flashes the empty "Continue your conversation" state.
+ * The time a row sorts by, which is its own except for one case.
+ *
+ * The optimistic echo of an edited message is the row whose clock cannot be
+ * trusted against the rows around it. Providers that rewind by branching —
+ * Codex has no way to resume a transcript partway, so an edit copies the kept
+ * history into a new one — write the copy with the timestamps of the copy. So
+ * every turn that survived the cut comes back from the next refresh stamped a
+ * moment *after* the replacement was typed, and the message the user just sent
+ * jumps to the top of the conversation.
+ *
+ * A replacement is by definition the newest thing in the conversation, so it
+ * is sorted as such instead of by what the clock said when it was typed.
  */
-function pruneRealtimeSupersededByServer(
-  serverMessages: NormalizedMessage[],
-  realtimeMessages: NormalizedMessage[],
-): NormalizedMessage[] {
-  if (realtimeMessages.length === 0) {
-    return realtimeMessages;
-  }
-
-  const serverIds = new Set(serverMessages.map((message) => message.id));
-  const reconciledRealtimeMessages = removeOptimisticUserEchoes(serverMessages, realtimeMessages);
-
-  return reconciledRealtimeMessages.filter((message) => {
-    if (serverIds.has(message.id)) {
-      return false;
-    }
-
-    if (message.kind === 'stream_delta' || message.id === `__streaming_${message.sessionId}`) {
-      if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
-        return false;
-      }
-      return true;
-    }
-
-    if (message.kind === 'text' && message.role === 'assistant') {
-      if (isAssistantTextEchoedInSameTurnOnServer(message, serverMessages, realtimeMessages)) {
-        return false;
-      }
-      return true;
-    }
-
-    if (message.kind === 'text' && message.role === 'user') {
-      return true;
-    }
-
-    if (message.kind === 'tool_use' && message.toolId) {
-      if (serverMessages.some((serverMessage) => serverMessage.kind === 'tool_use' && serverMessage.toolId === message.toolId)) {
-        return false;
-      }
-    }
-
-    return true;
-  });
+function readSortTime(message: NormalizedMessage, replacementFloor: number): number {
+  const time = readMessageTime(message) ?? 0;
+  return message.replacesAnchorId ? Math.max(time, replacementFloor) : time;
 }
 
-function computeMerged(server: NormalizedMessage[], realtime: NormalizedMessage[]): NormalizedMessage[] {
+function computeMerged(server: NormalizedMessage[], realtime: NormalizedMessage[], hasMore: boolean): NormalizedMessage[] {
   if (realtime.length === 0) {
     return dedupeAdjacentAssistantEchoes(server);
   }
@@ -356,11 +210,20 @@ function computeMerged(server: NormalizedMessage[], realtime: NormalizedMessage[
   }
 
   const serverIds = new Set(server.map((message) => message.id));
-  const reconciledRealtime = removeOptimisticUserEchoes(server, realtime);
-  const extra = reconciledRealtime.filter((message) => {
+  const oldestLoadedTime = hasMore ? readMessageTime(server[0]) : null;
+  const extra = realtime.filter((message) => {
     if (serverIds.has(message.id)) {
       return false;
     }
+    // Confirmed rows belong to the loaded suffix. Keep uncertain local sends
+    // visible, and retain older receipts in the slot until their page arrives.
+    const messageTime = readMessageTime(message);
+    if (
+      !message.id.startsWith('local_')
+      && oldestLoadedTime !== null
+      && messageTime !== null
+      && messageTime < oldestLoadedTime
+    ) return false;
     return true;
   });
 
@@ -388,12 +251,23 @@ function computeMerged(server: NormalizedMessage[], realtime: NormalizedMessage[
  * (by reference). Returns true if merged was recomputed.
  */
 function recomputeMergedIfNeeded(slot: SessionSlot): boolean {
-  if (slot.serverMessages === slot._lastServerRef && slot.realtimeMessages === slot._lastRealtimeRef) {
+  if (
+    slot.serverMessages === slot._lastServerRef
+    && slot.realtimeMessages === slot._lastRealtimeRef
+    && slot.hasMore === slot._lastHasMore
+  ) {
     return false;
   }
+  // Reconcile ownership whenever either source changes, including older-page
+  // loads and receipts that arrive before the history index catches up.
+  slot.realtimeMessages = pruneRealtimeSupersededByServer(
+    slot.serverMessages,
+    slot._reconcileUserEchoes(slot.serverMessages, slot.realtimeMessages),
+  );
   slot._lastServerRef = slot.serverMessages;
   slot._lastRealtimeRef = slot.realtimeMessages;
-  slot.merged = computeMerged(slot.serverMessages, slot.realtimeMessages);
+  slot._lastHasMore = slot.hasMore;
+  slot.merged = computeMerged(slot.serverMessages, slot.realtimeMessages, slot.hasMore);
   return true;
 }
 
@@ -541,10 +415,6 @@ async function refreshLatestSlotFromServer(
   slot.offset = nextServerMessages.length;
   slot.hasMore = nextHasMore;
   slot.fetchedAt = Date.now();
-  slot.realtimeMessages = pruneRealtimeSupersededByServer(
-    slot.serverMessages,
-    slot.realtimeMessages,
-  );
   recomputeMergedIfNeeded(slot);
 
   return { applied: true, changed: true, deferred: false };
@@ -618,10 +488,6 @@ export function useSessionStore() {
         slot.offset = (requestOptions.offset ?? 0) + data.messages.length;
         slot.fetchedAt = Date.now();
         slot.status = 'idle';
-        slot.realtimeMessages = pruneRealtimeSupersededByServer(
-          slot.serverMessages,
-          slot.realtimeMessages,
-        );
         recomputeMergedIfNeeded(slot);
         if (data.tokenUsage !== undefined) {
           slot.tokenUsage = data.tokenUsage;
