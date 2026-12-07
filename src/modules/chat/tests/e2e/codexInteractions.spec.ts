@@ -31,7 +31,8 @@ test('real web entry steers one turn and restores asynchronous answers across re
   const steered = rpcCalls().find((call) => call.method === 'turn/steer')!;
   expect(steered.params.expectedTurnId).toBe('turn-1');
   expect(steered.params.threadId).toBe(firstTurn.params.threadId);
-  expect(rpcCalls().filter((call) => call.method === 'initialize')).toHaveLength(1);
+  expect(steered.connectionId).toBe(firstTurn.connectionId);
+  expect(rpcCalls().filter((call) => call.method === 'initialize' && call.connectionId === firstTurn.connectionId)).toHaveLength(1);
   expect(rpcCalls().some((call) => call.method === 'turn/interrupt')).toBe(false);
   await composer.fill('ordinary composer draft must survive answers');
   const group = page.locator('[data-question-id="question-turn-1"]');

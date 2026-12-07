@@ -9,6 +9,7 @@ const root = process.env.CODEX_E2E_STATE_DIR!;
 const statePath = path.join(root, 'thread.json');
 const historyPath = process.env.CODEX_E2E_HISTORY_PATH!;
 const state: AnyRecord = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+const connectionId = randomUUID();
 let active: AnyRecord | null = null;
 let finishTimer: ReturnType<typeof setTimeout> | null = null;
 const save = () => fs.writeFileSync(statePath, JSON.stringify(state));
@@ -41,7 +42,7 @@ function finish(): void {
 const reader = readline.createInterface({ input: process.stdin });
 reader.on('line', (line) => {
   const message: AnyRecord = JSON.parse(line);
-  fs.appendFileSync(path.join(root, 'rpc.jsonl'), `${JSON.stringify(message)}\n`);
+  fs.appendFileSync(path.join(root, 'rpc.jsonl'), `${JSON.stringify({ ...message, connectionId })}\n`);
   if (!message.method) {
     if (message.id === 'native-approval-rpc') finish();
     return;
@@ -50,7 +51,14 @@ reader.on('line', (line) => {
   const reply = (result: AnyRecord) => send({ id: message.id, result });
   if (message.method === 'initialized') return;
   if (message.method === 'initialize') { reply({ userAgent: 'Codex browser fixture' }); return; }
-  if (message.method === 'thread/start' || message.method === 'thread/resume' || message.method === 'thread/read') {
+  if (message.method === 'thread/read') {
+    const index = JSON.parse(fs.readFileSync(path.join(root, 'thread-index.json'), 'utf8'));
+    const thread = index[params.threadId];
+    if (!thread) { send({ id: message.id, error: { code: -32600, message: 'thread not found' } }); return; }
+    reply({ thread: { ...thread, turns: params.threadId === state.id ? state.turns : [], status: { type: 'notLoaded' } } });
+    return;
+  }
+  if (message.method === 'thread/start' || message.method === 'thread/resume') {
     reply({ thread: { id: state.id, cwd: state.cwd, path: historyPath, turns: state.turns, status: { type: active ? 'active' : 'idle' } }, model: 'test-model' });
     return;
   }

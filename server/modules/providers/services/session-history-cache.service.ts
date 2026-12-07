@@ -39,6 +39,8 @@ type CacheEntry = {
   full: FetchHistoryResult;
 };
 
+type PendingLoad = Omit<CacheEntry, 'full'> & { promise: Promise<FetchHistoryResult> };
+
 type GetFullHistoryArgs = {
   sessionId: string;
   /** Path of the file the provider's history reader actually parses, or null to bypass. */
@@ -56,12 +58,13 @@ type GetFullHistoryArgs = {
 const MAX_CACHED_TRANSCRIPT_FILE_BYTES = 256 * 1024 * 1024;
 const MAX_CACHE_ENTRIES = 8;
 
+/** Session services and provider tests use this bounded cache for full transcript snapshots. */
 export function createSessionHistoryCache(
   maxTotalFileBytes = MAX_CACHED_TRANSCRIPT_FILE_BYTES,
   maxEntries = MAX_CACHE_ENTRIES,
 ) {
   const entries = new Map<string, CacheEntry>();
-  const pendingLoads = new Map<string, Promise<FetchHistoryResult>>();
+  const pendingLoads = new Map<string, PendingLoad>();
 
   function evictOverBudget(): void {
     let totalBytes = 0;
@@ -85,6 +88,8 @@ export function createSessionHistoryCache(
      */
     async getFullHistory({ sessionId, transcriptPath, loadFull }: GetFullHistoryArgs): Promise<FetchHistoryResult | null> {
       if (!transcriptPath) {
+        entries.delete(sessionId);
+        pendingLoads.delete(sessionId);
         return null;
       }
 
@@ -93,10 +98,12 @@ export function createSessionHistoryCache(
         stat = await fsp.stat(transcriptPath);
       } catch {
         entries.delete(sessionId);
+        pendingLoads.delete(sessionId);
         return null;
       }
       if (!stat.isFile()) {
         entries.delete(sessionId);
+        pendingLoads.delete(sessionId);
         return null;
       }
 
@@ -113,38 +120,42 @@ export function createSessionHistoryCache(
         return cached.full;
       }
 
-      // Concurrent requests for the same session share one parse. The file may
-      // gain rows while the load runs; the pre-load stat is what the entry is
-      // keyed by, so the next request would see a changed stat and re-read.
+      // Only requests for the same file snapshot share a parse. A rewind can
+      // change the path while an older request is still loading.
       const pending = pendingLoads.get(sessionId);
-      if (pending) {
-        return pending;
+      if (pending && pending.transcriptPath === transcriptPath
+        && pending.mtimeMs === stat.mtimeMs && pending.size === stat.size) {
+        return pending.promise;
       }
 
-      const load = loadFull().then((full) => {
-        entries.delete(sessionId);
-        entries.set(sessionId, {
-          transcriptPath,
-          mtimeMs: stat.mtimeMs,
-          size: stat.size,
-          full,
-        });
-        evictOverBudget();
-        return full;
-      });
-      pendingLoads.set(sessionId, load);
+      const loading: PendingLoad = {
+        transcriptPath, mtimeMs: stat.mtimeMs, size: stat.size,
+        promise: loadFull().then((full) => {
+          // An invalidated or superseded load may finish for its own caller,
+          // but must never repopulate or replace the current snapshot.
+          if (pendingLoads.get(sessionId) === loading) {
+            entries.delete(sessionId);
+            entries.set(sessionId, { transcriptPath, mtimeMs: stat.mtimeMs, size: stat.size, full });
+            evictOverBudget();
+          }
+          return full;
+        }),
+      };
+      pendingLoads.set(sessionId, loading);
       try {
-        return await load;
+        return await loading.promise;
       } finally {
-        pendingLoads.delete(sessionId);
+        if (pendingLoads.get(sessionId) === loading) pendingLoads.delete(sessionId);
       }
     },
 
     /** Forgets a session's entry so the next read re-parses its transcript. */
     invalidate(sessionId: string): void {
       entries.delete(sessionId);
+      pendingLoads.delete(sessionId);
     },
   };
 }
 
+/** Provider runtimes and session services share this cache and invalidate it on history changes. */
 export const sessionHistoryCache = createSessionHistoryCache();

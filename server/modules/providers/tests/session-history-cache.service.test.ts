@@ -163,3 +163,81 @@ test('invalidating a session re-parses its unchanged transcript on the next read
     assert.equal(second?.messages[0]?.content, 'load-2');
   });
 });
+
+function deferredHistory() {
+  let resolve!: (history: FetchHistoryResult) => void;
+  const promise = new Promise<FetchHistoryResult>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+test('a new transcript path loads separately and late old completion preserves its pending load', async () => {
+  await withTranscriptFile(async oldPath => {
+    const currentPath = path.join(path.dirname(oldPath), 'current.jsonl');
+    await writeFile(currentPath, 'current history\n');
+    const cache = createSessionHistoryCache();
+    const old = deferredHistory();
+    const current = deferredHistory();
+    const oldStarted = deferredHistory();
+    const currentStarted = deferredHistory();
+    let currentLoads = 0;
+    const first = cache.getFullHistory({ sessionId: 's1', transcriptPath: oldPath, loadFull: () => {
+      oldStarted.resolve(historyResult('started'));
+      return old.promise;
+    } });
+    await oldStarted.promise;
+    const loadCurrent = () => {
+      currentLoads++;
+      currentStarted.resolve(historyResult('started'));
+      return current.promise;
+    };
+    const second = cache.getFullHistory({ sessionId: 's1', transcriptPath: currentPath, loadFull: loadCurrent });
+    await currentStarted.promise;
+    old.resolve(historyResult('old'));
+    await first;
+    const shared = cache.getFullHistory({ sessionId: 's1', transcriptPath: currentPath, loadFull: loadCurrent });
+    current.resolve(historyResult('current'));
+    assert.equal((await second)?.messages[0].content, 'current');
+    assert.equal((await shared)?.messages[0].content, 'current');
+    assert.equal((await cache.getFullHistory({ sessionId: 's1', transcriptPath: currentPath, loadFull: loadCurrent }))?.messages[0].content, 'current');
+    assert.equal(currentLoads, 1);
+  });
+});
+
+test('invalidation during an unchanged-file load starts fresh and prevents old cache resurrection', async () => {
+  await withTranscriptFile(async transcriptPath => {
+    const cache = createSessionHistoryCache();
+    const old = deferredHistory();
+    const started = deferredHistory();
+    const first = cache.getFullHistory({ sessionId: 's1', transcriptPath, loadFull: () => {
+      started.resolve(historyResult('started'));
+      return old.promise;
+    } });
+    await started.promise;
+    cache.invalidate('s1');
+    let currentLoads = 0;
+    const loadFull = async () => { currentLoads++; return historyResult('current'); };
+    await cache.getFullHistory({ sessionId: 's1', transcriptPath, loadFull });
+    old.resolve(historyResult('old'));
+    await first;
+    assert.equal((await cache.getFullHistory({ sessionId: 's1', transcriptPath, loadFull }))?.messages[0].content, 'current');
+    assert.equal(currentLoads, 1);
+  });
+});
+
+test('a growing file does not share a load of its previous snapshot', async () => {
+  await withTranscriptFile(async transcriptPath => {
+    const cache = createSessionHistoryCache();
+    const old = deferredHistory();
+    const started = deferredHistory();
+    const first = cache.getFullHistory({ sessionId: 's1', transcriptPath, loadFull: () => {
+      started.resolve(historyResult('started'));
+      return old.promise;
+    } });
+    await started.promise;
+    await appendFile(transcriptPath, '{"type":"assistant"}\n');
+    const current = await cache.getFullHistory({ sessionId: 's1', transcriptPath, loadFull: async () => historyResult('current') });
+    assert.equal(current?.messages[0].content, 'current');
+    old.resolve(historyResult('old'));
+    await first;
+  });
+});

@@ -7,7 +7,7 @@ import { getConnection, sessionsDb } from '@/modules/database/index.js';
 /** Browser provider fixture seeds a same-thread native revert whose current index differs from the physical history base. */
 export function seedRevertedHistory(root: string, project: string): void {
   const threadId = randomUUID();
-  const directory = path.join(root, 'codex-home', 'sessions', '2026', '12', '06');
+  const directory = path.join(root, '.codex', 'sessions', '2026', '12', '06');
   fs.mkdirSync(directory, { recursive: true });
   const encode = (prompt: string, reply: string, base?: { thread_id: string; end_byte_offset: number }) => [
     { type: 'session_meta', payload: { id: threadId, cwd: project, history_mode: 'paginated', ...(base ? { history_base: base } : {}) } },
@@ -20,4 +20,8 @@ export function seedRevertedHistory(root: string, project: string): void {
   fs.writeFileSync(current, encode('Replacement prompt after revert', 'Replacement answer after revert', { thread_id: threadId, end_byte_offset: Buffer.byteLength(source) }));
   sessionsDb.createAppSession('e2e-reverted', 'codex', project);
   getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(threadId, current, 'e2e-reverted');
+  const indexPath = path.join(root, 'thread-index.json');
+  const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+  index[threadId] = { id: threadId, cwd: project, path: current };
+  fs.writeFileSync(indexPath, JSON.stringify(index));
 }

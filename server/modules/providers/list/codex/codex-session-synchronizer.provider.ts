@@ -3,7 +3,10 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
 import { sessionsDb } from '@/modules/database/index.js';
+import { codexThreadIndex } from '@/modules/providers/list/codex/codex-thread-index.js';
+import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
 import {
+  AppError,
   buildLookupMap,
   extractFirstValidJsonlData,
   findFilesRecursivelyCreatedAfter,
@@ -15,11 +18,12 @@ import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
 type ParsedSession = {
   sessionId: string;
   projectPath: string;
-  sessionName?: string;
+  filePath: string;
+  historyMode: string;
 };
 
 /**
- * Session indexer for Codex transcript artifacts.
+ * The provider registry uses this indexer for Codex scans and filesystem notifications.
  */
 export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
   private readonly provider = 'codex' as const;
@@ -36,36 +40,22 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
       since ?? null
     );
 
-    let processed = 0;
+    const candidatesByThread = new Map<string, ParsedSession[]>();
     for (const filePath of files) {
-      const parsed = await this.processSessionFile(filePath, nameMap);
-      if (!parsed) {
-        continue;
-      }
-
-      const existingSession = sessionsDb.getSessionByProviderSessionId(parsed.sessionId)
-        ?? sessionsDb.getSessionById(parsed.sessionId);
-      if (existingSession) {
-        // If session name is untitled and we now have a name, update it
-        if (existingSession.custom_name === 'Untitled Codex Session' && parsed.sessionName && parsed.sessionName !== 'Untitled Codex Session') {
-          sessionsDb.updateSessionCustomName(existingSession.session_id, parsed.sessionName);
-        }
-      }
-
-      const timestamps = await readFileTimestamps(filePath);
-      sessionsDb.createSession(
-        parsed.sessionId,
-        this.provider,
-        parsed.projectPath,
-        parsed.sessionName,
-        timestamps.createdAt,
-        timestamps.updatedAt,
-        filePath
-      );
-      processed += 1;
+      const parsed = await this.readSessionFile(filePath);
+      if (!parsed) continue;
+      const candidates = candidatesByThread.get(parsed.sessionId) ?? [];
+      candidates.push(parsed);
+      candidatesByThread.set(parsed.sessionId, candidates);
     }
 
-    return processed;
+    // Wait for all updates before surfacing a failure, so the scan cursor and
+    // orphan pruning cannot race work from a partially failed scan.
+    const results = await Promise.allSettled([...candidatesByThread.values()]
+      .map((candidates) => this.synchronizeThread(candidates, nameMap)));
+    const failure = results.find((result) => result.status === 'rejected');
+    if (failure?.status === 'rejected') throw failure.reason;
+    return results.filter((result) => result.status === 'fulfilled' && result.value !== null).length;
   }
 
   /**
@@ -77,29 +67,64 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
     }
 
     const nameMap = await buildLookupMap(path.join(this.codexHome, 'session_index.jsonl'), 'id', 'thread_name');
-    const parsed = await this.processSessionFile(filePath, nameMap);
+    const parsed = await this.readSessionFile(filePath);
     if (!parsed) {
       return null;
     }
 
-    const timestamps = await readFileTimestamps(filePath);
-    return sessionsDb.createSession(
-      parsed.sessionId,
-      this.provider,
-      parsed.projectPath,
-      parsed.sessionName,
-      timestamps.createdAt,
-      timestamps.updatedAt,
-      filePath
-    );
+    return this.synchronizeThread([parsed], nameMap);
+  }
+
+  private synchronizeThread(candidates: ParsedSession[], nameMap: Map<string, string>): Promise<string | null> {
+    const threadId = candidates[0].sessionId;
+    let expectedSessionId: string | undefined;
+    const stillMapped = () => {
+      if (!expectedSessionId) return true;
+      const session = sessionsDb.getSessionById(expectedSessionId);
+      return session?.provider === this.provider && session.provider_session_id === threadId;
+    };
+    return codexThreadIndex.synchronize(threadId, () => {
+      const existing = sessionsDb.getSessionByProviderSessionId(threadId);
+      expectedSessionId = existing?.session_id;
+      if (sessionsDb.isProviderSessionSuperseded(threadId, this.provider)) return false;
+      // Legacy singleton discovery works offline (missing history_mode means
+      // legacy in Codex's SessionMeta). Paginated events also repair an
+      // already-stale index, even when event and indexed paths are equal.
+      return candidates.length > 1
+        || Boolean(existing?.jsonl_path && existing.jsonl_path !== candidates[0].filePath)
+        || candidates.some((candidate) => candidate.historyMode !== 'legacy');
+    }, async (nativePath) => {
+      if (!stillMapped() || sessionsDb.isProviderSessionSuperseded(threadId, this.provider)) return null;
+      const previous = sessionsDb.getSessionByProviderSessionId(threadId);
+      const currentPath = nativePath ?? previous?.jsonl_path ?? candidates[0].filePath;
+      const current = candidates.find((candidate) => candidate.filePath === currentPath)
+        ?? await this.readSessionFile(currentPath);
+      if (!stillMapped() || sessionsDb.isProviderSessionSuperseded(threadId, this.provider)) return null;
+      if (!current || current.sessionId !== threadId) {
+        throw new AppError('The current Codex transcript does not belong to this thread.', {
+          code: 'CODEX_INDEX_METADATA_INVALID', statusCode: 502,
+        });
+      }
+      const sessionName = await this.resolveSessionName(current, nameMap);
+      const timestamps = await readFileTimestamps(currentPath);
+      if (!stillMapped() || sessionsDb.isProviderSessionSuperseded(threadId, this.provider)) return null;
+      if (!timestamps.updatedAt) {
+        throw new AppError('The current Codex transcript is unavailable; its index was preserved.', {
+          code: 'CODEX_INDEX_TRANSCRIPT_UNAVAILABLE', statusCode: 503,
+        });
+      }
+      const sessionId = sessionsDb.createSession(threadId, this.provider, current.projectPath,
+        sessionName, timestamps.createdAt, timestamps.updatedAt, currentPath);
+      if (previous?.jsonl_path !== currentPath) sessionHistoryCache.invalidate(sessionId);
+      return sessionId;
+    });
   }
 
   /**
    * Extracts session metadata from one Codex JSONL session file.
    */
-  private async processSessionFile(
+  private async readSessionFile(
     filePath: string,
-    nameMap: Map<string, string>
   ): Promise<ParsedSession | null> {
     const parsed = await extractFirstValidJsonlData(filePath, (rawData) => {
       const data = rawData as Record<string, unknown>;
@@ -114,6 +139,8 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
       return {
         sessionId,
         projectPath,
+        filePath,
+        historyMode: typeof payload?.history_mode === 'string' ? payload.history_mode : 'legacy',
         isSubagent: payload ? this.isSubagentSessionMeta(payload) : false,
       };
     });
@@ -131,27 +158,25 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
       return null;
     }
 
+    return parsed;
+  }
+
+  private async resolveSessionName(parsed: ParsedSession, nameMap: Map<string, string>): Promise<string | undefined> {
     // App-created sessions are keyed by an app id, so disk-discovered provider
     // ids must be resolved through the provider-id mapping first.
     const existingSession = sessionsDb.getSessionByProviderSessionId(parsed.sessionId)
       ?? sessionsDb.getSessionById(parsed.sessionId);
     const existingSessionName = existingSession?.custom_name;
     if (existingSessionName && existingSessionName !== 'Untitled Codex Session') {
-      return {
-        ...parsed,
-        sessionName: normalizeSessionName(existingSessionName, 'Untitled Codex Session'),
-      };
+      return normalizeSessionName(existingSessionName, 'Untitled Codex Session');
     }
 
     let sessionName = nameMap.get(parsed.sessionId);
     if (!sessionName) {
-      sessionName = await this.extractLastAgentMessageFromEnd(filePath);
+      sessionName = await this.extractLastAgentMessageFromEnd(parsed.filePath);
     }
 
-    return {
-      ...parsed,
-      sessionName: normalizeSessionName(sessionName, 'Untitled Codex Session'),
-    };
+    return normalizeSessionName(sessionName, 'Untitled Codex Session');
   }
 
   /**
