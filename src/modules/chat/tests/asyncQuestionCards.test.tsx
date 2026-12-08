@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
 import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
 import type { AsyncQuestionMessage } from '@/shared/types';
@@ -14,9 +15,33 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('asynchronous questions beside the real composer controls', () => {
+  it.each([
+    { routeSessionId: 'next-session', boundSessionId: 'question-session' },
+    { routeSessionId: 'next-session', boundSessionId: null },
+    { routeSessionId: 'next-session', boundSessionId: 'next-session' },
+  ])('preserves answers and refuses a stale question during session navigation: %j', (binding) => {
+    const sendMessage = vi.fn();
+    const group = message([]);
+    const view = render(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage}
+      routeSessionId="question-session" boundSessionId="question-session" />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Saved answer for A' } });
+
+    view.rerender(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage} {...binding} />);
+    fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(screen.getByRole('textbox').closest('fieldset')?.disabled).toBe(true);
+
+    view.rerender(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage}
+      routeSessionId="question-session" boundSessionId="question-session" />);
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Saved answer for A');
+    fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage.mock.calls[0][0]).toMatchObject({ sessionId: 'question-session', answers: ['Saved answer for A'] });
+  });
+
   it('shows options and an editable input together, preserves focus and sends only after an explicit submit', async () => {
     const sendMessage = vi.fn();
-    render(<><input aria-label="Chat draft" defaultValue="existing draft" /><AsyncQuestionCards questions={[message()]} sendMessage={sendMessage} /></>);
+    render(<><input aria-label="Chat draft" defaultValue="existing draft" /><AsyncQuestionCards boundSessionId="question-session" questions={[message()]} sendMessage={sendMessage} /></>);
     const draft = screen.getByLabelText('Chat draft');
     draft.focus();
     await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)); });
@@ -40,7 +65,7 @@ describe('asynchronous questions beside the real composer controls', () => {
     const sendMessage = vi.fn();
     const group = message([]);
     group.questions.push({ id: 'second', question: 'Any constraints?', options: [] });
-    const view = render(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage} />);
+    const view = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
     expect(screen.queryByRole('button', { name: /Other/ })).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: 'Which approach?' }), { target: { value: 'My approach' } });
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
@@ -48,41 +73,41 @@ describe('asynchronous questions beside the real composer controls', () => {
     fireEvent.click(screen.getByRole('button', { name: /Answer later/ }));
     expect(screen.queryByRole('textbox')).toBeNull();
     view.unmount();
-    const restored = render(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage} />);
+    const restored = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('My approach');
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Keep the architecture');
     fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
     expect(sendMessage.mock.calls[0][0].answers).toEqual(['My approach', 'Keep the architecture']);
-    restored.rerender(<AsyncQuestionCards questions={[{ ...group, error: 'Network rejected input' }]} sendMessage={sendMessage} />);
+    restored.rerender(<AsyncQuestionCards boundSessionId="question-session" questions={[{ ...group, error: 'Network rejected input' }]} sendMessage={sendMessage} />);
     await waitFor(() => expect((screen.getByRole('textbox') as HTMLInputElement).disabled).toBe(false));
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Keep the architecture');
-    restored.rerender(<AsyncQuestionCards questions={[{ ...group, status: 'answered' }]} sendMessage={sendMessage} />);
+    restored.rerender(<AsyncQuestionCards boundSessionId="question-session" questions={[{ ...group, status: 'answered' }]} sendMessage={sendMessage} />);
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('does not overwrite another tab\'s newer draft when an untouched form receives history updates', () => {
     const group = message([]);
-    const view = render(<AsyncQuestionCards questions={[group]} sendMessage={vi.fn()} />);
+    const view = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={vi.fn()} />);
     const key = `codex-question-answers:${group.sessionId}:${group.threadId}:${group.messageId}`;
     localStorage.setItem(key, JSON.stringify(['Newer draft from another tab']));
-    view.rerender(<AsyncQuestionCards questions={[{ ...group, questions: [...group.questions] }]} sendMessage={vi.fn()} />);
+    view.rerender(<AsyncQuestionCards boundSessionId="question-session" questions={[{ ...group, questions: [...group.questions] }]} sendMessage={vi.fn()} />);
     view.unmount();
-    render(<AsyncQuestionCards questions={[group]} sendMessage={vi.fn()} />);
+    render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={vi.fn()} />);
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Newer draft from another tab');
   });
 
   it('retains answers while disconnected and allows explicit submission after reconnect', () => {
     const sendMessage = vi.fn();
     const group = message([]);
-    const view = render(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage} />);
+    const view = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Saved offline answer' } });
-    view.rerender(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage} isConnected={false} />);
+    view.rerender(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} isConnected={false} />);
     expect(screen.getByRole('alert').textContent).toContain('Disconnected');
     expect(screen.getByRole('textbox').closest('fieldset')?.disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
     expect(sendMessage).not.toHaveBeenCalled();
-    view.rerender(<AsyncQuestionCards questions={[group]} sendMessage={sendMessage} />);
+    view.rerender(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('Saved offline answer');
     fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
     expect(sendMessage.mock.calls[0][0].answers).toEqual(['Saved offline answer']);

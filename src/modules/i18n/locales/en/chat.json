@@ -207,7 +207,8 @@
       "unknown": "Checking delivery; your message is preserved. Do not send it again yet.",
       "refused": "The running turn changed or could not accept this message. Your draft is preserved; review the conversation before sending again.",
       "disconnected": "Disconnected. Your draft is preserved; reconnect before steering."
-    }
+    },
+    "routeSessionUnresolved": "This conversation is still loading. Please wait a moment, or reopen it from the sidebar, then send again."
   },
   "composer": {
     "reasoning": "Reasoning",

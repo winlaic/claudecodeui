@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
-import { resetChatDrafts } from '@/shared/chatDrafts';
+import { readDraftText, resetChatDrafts, writeDraftText } from '@/shared/chatDrafts';
 import type { PermissionMode, Project, ProjectSession } from '@/shared/types';
 
 /**
@@ -53,12 +53,19 @@ const fakeServer = async (url: RequestInfo | URL, init?: RequestInit): Promise<R
   return json([]);
 };
 
-type Props = { isLoading: boolean; supportsSteering: boolean; isConnected?: boolean; observedUserMessageIds?: string[] };
+type Props = {
+  isLoading: boolean;
+  supportsSteering: boolean;
+  isConnected?: boolean;
+  observedUserMessageIds?: string[];
+  expectedTurnId?: string | null;
+  routeSessionId?: string | null;
+};
 
 const render = (initialProps: Partial<Props> = {}) => {
   const sent: Array<Record<string, unknown>> = [];
   const view = renderHook(
-    ({ isLoading, supportsSteering, isConnected, observedUserMessageIds }: Props) => useChatComposerState({
+    ({ isLoading, supportsSteering, isConnected, observedUserMessageIds, expectedTurnId, routeSessionId }: Props) => useChatComposerState({
       selectedProject: PROJECT,
       selectedSession: SESSION,
       currentSessionId: SESSION.id ?? null,
@@ -71,6 +78,8 @@ const render = (initialProps: Partial<Props> = {}) => {
       isLoading,
       isConnected,
       observedUserMessageIds,
+      expectedTurnId,
+      routeSessionId,
       canAbortSession: true,
       tokenBudget: null,
       sendMessage: (message) => { sent.push(message as Record<string, unknown>); },
@@ -210,6 +219,22 @@ test('a message the agent read before the run ended is not restored', async () =
   assert.equal(view.result.current.input, '');
 });
 
+test('ending a turn restores unread supplements and files in their original order', async () => {
+  const { view, sent } = render();
+  const firstFile = new File(['first'], 'first.txt', { type: 'text/plain' });
+  const secondFile = new File(['second'], 'second.txt', { type: 'text/plain' });
+  await steer(view, 'first supplement', [firstFile]);
+  await steer(view, 'second supplement', [secondFile]);
+  for (const frame of steerFrames(sent)) {
+    act(() => view.result.current.handleSteerOutcome('session-1', String(frame.messageId), 'accepted'));
+  }
+  await act(async () => { view.result.current.setInput('new draft'); });
+  await act(async () => { view.rerender({ isLoading: false, supportsSteering: true }); });
+  assert.equal(view.result.current.input, 'first supplement\n\nsecond supplement\n\nnew draft');
+  assert.deepEqual(view.result.current.attachedFiles, [firstFile, secondFile]);
+  assert.deepEqual(view.result.current.pendingSteers, []);
+});
+
 test('Enter during a turn still queues, as before', async () => {
   const { view, sent } = render();
   await submit(view, 'after this');
@@ -275,3 +300,46 @@ test('native receipt preceding acknowledgement does not recreate its pending car
   act(() => view.result.current.handleSteerOutcome('session-1', messageId, 'accepted'));
   assert.deepEqual(view.result.current.pendingSteers, []);
 });
+
+test('steering follows the latest observed native turn after a rerender', async () => {
+  const { view, sent } = render({ expectedTurnId: 'native-turn-1' });
+  await steer(view, 'first supplement');
+  view.rerender({ isLoading: true, supportsSteering: true, expectedTurnId: 'native-turn-2' });
+  await steer(view, 'second supplement');
+  assert.deepEqual(steerFrames(sent).map((frame) => frame.expectedTurnId), ['native-turn-1', 'native-turn-2']);
+});
+
+test('steering refuses an unresolved route before uploading and preserves the draft and files', async () => {
+  const { view, sent } = render({ routeSessionId: 'session-b' });
+  const file = new File(['x'], 'notes.txt', { type: 'text/plain' });
+  await steer(view, 'supplement for B', [file]);
+  assert.deepEqual(steerFrames(sent), []);
+  assert.equal(view.result.current.input, 'supplement for B');
+  assert.deepEqual(view.result.current.attachedFiles, [file]);
+  assert.ok(!(fetch as ReturnType<typeof vi.fn>).mock.calls.some(([url]) => String(url).includes('/api/assets/files')));
+});
+
+for (const outcome of ['refused', 'turn-end'] as const) {
+  test(`a ${outcome} restores A's supplement without changing B's draft while A remains bound`, async () => {
+    const { view, sent } = render({ routeSessionId: 'session-1' });
+    await steer(view, 'restore supplement for A');
+    const messageId = String(steerFrames(sent)[0].messageId);
+    act(() => view.result.current.handleSteerOutcome('session-1', messageId, 'accepted'));
+    writeDraftText('session-b', 'draft for B');
+    await act(async () => {
+      view.rerender({ isLoading: true, supportsSteering: true, routeSessionId: 'session-b' });
+    });
+    await act(async () => {
+      if (outcome === 'refused') view.result.current.handleSteerOutcome('session-1', messageId, 'refused');
+      else view.rerender({ isLoading: false, supportsSteering: true, routeSessionId: 'session-b' });
+    });
+    assert.equal(view.result.current.input, 'draft for B');
+    assert.equal(readDraftText('session-b'), 'draft for B');
+    assert.equal(readDraftText('session-1'), 'restore supplement for A');
+    await act(async () => {
+      view.rerender({ isLoading: false, supportsSteering: true, routeSessionId: 'session-1' });
+    });
+    assert.equal(view.result.current.input, 'restore supplement for A');
+    assert.deepEqual(view.result.current.pendingSteers, []);
+  });
+}
