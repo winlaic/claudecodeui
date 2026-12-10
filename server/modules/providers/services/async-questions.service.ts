@@ -1,6 +1,6 @@
 import { asyncQuestionsDb, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
-import type { AsyncQuestionMessage } from '@/shared/types.js';
-import { AppError } from '@/shared/utils.js';
+import type { AsyncQuestionMessage } from '@/shared/index.js';
+import { AppError } from '@/shared/index.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 
@@ -76,10 +76,10 @@ export const asyncQuestionsService = {
     });
     return asyncQuestionsDb.get(sessionId, threadId, messageId);
   },
-  claim(sessionId: string, messageId: string, submissionId: string, answers: unknown): AsyncQuestionMessage | undefined {
+  claim(sessionId: string, messageId: string, submissionId: string, answers: unknown, expectedHistoryVersion = 0): AsyncQuestionMessage | undefined {
     const session = sessionsDb.getSessionById(sessionId);
     const current = asyncQuestionsDb.get(sessionId, session?.provider_session_id ?? '', messageId);
-    if (!current || current.status === 'revoked' || (current.historyVersion ?? 0) !== sessionStateDb.get(sessionId).historyVersion || session?.provider !== 'codex' || session.provider_session_id !== current.threadId) {
+    if (!current || current.status === 'revoked' || expectedHistoryVersion !== (current.historyVersion ?? 0) || (current.historyVersion ?? 0) !== sessionStateDb.get(sessionId).historyVersion || session?.provider !== 'codex' || session.provider_session_id !== current.threadId) {
       throw new AppError('The questions no longer belong to this conversation thread.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
     }
     if (!Array.isArray(answers) || answers.length !== current.questions.length

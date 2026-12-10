@@ -20,21 +20,7 @@ import spawn from 'cross-spawn';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
 import { parseFrontMatter } from '@/shared/frontmatter.js';
-import type {
-  AnyRecord,
-  ApiSuccessShape,
-  AppErrorOptions,
-  CliVersionProbe,
-  CodexConversationMessage,
-  MemoryCitation,
-  NormalizedMessage,
-  ProviderCurrentActiveModel,
-  ProviderModelsDefinition,
-  ProviderSkillSource,
-  QueuedChatMessage,
-  SubagentActivity,
-  WorkspacePathValidationResult,
-} from '@/shared/types.js';
+import type { AnyRecord, SessionRestoredInput, ApiSuccessShape, AppErrorOptions, CliVersionProbe, CodexConversationMessage, MemoryCitation, NormalizedMessage, ProviderCurrentActiveModel, ProviderModelsDefinition, ProviderSkillSource, QueuedChatMessage, SubagentActivity, WorkspacePathValidationResult } from '@/shared/types.js';
 
 //----------------- ENVIRONMENT UTILITIES ------------
 /**
@@ -1943,4 +1929,29 @@ export function humanizeCodexToolName(toolName: string): string {
     .replace(/__/g, ' ')
     .replace(/_/g, ' ')
     .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+//----------------- NATIVE PROCESS RECEIPT IDENTITY ------------
+/** Transport and connection recovery use Linux process start time to distinguish a writer from a recycled PID. */
+export function readLinuxProcessStartToken(pid: number): string | undefined {
+  if (process.platform !== 'linux' || !Number.isSafeInteger(pid) || pid <= 0) return undefined;
+  try {
+    const row = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return row.slice(row.lastIndexOf(')') + 1).trim().split(/\s+/)[19];
+  } catch { return undefined; }
+}
+
+//----------------- RESTORED INPUT EQUIVALENCE ------------
+/** Queue and history coordinators compare the encoded prompt intent, ignoring attachment display metadata. */
+export function areSessionInputsEquivalent(left: SessionRestoredInput, right: SessionRestoredInput): boolean {
+  const references = (input: SessionRestoredInput) => [...(input.images ?? []), ...(input.files ?? [])].map((attachment) => attachment.path ?? ('data' in attachment ? attachment.data : null));
+  return left.content.trim() === right.content.trim() && JSON.stringify(references(left)) === JSON.stringify(references(right));
+}
+
+//----------------- AUTHENTICATED SESSION COMMANDS ------------
+/** Session command routes use the authenticated middleware identity; missing or malformed identities never gain write access. */
+export function readAuthenticatedUserId(request: unknown): number {
+  const user = readObjectRecord(readObjectRecord(request)?.user);
+  const value = Number(user?.id ?? user?.userId);
+  if (!Number.isSafeInteger(value) || value < 1) throw new AppError('A signed-in user is required.', { code: 'USER_REQUIRED', statusCode: 401 });
+  return value;
 }

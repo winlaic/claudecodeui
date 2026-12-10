@@ -1,0 +1,121 @@
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
+import type { IProviderSessionMetadata, CodexAppServerConnection, ProviderHistoryReference, ProviderSessionMetadata, ProviderSessionSettings, ProviderPermissionProfile, ProviderSubmissionReceipt } from '@/shared/index.js';
+import { AppError } from '@/shared/index.js';
+
+import type { ThreadResumeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadResumeResponse.js';
+import type { ReasoningEffort } from '../../../../../vendor/codex-app-server-protocol/ReasoningEffort.js';
+import type { ThreadSettingsUpdatedNotification } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadSettingsUpdatedNotification.js';
+import type { ThreadSourceKind } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadSourceKind.js';
+import type { PermissionProfileListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/PermissionProfileListResponse.js';
+
+const sourceKinds: ThreadSourceKind[] = ['cli', 'vscode', 'exec', 'appServer', 'subAgent', 'subAgentReview', 'subAgentCompact', 'subAgentThreadSpawn', 'subAgentOther', 'unknown'];
+
+class CodexSessionMetadata implements IProviderSessionMetadata {
+  private readonly observed = new WeakMap<CodexAppServerConnection, Map<string, ProviderSessionSettings>>();
+
+  /** Main runtime registers before resume so native settings notifications are not missed. */
+  observe(connection: CodexAppServerConnection): void {
+    if (this.observed.has(connection)) return;
+    const settings = new Map<string, ProviderSessionSettings>();
+    this.observed.set(connection, settings);
+    connection.onNotification((method, raw) => {
+      if (method === 'thread/closed' || method === 'thread/deleted') { settings.delete((raw as { threadId: string }).threadId); return; }
+      if (method !== 'thread/settings/updated') return;
+      const notification = raw as ThreadSettingsUpdatedNotification;
+      const native = notification.threadSettings;
+      settings.set(notification.threadId, {
+        model: native.model, effort: native.effort, serviceTier: native.serviceTier,
+        approvalPolicy: typeof native.approvalPolicy === 'string' ? native.approvalPolicy : undefined,
+        mode: native.collaborationMode.mode === 'plan' ? 'plan' : 'default',
+        permissions: native.activePermissionProfile?.id,
+      });
+    });
+    connection.onExit(() => settings.clear());
+  }
+
+  /** Resume results expose settings even when the asynchronous update notification has not arrived. */
+  rememberResume(connection: CodexAppServerConnection, result: ThreadResumeResponse): void {
+    this.observe(connection);
+    this.observed.get(connection)!.set(result.thread.id, {
+      model: result.model, effort: result.reasoningEffort, serviceTier: result.serviceTier,
+      approvalPolicy: typeof result.approvalPolicy === 'string' ? result.approvalPolicy : undefined,
+      mode: result.collaborationMode?.mode === 'plan' ? 'plan' : result.collaborationMode ? 'default' : undefined,
+      permissions: result.activePermissionProfile?.id,
+    });
+  }
+
+  permissionProfiles(reference: ProviderHistoryReference): Promise<ProviderPermissionProfile[]> {
+    return codexAppServer.withConnection(async (connection) => {
+      const rpc = new CodexProtocolClient(connection);
+      const profiles: ProviderPermissionProfile[] = [];
+      let cursor: string | null = null;
+      do {
+        const page: PermissionProfileListResponse = await rpc.call('permissionProfile/list', { cwd: reference.projectPath, cursor, limit: 100 });
+        profiles.push(...page.data); cursor = page.nextCursor;
+      } while (cursor);
+      return profiles;
+    });
+  }
+
+  read(reference: ProviderHistoryReference): Promise<ProviderSessionMetadata> {
+    return codexAppServer.withConnection(async (connection) => {
+      this.observe(connection);
+      const rpc = new CodexProtocolClient(connection);
+      const { thread } = await rpc.call('thread/read', { threadId: reference.nativeSessionId });
+      const archived = await rpc.call('thread/list', { includedThreadIds: [thread.id], archived: true, limit: 1, sourceKinds });
+      const known = this.observed.get(connection)?.get(thread.id);
+      return { nativeSessionId: thread.id, forkedFromId: thread.forkedFromId, title: thread.name, path: thread.path, archived: archived.data.some((entry) => entry.id === thread.id),
+        historyMode: thread.historyMode, active: thread.status.type === 'active', modelProvider: thread.modelProvider,
+        // Native thread summaries use null for unavailable values; a full observed resume remains authoritative.
+        settings: { ...known, model: thread.model ?? known?.model, effort: thread.reasoningEffort ?? known?.effort }, settingsKnown: Boolean(known) };
+    });
+  }
+
+  exists(reference: ProviderHistoryReference): Promise<boolean> {
+    return codexAppServer.withConnection(async (connection) => {
+      const rpc = new CodexProtocolClient(connection);
+      for (const archived of [false, true]) if ((await rpc.call('thread/list', { includedThreadIds: [reference.nativeSessionId], archived, sourceKinds, limit: 1 })).data.some((thread) => thread.id === reference.nativeSessionId)) return true;
+      return false;
+    });
+  }
+
+  async rename(reference: ProviderHistoryReference, title: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void> {
+    await codexAppServer.withConnection((connection) => new CodexProtocolClient(connection).call('thread/name/set', { threadId: reference.nativeSessionId, name: title }, onSubmitted));
+  }
+  async archive(reference: ProviderHistoryReference, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void> {
+    await codexAppServer.withConnection((connection) => new CodexProtocolClient(connection).call('thread/archive', { threadId: reference.nativeSessionId }, onSubmitted));
+  }
+  async restore(reference: ProviderHistoryReference, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void> {
+    await codexAppServer.withConnection((connection) => new CodexProtocolClient(connection).call('thread/unarchive', { threadId: reference.nativeSessionId }, onSubmitted));
+  }
+  async delete(reference: ProviderHistoryReference, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void> {
+    await codexAppServer.withConnection((connection) => new CodexProtocolClient(connection).call('thread/delete', { threadId: reference.nativeSessionId }, onSubmitted));
+  }
+  async updateSettings(reference: ProviderHistoryReference, settings: ProviderSessionSettings, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void> {
+    await codexAppServer.withConnection(async (connection) => {
+      this.observe(connection);
+      const rpc = new CodexProtocolClient(connection);
+      this.rememberResume(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
+      const mode = settings.mode ?? this.observed.get(connection)?.get(reference.nativeSessionId)?.mode;
+      if (settings.effort === null && !mode) throw new AppError('Load the native collaboration mode before resetting reasoning effort.', { code: 'SETTINGS_NOT_KNOWN', statusCode: 409 });
+      await rpc.call('thread/settings/update', { threadId: reference.nativeSessionId,
+        permissions: settings.permissions,
+        model: settings.model, effort: settings.effort as ReasoningEffort | undefined, serviceTier: settings.serviceTier, approvalPolicy: settings.approvalPolicy,
+        ...(settings.mode || settings.effort === null ? { collaborationMode: { mode: mode!, settings: {
+          model: settings.model ?? this.observed.get(connection)?.get(reference.nativeSessionId)?.model ?? (await rpc.call('thread/read', { threadId: reference.nativeSessionId })).thread.model!,
+          reasoning_effort: (settings.effort === undefined ? this.observed.get(connection)?.get(reference.nativeSessionId)?.effort : settings.effort) as ReasoningEffort ?? null, developer_instructions: null,
+        } } } : {}),
+      }, onSubmitted);
+      this.rememberResume(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
+    });
+  }
+  permissionModeSettings(permissionMode: string): ProviderSessionSettings {
+    if (!['default', 'acceptEdits', 'bypassPermissions'].includes(permissionMode)) throw new AppError('Unsupported Codex permission mode.', { code: 'INVALID_PERMISSION_MODE', statusCode: 400 });
+    return permissionMode === 'bypassPermissions' ? { permissions: ':danger-full-access', approvalPolicy: 'never' }
+      : { permissions: ':workspace', approvalPolicy: permissionMode === 'acceptEdits' ? 'never' : 'on-request' };
+  }
+}
+
+/** Provider registry exposes this facet; main runtime observes settings before native thread resume. */
+export const codexSessionMetadata = new CodexSessionMetadata();

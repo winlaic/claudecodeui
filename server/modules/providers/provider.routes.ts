@@ -1,6 +1,14 @@
 import express, { type Request, type Response } from 'express';
-import { sessionHistoryRoutes } from '@/modules/providers/session-history.routes.js';
 
+import { sessionSearchRoutes } from '@/modules/providers/session-search.routes.js';
+import { sessionMigrationRoutes } from '@/modules/providers/session-migration.routes.js';
+import { sessionNativeRunsRoutes } from '@/modules/providers/session-native-runs.routes.js';
+import { sessionMetadataRoutes } from '@/modules/providers/session-metadata.routes.js';
+import { sessionQueueRoutes } from '@/modules/providers/session-queue.routes.js';
+import { sessionAttachmentsRoutes } from '@/modules/providers/session-attachments.routes.js';
+import { sessionActivitiesRoutes } from '@/modules/providers/session-activities.routes.js';
+import { sessionMetadataService } from '@/modules/providers/services/session-metadata.service.js';
+import { sessionHistoryRoutes } from '@/modules/providers/session-history.routes.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
 import { claudeSettingsPermissionsService } from '@/modules/providers/services/claude-settings-permissions.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
@@ -13,20 +21,18 @@ import { sessionConversationsSearchService } from '@/modules/providers/services/
 import { sideQuestionsService } from '@/modules/providers/services/side-questions.service.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
-import type {
-  CustomProviderModelEffort,
-  CustomProviderModelInput,
-  LLMProvider,
-  McpScope,
-  McpTransport,
-  ProviderSkillCreateFile,
-  ProviderSkillCreateInput,
-  UpsertProviderMcpServerInput,
-} from '@/shared/index.js';
+import type { CustomProviderModelEffort, CustomProviderModelInput, LLMProvider, McpScope, McpTransport, ProviderSkillCreateFile, ProviderSkillCreateInput, UpsertProviderMcpServerInput } from '@/shared/index.js';
 import { AppError, asyncHandler, createApiSuccessResponse, SIDE_QUESTION_ID_PATTERN } from '@/shared/index.js';
 
 const router = express.Router();
 router.use(sessionHistoryRoutes);
+router.use(sessionMetadataRoutes);
+router.use(sessionNativeRunsRoutes);
+router.use(sessionSearchRoutes);
+router.use(sessionMigrationRoutes);
+router.use(sessionQueueRoutes);
+router.use(sessionAttachmentsRoutes);
+router.use(sessionActivitiesRoutes);
 
 function readPinUserId(req: Request): number {
   const userId = Number((req as Request & { user?: { id?: unknown } }).user?.id);
@@ -354,7 +360,7 @@ const parseProvider = (value: unknown): LLMProvider => {
 };
 
 /** Both fields are optional: an empty body forks the whole conversation. */
-const parseSessionForkPayload = (payload: unknown): { upToAnchorId?: string; title?: string } => {
+const parseSessionForkPayload = (payload: unknown): { operationId?: string; upToAnchorId?: string; title?: string } => {
   if (payload === undefined || payload === null) {
     return {};
   }
@@ -370,6 +376,7 @@ const parseSessionForkPayload = (payload: unknown): { upToAnchorId?: string; tit
   const title = typeof body.title === 'string' ? body.title.trim() : '';
 
   return {
+    ...(typeof body.operationId === 'string' && body.operationId ? { operationId: body.operationId } : {}),
     ...(upToAnchorId ? { upToAnchorId } : {}),
     ...(title ? { title } : {}),
   };
@@ -754,7 +761,8 @@ router.post(
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
     const model = parseSessionModelPayload(req.body);
-    const stored = providerModelsService.setSessionModel(provider, sessionId, model);
+    const native = await sessionMetadataService.updateComposerSelection(provider, sessionId, { model });
+    const stored = providerModelsService.setSessionModel(provider, sessionId, native?.settings.model ?? model);
     // A session row only exists once the gateway has allocated one. Report the
     // selection back either way so the client can hold it until the first send.
     res.json(createApiSuccessResponse(
@@ -770,6 +778,7 @@ router.post(
     const provider = parseProvider(req.params.provider);
     const sessionId = parseSessionId(req.params.sessionId);
     const effort = parseSessionEffortPayload(req.body);
+    await sessionMetadataService.updateComposerSelection(provider, sessionId, { effort: effort === 'default' ? null : effort });
     const stored = providerModelsService.setSessionEffort(provider, sessionId, effort);
     // Mirror active-model behavior for a composer that picked an effort just
     // before the session gateway created its row.
@@ -798,6 +807,7 @@ router.post(
         statusCode: 400,
       });
     }
+    await sessionMetadataService.updateComposerPermissionMode(provider, sessionId, permissionMode);
     const stored = providerModelsService.setSessionPermissionMode(provider, sessionId, permissionMode);
     // A row that refused the mode belongs to a provider without it (the URL can name another one).
     if (!stored && providerModelsService.hasSession(sessionId)) {
@@ -1089,7 +1099,7 @@ router.post(
   '/sessions/:sessionId/restore',
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
-    const result = sessionsService.restoreSessionById(sessionId);
+    const result = await sessionsService.restoreSessionById(sessionId);
     res.json(createApiSuccessResponse(result));
   }),
 );
@@ -1118,7 +1128,7 @@ router.put(
   asyncHandler(async (req: Request, res: Response) => {
     const sessionId = parseSessionId(req.params.sessionId);
     const summary = parseSessionRenameSummary(req.body);
-    const result = sessionsService.renameSessionById(sessionId, summary);
+    const result = await sessionsService.renameSessionById(sessionId, summary);
     res.json(createApiSuccessResponse(result));
   }),
 );

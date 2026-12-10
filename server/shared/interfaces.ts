@@ -1,31 +1,4 @@
-import type {
-  AnyRecord,
-  BackgroundTaskSummary,
-  CliVersionProbe,
-  FetchHistoryOptions,
-  FetchHistoryResult,
-  LLMProvider,
-  McpScope,
-  NormalizedMessage,
-  ProviderSkill,
-  ProviderSkillListOptions,
-  ProviderAuthStatus,
-  ProviderCurrentActiveModel,
-  ProviderModelsDefinition,
-  ProviderMcpServer,
-  ProviderSkillCreateInput,
-  ProviderSkillRemoveInput,
-  ProviderRuntimeContext,
-  ProviderRuntimePermissionGateway,
-  ProviderRuntimeWriter,
-  SideQuestionOutcome,
-  SideQuestionRequest,
-  SideQuestionSink,
-  UpsertProviderMcpServerInput,
-  WorkflowAgentActivity,
-  ProviderHistoryReference,
-  ProviderHistorySnapshot,
-} from '@/shared/types.js';
+import type { AnyRecord, BackgroundTaskSummary, CliVersionProbe, FetchHistoryOptions, FetchHistoryResult, LLMProvider, McpScope, NormalizedMessage, ProviderSkill, ProviderSkillListOptions, ProviderAuthStatus, ProviderCurrentActiveModel, ProviderModelsDefinition, ProviderMcpServer, ProviderSkillCreateInput, ProviderSkillRemoveInput, ProviderRuntimeContext, ProviderRuntimePermissionGateway, ProviderRuntimeWriter, ProviderNativeRunRequest, ProviderSessionActivity, ProviderPermissionProfile, SideQuestionOutcome, SideQuestionRequest, SideQuestionSink, UpsertProviderMcpServerInput, WorkflowAgentActivity, ProviderHistoryReference, ProviderHistorySnapshot, ProviderSessionMetadata, ProviderSessionSettings, SessionTitleRequest, ProviderQueuedInput, SessionRestoredInput, ProviderSubmissionReceipt, ProviderForkResult, ProviderNativeTurnState, SessionMigrationReport, ProviderSessionSearchPage, NativeSubagentHistoryAnchor, NativeSubagentHistoryPage, ProviderSubmissionOutcome } from '@/shared/types.js';
 
 //----------------- PROVIDER CONTRACT INTERFACES ------------
 
@@ -42,6 +15,10 @@ export interface IProviderRuntime {
     writer: ProviderRuntimeWriter,
     context: ProviderRuntimeContext,
   ): Promise<unknown>;
+  /** Queue and review dispatch share the provider's turn lifecycle without masquerading as ordinary prompts. */
+  runSessionOperation?(request: ProviderNativeRunRequest, options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext): Promise<unknown>;
+  /** Bind native notifications before an operation can trigger an autonomous turn. Does not resume or send input. */
+  observeSession?(options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext): Promise<void>;
   abort(sessionId: string): boolean | Promise<boolean>;
   permissions?: ProviderRuntimePermissionGateway;
   /**
@@ -110,18 +87,71 @@ export interface IProvider {
   readonly historyOperations?: IProviderHistoryOperations;
   /** Native pending-input queue, distinct from application scheduled messages. */
   readonly sessionQueue?: IProviderSessionQueue;
+  /** Native naming, visibility and future-turn settings; application ownership remains outside the adapter. */
+  readonly sessionMetadata?: IProviderSessionMetadata;
+  /** Optional isolated title generation, independent of the main conversation and metadata writes. */
+  readonly sessionTitles?: IProviderSessionTitles;
+  /** Private mutation receipts used to reconcile timed-out native requests. */
+  readonly mutationReceipts?: IProviderMutationReceipts;
+  /** Native background terminals and child agents, independent of foreground runtime ownership. */
+  readonly sessionActivities?: IProviderSessionActivities;
+  /** Authoritative native turn outcomes for durable model-operation recovery. */
+  readonly sessionRuns?: IProviderSessionRuns;
+  /** Explicit official conversion of legacy provider history. */
+  readonly historyMigration?: IProviderHistoryMigration;
+  /** Native message lookup and precise search-result hydration. */
+  readonly sessionSearch?: IProviderSessionSearch;
+  /** On-demand source-validated child timelines. */
+  readonly subagentHistory?: IProviderSubagentHistory;
+}
+
+/** Session activity services query and stop native work only after validating its ownership. */
+export interface IProviderSessionActivities {
+  read(reference: ProviderHistoryReference): Promise<ProviderSessionActivity[]>;
+  stop(reference: ProviderHistoryReference, activityId: string): Promise<boolean>;
+}
+
+/** Application journals query and release provider request receipts after durable reconciliation. */
+export interface IProviderMutationReceipts {
+  outcome(receipt: ProviderSubmissionReceipt): ProviderSubmissionOutcome;
+  release(receipt: ProviderSubmissionReceipt): void;
+}
+
+/** Application title tasks request one isolated model title through an adapter. */
+export interface IProviderSessionTitles {
+  generate(request: SessionTitleRequest, signal: AbortSignal): Promise<string>;
+}
+
+/** Application session services consume native names, visibility and settings through this facet. */
+export interface IProviderSessionMetadata {
+  permissionProfiles(reference: ProviderHistoryReference): Promise<ProviderPermissionProfile[]>;
+  /** Translate CloudCLI's common permission selector into this provider's native future-turn policy. */
+  permissionModeSettings(permissionMode: string): ProviderSessionSettings;
+  exists(reference: ProviderHistoryReference): Promise<boolean>;
+  read(reference: ProviderHistoryReference): Promise<ProviderSessionMetadata>;
+  rename(reference: ProviderHistoryReference, title: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
+  archive(reference: ProviderHistoryReference, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
+  restore(reference: ProviderHistoryReference, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
+  delete(reference: ProviderHistoryReference, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
+  updateSettings(reference: ProviderHistoryReference, settings: ProviderSessionSettings, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
 }
 
 /** Application history coordination cancels and inspects pending provider inputs through this facet. */
 export interface IProviderSessionQueue {
-  remove(reference: ProviderHistoryReference, queuedInputId: string): Promise<void>;
+  hasInput(reference: ProviderHistoryReference, clientId: string): Promise<boolean>;
+  list(reference: ProviderHistoryReference): Promise<ProviderQueuedInput[]>;
+  add(reference: ProviderHistoryReference, input: SessionRestoredInput, clientId: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<ProviderQueuedInput>;
+  update(reference: ProviderHistoryReference, queuedInputId: string, input: SessionRestoredInput, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<ProviderQueuedInput>;
+  reorder(reference: ProviderHistoryReference, queuedInputIds: string[], onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
+  remove(reference: ProviderHistoryReference, queuedInputId: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
 }
 
 /** Application history coordination consumes this provider-native mutation boundary. */
 export interface IProviderHistoryOperations {
   inspect(reference: ProviderHistoryReference, targetTurnId?: string): Promise<ProviderHistorySnapshot>;
-  revert(reference: ProviderHistoryReference, targetTurnId: string): Promise<ProviderHistorySnapshot>;
+  revert(reference: ProviderHistoryReference, targetTurnId: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
   hasInput(reference: ProviderHistoryReference, clientId: string): Promise<boolean>;
+  readInput(reference: ProviderHistoryReference, turnId: string, itemId: string): Promise<SessionRestoredInput>;
 }
 
 // ---------------------------
@@ -145,7 +175,9 @@ export interface IProviderFork {
     projectPath: string;
     upToAnchorId?: string;
     title?: string;
-  }): Promise<{ providerSessionId: string; jsonlPath: string }>;
+    onSubmitted?: (receipt: ProviderSubmissionReceipt) => void;
+    onCreated?: (result: ProviderForkResult) => void;
+  }): Promise<ProviderForkResult>;
 }
 
 // ---------------------------
@@ -310,4 +342,27 @@ export interface IProviderSessionSynchronizer {
    * Parses and upserts one provider artifact file without running a full scan.
    */
   synchronizeFile(filePath: string): Promise<string | null>;
+}
+
+/** Native model-operation journals inspect authoritative turn outcomes after a foreground waiter disappears. */
+export interface IProviderSessionRuns {
+  readTurn(reference: ProviderHistoryReference, turnId: string): Promise<ProviderNativeTurnState | null>;
+}
+
+/** Official format migration remains a separate provider facet from in-place conversation edits. */
+export interface IProviderHistoryMigration {
+  inspect(reference: ProviderHistoryReference): Promise<SessionMigrationReport>;
+  apply(reference: ProviderHistoryReference, onSubmitted: (receipt: ProviderSubmissionReceipt) => void): Promise<import('@/shared/types.js').SessionMigrationReport>;
+  outcome(receipt: ProviderSubmissionReceipt): ProviderSubmissionOutcome;
+}
+
+/** Session search keeps native lookup and item hydration inside the provider boundary. */
+export interface IProviderSessionSearch {
+  search(reference: ProviderHistoryReference, query: string, scope: 'messages' | 'all', cursor?: string, signal?: AbortSignal): Promise<ProviderSessionSearchPage>;
+  readTurn(reference: ProviderHistoryReference, turnId: string): Promise<NormalizedMessage[]>;
+}
+
+/** On-demand native child history preserves Task timelines without full child reads on every parent history page. */
+export interface IProviderSubagentHistory {
+  readPage(reference: ProviderHistoryReference, anchor: NativeSubagentHistoryAnchor, cursor?: string): Promise<NativeSubagentHistoryPage>;
 }

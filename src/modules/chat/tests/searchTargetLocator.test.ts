@@ -148,3 +148,12 @@ test('the window always includes the target itself', () => {
     );
   }
 });
+
+test('native identity distinguishes identical messages and a missing native row never falls back to nearby text', () => {
+  const messages = [
+    { id: 'first', type: 'assistant', content: 'identical reply', timestamp: '2026-12-11T00:00:00Z' },
+    { id: 'second', type: 'assistant', content: 'identical reply', timestamp: '2026-12-11T00:00:01Z' },
+  ] as ChatMessage[];
+  assert.equal(findSearchTargetIndex(messages, { messageId: 'second', snippet: 'identical reply' }), 1);
+  assert.equal(findSearchTargetIndex(messages, { messageId: 'removed', snippet: 'identical reply' }), -1);
+});

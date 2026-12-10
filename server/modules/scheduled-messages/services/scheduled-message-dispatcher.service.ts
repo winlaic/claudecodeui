@@ -1,10 +1,10 @@
-import { sessionExecutionService } from '@/modules/providers/index.js';
+import { sessionExecutionService, sessionQueueService } from '@/modules/providers/index.js';
 import { scheduledMessagesDb, sessionDraftsDb } from '@/modules/database/index.js';
 import type { QueuedSessionMessageRecord, ScheduledMessageRow } from '@/modules/database/index.js';
 import { announceScheduledMessagesChanged } from '@/modules/scheduled-messages/services/scheduled-messages.service.js';
 import { chatRunRegistry, onRunSettled, runDetachedChatTurn } from '@/modules/websocket/index.js';
 import type { ProviderRuntimeGateway } from '@/modules/websocket/index.js';
-import { readQueuedChatMessage } from '@/shared/utils.js';
+import { readQueuedChatMessage } from '@/shared/index.js';
 
 /**
  * How often due messages are looked for.
@@ -100,6 +100,8 @@ export async function dispatchQueuedMessages(
   let claimed = 0;
 
   await Promise.all(candidates.map(async (candidate) => {
+    // Native queues own Codex pending input. Old application drafts wait for the explicit transfer action.
+    if (sessionQueueService.ownsQueue(candidate.sessionId)) return;
     if (isSessionBusy(candidate.sessionId, runtime)) {
       return;
     }

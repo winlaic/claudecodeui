@@ -11,9 +11,10 @@ const SESSION_HISTORY_REQUEST_TIMEOUT_MS = 30_000;
 export async function requestSessionHistoryPage(
   sessionId: string,
   options: SessionMessagesRequestOptions,
+  signal?: AbortSignal,
 ): Promise<SessionHistoryPage> {
   const response = await api.providers.sessionMessages(sessionId, options, {
-    signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
   });
   const body = await response.json();
   if (!response.ok) throw new ApiRequestError(body?.error?.message ?? body?.message ?? `HTTP ${response.status}`, { status: response.status, code: body?.error?.code ?? body?.code ?? body?.details?.code });

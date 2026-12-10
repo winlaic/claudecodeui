@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Braces, Download, FileCode2, FileText, Loader2 } from 'lucide-react';
 
 import { ActionMenu } from '@/shared/ui';
-import type { ChatMessage, DiffLine, LLMProvider, Project } from '@/shared/types';
+import type { ChatMessage, DiffLine, LLMProvider, Project, TranscriptLoadOptions } from '@/shared/types';
 import {
   downloadTranscriptExport,
   type TranscriptExportFormat,
@@ -22,7 +22,7 @@ type ChatExportMenuProps = {
    * this, exporting a long session silently produced a file containing the
    * last twenty messages.
    */
-  onLoadFullTranscript?: () => Promise<ChatMessage[]>;
+  onLoadFullTranscript?: (options?: TranscriptLoadOptions) => Promise<ChatMessage[]>;
 };
 
 const FORMATS: Array<{ id: TranscriptExportFormat; icon: typeof FileText; labelKey: string; descriptionKey: string }> = [
@@ -47,6 +47,11 @@ export default function ChatExportMenu({
   // Building a large transcript takes long enough to notice, and the download
   // only appears at the end — without this the button looks unresponsive.
   const [busyFormat, setBusyFormat] = useState<TranscriptExportFormat | null>(null);
+  // Progress and cancellation belong to this temporary export, separate from the chat's paging state.
+  const [loadedMessages, setLoadedMessages] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const exportController = useRef<AbortController | null>(null);
+  useEffect(() => () => exportController.current?.abort(), []);
   // Whether the side-question asides go into the file. Off by default, so a plain export
   // matches what the session itself saw; the operator opts in from this option.
   const [includeSideQuestions, setIncludeSideQuestions] = useState(false);
@@ -56,11 +61,15 @@ export default function ChatExportMenu({
   }
 
   const runExport = async (format: TranscriptExportFormat) => {
-    setBusyFormat(format);
+    if (exportController.current) return;
+    const controller = new AbortController(); exportController.current = controller;
+    setBusyFormat(format); setLoadedMessages(0); setError(null);
     try {
-      const fullMessages = (await onLoadFullTranscript?.()) ?? messages;
+      const fullMessages = (await onLoadFullTranscript?.({ signal: controller.signal, onProgress: setLoadedMessages })) ?? messages;
+      controller.signal.throwIfAborted();
+      if (onLoadFullTranscript && fullMessages.length === 0) throw new Error(t('export.emptyHistory'));
       await downloadTranscriptExport(format, {
-        messages: fullMessages.length > 0 ? fullMessages : messages,
+        messages: fullMessages,
         sessionTitle: sessionTitle?.trim() || t('export.untitled'),
         provider,
         selectedProject,
@@ -68,9 +77,9 @@ export default function ChatExportMenu({
         includeSideQuestions,
       });
     } catch (error) {
-      console.error('Failed to export conversation:', error);
+      if (!(error instanceof DOMException && error.name === 'AbortError')) setError(error instanceof Error ? error.message : String(error));
     } finally {
-      setBusyFormat(null);
+      exportController.current = null; setBusyFormat(null);
     }
   };
 
@@ -85,6 +94,8 @@ export default function ChatExportMenu({
       header={(
         <div className="space-y-1.5 border-b border-border px-3 py-2">
           <p className="text-xs font-medium text-foreground">{t('export.heading')}</p>
+          {busyFormat && <p role="status" className="text-xs">{t('export.progress', { count: loadedMessages })}</p>}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
           {/*
             The side-question asides are not part of the session, so the file leaves them
             out unless this stays on. It is drawn as a checkbox (not a menu
@@ -101,14 +112,14 @@ export default function ChatExportMenu({
           </label>
         </div>
       )}
-      items={FORMATS.map((format) => ({
+      items={[...(busyFormat ? [{ key: 'cancel', label: t('export.cancel'), onSelect: () => exportController.current?.abort() }] : []), ...FORMATS.map((format) => ({
         key: format.id,
         label: t(format.labelKey),
         description: t(format.descriptionKey),
         icon: format.icon,
         loading: busyFormat === format.id,
         onSelect: () => { void runExport(format.id); },
-      }))}
+      }))]}
     />
   );
 }

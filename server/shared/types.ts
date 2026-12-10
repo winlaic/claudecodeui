@@ -502,6 +502,10 @@ export type CompactionInfo = {
 
 export type NormalizedMessage = {
   id: string;
+  /** Native source identity retained by item projection and source-turn event filtering. */
+  nativeItemId?: string;
+  threadId?: string;
+  turnId?: string;
   /**
    * The provider's own identifier for the transcript row this message came
    * from, when the provider has stable per-row identity (today: Claude's
@@ -756,6 +760,8 @@ export type MemoryCitation = {
  * text kinds.
  */
 export type SubagentActivity = {
+  /** Stable native row identity used when merging live and paged child output. */
+  id?: string;
   kind: 'tool' | 'text' | 'thinking';
   timestamp?: string;
   /** Tool-call identity; only set when `kind` is `tool`. */
@@ -778,6 +784,8 @@ export type SubagentActivity = {
  * it reported is `stopped`: no outcome exists and none is coming.
  */
 export type SubagentInfo = {
+  /** Native spawn ownership anchor for on-demand child history; absent for providers whose preview is already embedded. */
+  nativeHistory?: NativeSubagentHistoryAnchor;
   /** Provider-native agent id — Claude `agentId`, Codex `agent_thread_id`. */
   id: string;
   /** Human-facing label: Claude's agent type, or Codex's assigned nickname. */
@@ -816,13 +824,25 @@ export type ProviderSessionState = {
   historyVersion: number;
   nativeTitle: string | null;
   titleSource: 'legacy' | 'manual' | 'native' | 'fallback';
+  /** False for old local archive flags until an explicit native synchronization action. */
+  nativeArchiveSynced?: boolean;
+  /** Original first input for retries of isolated naming; absent on existing sessions. */
+  titleInput?: string;
 };
 
 /** Provider-native history reference resolved by the application before invoking an adapter. */
 export type ProviderHistoryReference = { nativeSessionId: string; projectPath: string };
 
-/** A resumable user input restored by conversation revert; attachments remain application descriptors. */
-export type SessionRestoredInput = { content: string; images?: NormalizedMessage['images']; files?: NormalizedMessage['files'] };
+/** Restored history attachments retain their stored path or inline image data and optional display metadata. */
+export type SessionInputAttachment = { path?: string; data?: string; name?: string; mimeType?: string; size?: number };
+
+/** A server-resolved attachment owner; clients select an item or journal input and never supply filesystem paths. */
+export type SessionAttachmentSource = { type: 'message'; turnId: string; itemId: string }
+  | { type: 'operation'; operationId: string; input: 'restored' | 'replacement' | 'cancelled'; inputIndex?: number }
+  | { type: 'queue'; queuedInputId: string } | { type: 'queue-operation'; operationId: string };
+
+/** A resumable user input restored by conversation revert; attachment references must be verified before sending. */
+export type SessionRestoredInput = { content: string; images?: SessionInputAttachment[]; files?: SessionInputAttachment[]; attachmentSource?: SessionAttachmentSource };
 
 /** Native history facts used to validate an operation and reconcile its outcome. */
 export type ProviderHistorySnapshot = {
@@ -833,7 +853,7 @@ export type ProviderHistorySnapshot = {
   canRevert: boolean;
   reason?: string;
   restoredInput?: SessionRestoredInput;
-  queuedInputs: Array<{ id: string; clientId: string; input: SessionRestoredInput }>;
+  queuedInputs: ProviderQueuedInput[];
 };
 
 /** Persistent application mutation result; unknown outcomes are reconciled without resubmitting. */
@@ -850,6 +870,8 @@ export type SessionHistoryOperation = {
   sendStatus?: 'pending' | 'submitting' | 'accepted' | 'failed' | 'unknown';
   sendClientId?: string;
   replacementInput?: SessionRestoredInput;
+  /** The history changed, but the original RPC may still be running and must settle before continuing. */
+  needsReconciliation?: boolean;
 };
 
 /** Internal execution lease; callers must pass the actual object, never a serialized client value. */
@@ -860,12 +882,14 @@ export type CodexProcessLaunch = { command: string; args: string[]; env: NodeJS.
 
 /** Bidirectional native connection leased by a runtime or operation; request handlers can be scoped to one thread. */
 export type CodexAppServerConnection = {
-  call(method: string, params: unknown): Promise<unknown>;
+  call(method: string, params: unknown, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<unknown>;
   onNotification(handler: (method: string, params: unknown) => void): () => void;
   onExit(handler: (reason: string) => void): () => void;
   onRequest(handler: (id: string | number, method: string, params: unknown) => void, threadId?: string): () => void;
   respond(id: string | number, result: unknown): void;
   reject(id: string | number, message: string): void;
+  /** Persistent thread observers pin the managed process while native turns or background tasks remain active. */
+  retain?(): () => void;
 };
 
 /** Durable asynchronous question group. IDs follow the official terminal convention; answers are accepted only after RPC acknowledgement. */
@@ -909,8 +933,15 @@ export type ProviderRuntimePermissionGateway = {
  * adapters from importing services that resolve back through providerRegistry.
  */
 export type ProviderRuntimeContext = {
+  /** Persistent native turns use an application session gateway beyond the caller's foreground run. */
+  nativeEventWriter?: ProviderRuntimeWriter;
   /** Application history revision captured before this run; adapters carry it on source events. */
   historyVersion?: number;
+  /** Whether the application has an explicit permission selection to apply on this run. */
+  applyPermissionMode?: boolean;
+  /** Only explicit composer changes override native model and effort on resume. */
+  applyModelSelection?: boolean;
+  applyEffortSelection?: boolean;
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
   resolveResumeModel(
     sessionId: string | undefined,
@@ -2000,3 +2031,112 @@ export type CodexSubagentRecord = {
   agentThreadId?: string;
   isComplete: boolean;
 };
+
+//----------------- PROVIDER SESSION METADATA AND SETTINGS ------------
+/** Provider-independent settings for future turns. Missing fields preserve native choices. */
+export type ProviderSessionSettings = {
+  model?: string | null;
+  effort?: string | null;
+  serviceTier?: string | null;
+  approvalPolicy?: 'never' | 'on-request' | 'untrusted';
+  mode?: 'default' | 'plan';
+  /** Native named permission profile, obtained from the provider's current project-scoped catalog. */
+  permissions?: string | null;
+};
+/** One selectable native permission profile, including availability imposed by configuration requirements. */
+export type ProviderPermissionProfile = { id: string; description: string | null; allowed: boolean };
+/** Durable native metadata intent; pending receipts are reconciled without repeating the mutation. */
+export type SessionMetadataOperation = { operationId: string; sessionId: string; kind: 'rename' | 'archive' | 'restore' | 'settings' | 'delete';
+  title?: string; settings?: ProviderSessionSettings; origin?: 'native' | 'manual'; historyVersion?: number;
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+/** Native metadata snapshot; settings are unknown until the current connection has observed them. */
+export type ProviderSessionMetadata = {
+  nativeSessionId: string;
+  /** Native fork lineage used only for explicit association of a lost creation response. */
+  forkedFromId?: string | null;
+  title: string | null;
+  path: string | null;
+  archived: boolean;
+  historyMode: 'legacy' | 'paginated';
+  active: boolean;
+  modelProvider: string;
+  settings: ProviderSessionSettings;
+  settingsKnown: boolean;
+};
+
+/** Isolated title request using the visible conversation's actual model provider. */
+export type SessionTitleRequest = { model: string; modelProvider: string; projectPath: string; initialMessage: string };
+
+//----------------- NATIVE SESSION INPUT QUEUE ------------
+/** One authoritative native queued input, projected into application attachment descriptors. */
+export type ProviderQueuedInput = { id: string; clientId: string; input: SessionRestoredInput };
+/** Durable native queue command receipt; original inputs remain recoverable until the outcome is known. */
+export type SessionQueueOperation = {
+  operationId: string; sessionId: string; kind: 'add' | 'update' | 'remove' | 'reorder' | 'start';
+  clientId?: string; queuedInputId?: string; input?: SessionRestoredInput; queuedInputIds?: string[];
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string;
+};
+/** Queue mutation precondition stored privately for outcome comparison and input restoration. */
+export type SessionQueueSnapshot = { queuedInputIds: string[]; targetInput?: ProviderQueuedInput;
+  /** Exact old application queue value retained privately until native acceptance permits a conditional clear. */
+  legacyDraft?: { userId: number; sessionId: string; queuedMessage: unknown; claimToken: string } };
+
+//----------------- NATIVE SESSION RUN COMMANDS ------------
+/** Application review scope; the native adapter validates and translates the selected repository target. */
+export type SessionReviewTarget = { type: 'uncommittedChanges' } | { type: 'baseBranch'; branch: string }
+  | { type: 'commit'; sha: string; title: string | null } | { type: 'custom'; instructions: string };
+/** Native runs reuse the foreground lifecycle while preserving the provider's authoritative queue and settings. */
+export type ProviderNativeRunRequest = { kind: 'queue'; queuedInputId: string } | { kind: 'review'; target: SessionReviewTarget } | { kind: 'compact' };
+
+//----------------- NATIVE SESSION ACTIVITIES ------------
+/** Native-owned background process or loaded child agent; stop targets are checked against a fresh session snapshot. */
+export type ProviderSessionActivity = { id: string; kind: 'terminal' | 'agent'; label: string; status: 'running' | 'idle';
+  nativeSessionId?: string; processId?: string; turnId?: string; cwd?: string; cpuPercent?: number | null; rssKb?: string | null };
+
+//----------------- PROVIDER MUTATION RECEIPTS ------------
+/** Opaque, JSON-serializable provider request identity kept privately in operation journals. */
+export type ProviderSubmissionReceipt = { id: string; payload: unknown };
+/** Whether a submitted RPC can still mutate native state; absence of a result never means rejection. */
+export type ProviderSubmissionOutcome = 'pending' | 'succeeded' | 'rejected' | 'closed' | 'not-submitted' | 'unknown';
+/** Internal native receipt identity; process metadata is used only to prove a previous writer has exited. */
+export type CodexRequestIdentity = { connectionId: string; requestId: number; host: string; pid?: number; processStart?: string };
+
+//----------------- DURABLE SESSION FORKS ------------
+/** Native creation result, persisted before app-row insertion so recovery never repeats a successful fork. */
+export type ProviderForkResult = { providerSessionId: string; jsonlPath: string };
+/** User-visible fork intent and confirmed application identity; a lost uncorrelated native response remains unknown. */
+export type SessionForkOperation = { sessionId: string; operationId: string; upToAnchorId?: string; title: string;
+  forkSessionId: string; status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+/** Private fork journal carries the source configuration and transport identity across app restarts. */
+export type SessionForkOperationRecord = { operation: SessionForkOperation; provider: LLMProvider; projectPath: string;
+  sourceNativeId: string; sourcePath: string; throughTurnId?: string; model: string | null; effort: string | null; permissionMode: string | null;
+  receipt?: ProviderSubmissionReceipt; native?: ProviderForkResult };
+
+/** Durable native model operation; acknowledgement and native turn completion are separate states. */
+export type SessionNativeRunOperation = { sessionId: string; operationId: string; request: Exclude<ProviderNativeRunRequest, { kind: 'queue' }>; historyVersion: number;
+  turnId?: string; status: 'submitting' | 'running' | 'completed' | 'interrupted' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+/** Private native operation receipt and thread binding are retained for recovery, never used as new requests. */
+export type SessionNativeRunRecord = { operation: SessionNativeRunOperation; nativeSessionId: string; sourceSessionId?: string; startupSettings?: ProviderSessionSettings & { modelProvider?: string }; receipt?: ProviderSubmissionReceipt };
+/** Native turn outcome read independently of runtime process lifetime. */
+export type ProviderNativeTurnState = { turnId: string; status: 'inProgress' | 'completed' | 'interrupted' | 'failed'; error?: string };
+
+//----------------- OFFICIAL HISTORY MIGRATION ------------
+/** One selected thread's official migration result, stripped of filesystem and process details before display. */
+export type SessionMigrationReport = { status: 'eligible' | 'migrated' | 'already_paginated' | 'skipped_empty' | 'skipped_busy' | 'failed'; bytesProcessed: number; message?: string };
+/** Durable user-confirmed migration; recovery observes the official store and never repeats an uncertain apply. */
+export type SessionMigrationOperation = { sessionId: string; operationId: string; historyVersion: number;
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; report?: SessionMigrationReport; error?: string };
+/** Private migration record ties subprocess acceptance and original history revision to its native thread. */
+export type SessionMigrationRecord = { operation: SessionMigrationOperation; nativeSessionId: string; receipt?: ProviderSubmissionReceipt };
+
+//----------------- NATIVE SESSION SEARCH ------------
+/** Search hits identify the original native turn and item; full text remains internal to application snippet generation. */
+export type ProviderSessionSearchMatch = { turnId: string; itemId: string; messageId: string; turnCursor?: string; text: string; role: string; timestamp?: string };
+/** Native search continuation is bound by the application service to a session, query and history revision. */
+export type ProviderSessionSearchPage = { matches: ProviderSessionSearchMatch[]; cursor: string | null };
+
+//----------------- NATIVE SUBAGENT HISTORY ------------
+/** Trusted native spawn anchor; application services validate it against the current root history before reading child output. */
+export type NativeSubagentHistoryAnchor = { sourceThreadId: string; sourceTurnId: string; sourceItemId: string; childThreadId: string };
+/** Bounded child timeline read; cursors are opaque at the application boundary and old pages precede the current timeline. */
+export type NativeSubagentHistoryPage = { activity: SubagentActivity[]; cursor: string | null; status?: SubagentInfo['status'] };

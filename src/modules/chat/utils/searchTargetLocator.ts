@@ -1,4 +1,4 @@
-import type { ChatMessage } from '@/shared/types';
+import type { ChatMessage, SessionSearchTarget } from '@/shared/types';
 
 /**
  * Locates the message a sidebar search result points at, against the loaded
@@ -17,10 +17,6 @@ const MIN_SNIPPET_LENGTH = 10;
 /** The sidebar sends an elided fragment; only the leading part is reliable. */
 const MAX_SNIPPET_LENGTH = 80;
 
-export type SearchTarget = {
-  snippet?: string;
-  timestamp?: string;
-};
 
 /** Every field of a message that ends up as rendered text. */
 function getSearchableText(message: ChatMessage): string {
@@ -54,8 +50,10 @@ function normalizeSearchSnippet(snippet: string): string {
  */
 export function findSearchTargetIndex(
   messages: ChatMessage[],
-  target: SearchTarget,
+  target: SessionSearchTarget,
 ): number {
+  if (target.messageId || target.nativeItemId) return messages.findIndex((message) =>
+    (target.messageId && message.id === target.messageId) || (target.nativeItemId && message.nativeItemId === target.nativeItemId));
   if (target.snippet) {
     const phrase = normalizeSearchSnippet(target.snippet);
     if (phrase.length >= MIN_SNIPPET_LENGTH) {

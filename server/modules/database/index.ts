@@ -30,3 +30,17 @@ export { scheduledMessagesDb } from './repositories/scheduled-messages.db.js';
 export { sessionStateDb } from '@/modules/database/repositories/session-state.db.js';
 export { sessionHistoryOperationsDb } from '@/modules/database/repositories/session-history-operations.db.js';
 export type { ScheduledMessageRow, ScheduledMessageStatus } from './repositories/scheduled-messages.db.js';
+
+// Provider queue services recover native commands through private receipts.
+export { sessionQueueOperationsDb } from '@/modules/database/repositories/session-queue-operations.db.js';
+// Providers coordinate native metadata outcomes using this private operation journal.
+export { sessionMetadataOperationsDb } from '@/modules/database/repositories/session-metadata-operations.db.js';
+
+// Provider creation coordination restores confirmed forks without replaying native writes.
+export { sessionForkOperationsDb } from '@/modules/database/repositories/session-fork-operations.db.js';
+
+// Provider model-operation coordination restores native acceptance and completion outcomes.
+export { sessionNativeRunOperationsDb } from '@/modules/database/repositories/session-native-run-operations.db.js';
+
+// Providers retain explicit official format migration results.
+export { sessionMigrationOperationsDb } from '@/modules/database/repositories/session-migration-operations.db.js';

@@ -1,4 +1,4 @@
-import type { LLMProvider } from '@/shared/types.js';
+import type { LLMProvider } from '@/shared/index.js';
 
 /**
  * Static, backend-owned description of what one provider integration supports.
@@ -120,15 +120,12 @@ const PROVIDER_CAPABILITIES: Record<LLMProvider, ProviderCapabilities> = {
     supportsTokenUsage: true,
     supportsEffort: true,
     effortLevels: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
-    // Not from the Codex SDK, which only starts and resumes threads: both ride
-    // the same CLI's `app-server` protocol, whose `thread/fork` copies a
-    // thread up to a chosen turn. Editing is that fork plus a new prompt,
-    // which is how Codex's own IDE clients do it.
+    // Native app-server provides independent fork and in-place revert; editing follows a confirmed revert.
     supportsMessageEditing: true,
     supportsSessionForking: true,
     supportsSideQuestions: true,
     supportsSteering: true,
-    supportsContextClearing: false,
+    supportsContextClearing: true,
   },
   opencode: {
     provider: 'opencode',

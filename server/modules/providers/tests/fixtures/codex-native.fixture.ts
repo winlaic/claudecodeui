@@ -7,10 +7,10 @@ import { gunzipSync, inflateSync, zstdDecompressSync } from 'node:zlib';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { resolveCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
-import type { CodexAppServerConnection } from '@/shared/types.js';
+import type { CodexAppServerConnection } from '@/shared/index.js';
 
 /** Native protocol tests use a real isolated CLI and a deterministic local Responses server. */
-export async function createNativeCodexFixture() {
+export async function createNativeCodexFixture(options: { attemptTitlePatch?: boolean; backgroundCommand?: boolean } = {}) {
   const parent = path.resolve('tmp/native-session-tests');
   await fs.mkdir(parent, { recursive: true });
   const root = await fs.mkdtemp(path.join(parent, 'run-'));
@@ -19,9 +19,11 @@ export async function createNativeCodexFixture() {
   const codexHome = path.join(home, '.codex');
   const temporary = path.join(root, 'temporary');
   await Promise.all([fs.mkdir(codexHome, { recursive: true }), fs.mkdir(project), fs.mkdir(temporary)]);
-  const inputs: Array<{ marker: string; markers: string[] }> = [];
+  const inputs: Array<{ marker: string; markers: string[]; titleRequest: boolean; tools: string[] }> = [];
   const holds = new Set<http.ServerResponse>();
   let serial = 0;
+  let titlePatchAttempted = false;
+  let backgroundCommandIssued = false;
   const server = http.createServer((request, response) => {
     const chunks: Buffer[] = [];
     request.on('data', (chunk) => chunks.push(chunk));
@@ -37,12 +39,18 @@ export async function createNativeCodexFixture() {
           .flatMap((item: { content?: Array<{ text?: string }> }) => item.content ?? [])
           .map((part: { text?: string }) => part.text).filter((text: unknown) => typeof text === 'string' && text.startsWith('native-test-'));
         const marker = markers.at(-1) ?? 'unmarked';
-        inputs.push({ marker, markers });
+        const titleRequest = Boolean(body.text?.format?.schema?.properties?.title);
+        inputs.push({ marker, markers, titleRequest, tools: (body.tools ?? []).map((tool: { name?: string; type?: string }) => tool.name ?? tool.type ?? '') });
         const id = ++serial;
         response.writeHead(200, { 'Content-Type': 'text/event-stream' });
         response.write(`event: response.created\ndata: ${JSON.stringify({ type: 'response.created', response: { id: `response-${id}` } })}\n\n`);
         if (marker.includes('-hold')) { holds.add(response); response.on('close', () => holds.delete(response)); return; }
-        const item = { type: 'message', role: 'assistant', id: `message-${id}`, content: [{ type: 'output_text', text: marker.includes('-title') ? '{"title":"原生会话测试"}' : `reply ${marker}` }] };
+        const patch = titleRequest && options.attemptTitlePatch && !titlePatchAttempted;
+        if (patch) titlePatchAttempted = true;
+        const background = !titleRequest && options.backgroundCommand && marker.includes('-background') && !backgroundCommandIssued;
+        if (background) backgroundCommandIssued = true;
+        const item = background ? { type: 'function_call', id: `command-${id}`, call_id: `command-call-${id}`, name: 'exec_command', arguments: JSON.stringify({ cmd: 'sleep 60', yield_time_ms: 1000, max_output_tokens: 50 }) }
+          : patch ? { type: 'custom_tool_call', id: `patch-${id}`, call_id: `patch-call-${id}`, name: 'apply_patch', input: '*** Begin Patch\n*** Update File: title-protected.txt\n@@\n-protected\n+modified\n*** End Patch' } : { type: 'message', role: 'assistant', id: `message-${id}`, content: [{ type: 'output_text', text: titleRequest || marker.includes('-title') ? '{"title":"原生会话测试"}' : `reply ${marker}` }] };
         for (const event of [
           { type: 'response.output_item.done', item },
           { type: 'response.completed', response: { id: `response-${id}`, usage: { input_tokens: 5, output_tokens: 3, total_tokens: 8 } } },

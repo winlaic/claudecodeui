@@ -16,7 +16,7 @@ const threadId = randomUUID();
 const historyDirectory = path.join(root, '.codex', 'sessions', '2026', '12', '05');
 fs.mkdirSync(historyDirectory, { recursive: true });
 const historyPath = path.join(historyDirectory, `rollout-${threadId}.jsonl`);
-fs.writeFileSync(historyPath, `${JSON.stringify({ type: 'session_meta', timestamp: new Date().toISOString(), payload: { id: threadId, cwd: project, timestamp: new Date().toISOString() } })}\n`);
+fs.writeFileSync(historyPath, `${JSON.stringify({ type: 'session_meta', timestamp: new Date().toISOString(), payload: { id: threadId, cwd: project, history_mode: 'paginated', timestamp: new Date().toISOString() } })}\n`);
 fs.writeFileSync(path.join(root, 'thread.json'), JSON.stringify({ id: threadId, cwd: project, nextTurn: 1, turns: [] }));
 fs.writeFileSync(path.join(root, 'thread-index.json'), JSON.stringify({ [threadId]: { id: threadId, cwd: project, path: historyPath } }));
 fs.writeFileSync(path.join(fixtureRoot, 'current.json'), JSON.stringify({ root, threadId }));
@@ -32,10 +32,11 @@ process.env.IS_PLATFORM = 'false';
 process.env.TSX_TSCONFIG_PATH = path.resolve('server/tsconfig.json');
 codexAppServer.resolveCommand = () => ({ command: process.execPath, args: ['--import', 'tsx', path.resolve('server/modules/providers/tests/fixtures/codex-app-server.fake.ts')], env: { ...process.env, CODEX_E2E_STATE_DIR: root, CODEX_E2E_HISTORY_PATH: historyPath } });
 CodexProviderAuth.prototype.getStatus = async () => ({ provider: 'codex', installed: true, installedVersion: 'browser-fixture', authenticated: true, email: null, method: 'api-key' });
-const { initializeDatabase, projectsDb, sessionsDb, getConnection } = await import('@/modules/database/index.js');
+const { initializeDatabase, projectsDb, sessionsDb, getConnection, sessionStateDb } = await import('@/modules/database/index.js');
 await initializeDatabase();
 projectsDb.createProjectPath(project, 'Codex interaction test');
-sessionsDb.createAppSession('e2e-main', 'codex', project);
+sessionsDb.createAppSession('e2e-main', 'codex', project, 'Browser fixture');
+sessionStateDb.update('e2e-main', { ...sessionStateDb.get('e2e-main'), titleSource: 'manual' });
 getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(threadId, historyPath, 'e2e-main');
 seedRevertedHistory(root, project);
 // A canonical paginated prompt has no response_item user counterpart. Search
@@ -51,6 +52,8 @@ sessionsDb.createAppSession('e2e-search-typed', 'codex', project);
 getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(searchThreadId, searchPath, 'e2e-search-typed');
 const searchIndexPath = path.join(root, 'thread-index.json');
 const searchIndex = JSON.parse(fs.readFileSync(searchIndexPath, 'utf8'));
-searchIndex[searchThreadId] = { id: searchThreadId, cwd: project, path: searchPath };
+searchIndex[searchThreadId] = { id: searchThreadId, cwd: project, path: searchPath, turns: [{ id: 'search-turn', status: 'completed', items: [
+  { type: 'userMessage', id: 'search-user-id', clientId: null, content: [{ type: 'text', text: 'Canonical user prompt for search fixture', text_elements: [] }] },
+] }] };
 fs.writeFileSync(searchIndexPath, JSON.stringify(searchIndex));
 console.log('Browser fixture ready', { sessionId: 'e2e-main', root });

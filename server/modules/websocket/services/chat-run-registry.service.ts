@@ -1,11 +1,7 @@
-import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
+import { sessionsDb } from '@/modules/database/index.js';
 import { ChatSessionWriter } from '@/modules/websocket/services/chat-session-writer.service.js';
 import { broadcastSessionUpserted } from '@/modules/websocket/services/session-upsert-broadcast.service.js';
-import type {
-  LLMProvider,
-  NormalizedMessage,
-  RealtimeClientConnection,
-} from '@/shared/types.js';
+import type { LLMProvider, NormalizedMessage, RealtimeClientConnection } from '@/shared/index.js';
 
 type ChatRunStatus = 'running' | 'completed';
 
@@ -29,7 +25,11 @@ type ChatRun = {
   providerSessionId: string | null;
   status: ChatRunStatus;
   lastSeq: number;
-  historyVersion: number;
+  historyVersion?: number;
+  /** Native observer claims this slot; unrelated request settlement cannot finish it. */
+  nativeTurnId?: string;
+  /** Execution coordinators release this run’s admission after an acknowledged stop, before announcing completion. */
+  onStopConfirmed?: () => void;
   events: NormalizedMessage[];
   writer: ChatSessionWriter;
   startedAt: number;
@@ -109,6 +109,11 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
   if (message.kind === 'complete' && run.status === 'completed') {
     return null;
   }
+
+  if (message.kind === 'status' && message.text === 'Working' && typeof message.turnId === 'string') {
+    run.nativeTurnId = message.turnId;
+  }
+  if (message.kind === 'complete' && run.nativeTurnId && message.turnId !== run.nativeTurnId) return null;
 
   run.lastSeq += 1;
 
@@ -237,6 +242,8 @@ export const chatRunRegistry = {
      */
     connection: RealtimeClientConnection | null;
     userId: string | number | null;
+    /** Gateway and native-run coordinators bind their own lease to this exact run’s confirmed stop. */
+    onStopConfirmed?: () => void;
   }): ChatRun | null {
     const existing = runs.get(input.appSessionId);
     if (existing && existing.status === 'running') {
@@ -249,7 +256,8 @@ export const chatRunRegistry = {
       providerSessionId: input.providerSessionId,
       status: 'running',
       lastSeq: 0,
-      historyVersion: sessionStateDb.get(input.appSessionId).historyVersion,
+      historyVersion: undefined,
+      onStopConfirmed: input.onStopConfirmed,
       events: [],
       writer: null as unknown as ChatSessionWriter,
       startedAt: Date.now(),
@@ -339,7 +347,7 @@ export const chatRunRegistry = {
    * marked running. Used when a provider runtime throws or resolves without
    * having produced its own terminal event, and by the abort path.
    */
-  completeRun(appSessionId: string, opts: { exitCode: number; aborted?: boolean }): void {
+  completeRun(appSessionId: string, opts: { exitCode: number; aborted?: boolean; turnId?: string }): void {
     const run = runs.get(appSessionId);
     if (!run || run.status !== 'running') {
       return;
@@ -356,11 +364,14 @@ export const chatRunRegistry = {
    * milliseconds of the previous turn ending) — the session-keyed
    * `completeRun` would terminate that newer run.
    */
-  completeRunIfCurrent(run: ChatRun, opts: { exitCode: number; aborted?: boolean }): void {
+  completeRunIfCurrent(run: ChatRun, opts: { exitCode: number; aborted?: boolean; turnId?: string }): void {
     if (runs.get(run.appSessionId) !== run || run.status !== 'running') {
       return;
     }
 
+    if (run.nativeTurnId && opts.turnId !== run.nativeTurnId) return;
+    // Acknowledgement ends execution admission; unresolved mutation journals retain their independent blocks.
+    if (opts.aborted && opts.exitCode === 0) run.onStopConfirmed?.();
     run.writer.sendComplete(opts);
   },
 

@@ -7,12 +7,17 @@ export class CodexInputReceiptsReader {
   constructor(private readonly rpc: CodexProtocolClient) {}
 
   async hasInput(threadId: string, clientId: string, turnId?: string): Promise<boolean> {
+    return Boolean(await this.findTurn(threadId, clientId, turnId));
+  }
+
+  async findTurn(threadId: string, clientId: string, turnId?: string): Promise<string | null> {
     let cursor: string | null = null;
     do {
       const page: ThreadItemsListResponse = await this.rpc.call('thread/items/list', { threadId, turnId, cursor, limit: 100, sortDirection: 'desc' });
-      if (page.data.some(({ item }) => item.type === 'userMessage' && item.clientId === clientId)) return true;
+      const accepted = page.data.find(({ item }) => item.type === 'userMessage' && item.clientId === clientId);
+      if (accepted) return accepted.turnId;
       cursor = page.nextCursor;
     } while (cursor);
-    return false;
+    return null;
   }
 }

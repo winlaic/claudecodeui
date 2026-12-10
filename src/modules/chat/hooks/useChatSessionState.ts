@@ -2,8 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
+import { readCompleteTranscript } from '@/modules/chat/utils/completeTranscriptReader';
 import { api } from '@/shared/api';
-import type { MarkSessionIdle, SessionActivityMap,Project,ProjectSession,LLMProvider,NormalizedMessage,ChatMessage,DiffCalculator } from '@/shared/types';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat/utils/sessionMessagePagination';
 import { createMessageHistoryRefreshCoordinator } from '@/modules/chat/utils/messageHistoryRefreshCoordinator';
@@ -11,7 +12,6 @@ import { createCachedDiffCalculator } from '@/modules/chat/utils/messageTransfor
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { findSearchTargetIndex, resolveSearchWindowSize } from '@/modules/chat/utils/searchTargetLocator';
 import { readSelectedProvider } from '@/shared/selectedProvider';
-import type { SearchTarget } from '@/modules/chat/utils/searchTargetLocator';
 import { sideQuestionStore, useSideQuestions } from '@/modules/chat/hooks/useSideQuestions';
 import { mergeSideQuestions } from '@/modules/chat/utils/sideQuestions';
 
@@ -43,7 +43,15 @@ function findRenderedMessageElement(
   container: HTMLElement,
   timestamp: unknown,
   allowNearest: boolean,
+  messageId?: string,
 ): HTMLElement | null {
+  if (messageId) {
+    for (const element of container.querySelectorAll<HTMLElement>('[data-message-ids]')) {
+      const ids = JSON.parse(element.dataset.messageIds ?? '[]') as string[];
+      if (ids.includes(messageId)) return element;
+    }
+    return null;
+  }
   const targetTimestamp = String(timestamp);
   const targetTime = new Date(targetTimestamp).getTime();
   const candidates = container.querySelectorAll<HTMLElement>('[data-message-timestamp]');
@@ -867,6 +875,9 @@ export function useChatSessionState({
       searchScrollActiveRef.current = true;
       setSearchTarget({
         snippet: targetSnippet,
+        messageId: typeof session?.__searchTargetMessageId === 'string' ? session.__searchTargetMessageId : undefined,
+        nativeItemId: typeof session?.__searchTargetItemId === 'string' ? session.__searchTargetItemId : undefined,
+        historyVersion: typeof session?.__searchTargetHistoryVersion === 'number' ? session.__searchTargetHistoryVersion : undefined,
         timestamp: typeof targetTimestamp === 'string' ? targetTimestamp : undefined,
       });
     }
@@ -914,6 +925,7 @@ export function useChatSessionState({
       const messagesForSearch = activeSessionIdRef.current
         ? normalizedToChatMessages(sessionStore.getMessages(activeSessionIdRef.current))
         : chatMessages;
+      if (target.historyVersion !== undefined && sessionStore.getSessionSlot(selectedSession?.id ?? '')?.historyVersion !== target.historyVersion) { searchScrollActiveRef.current = false; return; }
       const targetIndex = findSearchTargetIndex(messagesForSearch, target);
       if (targetIndex < 0) {
         // The target is not in the transcript at all. Scrolling somewhere
@@ -944,6 +956,7 @@ export function useChatSessionState({
           container,
           targetTimestamp,
           retriesLeft === 0,
+          target.messageId,
         );
 
         if (targetElement) {
@@ -1106,27 +1119,24 @@ export function useChatSessionState({
    * why exporting a long conversation no longer silently produces a file
    * containing only its last page.
    */
-  const loadFullTranscript = useCallback(async (): Promise<ChatMessage[]> => {
+  const loadFullTranscript = useCallback(async (options: TranscriptLoadOptions = {}): Promise<ChatMessage[]> => {
     const sessionId = activeSessionIdRef.current;
     if (!sessionId) {
       return [];
     }
 
-    await sessionStore.fetchFromServer(sessionId, {
-      limit: null,
-      offset: 0,
-      canRequest: () => activeSessionIdRef.current === sessionId,
-    });
+    const transcript = await readCompleteTranscript(sessionId, options, () => activeSessionIdRef.current === sessionId);
+    if (transcript.interactions.sideQuestions) sideQuestionStore.replaceForSession(sessionId, transcript.interactions.sideQuestions);
 
-    // The whole transcript is loaded (`limit: null`), so there is no older
+    // The complete transcript was read page by page, so there is no older
     // page left to protect a pair against: `hasOlder` is false here even
     // though the live view may still have more pages pending.
     return mergeSideQuestions(
-      normalizedToChatMessages(sessionStore.getMessages(sessionId)),
+      normalizedToChatMessages(transcript.messages),
       sideQuestionStore.forSession(sessionId),
       { hasOlder: false, failedText: t('sideQuestion.failed') },
     );
-  }, [sessionStore, t]);
+  }, [t]);
 
   const loadEarlierMessages = useCallback(() => {
     setVisibleMessageCount((prev) => prev + 100);
@@ -1149,7 +1159,7 @@ export function useChatSessionState({
       // row (a hit collapsed inside a tool group carries the group's
       // timestamp), or the first attempt scrolls to an unrelated row and the
       // retries never run.
-      const element = container ? findRenderedMessageElement(container, message.timestamp, remaining === 0) : null;
+      const element = container ? findRenderedMessageElement(container, message.timestamp, remaining === 0, typeof message.id === 'string' ? message.id : undefined) : null;
       if (element) {
         element.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;

@@ -40,3 +40,26 @@ export { asyncQuestionsService } from '@/modules/providers/services/async-questi
 
 // Provider routes, the chat gateway and startup use durable native history coordination.
 export { sessionHistoryOperationsService } from '@/modules/providers/services/session-history-operations.service.js';
+
+// Session lifecycle, native observers and the chat gateway consume metadata and isolated naming.
+export { sessionMetadataService } from '@/modules/providers/services/session-metadata.service.js';
+export { sessionTitleService } from '@/modules/providers/services/session-title.service.js';
+// Startup restores metadata write barriers before accepting application traffic.
+export { sessionMetadataOperationsService } from '@/modules/providers/services/session-metadata-operations.service.js';
+
+// Startup and legacy queued-draft migration use native queue coordination and its single advancer.
+export { sessionQueueService } from '@/modules/providers/services/session-queue.service.js';
+export { sessionQueueRunsService } from '@/modules/providers/services/session-queue-runs.service.js';
+export { verifySessionInput } from '@/modules/providers/services/session-input.service.js';
+
+// Startup restores native creation barriers before accepting session writes.
+export { sessionForkOperationsService } from '@/modules/providers/services/session-fork-operations.service.js';
+
+// Startup restores unfinished native model commands before opening session admission.
+export { sessionNativeRunsService } from '@/modules/providers/services/session-native-runs.service.js';
+
+// Startup restores unfinished official migrations before accepting session writes.
+export { sessionMigrationService } from '@/modules/providers/services/session-migration.service.js';
+
+// The server composition root mounts provider routes through the module contract.
+export { default as providerRoutes } from '@/modules/providers/provider.routes.js';

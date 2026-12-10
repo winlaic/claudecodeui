@@ -50,7 +50,7 @@ function QuestionCard({ message, sendMessage, isConnected, isSessionBound, isCur
           if (busy || !isConnected || !isCurrentSession(message.sessionId)) return;
           setSubmittedMessage(message);
           sendMessage({ type: 'chat.answer-question', sessionId: message.sessionId, questionMessageId: message.messageId,
-            submissionId: createClientMessageId(), answers: (decision.updatedInput as { answers: string[] }).answers });
+            submissionId: createClientMessageId(), historyVersion: message.historyVersion ?? 0, answers: (decision.updatedInput as { answers: string[] }).answers });
         }} />
       </fieldset>
       {busy && <p role="status" className="px-2 py-1 text-xs text-muted-foreground">{t('asyncQuestions.submitting', { defaultValue: 'Checking submission…' })}</p>}

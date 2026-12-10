@@ -4,8 +4,8 @@ import test from 'node:test';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
 import { CodexSessionsProvider } from '@/modules/providers/list/codex/codex-sessions.provider.js';
-import type { AnyRecord, CodexAppServerConnection, ProviderRuntimeContext } from '@/shared/types.js';
-import { AppError } from '@/shared/utils.js';
+import type { AnyRecord, CodexAppServerConnection, ProviderRuntimeContext } from '@/shared/index.js';
+import { AppError } from '@/shared/index.js';
 
 const context: ProviderRuntimeContext = {
   resolveProviderSessionId: (id) => id ? 'native-thread' : null,
@@ -21,7 +21,7 @@ function connectionHarness() {
   const responses: Array<{ id: string | number; result: unknown }> = [];
   const notifications = new Set<(method: string, params: unknown) => void>();
   const requests = new Set<(id: string | number, method: string, params: unknown) => void>();
-  const notify = (method: string, params: AnyRecord) => { for (const handler of notifications) handler(method, { threadId: 'native-thread', ...params }); };
+  const notify = (method: string, params: AnyRecord) => { for (const handler of notifications) handler(method, { threadId: 'native-thread', ...((method.startsWith('item/') || method === 'error' || method === 'thread/tokenUsage/updated') ? { turnId: 'turn-1' } : {}), ...params }); };
   const complete = () => notify('turn/completed', { turn: { id: 'turn-1', status: 'completed' } });
   const connection: CodexAppServerConnection = {
     async call(method, raw) {
@@ -42,7 +42,7 @@ function connectionHarness() {
     reject() { throw new Error('Unexpected RPC rejection'); },
   };
   return { connection, calls, responses, notify, complete, request(id: string | number, method: string, params: AnyRecord) {
-    for (const handler of requests) handler(id, method, { threadId: 'native-thread', ...params });
+    for (const handler of requests) handler(id, method, { threadId: 'native-thread', turnId: 'turn-1', ...params });
   } };
 }
 

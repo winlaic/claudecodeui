@@ -336,3 +336,36 @@ test('a queued continuation inherits only connected subscribers of its own sessi
     assert.equal(foreignTab.frames.length, 0);
   });
 });
+
+test('request settlement cannot complete another native turn occupying the same app run', async () => {
+  await withIsolatedDatabase(() => {
+    sessionsDb.createAppSession('native-ownership', 'codex', '/workspace');
+    const connection = new FakeConnection();
+    const run = chatRunRegistry.startRun({ appSessionId: 'native-ownership', provider: 'codex', providerSessionId: 'thread', connection, userId: null })!;
+    run.writer.send({ kind: 'status', text: 'Working', turnId: 'autonomous-head' });
+    run.writer.send({ kind: 'complete', exitCode: 1 });
+    run.writer.send({ kind: 'complete', exitCode: 1, turnId: 'rejected-tail' });
+    chatRunRegistry.completeRunIfCurrent(run, { exitCode: 1 });
+    assert.equal(chatRunRegistry.isProcessing('native-ownership'), true);
+    chatRunRegistry.completeRunIfCurrent(run, { exitCode: 0, aborted: true, turnId: 'autonomous-head' });
+    assert.equal(chatRunRegistry.isProcessing('native-ownership'), false);
+    assert.equal(connection.frames.filter((frame) => frame.kind === 'complete').length, 1);
+  });
+});
+
+test('confirmed stop releases the exact run admission before completion, while unrelated or late stops release nothing', () => {
+  chatRunRegistry.clearAll(); let releases = 0;
+  const connection = { readyState: 1, send(text: string) {
+    if (JSON.parse(text).kind === 'complete') assert.equal(releases, 1, 'new sends observe released execution admission');
+  } };
+  const run = chatRunRegistry.startRun({ appSessionId: 'stop-admission', provider: 'codex', providerSessionId: 'native-stop', connection, userId: null, onStopConfirmed: () => { releases++; } })!;
+  run.nativeTurnId = 'head';
+  chatRunRegistry.completeRunIfCurrent(run, { exitCode: 0, aborted: true, turnId: 'unrelated-tail' });
+  assert.equal(releases, 0); assert.equal(run.status, 'running');
+  chatRunRegistry.completeRunIfCurrent(run, { exitCode: 0, aborted: true, turnId: 'head' });
+  assert.equal(releases, 1); assert.equal(run.status, 'completed');
+  chatRunRegistry.startRun({ appSessionId: run.appSessionId, provider: 'codex', providerSessionId: 'native-stop', connection: null, userId: null, onStopConfirmed: () => { releases++; } });
+  chatRunRegistry.completeRunIfCurrent(run, { exitCode: 0, aborted: true, turnId: 'head' });
+  assert.equal(releases, 1, 'an old stop cannot release the next run');
+  chatRunRegistry.clearAll();
+});

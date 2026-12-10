@@ -1,10 +1,6 @@
 import { WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
-import type {
-  LLMProvider,
-  NormalizedMessage,
-  RealtimeClientConnection,
-} from '@/shared/types.js';
-import { createCompleteMessage, readObjectRecord } from '@/shared/utils.js';
+import type { LLMProvider, NormalizedMessage, RealtimeClientConnection } from '@/shared/index.js';
+import { createCompleteMessage, readObjectRecord } from '@/shared/index.js';
 
 type ChatSessionWriterOptions = {
   connection: RealtimeClientConnection | null;
@@ -118,14 +114,14 @@ export class ChatSessionWriter {
    * Emits the synthetic terminal `complete` for runs that ended without one
    * (runtime crash before completing, or user abort).
    */
-  sendComplete(opts: { exitCode: number; aborted?: boolean }): void {
+  sendComplete(opts: { exitCode: number; aborted?: boolean; turnId?: string }): void {
     const message = createCompleteMessage({
       provider: this.options.provider,
       sessionId: this.providerSessionId,
       exitCode: opts.exitCode,
       aborted: opts.aborted,
     });
-    const outbound = this.options.decorateOutboundEvent(message);
+    const outbound = this.options.decorateOutboundEvent({ ...message, turnId: opts.turnId });
     if (outbound) {
       this.forward(outbound);
     }

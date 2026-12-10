@@ -2,13 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { memo, useCallback, useMemo } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { BackgroundTaskSummary,
-  ChatMessage,
-  Project,
-  ProjectSession,
-  LLMProvider,
-  ProviderModelActions,
-  ProviderModelsDefinition } from '@/shared/types';
+import type { BackgroundTaskSummary, ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition } from '@/shared/types';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
@@ -312,6 +306,7 @@ function ChatMessagesPane({
                 return (
                   <LazyMessageRow
                     key={`tool-group-${getMessageKey(item.messages[0])}`}
+                    messageIds={item.messages.flatMap((message) => [message.id, message.nativeItemId].filter((id): id is string => Boolean(id)))}
                     lazyRows={lazyRows}
                     timestamp={item.timestamp}
                     initiallyNearViewport={initiallyNearViewport}
@@ -339,6 +334,7 @@ function ChatMessagesPane({
               return (
                 <LazyMessageRow
                   key={getMessageKey(item)}
+                  messageIds={[item.id, item.nativeItemId].filter((id): id is string => Boolean(id))}
                   lazyRows={lazyRows}
                   timestamp={item.timestamp}
                   initiallyNearViewport={initiallyNearViewport}

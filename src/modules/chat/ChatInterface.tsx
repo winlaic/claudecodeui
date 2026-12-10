@@ -2,9 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownIcon } from 'lucide-react';
 
+import { MigrationOperationResult } from '@/modules/chat/composer/MigrationOperationResult';
+import { ForkOperationResult } from '@/modules/chat/composer/ForkOperationResult';
+import { NativeRunResult } from '@/modules/chat/composer/NativeRunResult';
+import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
+import { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
+import { NativeQueuePanel } from '@/modules/chat/composer/NativeQueuePanel';
+import { MetadataOperationResult } from '@/modules/chat/composer/MetadataOperationResult';
+import { NativeSessionTools } from '@/modules/chat/composer/NativeSessionTools';
 import { HistoryOperationResult } from '@/modules/chat/composer/HistoryOperationResult';
 import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
-import type { SessionRestoredInput, SessionHistoryOperation } from '@/shared/types';
+import type { SessionRestoredInput, SessionHistoryOperation, ChatMessage, LLMProvider, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions } from '@/shared/types';
 import { useHistoryOperationPreview } from '@/modules/chat/hooks/useHistoryOperationPreview';
 import { SessionHistoryPreviewModal } from '@/modules/chat/modals/SessionHistoryPreviewModal';
 import { useTasksSettings } from '@/modules/task-master';
@@ -14,14 +22,6 @@ import PermissionContext from '@/modules/chat/context/PermissionContext';
 import { MarkdownWorkspaceContext } from '@/modules/chat/context/MarkdownWorkspaceContext';
 import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
 import { api, readApiJson } from '@/shared/api';
-import type {
-  ChatMessage,
-  LLMProvider,
-  Project,
-  ProjectSession,
-  SessionEstablishedContext,
-  SessionNavigationOptions,
-} from '@/shared/types';
 import { useChatProviderState } from '@/modules/chat/hooks/useChatProviderState';
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
@@ -95,6 +95,7 @@ function ChatInterface({
   } = useSessionProtectionActions();
 
   const sessionStore = useSessionStore();
+  const { getMessages: getSessionMessages } = sessionStore;
   const streamTimerRef = useRef<number | null>(null);
   const accumulatedStreamRef = useRef('');
   // When each session's `chat.subscribe` was last sent; idle acks older than
@@ -161,9 +162,9 @@ function ChatInterface({
     sessionStore,
   });
   const codexInteractions = useCodexInteractions(selectedSession?.id ?? currentSessionId);
-  const observedUserMessageIds = useMemo(() => sessionStore.getMessages(selectedSession?.id ?? currentSessionId ?? '')
+  const observedUserMessageIds = useMemo(() => getSessionMessages(selectedSession?.id ?? currentSessionId ?? '')
     .filter((message) => message.kind === 'text' && message.role === 'user').map((message) => message.id),
-  [chatMessages, selectedSession?.id, currentSessionId, sessionStore.getMessages]);
+  [chatMessages, selectedSession?.id, currentSessionId, getSessionMessages]);
 
   const {
     provider,
@@ -184,6 +185,7 @@ function ChatInterface({
     providerModelActions,
     selectProviderModel,
     seedSessionSelection,
+    applyNativeSessionSettings,
     savesPickOnSession,
     selectProviderEffort,
     resolvePermissionModeForProvider,
@@ -259,6 +261,13 @@ function ChatInterface({
     }
   }, [handleClearContext, t]);
 
+  const sessionMetadata = useSessionMetadata(selectedSession?.id ?? routeSessionId ?? null, subscribe);
+  const { refresh: refreshSessionMetadata } = sessionMetadata;
+  useEffect(() => {
+    const sessionId = selectedSession?.id ?? routeSessionId;
+    if (sessionId && sessionMetadata.data?.native) applyNativeSessionSettings(sessionId, sessionMetadata.data.native.settings);
+  }, [selectedSession?.id, routeSessionId, sessionMetadata.data, applyNativeSessionSettings]);
+  const nativeQueue = useNativeQueue(selectedSession?.id ?? routeSessionId ?? null, Boolean(sessionMetadata.data?.native && sessionMetadata.data.capabilities.queue.supported), subscribe);
   const historyPreview = useHistoryOperationPreview(selectedSession?.id ?? routeSessionId);
 
   const {
@@ -350,7 +359,8 @@ function ChatInterface({
     resolvePermissionModeForProvider,
     supportsSideQuestions,
     routeSessionId,
-    confirmHistoryEdit: historyPreview.confirm,
+    confirmHistoryEdit: sessionMetadata.data?.capabilities.history.supported ? historyPreview.confirm : undefined,
+    enqueueNative: sessionMetadata.data?.native && sessionMetadata.data.capabilities.queue.supported ? nativeQueue.enqueue : undefined,
   });
 
   const historyDraftSessionRef = useRef(selectedSession?.id);
@@ -358,7 +368,7 @@ function ChatInterface({
 
   const restoreHistoryDraft = useCallback(async (draft: SessionRestoredInput) => {
     const targetSessionId = selectedSession?.id;
-    const files = await restoreHistoryDraftAttachments(draft);
+    const files = await restoreHistoryDraftAttachments(draft, targetSessionId);
     if (historyDraftSessionRef.current !== targetSessionId) return;
     setInput((current) => [current, draft.content].filter(Boolean).join('\n\n'));
     setAttachedFiles((current) => [...current, ...files]);
@@ -513,8 +523,9 @@ function ChatInterface({
   // pick also replaces the model a new chat takes from its project.
   const pickProviderModel = useCallback((targetProvider: LLMProvider, model: string) => {
     selectProviderModel(targetProvider, model)
+      .then(() => refreshSessionMetadata())
       .catch((error) => console.error('Error changing the model:', error));
-  }, [selectProviderModel]);
+  }, [selectProviderModel, refreshSessionMetadata]);
   const handleSelectComposerModel = useCallback((model: string) => {
     pickProviderModel(provider, model);
   }, [pickProviderModel, provider]);
@@ -522,10 +533,11 @@ function ChatInterface({
   const handleSelectComposerEffort = useCallback(async (effort: string) => {
     try {
       await selectProviderEffort(provider, effort);
+      await refreshSessionMetadata();
     } catch (error) {
       console.error('Error changing the active session reasoning effort:', error);
     }
-  }, [provider, selectProviderEffort]);
+  }, [provider, selectProviderEffort, refreshSessionMetadata]);
 
   // Mirrors ChatComposer's own visibility check so the message pane can
   // reserve enough bottom space to keep the floating status tab from
@@ -614,8 +626,8 @@ function ChatInterface({
               // Editing replaces the turn and everything after it, so it is only
               // offered when the session is idle — a half-truncated transcript with
               // a live stream writing into it is not recoverable.
-              onRevertFromMessage={provider === 'codex' && !isProcessing ? handleRevertFromMessage : undefined}
-              onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
+              onRevertFromMessage={sessionMetadata.data?.capabilities.history.supported && !isProcessing ? handleRevertFromMessage : undefined}
+              onEditMessage={supportsMessageEditing && Boolean(sessionMetadata.data) && !isProcessing ? beginEditMessage : undefined}
               onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
               onLoadFullTranscript={loadFullTranscript}
             />
@@ -639,7 +651,13 @@ function ChatInterface({
 
           {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage}
             boundSessionId={selectedSession?.id || currentSessionId || null} routeSessionId={routeSessionId} isConnected={isConnected} />}
-          {provider === 'codex' && selectedSession?.id && <HistoryOperationResult key={selectedSession.id} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
+          {sessionMetadata.data && selectedSession?.id && <NativeSessionTools key={selectedSession.id} sessionId={selectedSession.id} snapshot={sessionMetadata.data} models={currentProviderModelOptions} onRefresh={refreshSessionMetadata} />}
+          {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationResult key={selectedSession.id} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
+          {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueuePanel key={selectedSession.id} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
+          {selectedSession?.id && <MigrationOperationResult key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+          {selectedSession?.id && <ForkOperationResult key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+          {selectedSession?.id && <NativeRunResult key={`native-run-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+          {selectedSession?.id && <MetadataOperationResult key={selectedSession.id} sessionId={selectedSession.id} subscribe={subscribe} />}
         <ChatComposer
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}

@@ -13,6 +13,21 @@ const connectionId = randomUUID();
 let active: AnyRecord | null = null;
 let finishTimer: ReturnType<typeof setTimeout> | null = null;
 const save = () => fs.writeFileSync(statePath, JSON.stringify(state));
+const readIndex = (): AnyRecord => JSON.parse(fs.readFileSync(path.join(root, 'thread-index.json'), 'utf8'));
+const thread = (id: string): AnyRecord | null => {
+  const indexed = readIndex()[id];
+  if (!indexed) return null;
+  return { ...indexed, historyMode: 'paginated', forkedFromId: indexed.forkedFromId ?? null, parentThreadId: null,
+    name: indexed.name ?? null, model: 'test-model', modelProvider: 'fixture', reasoningEffort: 'medium',
+    createdAt: 1_780_000_000, updatedAt: 1_780_000_001,
+    turns: id === state.id ? state.turns : indexed.turns ?? [], status: { type: id === state.id && active ? 'active' : 'idle' } };
+};
+const paginate = (data: AnyRecord[], params: AnyRecord) => {
+  const sorted = params.sortDirection === 'desc' ? [...data].reverse() : data;
+  const start = Number(params.cursor ?? 0); const end = start + (params.limit ?? 100);
+  return { data: sorted.slice(start, end), nextCursor: end < sorted.length ? String(end) : null };
+};
+const items = (id: string) => (thread(id)?.turns ?? []).flatMap((turn: AnyRecord) => turn.items.map((item: AnyRecord) => ({ turnId: turn.id, item, startedAtMs: 1_780_000_000_000, completedAtMs: 1_780_000_000_001 })));
 const send = (message: AnyRecord) => process.stdout.write(`${JSON.stringify(message)}\n`);
 const notify = (method: string, params: AnyRecord) => send({ method, params: { threadId: state.id, ...params } });
 const history = (type: string, payload: AnyRecord) => fs.appendFileSync(historyPath, `${JSON.stringify({ timestamp: new Date().toISOString(), type, payload })}\n`);
@@ -28,40 +43,18 @@ function userItem(params: AnyRecord): void {
   const content = params.input.filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
   history('event_msg', { type: 'user_message', client_id: params['clientUserMessageId'], message: content });
 }
-function finish(text = 'Original task finished; received supplements and question replies.'): void {
+function finish(text = 'Original task finished; received supplements and question replies.', status = 'completed'): void {
   if (!active) return;
   addItem({ type: 'agentMessage', id: `final-${active.id}`, text });
   history('response_item', { type: 'message', role: 'assistant', content: [{ type: 'output_text', text }] });
-  active.status = 'completed';
+  active.status = status;
   history('event_msg', { type: 'task_complete', turn_id: active.id });
   notify('turn/completed', { turn: active });
   active = null;
   save();
+  if (status === 'completed' && state.queue?.length) { const queued = state.queue.shift(); save(); setTimeout(() => startTurn({ input: queued.input, clientUserMessageId: queued.clientUserMessageId }, () => {}), 0); }
 }
-const reader = readline.createInterface({ input: process.stdin });
-reader.on('line', (line) => {
-  const message: AnyRecord = JSON.parse(line);
-  fs.appendFileSync(path.join(root, 'rpc.jsonl'), `${JSON.stringify({ ...message, connectionId })}\n`);
-  if (!message.method) {
-    if (message.id === 'native-approval-rpc') finish();
-    return;
-  }
-  const params = message.params ?? {};
-  const reply = (result: AnyRecord) => send({ id: message.id, result });
-  if (message.method === 'initialized') return;
-  if (message.method === 'initialize') { reply({ userAgent: 'Codex browser fixture' }); return; }
-  if (message.method === 'thread/read') {
-    const index = JSON.parse(fs.readFileSync(path.join(root, 'thread-index.json'), 'utf8'));
-    const thread = index[params.threadId];
-    if (!thread) { send({ id: message.id, error: { code: -32600, message: 'thread not found' } }); return; }
-    reply({ thread: { ...thread, turns: params.threadId === state.id ? state.turns : [], status: { type: 'notLoaded' } } });
-    return;
-  }
-  if (message.method === 'thread/start' || message.method === 'thread/resume') {
-    reply({ thread: { id: state.id, cwd: state.cwd, path: historyPath, turns: state.turns, status: { type: active ? 'active' : 'idle' } }, model: 'test-model' });
-    return;
-  }
-  if (message.method === 'turn/start') {
+function startTurn(params: AnyRecord, reply: (result: AnyRecord) => void): void {
     const turn: AnyRecord = { id: `turn-${state.nextTurn++}`, status: 'inProgress', items: [], error: null };
     active = turn;
     state.turns.push(turn);
@@ -109,7 +102,49 @@ reader.on('line', (line) => {
     notify('item/commandExecution/outputDelta', { turnId: turn.id, itemId: `command-${turn.id}`, delta: 'Original task is still running\n' });
     finishTimer = setTimeout(finish, text.includes('<send_user_message_question_reply>') ? 150 : text.startsWith('Controls') ? 6000 : 30000);
     return;
+}
+const reader = readline.createInterface({ input: process.stdin });
+reader.on('line', (line) => {
+  const message: AnyRecord = JSON.parse(line);
+  fs.appendFileSync(path.join(root, 'rpc.jsonl'), `${JSON.stringify({ ...message, connectionId })}\n`);
+  if (!message.method) {
+    if (message.id === 'native-approval-rpc') finish();
+    return;
   }
+  const params = message.params ?? {};
+  const reply = (result: AnyRecord) => send({ id: message.id, result });
+  if (message.method === 'initialized') return;
+  if (message.method === 'initialize') { reply({ userAgent: 'Codex browser fixture' }); return; }
+  if (message.method === 'thread/read') {
+    const saved = thread(params.threadId);
+    if (!saved) { send({ id: message.id, error: { code: -32600, message: 'thread not found' } }); return; }
+    reply({ thread: { ...saved, turns: params.includeTurns ? saved.turns : [] } }); return;
+  }
+  if (message.method === 'thread/list') {
+    const ids = params.includedThreadIds ?? Object.keys(readIndex());
+    reply({ data: params.archived ? [] : ids.map(thread).filter(Boolean), nextCursor: null }); return;
+  }
+  if (message.method === 'thread/loaded/list') { reply({ data: [state.id], nextCursor: null }); return; }
+  if (message.method === 'thread/backgroundTerminals/list') { reply({ data: [], nextCursor: null }); return; }
+  if (message.method === 'thread/turns/list') { reply(paginate(thread(params.threadId)?.turns ?? [], params)); return; }
+  if (message.method === 'thread/items/list' || message.method === 'thread/items/read') {
+    const rows = items(params.threadId).filter((row: AnyRecord) => (!params.turnId || row.turnId === params.turnId) && (!params.itemIds || params.itemIds.includes(row.item.id)));
+    reply(paginate(rows, params)); return;
+  }
+  if (message.method === 'thread/searchOccurrences') {
+    const rows = items(params.threadId).filter((row: AnyRecord) => ['userMessage', 'agentMessage'].includes(row.item.type)
+      && (row.item.text ?? row.item.content?.filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n') ?? '').toLowerCase().includes(params.searchTerm.toLowerCase()));
+    reply(paginate(rows.map((row: AnyRecord) => ({ turnId: row.turnId, itemId: row.item.id, turnCursor: null })), params)); return;
+  }
+  if (message.method === 'thread/queue/list') { reply({ data: state.queue ?? [], nextCursor: null }); return; }
+  if (message.method === 'thread/queue/add') {
+    const input = { id: randomUUID(), clientUserMessageId: params.clientUserMessageId, input: params.input }; (state.queue ??= []).push(input); save();
+    reply({ queuedSubmission: input }); notify('thread/queue/changed', {}); return;
+  }
+  if (message.method === 'thread/start' || message.method === 'thread/resume') {
+    reply({ thread: { ...thread(params.threadId ?? state.id), turns: params.excludeTurns ? [] : state.turns }, model: 'test-model', modelProvider: 'fixture', reasoningEffort: 'medium', approvalPolicy: 'never', activePermissionProfile: { id: ':workspace' } }); return;
+  }
+  if (message.method === 'turn/start') { startTurn(params, reply); return; }
   if (message.method === 'turn/steer') {
     if (!active || params.expectedTurnId !== active.id) { send({ id: message.id, error: { code: -32600, message: 'Turn precondition failed' } }); return; }
     const deliver = () => {
@@ -121,7 +156,7 @@ reader.on('line', (line) => {
     else deliver();
     return;
   }
-  if (message.method === 'turn/interrupt') { finish(); reply({}); return; }
+  if (message.method === 'turn/interrupt') { if (finishTimer) clearTimeout(finishTimer); finish('Task interrupted', 'interrupted'); reply({}); return; }
   reply({});
 });
 process.on('SIGTERM', () => {

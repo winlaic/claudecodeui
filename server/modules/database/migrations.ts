@@ -8,6 +8,11 @@ import {
   PROVIDER_MODELS_TABLE_SCHEMA_SQL,
   PROVIDER_SESSION_STATE_SCHEMA_SQL,
   SESSION_HISTORY_OPERATIONS_SCHEMA_SQL,
+  SESSION_QUEUE_OPERATIONS_SCHEMA_SQL,
+  SESSION_FORK_OPERATIONS_SCHEMA_SQL,
+  SESSION_NATIVE_RUN_OPERATIONS_SCHEMA_SQL,
+  SESSION_MIGRATION_OPERATIONS_SCHEMA_SQL,
+  SESSION_METADATA_OPERATIONS_SCHEMA_SQL,
   PUSH_SUBSCRIPTIONS_TABLE_SCHEMA_SQL,
   SESSION_DRAFTS_TABLE_SCHEMA_SQL,
   SUPERSEDED_PROVIDER_SESSIONS_TABLE_SCHEMA_SQL,
@@ -565,7 +570,17 @@ export const runMigrations = (db: Database) => {
     // Create after legacy session-table repairs so the foreign key names the canonical app id.
     db.exec(SESSION_PINS_TABLE_SCHEMA_SQL);
     db.exec(PROVIDER_SESSION_STATE_SCHEMA_SQL);
+    addColumnToTableIfNotExists(db, 'provider_session_state', (db.prepare('PRAGMA table_info(provider_session_state)').all() as Array<{ name: string }>).map((column) => column.name), 'native_archive_synced', 'INTEGER NOT NULL DEFAULT 0');
+    addColumnToTableIfNotExists(db, 'provider_session_state', (db.prepare('PRAGMA table_info(provider_session_state)').all() as Array<{ name: string }>).map((column) => column.name), 'title_input', 'TEXT');
     db.exec(SESSION_HISTORY_OPERATIONS_SCHEMA_SQL);
+    db.exec(SESSION_QUEUE_OPERATIONS_SCHEMA_SQL);
+    db.exec(SESSION_FORK_OPERATIONS_SCHEMA_SQL);
+    db.exec(SESSION_NATIVE_RUN_OPERATIONS_SCHEMA_SQL);
+    db.exec(SESSION_MIGRATION_OPERATIONS_SCHEMA_SQL);
+    db.exec(SESSION_METADATA_OPERATIONS_SCHEMA_SQL);
+    addColumnToTableIfNotExists(db, 'session_history_operations', (db.prepare('PRAGMA table_info(session_history_operations)').all() as Array<{ name: string }>).map((column) => column.name), 'provider_receipt', 'TEXT');
+    addColumnToTableIfNotExists(db, 'session_history_operations', (db.prepare('PRAGMA table_info(session_history_operations)').all() as Array<{ name: string }>).map((column) => column.name), 'send_receipt', 'TEXT');
+    addColumnToTableIfNotExists(db, 'session_history_operations', (db.prepare('PRAGMA table_info(session_history_operations)').all() as Array<{ name: string }>).map((column) => column.name), 'cancellation_receipts', 'TEXT');
     ensureProjectsForSessionPaths(db);
     db.exec(SCHEDULED_MESSAGES_TABLE_SCHEMA_SQL);
 

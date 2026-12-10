@@ -4,7 +4,7 @@ import {
   storeAuthToken,
 } from '@/shared/authToken';
 import { IS_PLATFORM } from '@/shared/utils';
-import type { SessionMessagesRequestOptions } from '@/shared/types';
+import type { SessionMessagesRequestOptions, ProviderSessionSettings, SessionAttachmentSource } from '@/shared/types';
 import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
 
 // Headers are a plain record rather than the full `HeadersInit` union so the
@@ -288,13 +288,60 @@ export const api = {
   restoreSession: (sessionId: string) => post(`/api/providers/sessions/${sessionId}/restore`),
   // Creates an independent session holding this one's conversation up to
   // `upToAnchorId` (all of it when omitted). The source is left untouched.
-  forkSession: (sessionId: string, body: { upToAnchorId?: string; title?: string } = {}) =>
-    post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/fork`, body),
+  forkSession: (sessionId: string, body: { operationId?: string; upToAnchorId?: string; title?: string } = {}) =>
+    post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/fork`, { operationId: crypto.randomUUID(), ...body }),
   // Starts the session's next message on a fresh context. Its history stays
   // visible; `cleared` is false when there was no context to clear.
   clearSessionContext: (sessionId: string) =>
     post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/clear-context`),
+  sessionForks: {
+    associate: (sessionId: string, operationId: string, nativeSessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/fork/operations/${encodeURIComponent(operationId)}/associate`, { nativeSessionId, confirmed: true }),
+    latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/fork/operations`),
+    reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/fork/operations/${encodeURIComponent(operationId)}/reconcile`),
+  },
+  sessionMigration: {
+    latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/migration`),
+    preview: (sessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/migration/preview`),
+    start: (sessionId: string, request: unknown) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/migration`, request),
+    reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/migration/${encodeURIComponent(operationId)}/reconcile`),
+  },
+  sessionSearch: {
+    find: (sessionId: string, request: unknown, options?: ApiRequestOptions) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/search`, request, options),
+    readTurn: (sessionId: string, request: unknown) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/search/turn`, request),
+  },
+  sessionRuns: {
+    latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/native-runs`),
+    start: (sessionId: string, request: unknown) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/native-runs`, request),
+    reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/native-runs/${encodeURIComponent(operationId)}/reconcile`),
+  },
+  sessionQueue: {
+    cancelUnsubmitted: (sessionId: string, operationId: string, clientId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/queue/operations/${encodeURIComponent(operationId)}/cancel-unsubmitted`, { clientId }),
+    importLegacy: (sessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/queue/import-legacy`, {}),
+    read: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/queue`),
+    change: (sessionId: string, request: unknown) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/queue`, request),
+    start: (sessionId: string, operationId: string, queuedInputId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/queue/start`, { operationId, queuedInputId }),
+    reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/queue/operations/${encodeURIComponent(operationId)}/reconcile`, {}),
+  },
+  sessionActivities: {
+    history: (sessionId: string, request: unknown) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities/history`, request),
+    read: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities`),
+    stop: (sessionId: string, activityId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities/stop`, { activityId }),
+  },
+  sessionMetadata: {
+    latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/operations`),
+    reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/operations/${encodeURIComponent(operationId)}/reconcile`, {}),
+    permissionProfiles: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/permission-profiles`),
+    read: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata`),
+    updateSettings: (sessionId: string, settings: ProviderSessionSettings) => put(`/api/providers/sessions/${encodeURIComponent(sessionId)}/settings`, settings),
+    adoptTitle: (sessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/adopt-title`),
+    syncArchive: (sessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/sync-archive`),
+  },
   sessionHistory: {
+    cancelUnsubmitted: (sessionId: string, operationId: string, targetTurnId: string, historyVersion: number) =>
+      post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}/cancel-unsubmitted`, { targetTurnId, historyVersion }),
+    operation: (sessionId: string, operationId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}`),
+    attachment: (sessionId: string, source: SessionAttachmentSource, kind: 'images' | 'files', index: number) =>
+      get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/attachments${query({ ...source, source: source.type, kind, index })}`),
     preview: (sessionId: string, targetTurnId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/preview`, { targetTurnId }),
     revert: (sessionId: string, body: { targetTurnId: string; historyVersion: number; operationId: string }) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/revert`, body),
     latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations`),

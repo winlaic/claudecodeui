@@ -1,5 +1,5 @@
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
-import type { IProviderFork } from '@/shared/interfaces.js';
+import type { ProviderForkResult, ProviderSubmissionReceipt, IProviderFork } from '@/shared/index.js';
 
 /**
  * Branches a Codex conversation into an independent thread.
@@ -22,6 +22,8 @@ export class CodexForkProvider implements IProviderFork {
     projectPath: string;
     upToAnchorId?: string;
     title?: string;
+    onSubmitted?: (receipt: ProviderSubmissionReceipt) => void;
+    onCreated?: (result: ProviderForkResult) => void;
   }): Promise<{ providerSessionId: string; jsonlPath: string }> {
     // `title` is deliberately not forwarded. The sidebar name lives in this
     // app's own session row, and naming the thread inside Codex would mean a
@@ -30,6 +32,8 @@ export class CodexForkProvider implements IProviderFork {
       threadId: input.providerSessionId,
       lastTurnId: input.upToAnchorId,
       cwd: input.projectPath,
+      ...(input.onSubmitted ? { onSubmitted: input.onSubmitted } : {}),
+      ...(input.onCreated ? { onCreated: (result: { threadId: string; path: string }) => input.onCreated!({ providerSessionId: result.threadId, jsonlPath: result.path }) } : {}),
     });
 
     // The path is the one the server reported and already confirmed on disk,

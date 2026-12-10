@@ -301,6 +301,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
           // there are tool results and the echoed task prompt.
           if ((msg.kind === 'thinking' || msg.role === 'assistant') && msg.content?.trim()) {
             activity.push({
+              id: msg.id,
               kind: msg.kind === 'thinking' ? 'thinking' : 'text',
               content: msg.content,
               timestamp: msg.timestamp,
@@ -382,6 +383,8 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       // Carried through so a rendered user bubble can address its own
       // transcript row when the user edits or forks from it.
       transcriptAnchorId: msg.transcriptAnchorId,
+      nativeItemId: msg.nativeItemId,
+      turnId: msg.turnId,
       compact: msg.compact,
       contextCleared: msg.contextCleared,
       // Set by the provider only on an assistant reply, and only when it knows

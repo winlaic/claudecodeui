@@ -1,4 +1,5 @@
-import type { CodexAppServerConnection } from '@/shared/types.js';
+import type { CodexAppServerConnection, ProviderSubmissionReceipt } from '@/shared/index.js';
+
 import type { ClientRequest } from '../../../../../vendor/codex-app-server-protocol/ClientRequest.js';
 import type { InitializeResponse } from '../../../../../vendor/codex-app-server-protocol/InitializeResponse.js';
 import type { ThreadStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadStartResponse.js';
@@ -22,6 +23,8 @@ import type { ThreadDeleteResponse } from '../../../../../vendor/codex-app-serve
 import type { ThreadSettingsUpdateResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadSettingsUpdateResponse.js';
 import type { ThreadCompactStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadCompactStartResponse.js';
 import type { ThreadListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadListResponse.js';
+import type { ThreadLoadedListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadLoadedListResponse.js';
+import type { PermissionProfileListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/PermissionProfileListResponse.js';
 import type { ThreadSearchOccurrencesResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadSearchOccurrencesResponse.js';
 import type { ThreadBackgroundTerminalsListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadBackgroundTerminalsListResponse.js';
 import type { ThreadBackgroundTerminalsTerminateResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadBackgroundTerminalsTerminateResponse.js';
@@ -29,8 +32,13 @@ import type { TurnStartResponse } from '../../../../../vendor/codex-app-server-p
 import type { TurnSteerResponse } from '../../../../../vendor/codex-app-server-protocol/v2/TurnSteerResponse.js';
 import type { TurnInterruptResponse } from '../../../../../vendor/codex-app-server-protocol/v2/TurnInterruptResponse.js';
 import type { ReviewStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ReviewStartResponse.js';
+import type { ConfigReadResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ConfigReadResponse.js';
+import type { ThreadUnsubscribeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadUnsubscribeResponse.js';
 
 type ProtocolResponses = {
+  'permissionProfile/list': PermissionProfileListResponse;
+  'config/read': ConfigReadResponse;
+  'thread/unsubscribe': ThreadUnsubscribeResponse;
   'initialize': InitializeResponse;
   'thread/start': ThreadStartResponse;
   'thread/resume': ThreadResumeResponse;
@@ -53,6 +61,7 @@ type ProtocolResponses = {
   'thread/settings/update': ThreadSettingsUpdateResponse;
   'thread/compact/start': ThreadCompactStartResponse;
   'thread/list': ThreadListResponse;
+  'thread/loaded/list': ThreadLoadedListResponse;
   'thread/searchOccurrences': ThreadSearchOccurrencesResponse;
   'thread/backgroundTerminals/list': ThreadBackgroundTerminalsListResponse;
   'thread/backgroundTerminals/terminate': ThreadBackgroundTerminalsTerminateResponse;
@@ -66,7 +75,7 @@ type ProtocolResponses = {
 export class CodexProtocolClient {
   constructor(private readonly connection: CodexAppServerConnection) {}
 
-  call<M extends keyof ProtocolResponses>(method: M, params: Extract<ClientRequest, { method: M }>['params']): Promise<ProtocolResponses[M]> {
-    return this.connection.call(method, params) as Promise<ProtocolResponses[M]>;
+  call<M extends keyof ProtocolResponses>(method: M, params: Extract<ClientRequest, { method: M }>['params'], onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<ProtocolResponses[M]> {
+    return this.connection.call(method, params, onSubmitted) as Promise<ProtocolResponses[M]>;
   }
 }

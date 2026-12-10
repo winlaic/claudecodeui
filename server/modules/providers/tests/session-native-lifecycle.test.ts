@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import test from 'node:test';
+
+import { closeConnection, initializeDatabase, sessionsDb, sessionStateDb, sessionForkOperationsDb } from '@/modules/database/index.js';
+import { providerRegistry } from '@/modules/providers/provider.registry.js';
+import { sessionNativeLifecycleService as lifecycle } from '@/modules/providers/services/session-native-lifecycle.service.js';
+import { sessionForkOperationsService as forks } from '@/modules/providers/services/session-fork-operations.service.js';
+import { providerRuntimeService } from '@/modules/providers/services/provider-runtime.service.js';
+import { sessionExecutionService } from '@/modules/providers/services/session-execution.service.js';
+import type { ProviderSessionMetadata, ProviderSubmissionReceipt, ProviderForkResult } from '@/shared/index.js';
+
+test('fork receipts recover creation once and deletion retains ownership of every cleared context', async (t) => {
+  await mkdir('tmp/runtime', { recursive: true }); const root = await mkdtemp(path.resolve('tmp/runtime/native-lifecycle-'));
+  const previous = process.env.DATABASE_PATH; closeConnection(); process.env.DATABASE_PATH = path.join(root, 'app.db'); await initializeDatabase();
+  const provider = providerRegistry.resolveProvider('codex');
+  const native = new Map<string, ProviderSessionMetadata>();
+  const metadata = (id: string): ProviderSessionMetadata => ({ nativeSessionId: id, title: null, path: path.join(root, `${id}.jsonl`), historyMode: 'paginated', archived: false, active: false, modelProvider: 'fixture', settingsKnown: true, settings: {} });
+  native.set('source-native', metadata('source-native'));
+  sessionsDb.createAppSession('source-app', 'codex', root, 'Source'); sessionsDb.repointSessionToProviderSession('source-app', { providerSessionId: 'source-native', jsonlPath: native.get('source-native')!.path! });
+  let outcome = 'pending'; let forkCalls = 0;
+  t.mock.method(provider.historyOperations!, 'inspect', async () => ({ nativeSessionId: 'source-native', path: path.join(root, 'source.jsonl'), turnIds: ['completed-turn'], active: false, canRevert: true, queuedInputs: [] }));
+  t.mock.method(provider.sessionMetadata!, 'read', async (reference: { nativeSessionId: string }) => structuredClone(native.get(reference.nativeSessionId)!));
+  t.mock.method(provider.sessionMetadata!, 'exists', async (reference: { nativeSessionId: string }) => native.has(reference.nativeSessionId));
+  t.mock.method(provider.sessionMetadata!, 'delete', async (reference: { nativeSessionId: string }, submitted: (receipt: ProviderSubmissionReceipt) => void) => { submitted({ id: reference.nativeSessionId, payload: {} }); native.delete(reference.nativeSessionId); });
+  t.mock.method(provider.sessionMetadata!, 'rename', async () => {});
+  t.mock.method(provider.sessionQueue!, 'list', async () => []); t.mock.method(provider.sessionActivities!, 'read', async () => []);
+  t.mock.method(providerRuntimeService, 'observeSession', async () => {});
+  t.mock.method(provider.mutationReceipts!, 'outcome', () => outcome); t.mock.method(provider.mutationReceipts!, 'release', () => {});
+  t.mock.method(provider.fork!, 'forkSession', async (input: { onSubmitted: (receipt: ProviderSubmissionReceipt) => void; onCreated: (created: ProviderForkResult) => void }) => {
+    forkCalls++; input.onSubmitted({ id: 'fork-ticket', payload: {} }); const created = { providerSessionId: 'new-native', jsonlPath: path.join(root, 'new.jsonl') };
+    native.set(created.providerSessionId, metadata(created.providerSessionId)); input.onCreated(created); throw new Error('response lost after native identity was recorded');
+  });
+  t.after(async () => { t.mock.restoreAll(); closeConnection(); if (previous === undefined) delete process.env.DATABASE_PATH; else process.env.DATABASE_PATH = previous; await rm(root, { recursive: true, force: true }); });
+  const request = { operationId: randomUUID(), title: 'Fork title' };
+  const operation = await forks.execute('source-app', request);
+  assert.equal(operation.status, 'applied'); assert.equal(operation.needsReconciliation, true); assert.equal(forkCalls, 1);
+  assert.equal(sessionsDb.getSessionById(operation.forkSessionId)!.provider_session_id, 'new-native');
+  assert.throws(() => sessionExecutionService.acquire('source-app', 'run'), { code: 'FORK_OPERATION_UNRESOLVED' });
+  const childState = sessionStateDb.get(operation.forkSessionId); sessionStateDb.update(operation.forkSessionId, { ...childState, historyVersion: 5 });
+  outcome = 'succeeded'; await forks.recover('source-app', operation.operationId);
+  assert.equal(sessionStateDb.get(operation.forkSessionId).historyVersion, 5, 'reconciliation must preserve history already committed in the fork');
+  await forks.execute('source-app', request); assert.equal(forkCalls, 1);
+  assert.equal(sessionForkOperationsDb.get(operation.operationId)!.native!.providerSessionId, 'new-native');
+  assert.equal((await lifecycle.clearContext('source-app'))!.cleared, true);
+  assert.equal(sessionsDb.getSessionById('source-app')!.provider_session_id, null); assert.equal(sessionStateDb.get('source-app').historyVersion, 1);
+  assert.equal(sessionsDb.getClearedContextSegments('source-app')[0].providerSessionId, 'source-native');
+  native.set('next-native', metadata('next-native')); sessionsDb.repointSessionToProviderSession('source-app', { providerSessionId: 'next-native', jsonlPath: native.get('next-native')!.path! });
+  assert.equal(await lifecycle.deleteCollection('source-app', true), true);
+  assert.equal(native.has('source-native'), false); assert.equal(native.has('next-native'), false); assert.equal(native.has('new-native'), true, 'independent forks remain independent');
+  assert.equal(sessionsDb.getSessionById('source-app'), null);
+  assert.equal(sessionsDb.isProviderSessionSuperseded('source-native', 'codex'), true);
+});

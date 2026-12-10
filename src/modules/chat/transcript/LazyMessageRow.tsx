@@ -27,6 +27,8 @@ const ESTIMATED_ROW_HEIGHT_PX = 100;
 type LazyMessageRowProps = {
   lazyRows: LazyRowObserver | null;
   /** Mirrors the row's own `data-message-timestamp`, present even while unmounted. */
+  /** Stable IDs for this row, including every member of a collapsed tool group. */
+  messageIds?: string[];
   timestamp: ChatMessage['timestamp'] | undefined;
   /**
    * Rows near the tail render their content on first commit so the initial
@@ -42,6 +44,7 @@ type LazyMessageRowProps = {
 export default function LazyMessageRow({
   lazyRows,
   timestamp,
+  messageIds,
   initiallyNearViewport,
   className,
   children,
@@ -80,6 +83,7 @@ export default function LazyMessageRow({
   return (
     <div
       ref={elementRef}
+      data-message-ids={messageIds ? JSON.stringify(messageIds) : undefined}
       data-message-timestamp={timestamp || undefined}
       className={className}
       style={isMounted ? undefined : { height: measuredHeight ?? ESTIMATED_ROW_HEIGHT_PX }}

@@ -353,7 +353,10 @@
       "label": "JSON (.json)",
       "description": "全部消息原样输出，供工具使用。"
     },
-    "includeSideQuestions": "包含临时提问"
+    "includeSideQuestions": "包含临时提问",
+    "progress": "已读取 {{count}} 条消息",
+    "cancel": "取消导出",
+    "emptyHistory": "未读到完整历史，请重新加载后导出。"
   },
   "schedule": {
     "trigger": "定时发送这条消息",
@@ -538,8 +541,135 @@
       "accepted": "已接收"
     },
     "reason": {
-      "SESSION_BUSY": "请先停止当前回合。",
+      "SESSION_BUSY": "会话仍有运行中的任务，请先停止。",
       "REQUIRES_NATIVE_MIGRATION": "此会话需要先迁移到新的原生历史格式。"
+    },
+    "unconfirmedEdit": "编辑请求尚未确认。再次提交前请核实回执；替换文本和附件已保留。",
+    "acknowledge": "恢复草稿并确认结果",
+    "cancelUnsubmitted": "取消尚未提交的请求"
+  },
+  "sessionTools": {
+    "title": "会话工具",
+    "settings": "会话设置",
+    "futureTurns": "保存的设置从下一轮开始生效。",
+    "settingsNotLoaded": "此连接尚未读取完整设置；未修改的字段会保留原生值。",
+    "keepNative": "保留当前原生选择",
+    "nativeDefault": "原生默认",
+    "model": "模型",
+    "effort": "推理强度",
+    "tier": "服务档位",
+    "approval": "审批策略",
+    "mode": "对话模式",
+    "onRequest": "按需确认",
+    "untrusted": "不信任的操作需确认",
+    "never": "不请求确认",
+    "save": "保存",
+    "adoptTitle": "采用 Codex 标题",
+    "syncArchive": "同步原生归档状态",
+    "copyLink": "复制会话链接",
+    "copyNativeId": "复制原生线程 ID",
+    "autoTitles": "自动生成 Codex 会话标题",
+    "autoTitlesDescription": "使用独立后台模型请求生成标题；失败时保留首句标题。",
+    "permissions": "权限配置"
+  },
+  "nativeQueue": {
+    "title": "Codex 待发消息",
+    "settings": "会话空闲时按顺序执行，使用会话当前设置。",
+    "save": "保存",
+    "edit": "编辑",
+    "remove": "删除",
+    "moveUp": "上移",
+    "start": "立即启动",
+    "pending": "一条输入尚待确认，文本和附件已保留。",
+    "retry": "检查／重试提交",
+    "legacy": "旧 CloudCLI 待发草稿已暂停。检查内容后可转入原生队列，确认原生接收后才清理旧草稿。",
+    "importLegacy": "转入原生队列",
+    "readOnly": "请先完成会话迁移或正在进行的操作。草稿会保留。",
+    "receiptPending": "原生请求回执仍需核实。",
+    "kind": {
+      "add": "添加",
+      "update": "修改",
+      "remove": "删除",
+      "reorder": "排序",
+      "start": "启动"
     }
+  },
+  "nativeActivity": {
+    "title": "原生后台活动",
+    "empty": "暂无已加载的子代理或后台终端。",
+    "stop": "停止此任务",
+    "notStopped": "原生任务未确认停止。",
+    "kind": {
+      "terminal": "后台命令",
+      "agent": "子代理"
+    },
+    "state": {
+      "running": "运行中",
+      "idle": "空闲"
+    }
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "改名",
+      "archive": "归档",
+      "restore": "恢复",
+      "settings": "会话设置",
+      "delete": "永久删除"
+    },
+    "pendingReceipt": "原生状态已改变，继续操作前仍需确认原始请求已结束。"
+  },
+  "nativeCommands": {
+    "fork": "分叉",
+    "review": "代码审阅",
+    "compact": "压缩上下文",
+    "openSession": "打开新会话",
+    "reviewTarget": "审阅范围",
+    "reviewArgument": "分支、提交或说明",
+    "reviewScope": "结果位置",
+    "currentSession": "当前会话",
+    "separateSession": "独立新会话",
+    "startReview": "开始审阅",
+    "targets": {
+      "uncommittedChanges": "未提交改动",
+      "baseBranch": "相对分支",
+      "commit": "指定提交",
+      "custom": "自定义说明"
+    },
+    "state": {
+      "submitting": "提交中",
+      "running": "运行中",
+      "completed": "已完成",
+      "interrupted": "已停止",
+      "failed": "失败",
+      "unknown": "待核实"
+    },
+    "associateDescription": "仅在你已核实原生分叉身份时，确认将它关联到此请求。不会再次创建分叉。",
+    "nativeId": "已核实的原生线程 ID",
+    "associate": "确认关联已核实的分叉"
+  },
+  "migration": {
+    "title": "迁移旧会话格式",
+    "description": "使用官方 Codex 工具迁移当前会话，保持会话 ID 和历史。完成后可使用原地回退及原生队列。",
+    "preview": "官方预检",
+    "scanning": "正在预检…",
+    "confirm": "确认迁移当前会话",
+    "busy": "Codex 仍持有此会话的存储。停止任务，等待原生线程卸载后再预检。",
+    "report": {
+      "eligible": "可以迁移",
+      "migrated": "迁移成功",
+      "already_paginated": "已是新格式",
+      "skipped_empty": "空会话已跳过",
+      "skipped_busy": "原生存储正在使用",
+      "failed": "迁移失败"
+    }
+  },
+  "nativeSearch": {
+    "query": "搜索当前会话",
+    "scope": "搜索范围",
+    "messages": "用户和助手消息",
+    "all": "包含工具及思考",
+    "search": "搜索",
+    "more": "继续搜索",
+    "turn": "匹配的原生回合"
   }
 }

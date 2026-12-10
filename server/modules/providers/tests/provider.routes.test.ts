@@ -11,9 +11,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
-import type { IProvider } from '@/shared/interfaces.js';
-import type { BackgroundTaskSummary, WorkflowAgentActivity } from '@/shared/types.js';
-import { AppError, IS_PLATFORM } from '@/shared/utils.js';
+import type { IProvider, BackgroundTaskSummary, WorkflowAgentActivity } from '@/shared/index.js';
+import { AppError, IS_PLATFORM } from '@/shared/index.js';
 
 async function withProviderServer(
   run: (baseUrl: string, workspacePath: string) => Promise<void>,
@@ -212,7 +211,7 @@ test('permission mode is persisted per session and seeds the project selection',
       },
     );
 
-    // Codex has no plan mode.
+    // Plan is a collaboration mode, separate from the common permission policy.
     assert.equal((await postMode('plan')).status, 400);
     assert.equal((await postMode('acceptEdits')).status, 200);
     assert.equal(sessionsDb.getSessionById('mode-session')?.permission_mode, 'acceptEdits');

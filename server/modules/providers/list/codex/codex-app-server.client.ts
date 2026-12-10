@@ -1,14 +1,11 @@
 import { stat } from 'node:fs/promises';
 
-import type { CodexAppServerConnection } from '@/shared/types.js';
+import type { ProviderSubmissionReceipt, CodexAppServerConnection } from '@/shared/index.js';
+import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { CodexConnectionService } from '@/modules/providers/list/codex/codex-connection.service.js';
 import { createCodexProcessEnv, resolveCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
-import {
-  AppError,
-  SIDE_CONVERSATION_BOUNDARY_PROMPT,
-  SIDE_CONVERSATION_DEVELOPER_INSTRUCTIONS,
-  SIDE_QUESTION_ANSWER_SEPARATOR,
-} from '@/shared/utils.js';
+import { AppError } from '@/shared/index.js';
+import { askCodexSideQuestionOnConnection } from '@/modules/providers/list/codex/codex-side-question.provider.js';
 
 /**
  * Minimal JSON-RPC client for `codex app-server`.
@@ -17,14 +14,6 @@ import {
  * lifecycle live in separate components; temporary side conversations remain isolated.
  */
 
-/**
- * How long a side-question turn may run before it is given up on. Not
- * measured like the RPC deadline: a side question is a model turn, not a
- * handshake request, and can legitimately run for minutes on a hard
- * question. 5 minutes is a generous ceiling against a turn that never sends
- * `turn/completed` (a hung child, a provider bug) rather than a tuned value.
- */
-const SIDE_QUESTION_TURN_TIMEOUT_MS = 5 * 60_000;
 
 /**
  * One fork of a Codex thread.
@@ -33,7 +22,7 @@ const SIDE_QUESTION_TURN_TIMEOUT_MS = 5 * 60_000;
  * lands in today's date directory, not next to the file it was copied from,
  * so deriving it from the source path would be wrong roughly every day.
  */
-export type CodexThreadFork = {
+type CodexThreadFork = {
   threadId: string;
   path: string;
 };
@@ -53,6 +42,11 @@ async function withAppServer<T>(
 
 /** Used by Codex runtime and sessions providers for bidirectional chat, forks, edits and side questions. */
 export const codexAppServer = {
+  /** Official migration owns the native store only after all account tasks and writes are idle. */
+  withMaintenance<T>(run: () => Promise<T>): Promise<T> { return connections.withMaintenance(codexAppServer.resolveCommand(), run); },
+  /** Native mutation adapters query private late-response receipts without repeating requests. */
+  requestOutcome: (receipt: ProviderSubmissionReceipt) => connections.requestOutcome(receipt),
+  releaseReceipt: (receipt: ProviderSubmissionReceipt) => connections.releaseReceipt(receipt),
   /** Provider shutdown and isolated integration tests release all pooled native processes. */
   closeConnections(): Promise<void> { return connections.closeAll(); },
   /** Main turns supply a runtime identity to lease a shared connection; temporary operations remain disposable. */
@@ -94,13 +88,16 @@ export const codexAppServer = {
     threadId: string;
     lastTurnId?: string;
     cwd: string;
+    onSubmitted?: (receipt: ProviderSubmissionReceipt) => void;
+    onCreated?: (result: CodexThreadFork) => void;
   }): Promise<CodexThreadFork> {
-    return withAppServer(async ({ call }) => {
-      const result = await call('thread/fork', {
+    return codexAppServer.withConnection(async (connection) => {
+      const result = await new CodexProtocolClient(connection).call('thread/fork', {
         threadId: input.threadId,
+        deferGoalContinuation: true, excludeTurns: true,
         ...(input.lastTurnId ? { lastTurnId: input.lastTurnId } : {}),
         ...(input.cwd ? { cwd: input.cwd } : {}),
-      }) as { thread?: { id?: unknown; path?: unknown } } | undefined;
+      }, input.onSubmitted) as { thread?: { id?: unknown; path?: unknown } } | undefined;
 
       const threadId = typeof result?.thread?.id === 'string' ? result.thread.id : '';
       const path = typeof result?.thread?.path === 'string' ? result.thread.path : '';
@@ -110,6 +107,8 @@ export const codexAppServer = {
           statusCode: 502,
         });
       }
+
+      input.onCreated?.({ threadId, path });
 
       // Confirmed rather than trusted: both callers are about to point a
       // database row at this file, and a row naming a transcript that is not
@@ -127,327 +126,7 @@ export const codexAppServer = {
     });
   },
 
-  /**
-   * Asks one question on an ephemeral, read-only fork of `threadId` and
-   * resolves the concatenated answer. Used by `codexRuntime.askSideQuestion`
-   * (`codex-runtime.provider.ts`) to answer a side question without touching
-   * the parent thread.
-   *
-   * `ephemeral: true` keeps the fork off disk; `excludeTurns: true` only
-   * leaves `thread.turns` out of the `thread/fork` response — this fork is
-   * never listed anywhere, so there is nothing else for it to exclude.
-   * `sandbox: 'read-only'` and `approvalPolicy: 'never'` keep it from
-   * mutating anything while it has no one to approve a request. The turn
-   * itself is the boundary prompt followed by the question, exactly as
-   * Codex's own side-conversation support sends it.
-   *
-   * `config` carries a per-server `enabled: false` for every MCP server
-   * `config/read` names, so the fork starts none of them. Measured against
-   * the real 0.156.1 binary: `thread/fork`'s `config` deep-merges into the
-   * base config rather than replacing a table wholesale, so `{ mcp_servers:
-   * {} }` is a no-op — the fork still starts every configured server. Each
-   * server does carry an `enabled` field (also seen through `config/read`,
-   * not in the generated protocol types), and setting it `false` per name
-   * skips that server with no startup attempt at all: no
-   * `mcpServer/startupStatus/updated` notification, nothing spawned, nothing
-   * dialled. The names come from this same app-server connection rather than
-   * from the user's `~/.codex/config.toml` on disk, and only the names are
-   * read — never a value, since an MCP entry can carry a token.
-   *
-   * `config/read` is sent with `cwd: input.cwd`, for the same reason
-   * `thread/fork` below gets it: without it the app-server only reads the
-   * user-level config, never `<project>/.codex/config.toml` of a trusted
-   * project, so a project-only MCP server or app would never be named here
-   * and would stay on in the fork. A probe against the real binary showed
-   * `config/read {}` omits project entries while `config/read {cwd}` lists
-   * them.
-   *
-   * Three more tools that reach outside the `read-only` sandbox get switched
-   * off the same way, each measured against the real 0.156.1 binary with a
-   * throwaway `CODEX_HOME` (codex-read-only-tools, second half):
-   * - `config: { web_search: 'disabled' }` — `Config.web_search` is a
-   *   `WebSearchMode`; `thread/start`/`thread/fork` accept `'disabled'`
-   *   without error, and an invalid value (`'nope'`) is rejected with
-   *   "unknown variant `nope`, expected one of `disabled`, `cached`,
-   *   `indexed`, `live`", so the field is real and the value lands.
-   * - `config: { apps: { _default: { enabled: false }, ...per-app } }` —
-   *   `AppsConfig`'s `_default: AppsDefaultConfig | null` is the fallback
-   *   applied to every connector that has no per-app entry, and `enabled:
-   *   false` there is accepted (while `enabled: 'nope'` is rejected with
-   *   "invalid type: string \"nope\", expected a boolean in
-   *   `apps._default.enabled`", proof the override reaches that exact
-   *   field). `_default` alone is not enough: `app_is_enabled`
-   *   (codex-rs/connectors/src/app_tool_policy.rs:107 at rust-v0.166.0)
-   *   prefers a per-app `[apps.<id>]` entry over `_default` when one exists,
-   *   and `AppConfig.enabled` defaults to `true` — so a user's own `github`
-   *   table, with or without an explicit `enabled` key, would keep that
-   *   connector on in the fork unless every app name `config/read` reports
-   *   also gets its own `enabled: false`.
-   * - `disabledPluginIds` on the `turn/start` below — `plugin/list` needs no
-   *   auth offline and lists every installed marketplace's plugins;
-   *   `TurnStartParams.disabledPluginIds` "replaces this thread's disabled
-   *   plugin IDs", so every id it reports is passed there. A `plugin/list`
-   *   that errors (or would need auth) is treated as "no plugins" rather
-   *   than failing the side question — nothing is disabled that could not be
-   *   named, but the question still gets asked.
-   * - `config: { features: { plugins: false } }` — the app-server README
-   *   says of `disabledPluginIds` "Saving this selection does not yet filter
-   *   plugin capabilities", and a probe against the real 0.166.0 binary
-   *   (throwaway `CODEX_HOME`, one local plugin shipping an MCP server and a
-   *   skill) showed why that matters: with `disabledPluginIds` alone the
-   *   plugin's tool and skill stayed out of the fork's model request, but its
-   *   MCP server process still started in the fork. With this override the
-   *   fork started no plugin MCP server, exposed no plugin tool and injected
-   *   no plugin skill, with or without `disabledPluginIds`, while the parent
-   *   thread kept all three. It is the master switch the fork's own config
-   *   reads (`Feature::Plugins`, which `PluginsManager::plugins_for_config`
-   *   checks first), so it needs no plugin ids and also holds when
-   *   `plugin/list` fails. `plugins: { _default: { enabled: false } }`
-   *   alone did not stop the server: a per-plugin `enabled = true`, which
-   *   `plugin/install` writes, overrides `_default` (`allows_plugin`,
-   *   codex-rs/config/src/types.rs at rust-v0.166.0).
-   */
-  async askSideQuestion(
-    input: { threadId: string; cwd: string; model: string; question: string; signal: AbortSignal },
-    onDelta: (text: string) => void,
-  ): Promise<string> {
-    const abortedError = () => new AppError('The side question was aborted.', {
-      code: 'CODEX_SIDE_QUESTION_ABORTED',
-      statusCode: 499,
-    });
-
-    if (input.signal.aborted) {
-      throw abortedError();
-    }
-
-    return withAppServer(async ({ call, onNotification, onExit }) => {
-      // Reads the config layer stack the same way `thread/fork` below will
-      // see it — `cwd` is what makes `config/read` fold in the project
-      // layer — and turns each MCP server and app it names off by name, the
-      // way the doc comment above explains.
-      const configOverridesOff = async (): Promise<{
-        mcpServers: Record<string, unknown>;
-        apps: Record<string, unknown>;
-      }> => {
-        const configResult = await call('config/read', input.cwd ? { cwd: input.cwd } : {}) as {
-          config?: { mcp_servers?: Record<string, unknown>; apps?: Record<string, unknown> };
-        } | undefined;
-        const mcpServerNames = Object.keys(configResult?.config?.mcp_servers ?? {});
-        const appNames = Object.keys(configResult?.config?.apps ?? {});
-        return {
-          mcpServers: Object.fromEntries(mcpServerNames.map((name) => [name, { enabled: false }])),
-          apps: Object.fromEntries(
-            [...new Set([...appNames, '_default'])].map((name) => [name, { enabled: false }]),
-          ),
-        };
-      };
-
-      // `plugin/list` can fail offline (no auth, no network) and that is not
-      // a reason to refuse the side question — it just means there is
-      // nothing to name in `disabledPluginIds`, same as a user with no
-      // plugins installed.
-      const pluginIdsOff = async (): Promise<string[]> => {
-        try {
-          const result = await call('plugin/list', {}) as {
-            marketplaces?: Array<{ plugins?: Array<{ id?: unknown }> }>;
-          } | undefined;
-          const ids: string[] = [];
-          for (const marketplace of result?.marketplaces ?? []) {
-            for (const plugin of marketplace.plugins ?? []) {
-              if (typeof plugin?.id === 'string') {
-                ids.push(plugin.id);
-              }
-            }
-          }
-          return ids;
-        } catch {
-          return [];
-        }
-      };
-
-      return new Promise<string>((resolve, reject) => {
-        let text = '';
-        // Deltas are optional and `item/completed` is the final item, so an
-        // agent message that never streamed is taken from there instead.
-        const streamedItemIds = new Set<string>();
-        // Codex often writes a progress note ("I'll read math.js…") and the
-        // answer as two agentMessage items. A new item id after text already
-        // sent starts a new paragraph. A delta without an item id is taken as
-        // part of the current item: a seam guessed wrong would split a word.
-        let currentItemId: string | null = null;
-        const appendAgentText = (itemId: string | null, chunk: string) => {
-          if (text && itemId !== null && currentItemId !== null && itemId !== currentItemId) {
-            text += SIDE_QUESTION_ANSWER_SEPARATOR;
-            onDelta(SIDE_QUESTION_ANSWER_SEPARATOR);
-          }
-          if (itemId !== null) {
-            currentItemId = itemId;
-          }
-          text += chunk;
-          onDelta(chunk);
-        };
-        let settled = false;
-        let removeNotificationListener: (() => void) | null = null;
-        let removeExitListener: (() => void) | null = null;
-
-        const timer = setTimeout(() => {
-          settle(() => reject(new AppError(
-            `Codex side question did not complete within ${SIDE_QUESTION_TURN_TIMEOUT_MS}ms.`,
-            { code: 'CODEX_SIDE_QUESTION_TIMEOUT', statusCode: 504 },
-          )));
-        }, SIDE_QUESTION_TURN_TIMEOUT_MS);
-
-        const onAbort = () => {
-          settle(() => reject(abortedError()));
-        };
-        // Attached before `config/read` and `thread/fork` go out, so a
-        // dismiss while they are in flight is caught the same way as one
-        // during the turn itself. A dismiss during `initialize`, before this
-        // runs, is `withAppServer`'s: it kills the child.
-        input.signal.addEventListener('abort', onAbort);
-
-        function settle(action: () => void) {
-          if (settled) {
-            return;
-          }
-          settled = true;
-          clearTimeout(timer);
-          input.signal.removeEventListener('abort', onAbort);
-          removeNotificationListener?.();
-          removeExitListener?.();
-          action();
-        }
-
-        if (input.signal.aborted) {
-          settle(() => reject(abortedError()));
-          return;
-        }
-
-        let pluginIds: string[] = [];
-
-        Promise.all([configOverridesOff(), pluginIdsOff()]).then(([{ mcpServers, apps }, ids]) => {
-          pluginIds = ids;
-          if (settled) {
-            // Aborted, or already timed out, while config/read or
-            // plugin/list was in flight.
-            return;
-          }
-          return call('thread/fork', {
-            threadId: input.threadId,
-            ...(input.cwd ? { cwd: input.cwd } : {}),
-            ...(input.model ? { model: input.model } : {}),
-            ephemeral: true,
-            sandbox: 'read-only',
-            approvalPolicy: 'never',
-            developerInstructions: SIDE_CONVERSATION_DEVELOPER_INSTRUCTIONS,
-            excludeTurns: true,
-            config: {
-              mcp_servers: mcpServers,
-              web_search: 'disabled',
-              apps,
-              features: { plugins: false },
-            },
-          });
-        }).then((forkResult) => {
-          if (settled) {
-            // Aborted, or already timed out, while the fork request was in flight.
-            return;
-          }
-
-          const typedForkResult = forkResult as { thread?: { id?: unknown } } | undefined;
-          const forkThreadId = typeof typedForkResult?.thread?.id === 'string' ? typedForkResult.thread.id : '';
-          if (!forkThreadId) {
-            settle(() => reject(new AppError('Codex reported a side-question fork without a thread id.', {
-              code: 'FORK_FAILED',
-              statusCode: 502,
-            })));
-            return;
-          }
-
-          // From here on the turn waiter sits on a notification, not a
-          // pending `call()`, so a child that exits mid-turn would otherwise
-          // only be noticed once `SIDE_QUESTION_TURN_TIMEOUT_MS` elapses.
-          removeExitListener = onExit((reason) => {
-            settle(() => reject(new AppError(
-              `Codex exited before the side-question turn finished (${reason}).`,
-              { code: 'CODEX_SIDE_QUESTION_FAILED', statusCode: 502 },
-            )));
-          });
-
-          removeNotificationListener = onNotification((method, params) => {
-            const notificationParams = params as {
-              threadId?: unknown;
-              itemId?: unknown;
-              delta?: unknown;
-              item?: { type?: unknown; id?: unknown; text?: unknown };
-              turn?: { status?: unknown; error?: { message?: unknown } };
-            } | undefined;
-            // Another thread's deltas (e.g. the one this fork was copied from)
-            // arrive on the same connection; only this fork's own notifications
-            // belong to this question.
-            if (notificationParams?.threadId !== forkThreadId) {
-              return;
-            }
-
-            if (method === 'item/agentMessage/delta') {
-              const delta = typeof notificationParams.delta === 'string' ? notificationParams.delta : '';
-              if (delta) {
-                const itemId = typeof notificationParams.itemId === 'string' ? notificationParams.itemId : null;
-                if (itemId !== null) {
-                  streamedItemIds.add(itemId);
-                }
-                appendAgentText(itemId, delta);
-              }
-              return;
-            }
-
-            if (method === 'item/completed') {
-              const item = notificationParams.item;
-              if (
-                item?.type === 'agentMessage'
-                && typeof item.text === 'string' && item.text
-                && !(typeof item.id === 'string' && streamedItemIds.has(item.id))
-              ) {
-                appendAgentText(typeof item.id === 'string' ? item.id : null, item.text);
-              }
-              return;
-            }
-
-            if (method === 'turn/completed') {
-              const status = notificationParams.turn?.status;
-              if (status === 'completed') {
-                settle(() => resolve(text));
-                return;
-              }
-              const message = typeof notificationParams.turn?.error?.message === 'string'
-                ? notificationParams.turn.error.message
-                : `Codex side-question turn ${String(status)}.`;
-              settle(() => reject(new AppError(message, { code: 'CODEX_SIDE_QUESTION_FAILED', statusCode: 502 })));
-            }
-          });
-
-          if (settled) {
-            return;
-          }
-
-          call('turn/start', {
-            threadId: forkThreadId,
-            disabledPluginIds: pluginIds,
-            input: [
-              { type: 'text', text: SIDE_CONVERSATION_BOUNDARY_PROMPT, text_elements: [] },
-              { type: 'text', text: input.question, text_elements: [] },
-            ],
-          }).catch((error) => {
-            settle(() => reject(error));
-          });
-        }).catch((error) => {
-          settle(() => reject(error));
-        });
-      });
-    }, input.signal).catch((error: unknown) => {
-      // A dismiss during `initialize` surfaces as the killed child's exit;
-      // report it as the abort it was.
-      throw input.signal.aborted ? abortedError() : error;
-    });
+  askSideQuestion(input: { threadId: string; cwd: string; model: string; question: string; signal: AbortSignal }, onDelta: (text: string) => void): Promise<string> {
+    return codexAppServer.withConnection((connection) => askCodexSideQuestionOnConnection(connection, input, onDelta), input.signal);
   },
 };

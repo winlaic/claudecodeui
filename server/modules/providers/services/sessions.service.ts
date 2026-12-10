@@ -2,21 +2,16 @@ import { randomUUID } from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-import { projectsDb, sessionPinsDb, sessionsDb } from '@/modules/database/index.js';
+import { sessionForkOperationsService } from '@/modules/providers/services/session-fork-operations.service.js';
+import { sessionNativeLifecycleService } from '@/modules/providers/services/session-native-lifecycle.service.js';
+import { sessionMetadataService } from '@/modules/providers/services/session-metadata.service.js';
+import { projectsDb, sessionPinsDb, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import { broadcastSessionUpserted, chatRunRegistry } from '@/modules/websocket/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { listBusyClaudeCliSessions } from '@/modules/providers/services/claude-cli-liveness.service.js';
 import { providerCapabilitiesService } from '@/modules/providers/services/provider-capabilities.service.js';
 import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
-import type {
-  BackgroundTaskSummary,
-  ClearedContextSegment,
-  FetchHistoryOptions,
-  FetchHistoryResult,
-  LLMProvider,
-  NormalizedMessage,
-  WorkflowAgentActivity,
-} from '@/shared/index.js';
+import type { BackgroundTaskSummary, ClearedContextSegment, FetchHistoryOptions, FetchHistoryResult, LLMProvider, NormalizedMessage, WorkflowAgentActivity } from '@/shared/index.js';
 import { AppError, createNormalizedMessage, sliceTailPage } from '@/shared/index.js';
 
 /**
@@ -478,6 +473,7 @@ export const sessionsService = {
     const sessionId = randomUUID();
     const sessionName = buildCloudCliSessionName(initialMessage);
     sessionsDb.createAppSession(sessionId, provider, normalizedProjectPath, sessionName);
+    sessionStateDb.update(sessionId, { historyVersion: 0, nativeTitle: null, titleSource: 'fallback', nativeArchiveSynced: true, titleInput: initialMessage });
 
     return {
       sessionId,
@@ -496,7 +492,7 @@ export const sessionsService = {
    */
   async forkSessionById(
     sessionId: string,
-    options: { upToAnchorId?: string; title?: string } = {},
+    options: { operationId?: string; upToAnchorId?: string; title?: string } = {},
   ): Promise<CreateAppSessionResult> {
     const source = sessionsDb.getSessionById(sessionId);
     if (!source) {
@@ -522,6 +518,12 @@ export const sessionsService = {
         code: 'FORK_SOURCE_NOT_READY',
         statusCode: 409,
       });
+    }
+
+    if (providerRegistry.resolveProvider(provider).sessionMetadata) {
+      const operation = await sessionForkOperationsService.execute(sessionId, options);
+      if (operation.status !== 'applied' || operation.needsReconciliation) throw new AppError(operation.error ?? 'The native fork needs reconciliation.', { code: 'FORK_OPERATION_UNRESOLVED', statusCode: 409, details: { operationId: operation.operationId } });
+      return { sessionId: operation.forkSessionId, provider, projectPath: source.project_path ?? '', sessionName: operation.title };
     }
 
     const sessionName = options.title?.trim()
@@ -551,6 +553,7 @@ export const sessionsService = {
       permissionMode: source.permission_mode,
     });
 
+    sessionStateDb.update(forkSessionId, { historyVersion: 0, nativeTitle: sessionName, titleSource: 'manual', nativeArchiveSynced: true });
     await broadcastSessionUpserted(forkSessionId);
 
     return {
@@ -647,6 +650,9 @@ export const sessionsService = {
         statusCode: 409,
       });
     }
+
+    const native = await sessionNativeLifecycleService.clearContext(sessionId);
+    if (native) return native;
 
     const hasBackgroundWork = (providerRegistry.resolveProvider(provider).runtime.listBackgroundWork?.() ?? [])
       .some((entry) => entry.sessionId === sessionId);
@@ -859,7 +865,7 @@ export const sessionsService = {
     }
 
     if (!options.force) {
-      sessionsDb.updateSessionIsArchived(sessionId, true);
+      await sessionMetadataService.archive(sessionId, true);
       return {
         sessionId,
         action: 'archived',
@@ -867,8 +873,11 @@ export const sessionsService = {
       };
     }
 
-    let removedFromDisk = false;
-    if (options.deletedFromDisk) {
+    const nativeDeleted = await sessionNativeLifecycleService.deleteCollection(sessionId, Boolean(options.deletedFromDisk));
+    if (nativeDeleted !== null) return { sessionId, action: 'deleted', deletedFromDisk: nativeDeleted };
+
+    let removedFromDisk = options.deletedFromDisk ? await sessionMetadataService.deleteNative(sessionId) : false;
+    if (options.deletedFromDisk && !removedFromDisk) {
       // Every file the conversation has lived in, not just the one the row
       // points at now: editing a message on a provider that rewinds by
       // branching moves the session onto a copy and leaves the earlier
@@ -902,7 +911,7 @@ export const sessionsService = {
   /**
    * Restores one archived session back into the active sidebar lists.
    */
-  restoreSessionById(sessionId: string): { sessionId: string; isArchived: false } {
+  async restoreSessionById(sessionId: string): Promise<{ sessionId: string; isArchived: false }> {
     const session = sessionsDb.getSessionById(sessionId);
     if (!session) {
       throw new AppError(`Session "${sessionId}" was not found.`, {
@@ -911,14 +920,14 @@ export const sessionsService = {
       });
     }
 
-    sessionsDb.updateSessionIsArchived(sessionId, false);
+    await sessionMetadataService.archive(sessionId, false);
     return { sessionId, isArchived: false };
   },
 
   /**
    * Renames one session by id without requiring the caller to pass provider.
    */
-  renameSessionById(sessionId: string, summary: string): { sessionId: string; summary: string } {
+  async renameSessionById(sessionId: string, summary: string): Promise<{ sessionId: string; summary: string }> {
     const session = sessionsDb.getSessionById(sessionId);
     if (!session) {
       throw new AppError(`Session "${sessionId}" was not found.`, {
@@ -927,7 +936,7 @@ export const sessionsService = {
       });
     }
 
-    sessionsDb.updateSessionCustomName(sessionId, summary);
+    await sessionMetadataService.rename(sessionId, summary);
     return { sessionId, summary };
   },
 };

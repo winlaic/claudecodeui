@@ -427,7 +427,7 @@ export const sessionsDb = {
     sessionId: string;
     jsonlPath: string | null;
     /** Defaults to 'edit': a discarded version, never read back as history. */
-    reason?: 'edit' | 'context_cleared';
+    reason?: 'edit' | 'context_cleared' | 'deleted';
   }): void {
     const db = getConnection();
     db.prepare(
@@ -478,6 +478,12 @@ export const sessionsDb = {
    * A conversation edited more than once has lived in more than one file, and
    * the session row only ever points at the newest.
    */
+  /** Native lifecycle coordination reads every thread owned by the app conversation, including cleared context. */
+  getSupersededProviderSessions(sessionId: string): Array<{ providerSessionId: string; jsonlPath: string | null }> {
+    return (getConnection().prepare('SELECT provider_session_id, jsonl_path FROM superseded_provider_sessions WHERE session_id = ? ORDER BY rowid DESC').all(sessionId) as Array<{ provider_session_id: string; jsonl_path: string | null }>)
+      .map((row) => ({ providerSessionId: row.provider_session_id, jsonlPath: row.jsonl_path }));
+  },
+
   getSupersededTranscriptPaths(sessionId: string): string[] {
     const db = getConnection();
     const rows = db

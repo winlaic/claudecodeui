@@ -2,6 +2,8 @@ import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import type { FetchHistoryOptions, FetchHistoryResult, IProviderSessions, NormalizedMessage } from '@/shared/index.js';
 import { AppError, readObjectRecord } from '@/shared/index.js';
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { CodexLegacySessionsReader } from '@/modules/providers/list/codex/codex-legacy-sessions.reader.js';
 import { CodexMessageProjector } from '@/modules/providers/list/codex/codex-message.projector.js';
 import { CodexHistoryReader, readCodexHistoryMode } from '@/modules/providers/list/codex/codex-history.reader.js';
@@ -42,9 +44,12 @@ export class CodexSessionsProvider implements IProviderSessions {
     options: FetchHistoryOptions = {},
   ): Promise<FetchHistoryResult> {
     const session = sessionsDb.getSessionById(sessionId);
-    if (session?.provider_session_id && await readCodexHistoryMode(session.jsonl_path) === 'paginated') {
+    const threadId = options.providerSessionId ?? session?.provider_session_id;
+    const transcriptPath = options.transcriptPath ?? session?.jsonl_path ?? null;
+    const mode = !transcriptPath && threadId ? await codexAppServer.withConnection(async (connection) => (await new CodexProtocolClient(connection).call('thread/read', { threadId })).thread.historyMode) : await readCodexHistoryMode(transcriptPath);
+    if (threadId && mode === 'paginated') {
       const version = sessionStateDb.get(sessionId).historyVersion;
-      const result = await this.nativeHistory.read(sessionId, session.provider_session_id, version, options);
+      const result = await this.nativeHistory.read(sessionId, threadId, version, options);
       if (sessionStateDb.get(sessionId).historyVersion !== version) throw new AppError('History changed while loading the page.', { code: 'HISTORY_CURSOR_STALE', statusCode: 409 });
       return result;
     }

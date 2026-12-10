@@ -1,26 +1,16 @@
-import { sessionStateDb } from '@/modules/database/index.js';
-import { errorMessage } from '@/shared/utils.js';
+import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
+import { errorMessage } from '@/shared/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import { sessionExecutionService } from '@/modules/providers/services/session-execution.service.js';
-import type { IProvider } from '@/shared/interfaces.js';
-import type {
-  AnyRecord,
-  LLMProvider,
-  ProviderPermissionDecision,
-  ProviderRunFunction,
-  ProviderRuntimeContext,
-  ProviderRuntimeWriter,
-  SideQuestionOutcome,
-  SideQuestionRequest,
-  SideQuestionSink,
-  SessionExecutionLease,
-} from '@/shared/types.js';
+import { createNativeSessionWriter } from '@/modules/providers/services/session-native-events.service.js';
+import type { IProvider, AnyRecord, LLMProvider, ProviderPermissionDecision, ProviderRunFunction, ProviderRuntimeContext, ProviderRuntimeWriter, SideQuestionOutcome, SideQuestionRequest, SideQuestionSink, SessionExecutionLease, ProviderNativeRunRequest } from '@/shared/index.js';
 
 type ProviderRuntimeServiceDependencies = {
   listProviders(): IProvider[];
   resolveHistoryVersion(sessionId: string): number;
+  captureSessionSelection(provider: LLMProvider, sessionId: string | undefined, options: AnyRecord): { permission: boolean; model: boolean; effort: boolean };
   resolveProvider(provider: string): IProvider;
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
   resolveResumeModel(
@@ -37,6 +27,13 @@ type ProviderRuntimeServiceDependencies = {
 };
 
 const defaultDependencies: ProviderRuntimeServiceDependencies = {
+  captureSessionSelection(provider, sessionId, options) {
+    const previous = sessionId ? sessionsDb.getSessionById(sessionId) : null;
+    const changed = { permission: typeof options.permissionMode === 'string' && options.permissionMode !== previous?.permission_mode,
+      model: typeof options.model === 'string' && options.model !== previous?.model, effort: typeof options.effort === 'string' && options.effort !== previous?.effort };
+    if (sessionId) providerModelsService.recordSessionSelection(provider, sessionId, options);
+    return changed;
+  },
   resolveHistoryVersion: (sessionId) => sessionStateDb.get(sessionId).historyVersion,
   listProviders: () => providerRegistry.listProviders(),
   resolveProvider: (provider) => providerRegistry.resolveProvider(provider),
@@ -61,7 +58,12 @@ export function createProviderRuntimeService(
   const createRuntimeContext = (
     provider: IProvider,
     sessionId?: string,
+    selection?: { permission: boolean; model: boolean; effort: boolean },
   ): ProviderRuntimeContext => ({
+    nativeEventWriter: sessionId ? createNativeSessionWriter(sessionId, null) : undefined,
+    applyPermissionMode: selection?.permission,
+    applyModelSelection: selection?.model,
+    applyEffortSelection: selection?.effort,
     historyVersion: sessionId ? dependencies.resolveHistoryVersion(sessionId) : 0,
     resolveProviderSessionId: dependencies.resolveProviderSessionId,
     resolveResumeModel: (sessionId, requestedModel) =>
@@ -89,12 +91,28 @@ export function createProviderRuntimeService(
     const sessionId = typeof options.sessionId === 'string' ? options.sessionId : undefined;
     const lease = sessionId ? executionLease ?? sessionExecutionService.acquire(sessionId, 'run') : undefined;
     if (sessionId && executionLease) sessionExecutionService.assertOwned(sessionId, executionLease);
-    try { return await provider.runtime.run(command, options, writer, createRuntimeContext(provider, sessionId)); }
+    try { return await provider.runtime.run(command, options, writer, createRuntimeContext(provider, sessionId, dependencies.captureSessionSelection(providerName, sessionId, options))); }
     finally { if (!executionLease) lease?.release(); }
   };
 
   return {
     run,
+
+    async observeSession(sessionId: string): Promise<void> {
+      const session = sessionsDb.getSessionById(sessionId);
+      if (!session) return;
+      const provider = dependencies.resolveProvider(session.provider);
+      const context = createRuntimeContext(provider, sessionId, { permission: false, model: false, effort: false });
+      await provider.runtime.observeSession?.({ sessionId }, context.nativeEventWriter!, context);
+    },
+
+    async runSessionOperation(providerName: LLMProvider, request: ProviderNativeRunRequest, options: AnyRecord, writer: ProviderRuntimeWriter, executionLease: SessionExecutionLease): Promise<unknown> {
+      const provider = dependencies.resolveProvider(providerName);
+      const sessionId = String(options.sessionId);
+      sessionExecutionService.assertOwned(sessionId, executionLease);
+      if (!provider.runtime.runSessionOperation) throw new Error('Native session runs are unavailable.');
+      return provider.runtime.runSessionOperation(request, options, writer, createRuntimeContext(provider, sessionId, { permission: false, model: false, effort: false }));
+    },
 
     hasRuntime(providerName: string): boolean {
       try {

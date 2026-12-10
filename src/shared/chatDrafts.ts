@@ -1,5 +1,5 @@
 import { api, ApiRequestError, readApiErrorMessage } from '@/shared/api';
-import type { QueuedSendOptions } from '@/shared/types';
+import type { QueuedSendOptions, PendingHistoryEdit } from '@/shared/types';
 
 /**
  * Unsent composer text and queued messages, stored in `auth.db` rather than in
@@ -426,4 +426,34 @@ export function resetChatDrafts(): void {
 // input value is a `useState` initializer that runs before any effect.
 if (typeof localStorage !== 'undefined') {
   drafts = readMirror();
+}
+
+//----------------- PENDING HISTORY EDITS ------------
+const pendingEditKey = (sessionId: string) => `codex-pending-history-edit:${sessionId}`;
+const pendingEditEvent = 'codex-pending-history-edit-changed';
+/** Composer and operation-result UI retain the submitted edit before a WebSocket frame can leave the browser. */
+export function reservePendingHistoryEdit(request: Omit<PendingHistoryEdit, 'operationId' | 'clientId'>): PendingHistoryEdit {
+  const previous = readPendingHistoryEdit(request.sessionId);
+  if (previous) {
+    if (previous.targetTurnId !== request.targetTurnId || previous.historyVersion !== request.historyVersion || JSON.stringify(previous.input) !== JSON.stringify(request.input)) throw new Error('Reconcile the previous edit submission before editing again. Its draft is retained.');
+    return previous;
+  }
+  const pending = { ...request, operationId: crypto.randomUUID(), clientId: crypto.randomUUID() };
+  localStorage.setItem(pendingEditKey(request.sessionId), JSON.stringify(pending));
+  window.dispatchEvent(new Event(pendingEditEvent));
+  return pending;
+}
+/** Operation-result UI recovers edit inputs even when the socket disconnected before server admission. */
+export function readPendingHistoryEdit(sessionId: string): PendingHistoryEdit | null {
+  try { return JSON.parse(localStorage.getItem(pendingEditKey(sessionId)) ?? 'null'); } catch { return null; }
+}
+/** Clear a browser mirror only for the matching confirmed operation, preserving newer edits from another tab. */
+export function clearPendingHistoryEdit(sessionId: string, operationId: string): void {
+  if (readPendingHistoryEdit(sessionId)?.operationId !== operationId) return;
+  localStorage.removeItem(pendingEditKey(sessionId)); window.dispatchEvent(new Event(pendingEditEvent));
+}
+/** Operation-result UI observes local submissions and cross-tab changes to the durable browser mirror. */
+export function subscribePendingHistoryEdits(listener: () => void): () => void {
+  window.addEventListener(pendingEditEvent, listener); window.addEventListener('storage', listener);
+  return () => { window.removeEventListener(pendingEditEvent, listener); window.removeEventListener('storage', listener); };
 }

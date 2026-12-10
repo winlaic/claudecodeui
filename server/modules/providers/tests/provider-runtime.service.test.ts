@@ -3,8 +3,7 @@ import test from 'node:test';
 
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { createProviderRuntimeService } from '@/modules/providers/services/provider-runtime.service.js';
-import type { IProvider, IProviderRuntime } from '@/shared/interfaces.js';
-import type { LLMProvider } from '@/shared/types.js';
+import type { IProvider, IProviderRuntime, LLMProvider } from '@/shared/index.js';
 
 function createRuntime(overrides: Partial<IProviderRuntime> = {}): IProviderRuntime {
   return {
@@ -48,6 +47,7 @@ function createService(providers: IProvider[]) {
   const providerMap = new Map(providers.map((provider) => [provider.id, provider]));
   return createProviderRuntimeService({
     resolveHistoryVersion: () => 0,
+    captureSessionSelection: () => ({ permission: true, model: true, effort: true }),
     listProviders: () => providers,
     resolveProvider(providerName) {
       const provider = providerMap.get(providerName as LLMProvider);

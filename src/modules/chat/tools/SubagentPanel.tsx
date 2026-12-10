@@ -1,9 +1,13 @@
 import { memo, useMemo, useState } from 'react';
 import { Bot, ChevronRight, CircleAlert, CircleCheck, CircleDashed } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { DiffLine, LiveTaskStatus, Project, SubagentActivity, SubagentInfo, ToolResult } from '@/shared/types';
 import { cn } from '@/shared/utils';
 import { SubagentTimeline } from '@/modules/chat/tools/SubagentTimeline';
+import { useNativeSubagentHistory } from '@/modules/chat/hooks/useNativeSubagentHistory';
+import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSessionContext';
+import { Button } from '@/shared/ui';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { MarkdownContent } from '@/modules/chat/tools/ContentRenderers/MarkdownContent';
 import { resolveBackgroundTaskStatus } from '@/modules/chat/utils/backgroundTasks';
@@ -92,7 +96,9 @@ export const SubagentPanel = memo(({
   const parsedInput = useMemo(() => parseToolInput(toolInput), [toolInput]);
   const resultText = useMemo(() => readResultText(toolResult?.content), [toolResult?.content]);
 
-  const entries = activity ?? [];
+  const { t } = useTranslation('chat');
+  const nativeHistory = useNativeSubagentHistory(useTranscriptSessionId(), subagent?.nativeHistory, isOpen, activity);
+  const entries = subagent?.nativeHistory ? nativeHistory.activity : activity ?? [];
   // A background agent's tool result is only its launch acknowledgement — the
   // real answer arrives later as a task notification — so its arrival says
   // nothing about whether the agent finished. Treating it as an outcome marked
@@ -103,7 +109,7 @@ export const SubagentPanel = memo(({
   const isAsyncAgentLaunch = Boolean(
     (toolResult?.toolUseResult as { isAsync?: boolean } | undefined)?.isAsync,
   );
-  const status = resolveBackgroundTaskStatus(subagent?.status, taskStatus?.status)
+  const status = resolveBackgroundTaskStatus(nativeHistory.status ?? subagent?.status, taskStatus?.status)
     ?? (toolResult && !isAsyncAgentLaunch ? 'completed' : 'running');
   const toolCount = entries.filter((entry) => entry.kind === 'tool').length;
   // Claude names its agent presets (Explore, Plan); Codex has none, so the
@@ -173,6 +179,7 @@ export const SubagentPanel = memo(({
             </div>
           )}
 
+          {nativeHistory.error && <p role="alert" className="text-xs text-destructive">{nativeHistory.error}</p>}
           <SubagentTimeline
             activity={entries}
             activityCount={subagent?.activityCount}
@@ -181,6 +188,7 @@ export const SubagentPanel = memo(({
             selectedProject={selectedProject}
           />
 
+          {nativeHistory.hasMore && <Button variant="outline" size="sm" disabled={nativeHistory.busy} onClick={() => void nativeHistory.loadMore()}>{t('nativeSearch.more')}</Button>}
           {resultText && (
             <div className="rounded border border-border/40 bg-muted/30 p-2">
               <div className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground/60">Result</div>

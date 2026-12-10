@@ -89,7 +89,8 @@ test('real web entry steers one turn and restores asynchronous answers across re
   expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(3);
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: /Allow & remember/ })).toHaveCount(0);
-  expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(4);
+  expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(3);
+  expect(rpcCalls().filter((call) => call.method === 'thread/queue/add')).toHaveLength(1);
   expect(rpcCalls().filter((call) => call.id === 'native-approval-rpc')).toHaveLength(0);
   await page.getByRole('button', { name: 'Deny', exact: true }).click();
   await expect.poll(() => rpcCalls().filter((call) => call.id === 'native-approval-rpc').length).toBe(1);
@@ -97,7 +98,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
   await composer.fill('Controls stop task');
   await composer.press('Enter');
-  await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(5);
+  await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(4);
   await page.getByRole('button', { name: 'Stop', exact: true }).last().click();
   await expect.poll(() => {
     const { root } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));

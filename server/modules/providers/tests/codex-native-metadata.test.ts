@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+
+import { closeConnection, initializeDatabase, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
+import { createNativeCodexFixture, waitForNative } from '@/modules/providers/tests/fixtures/codex-native.fixture.js';
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { codexSessionMetadata } from '@/modules/providers/list/codex/codex-session-metadata.provider.js';
+import { sessionMetadataService as metadata } from '@/modules/providers/services/session-metadata.service.js';
+import { sessionTitleService } from '@/modules/providers/services/session-title.service.js';
+import type { AnyRecord } from '@/shared/index.js';
+
+test('real native metadata, isolated titles, settings, archive and legacy local provenance', { skip: process.env.CODEX_NATIVE_TEST !== '1', timeout: 120_000 }, async (t) => {
+  const fixture = await createNativeCodexFixture();
+  t.mock.method(codexAppServer, 'resolveCommand', () => fixture.launch);
+  const previous = process.env.DATABASE_PATH;
+  closeConnection(); process.env.DATABASE_PATH = path.join(fixture.root, 'app.db');
+  await initializeDatabase();
+  t.after(async () => {
+    await sessionTitleService.close(); await fixture.close(); closeConnection();
+    if (previous === undefined) delete process.env.DATABASE_PATH; else process.env.DATABASE_PATH = previous;
+  });
+  let nativeId = '';
+  await fixture.run(async (rpc, connection) => {
+    codexSessionMetadata.observe(connection);
+    const { thread } = await rpc.call('thread/start', { cwd: fixture.project, historyMode: 'paginated', sandbox: 'read-only', approvalPolicy: 'never' });
+    nativeId = thread.id;
+    sessionsDb.createAppSession('metadata-app', 'codex', fixture.project, 'first fallback');
+    sessionsDb.repointSessionToProviderSession('metadata-app', { providerSessionId: nativeId, jsonlPath: thread.path! });
+    const complete = new Set<string>();
+    const stop = connection.onNotification((method, raw) => { if (method === 'turn/completed') complete.add((raw as AnyRecord).turn.id); });
+    const turn = await rpc.call('turn/start', { threadId: nativeId, input: [{ type: 'text', text: 'native-test-first', text_elements: [] }] });
+    await waitForNative(() => complete.has(turn.turn.id)); stop();
+  });
+  sessionsDb.updateSessionIsArchived('metadata-app', true);
+  assert.equal((await metadata.read('metadata-app'))!.archived, false);
+  assert.equal(sessionsDb.getSessionById('metadata-app')!.isArchived, 1, 'unknown old local archive must remain intact');
+  await metadata.archive('metadata-app', false);
+  assert.equal(sessionsDb.getSessionById('metadata-app')!.isArchived, 0);
+  sessionStateDb.update('metadata-app', { historyVersion: 0, nativeTitle: null, titleSource: 'fallback', nativeArchiveSynced: true, titleInput: 'Describe our new native session adapter' });
+  sessionTitleService.start('metadata-app', 'a later prompt must not replace the original title input', null);
+  await waitForNative(() => sessionsDb.getSessionById('metadata-app')?.custom_name === '原生会话测试', 45_000);
+  const title = fixture.inputs.find((input) => input.titleRequest);
+  assert.ok(title, 'title uses an independent structured model request');
+  assert.deepEqual(title.tools, ['apply_patch'], '0.172.0 registers the model patch tool even with native title isolation controls');
+  assert.equal((await metadata.read('metadata-app'))!.title, '原生会话测试');
+  await metadata.rename('metadata-app', '人工名称');
+  assert.equal(sessionStateDb.get('metadata-app').titleSource, 'manual');
+  const updated = await metadata.updateSettings('metadata-app', { effort: 'high', serviceTier: 'flex', mode: 'plan' });
+  assert.equal(updated.settings.mode, 'plan');
+  assert.equal(updated.settings.serviceTier, 'flex');
+  assert.equal(updated.settings.effort, 'high');
+  await metadata.archive('metadata-app', true);
+  assert.equal((await metadata.read('metadata-app'))!.archived, true);
+  await metadata.archive('metadata-app', false);
+  assert.equal((await metadata.read('metadata-app'))!.archived, false);
+  assert.equal(await metadata.deleteNative('metadata-app'), true);
+  console.log('[INFO] Verified isolated structured titles, manual provenance and native session settings', { root: fixture.root });
+});

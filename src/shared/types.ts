@@ -321,6 +321,8 @@ export type MemoryCitation = {
 
 /** One entry in a subagent's recorded timeline, normalized by the backend from either provider's transcript; `kind` decides whether the tool fields or `content` carry the entry, so read only the set that matches. */
 export type SubagentActivity = {
+  /** Stable native row identity used when merging live and paged child output. */
+  id?: string;
   kind: 'tool' | 'text' | 'thinking';
   timestamp?: string;
   toolId?: string;
@@ -351,6 +353,8 @@ export type CompactionInfo = {
 export type BackgroundTaskStatus = 'running' | 'completed' | 'failed' | 'stopped';
 
 export type SubagentInfo = {
+  /** Native spawn ownership for on-demand child history. */
+  nativeHistory?: NativeSubagentHistoryAnchor;
   id: string;
   name?: string;
   type?: string;
@@ -377,6 +381,9 @@ export type ChatMessage = {
    * Claude; it is the anchor "edit this message" and "fork from here" send back.
    */
   transcriptAnchorId?: string;
+  /** Native source identity used to restore existing user attachments by their recorded owner. */
+  nativeItemId?: string;
+  turnId?: string;
   /**
    * Set on the optimistic echo of a message being sent as a replacement for an
    * already-sent one, naming the anchor it replaces. Local to this client.
@@ -549,6 +556,9 @@ export type SideQuestionEvent = {
 
 /** A provider-agnostic transcript event as normalized by the backend adapters, with all kind-specific fields kept flat; it is the shape the session store holds and that chat converts into ChatMessage for rendering, so treat it as the wire contract rather than a view model. */
 export type NormalizedMessage = {
+  /** Native source identity retained by history and live item projection. */
+  nativeItemId?: string;
+  turnId?: string;
   /** Application history revision captured at the event source, excluding stale replay after revert. */
   historyVersion?: number;
   id: string;
@@ -1904,6 +1914,9 @@ type ConversationMatch = {
   timestamp: string | null;
   provider?: string;
   messageUuid?: string | null;
+  nativeItemId?: string;
+  turnId?: string;
+  historyVersion?: number;
 };
 
 /** A start/end character range within a search-result snippet that should be visually marked as the matched text. */
@@ -2118,10 +2131,70 @@ export type CanRequestHistory = () => boolean;
 
 //----------------- SESSION HISTORY OPERATIONS ------------
 /** Original or replacement draft retained by a durable native history operation. */
-export type SessionRestoredInput = { content: string; images?: ChatImage[]; files?: ChatAttachment[] };
+export type SessionRestoredInput = { content: string; images?: ChatImage[]; files?: ChatAttachment[]; attachmentSource?: SessionAttachmentSource };
+/** Attachment owner selector; the server resolves the native item or journal without accepting arbitrary paths. */
+export type SessionAttachmentSource = { type: 'message'; turnId: string; itemId: string }
+  | { type: 'operation'; operationId: string; input: 'restored' | 'replacement' | 'cancelled'; inputIndex?: number }
+  | { type: 'queue'; queuedInputId: string } | { type: 'queue-operation'; operationId: string };
 /** Server preview bound to an application history revision, with explicit queue cancellation impact. */
 export type SessionHistoryPreview = { historyVersion: number; targetTurnId: string; removedTurns: number; canRevert: boolean; reason?: string; restoredInput?: SessionRestoredInput; queuedInputs: Array<{ id: string; input: SessionRestoredInput }> };
 /** Two-step edit or native revert receipt; uncertain writes must be reconciled, never retried automatically. */
-export type SessionHistoryOperation = { operationId: string; sessionId: string; kind: 'revert' | 'edit-send'; targetTurnId: string; historyVersion: number; status: 'preparing' | 'submitting' | 'applied' | 'failed' | 'unknown'; restoredInput?: SessionRestoredInput; replacementInput?: SessionRestoredInput; cancelledQueuedInputs?: SessionRestoredInput[]; error?: string; sendStatus?: 'pending' | 'submitting' | 'accepted' | 'failed' | 'unknown' };
+export type SessionHistoryOperation = { operationId: string; sessionId: string; kind: 'revert' | 'edit-send'; targetTurnId: string; historyVersion: number; status: 'preparing' | 'submitting' | 'applied' | 'failed' | 'unknown'; restoredInput?: SessionRestoredInput; replacementInput?: SessionRestoredInput; needsReconciliation?: boolean; cancelledQueuedInputs?: SessionRestoredInput[]; error?: string; sendStatus?: 'pending' | 'submitting' | 'accepted' | 'failed' | 'unknown' };
+/** Browser mirror of an edit request that may not yet have reached the server's durable operation journal. */
+export type PendingHistoryEdit = { operationId: string; clientId: string; sessionId: string; targetTurnId: string; historyVersion: number; input: SessionRestoredInput };
 /** One dialog preview, owned by the chat confirmation hook. */
 export type SessionHistoryConfirmation = { sessionId: string; kind: SessionHistoryOperation['kind']; preview: SessionHistoryPreview };
+
+//----------------- NATIVE SESSION METADATA ------------
+/** Future-turn choices exposed through the provider-neutral session settings API. */
+export type ProviderSessionSettings = { model?: string | null; effort?: string | null; serviceTier?: string | null; approvalPolicy?: 'never' | 'on-request' | 'untrusted'; mode?: 'default' | 'plan'; permissions?: string | null };
+/** Project-scoped native permissions profile with availability reported by the engine. */
+export type NativePermissionProfile = { id: string; description: string | null; allowed: boolean };
+/** Metadata writes expose durable outcomes separately from their native mirrored fields and model turns. */
+export type SessionMetadataOperation = { operationId: string; sessionId: string; kind: 'rename' | 'archive' | 'restore' | 'settings' | 'delete';
+  title?: string; settings?: ProviderSessionSettings; origin?: 'native' | 'manual'; historyVersion?: number;
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+/** Current metadata and availability for one app session, used by chat tool controls. */
+export type SessionMetadataSnapshot = { historyVersion?: number; native: { title: string | null; archived: boolean; historyMode: 'legacy' | 'paginated'; settings: ProviderSessionSettings; settingsKnown: boolean } | null; titleSource: 'manual' | 'native' | 'fallback' | 'legacy'; nativeArchiveSynced: boolean; capabilities: Record<'history' | 'metadata' | 'queue' | 'titles' | 'activities' | 'nativeRuns' | 'migration' | 'search', { supported: boolean; available: boolean; reason?: string }> };
+
+//----------------- NATIVE INPUT QUEUE ------------
+/** Native pending input identity; its attachments are stored references, not browser File objects. */
+export type NativeQueuedInput = { id: string; clientId: string; input: SessionRestoredInput };
+/** Durable queue mutation status returned independently of model execution. */
+export type SessionQueueOperation = { operationId: string; sessionId: string; kind: 'add' | 'update' | 'remove' | 'reorder' | 'start';
+  clientId?: string; queuedInputId?: string; input?: SessionRestoredInput; queuedInputIds?: string[];
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+/** An authoritative native process or child agent, with a session-owned handle for stopping just that activity. */
+export type NativeSessionActivity = { id: string; kind: 'terminal' | 'agent'; label: string; status: 'running' | 'idle';
+  nativeSessionId?: string; processId?: string; turnId?: string; cwd?: string; cpuPercent?: number | null; rssKb?: string | null };
+
+//----------------- NATIVE MODEL OPERATIONS ------------
+/** Review scope selected in the chat tools; adapted to the native API on the server. */
+export type SessionReviewTarget = { type: 'uncommittedChanges' } | { type: 'baseBranch'; branch: string } | { type: 'commit'; sha: string; title: string | null } | { type: 'custom'; instructions: string };
+/** Native model action keeps acceptance, completion and uncertain receipts visible across reloads. */
+export type SessionNativeRunOperation = { sessionId: string; operationId: string; request: { kind: 'compact' } | { kind: 'review'; target: SessionReviewTarget }; historyVersion: number;
+  turnId?: string; status: 'submitting' | 'running' | 'completed' | 'interrupted' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+/** A fork intent retains the application destination even when its native result needs reconciliation. */
+export type SessionForkOperation = { sessionId: string; operationId: string; upToAnchorId?: string; title: string; forkSessionId: string;
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+
+//----------------- OFFICIAL SESSION MIGRATION ------------
+/** Official per-thread migration report used by the preview and durable outcome panel. */
+export type SessionMigrationReport = { status: 'eligible' | 'migrated' | 'already_paginated' | 'skipped_empty' | 'skipped_busy' | 'failed'; bytesProcessed: number; message?: string };
+/** User-confirmed migration result; uncertain subprocess outcomes can be reconciled without replay. */
+export type SessionMigrationOperation = { sessionId: string; operationId: string; historyVersion: number; status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; report?: SessionMigrationReport; error?: string };
+
+//----------------- COMPLETE TRANSCRIPT LOADING ------------
+/** Export callers can cancel bounded history reads and display the number of messages already received. */
+export type TranscriptLoadOptions = { signal?: AbortSignal; onProgress?: (messageCount: number) => void };
+
+//----------------- PRECISE SEARCH NAVIGATION ------------
+/** Search navigation uses native row identity when available; legacy hits retain snippet and timestamp lookup. */
+export type SessionSearchTarget = { snippet?: string; timestamp?: string; messageId?: string; nativeItemId?: string; turnId?: string; historyVersion?: number };
+/** Bounded native search results retain versioned turn identities for direct hydration. */
+export type SessionSearchPage = { historyVersion: number; matches: Array<{ turnId: string; itemId: string; messageId: string; snippet: string; role: string }>; cursor: string | null };
+
+/** Source thread and native spawn item that authorize a child timeline read. */
+export type NativeSubagentHistoryAnchor = { sourceThreadId: string; sourceTurnId: string; sourceItemId: string; childThreadId: string };
+/** Child timelines load older pages on demand and preserve their application history revision. */
+export type NativeSubagentHistoryPage = { activity: SubagentActivity[]; cursor: string | null; historyVersion: number; status?: SubagentInfo['status'] };

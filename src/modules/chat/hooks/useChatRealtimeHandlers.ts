@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
-import type { ServerEvent,MarkSessionIdle,MarkSessionProcessing,PendingPermissionRequest,ProjectSession,LLMProvider,NormalizedMessage,GetSessionActivity,MarkSessionBackground,SideQuestionEvent,SteerOutcome,AsyncQuestionMessage } from '@/shared/types';
+import type { ServerEvent, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, ProjectSession, LLMProvider, NormalizedMessage, GetSessionActivity, MarkSessionBackground, SideQuestionEvent, SteerOutcome, AsyncQuestionMessage } from '@/shared/types';
 import { showCompletionTitleIndicator } from '@/modules/chat/utils/pageTitleNotification';
 import { playSessionNotification } from '@/shared/spokenSessionNames';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -138,6 +138,9 @@ export function useChatRealtimeHandlers({
       if (sid && typeof msg.historyVersion === 'number' && msg.historyVersion < (sessionStore.getSessionSlot(sid)?.historyVersion ?? 0)) return;
 
       switch (msg.kind) {
+        case 'history_refresh_required':
+          if (sid) void requestLatestMessages(sid, true);
+          return;
         case 'websocket_reconnected':
           onWebSocketReconnect?.();
           return;

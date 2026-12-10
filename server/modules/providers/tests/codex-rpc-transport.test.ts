@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 
+import type { ProviderSubmissionReceipt, CodexRequestIdentity } from '@/shared/index.js';
 import { CodexRpcTransport } from '@/modules/providers/list/codex/codex-rpc.transport.js';
 import { CodexConnectionService } from '@/modules/providers/list/codex/codex-connection.service.js';
-import { AppError } from '@/shared/utils.js';
+import { AppError } from '@/shared/index.js';
 
 async function fixture() {
   const parent = path.resolve('tmp/rpc-transport-tests');
@@ -83,4 +84,49 @@ test('canceling a shared handshake releases only the canceled caller', async (t)
   canceled.abort();
   await rejection;
   assert.equal(typeof (await second as { pid: number }).pid, 'number');
+});
+
+
+test('a timed-out mutation retains a late response receipt until the application releases it', async (t) => {
+  const fake = await fixture();
+  const transport = new CodexRpcTransport(fake.launch, 20);
+  t.after(async () => { await transport.close(); await fake.close(); });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  let receipt!: ProviderSubmissionReceipt;
+  await assert.rejects(transport.call('delayed', {}, (value) => { receipt = value; }), { code: 'CODEX_APP_SERVER_TIMEOUT' });
+  const identity = receipt.payload as CodexRequestIdentity;
+  assert.equal(transport.requestOutcome(identity.requestId), 'pending');
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  assert.equal(transport.requestOutcome(identity.requestId), 'succeeded');
+  transport.releaseReceipt(identity.requestId);
+  assert.equal(transport.requestOutcome(identity.requestId), 'unknown');
+});
+
+test('receipt recovery proves a retired local writer is closed without signalling it', async (t) => {
+  const fake = await fixture();
+  const manager = new CodexConnectionService(5000);
+  t.after(async () => { await manager.closeAll(); await fake.close(); });
+  let receipt!: ProviderSubmissionReceipt;
+  await manager.withConnection(fake.launch, async (connection) => { await connection.call('who', {}, (value) => { receipt = value; }); }, undefined, 'configured-account');
+  assert.equal(manager.requestOutcome(receipt), 'succeeded');
+  manager.releaseReceipt(receipt);
+  assert.equal(manager.requestOutcome(receipt), 'unknown');
+  await manager.closeAll();
+  assert.equal(manager.requestOutcome(receipt), 'closed');
+});
+
+test('native store maintenance rejects active leases and serializes maintenance with connection admission', async (t) => {
+  const fake = await fixture(); const manager = new CodexConnectionService(5000);
+  t.after(async () => { await manager.closeAll(); await fake.close(); });
+  let unpin!: () => void;
+  await manager.withConnection(fake.launch, async (connection) => { unpin = connection.retain!(); }, undefined, 'configured-account');
+  await assert.rejects(manager.withMaintenance(fake.launch, async () => undefined), { code: 'CODEX_ACCOUNT_BUSY' }); unpin();
+  const order: string[] = []; let finish!: () => void;
+  const held = new Promise<void>((resolve) => { finish = resolve; });
+  const first = manager.withMaintenance(fake.launch, async () => { order.push('first'); await held; order.push('first-done'); });
+  const second = manager.withMaintenance(fake.launch, async () => { order.push('second'); });
+  const read = manager.withConnection(fake.launch, async () => { order.push('read'); }, undefined, 'configured-account');
+  for (let attempt = 0; attempt < 100 && !order.includes('first'); attempt++) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.deepEqual(order, ['first']); finish(); await Promise.all([first, second, read]);
+  assert.deepEqual(order, ['first', 'first-done', 'second', 'read']);
 });

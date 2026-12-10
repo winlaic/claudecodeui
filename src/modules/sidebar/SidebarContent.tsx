@@ -3,7 +3,7 @@ import { Activity, Archive, ChevronDown, ChevronRight, Folder, MessageSquare, Ro
 import type { TFunction } from 'i18next';
 
 import { LLMProviderLogo, ScrollArea } from '@/shared/ui';
-import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, ReleaseInfo, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
+import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, ReleaseInfo, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SidebarFooter from '@/modules/sidebar/SidebarFooter';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
@@ -115,7 +115,7 @@ type SidebarContentProps = {
   onDeleteArchivedSession: (session: ArchivedSessionListItem) => void;
   // Conversation result clicks pass back the DB projectId (or null when the
   // server couldn't resolve it). Consumers must handle the null case.
-  onConversationResultClick: (projectId: string | null, sessionId: string, provider: string, messageTimestamp?: string | null, messageSnippet?: string | null) => void;
+  onConversationResultClick: (projectId: string | null, sessionId: string, provider: string, messageTimestamp?: string | null, messageSnippet?: string | null, identity?: SessionSearchTarget) => void;
   onRefresh: () => void;
   isRefreshing: boolean;
   onCreateProject: () => void;
@@ -399,7 +399,8 @@ export default function SidebarContent({
                               session.sessionId,
                               session.provider || session.matches[0]?.provider || 'claude',
                               session.matches[0]?.timestamp,
-                              session.matches[0]?.snippet
+                              session.matches[0]?.snippet,
+                              ...(session.matches[0]?.nativeItemId ? [{ messageId: session.matches[0]?.messageUuid ?? undefined, nativeItemId: session.matches[0]?.nativeItemId, historyVersion: session.matches[0]?.historyVersion }] as const : [] as const)
                             )}
                           >
                             <div className="mb-1 flex min-h-5 items-center gap-1.5">

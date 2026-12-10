@@ -6,34 +6,36 @@ import { asyncQuestionsService } from '@/modules/providers/services/async-questi
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 
 /** Main Codex runtime maps app-server items into existing transcript rows with stable native IDs. */
-export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext) {
+export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext, questionOrigin?: { targetThreadId: string; sourceTurnId: string }) {
   const historyVersion = context.historyVersion ?? 0;
   const send = (message: NormalizedMessage) => writer.send({ ...message, historyVersion });
   const items = new Map<string, AnyRecord>();
   let currentTurnId = '';
   const primaryInputs = new Map<string, string>();
-  const emit = (item: AnyRecord) => {
+  const emit = (item: AnyRecord, itemPhase?: 'started' | 'completed') => {
     items.set(item.id, item);
     if (item.type === 'userMessage') {
       if (!primaryInputs.has(currentTurnId)) primaryInputs.set(currentTurnId, item.id);
       const text = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
-      asyncQuestionsService.observeReply(sessionId, text, currentTurnId, historyVersion);
+      asyncQuestionsService.observeReply(sessionId, text, questionOrigin?.sourceTurnId ?? currentTurnId, historyVersion);
     }
     for (const message of projectCodexItem(item as ThreadItem, {
-      sessionId, threadId, turnId: currentTurnId, primaryInput: primaryInputs.get(currentTurnId) === item.id,
+      sessionId, threadId, turnId: currentTurnId, itemPhase, primaryInput: primaryInputs.get(currentTurnId) === item.id,
     })) send(message);
     if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
-      const questionMessage = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions, currentTurnId, historyVersion);
+      const questionMessage = asyncQuestionsService.record(sessionId, questionOrigin?.targetThreadId ?? threadId, item.id, item.questions, questionOrigin?.sourceTurnId ?? currentTurnId, historyVersion);
       if (questionMessage) send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
     }
   };
   return {
     item: emit,
+    /** A completed turn retains only items that can still receive background output. */
+    retire() { for (const [id, item] of items) if (item.status !== 'inProgress') items.delete(id); },
     notification(method: string, params: AnyRecord) {
       if (typeof params.turnId === 'string') currentTurnId = params.turnId;
       if (method === 'turn/started' && typeof params.turn?.id === 'string') currentTurnId = params.turn.id;
       if (method === 'item/started' || method === 'item/completed') {
-        if (params.item) emit(params.item);
+        if (params.item) emit(params.item, method === 'item/started' ? 'started' : 'completed');
       } else if (method === 'item/agentMessage/delta' || method === 'item/plan/delta') {
         const previous = items.get(params.itemId) ?? { type: method === 'item/plan/delta' ? 'plan' : 'agentMessage', id: params.itemId, text: '' };
         emit({ ...previous, text: (previous.text ?? '') + params.delta });

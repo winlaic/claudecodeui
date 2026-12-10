@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 // Load environment variables before other imports execute.
-import './load-env.js';
 import fs, { promises as fsPromises } from 'fs';
 import path from 'path';
 import os from 'os';
 import http from 'http';
-
 import express, { type NextFunction, type Request, type Response } from 'express';
 import cors from 'cors';
 
@@ -15,12 +13,12 @@ import {
     closeCodexConnections,
     initializeSessionsWatcher,
     providerRuntimeService,
-    reapOrphanedOpenCodeServers,
+    reapOrphanedOpenCodeServers,providerRoutes
 } from '@/modules/providers/index.js';
 import { chatRunRegistry, createWebSocketServer } from '@/modules/websocket/index.js';
 
+import './load-env.js';
 import { getConnectableHost } from '../shared/networkHosts.js';
-
 import { createGitModule } from './modules/git/index.js';
 import {
     authenticateToken,
@@ -42,7 +40,6 @@ import {
     startEnabledPluginServers,
     stopAllPlugins,
 } from './modules/plugins/index.js';
-import providerRoutes from './modules/providers/provider.routes.js';
 import { voiceRoutes } from './modules/voice/index.js';
 import {
     closeScheduledMessageDispatcher,
@@ -55,7 +52,7 @@ import { fileTreeRoutes } from './modules/file-tree/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
-import { sessionHistoryOperationsService } from './modules/providers/index.js';
+import { sessionHistoryOperationsService, sessionTitleService, sessionQueueRunsService, sessionMetadataOperationsService, sessionForkOperationsService, sessionNativeRunsService, sessionMigrationService } from './modules/providers/index.js';
 import { initializeDatabase, sessionsDb } from './modules/database/index.js';
 import { configureWebPush } from './modules/notifications/index.js';
 
@@ -364,6 +361,11 @@ async function startServer() {
         // Initialize authentication database
         await initializeDatabase();
         sessionHistoryOperationsService.restorePending();
+        sessionMetadataOperationsService.restorePending();
+        sessionForkOperationsService.restorePending();
+        sessionNativeRunsService.restorePending();
+        sessionMigrationService.restorePending();
+        sessionQueueRunsService.startObservation();
 
         // Configure Web Push (VAPID keys)
         configureWebPush();
@@ -426,6 +428,8 @@ async function startServer() {
         closeScheduledMessageDispatcher();
         // Clean up plugin processes on shutdown
         const shutdownRuntimeServices = async () => {
+            await sessionTitleService.close();
+            sessionQueueRunsService.stopObservation();
             await closeCodexConnections();
             try {
                 await browserUseService.stopAllSessions();

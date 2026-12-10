@@ -12,6 +12,8 @@ import {
   asyncQuestionsService,
   sessionExecutionService,
   sessionHistoryOperationsService,
+  sessionTitleService,
+  verifySessionInput,
 } from '@/modules/providers/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients, WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
@@ -21,19 +23,8 @@ import {
   normalizeAttachmentDescriptors,
   type ChatAttachmentDescriptor,
 } from '@/shared/image-attachments.js';
-import type {
-  AnyRecord,
-  AuthenticatedWebSocketRequest,
-  LLMProvider,
-  ProviderPermissionDecision,
-  ProviderRuntimeWriter,
-  SideQuestion,
-  SideQuestionEvent,
-  ProviderRuntimeGateway,
-  SessionExecutionLease,
-  ChatTurnDispatchResult,
-} from '@/shared/types.js';
-import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN,AppError } from '@/shared/utils.js';
+import type { AnyRecord, AuthenticatedWebSocketRequest, LLMProvider, ProviderPermissionDecision, ProviderRuntimeWriter, SideQuestion, SideQuestionEvent, ProviderRuntimeGateway, SessionExecutionLease, ChatTurnDispatchResult, ProviderSubmissionReceipt } from '@/shared/index.js';
+import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN,AppError } from '@/shared/index.js';
 import { answerAsyncQuestions } from '@/modules/websocket/services/async-question-answer.service.js';
 
 /**
@@ -78,7 +69,7 @@ export function filterImagesToUploadStore(
   return filterAttachmentsToUploadStore(images, assetsRootOverride);
 }
 
-export type { ProviderRuntimeGateway } from '@/shared/types.js';
+export type { ProviderRuntimeGateway } from '@/shared/index.js';
 
 type ChatWebSocketDependencies = {
   /** Central dispatcher for every provider SDK/CLI runtime. */
@@ -243,7 +234,7 @@ async function dispatchRun(
   try { lease = sessionExecutionService.acquire(sessionId, 'run'); }
   catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'SESSION_BUSY', message, sessionId);
+    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'SESSION_BUSY', message, sessionId, { operationId: data.operationId });
     return { started: false, error: message, deferred: true };
   }
 
@@ -253,6 +244,7 @@ async function dispatchRun(
     providerSessionId: session.provider_session_id,
     connection: ws,
     userId,
+    onStopConfirmed: () => lease.release(),
   });
 
   if (!run) {
@@ -294,25 +286,18 @@ async function dispatchRun(
 
   let failure: string | null = null;
   try {
-    // Record what this turn runs with so reopening the session later restores the
-    // same model, reasoning effort and permission mode, and so the resume path
-    // has a session-scoped model answer to use. A failed write only costs that
-    // restore, so it never fails the turn.
-    try {
-      providerModelsService.recordSessionSelection(provider, sessionId, clientOptions);
-    } catch (error) {
-      console.error('Failed to record the session selection:', error);
-    }
     // Runs only now that the session is reserved, because an edit rewinds the
     // conversation here and a rewind for a run that was never admitted cannot
     // be taken back. Inside the try so a rewind that throws still releases the
     // run instead of leaving the session processing forever.
     await beforeRun?.(run, lease, runtimeOptions);
-    run.historyVersion = sessionStateDb.get(sessionId).historyVersion;
+    if (sessionHistoryOperationsService.supports(sessionId)) run.historyVersion = sessionStateDb.get(sessionId).historyVersion;
     await dependencies.runtime.run(provider, command, runtimeOptions, run.writer, lease);
+    sessionTitleService.start(sessionId, command, userId);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.error(`[Chat] Provider runtime "${provider}" failed`, { sessionId, error: failure });
+    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'RUN_FAILED', failure, sessionId, { operationId: data.operationId });
   } finally {
     // Safety net: a runtime that crashed (or resolved) without emitting its
     // terminal `complete` would otherwise leave the session stuck in
@@ -514,11 +499,14 @@ async function handleChatEditSend(
     await dispatchRun(ws, userId, sessionId, session, data, dependencies, {}, async (_run, lease, options) => {
       const operation = await sessionHistoryOperationsService.execute({ sessionId, targetTurnId: anchorId,
         historyVersion: data.historyVersion, operationId: data.operationId, kind: 'edit-send',
-        replacementInput: { content: typeof data.content === 'string' ? data.content : '', images: options.images, files: options.files },
+        sendClientId: isClientMessageId(options.messageId) ? options.messageId : undefined,
+        replacementInput: await verifySessionInput({ content: typeof data.content === 'string' ? data.content : '', images: options.images, files: options.files }),
       }, lease);
       if (operation.status !== 'applied') throw new AppError(operation.error ?? 'The history operation was not applied.', { code: 'EDIT_REVERT_FAILED', statusCode: 409 });
       const sending = sessionHistoryOperationsService.beginSend(sessionId, operation.operationId);
       options.messageId = sending.sendClientId;
+      options.onUserInputAccepted = () => sessionHistoryOperationsService.markSendAccepted(sessionId, sending.operationId);
+      options.onInputSubmitted = (receipt: ProviderSubmissionReceipt) => sessionHistoryOperationsService.recordSendReceipt(sessionId, sending.operationId, receipt);
       sendStarted = true;
     }, async (error) => { if (sendStarted) await sessionHistoryOperationsService.settleSend(sessionId, data.operationId, error ?? undefined); });
     return;
@@ -661,6 +649,7 @@ async function handleChatAbort(
   chatRunRegistry.completeRunIfCurrent(run, {
     exitCode: success ? 0 : 1,
     aborted: true,
+    turnId: run.nativeTurnId,
   });
 }
 
@@ -881,6 +870,7 @@ export async function runDetachedChatTurn(
     chatRunRegistry.completeRunIfCurrent(activeRun, {
       exitCode: aborted ? 0 : 1,
       aborted: true,
+      turnId: activeRun.nativeTurnId,
     });
   }
 

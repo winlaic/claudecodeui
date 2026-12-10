@@ -4,7 +4,9 @@ CREATE TABLE IF NOT EXISTS provider_session_state (
     session_id TEXT PRIMARY KEY REFERENCES sessions(session_id) ON DELETE CASCADE,
     history_version INTEGER NOT NULL DEFAULT 0,
     native_title TEXT,
-    title_source TEXT NOT NULL DEFAULT 'legacy'
+    title_source TEXT NOT NULL DEFAULT 'legacy',
+    native_archive_synced INTEGER NOT NULL DEFAULT 0,
+    title_input TEXT
 );
 `;
 
@@ -15,9 +17,26 @@ CREATE TABLE IF NOT EXISTS session_history_operations (
     session_id TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
     payload TEXT NOT NULL,
     before_snapshot TEXT,
+    provider_receipt TEXT,
+    send_receipt TEXT,
+    cancellation_receipts TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_session_history_operations_session ON session_history_operations(session_id);
+`;
+
+/** Native metadata operations retain private receipts through timeouts and application restarts. */
+export const SESSION_METADATA_OPERATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_metadata_operations (
+    operation_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+    payload TEXT NOT NULL,
+    before_snapshot TEXT NOT NULL,
+    existed INTEGER NOT NULL DEFAULT 0,
+    provider_receipt TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_session_metadata_operations_session ON session_metadata_operations(session_id);
 `;
 
 const USER_TABLE_SCHEMA_SQL = `
@@ -362,4 +381,53 @@ CREATE TABLE IF NOT EXISTS async_question_messages (
     payload TEXT NOT NULL,
     PRIMARY KEY(thread_id, message_id)
 );
+`;
+
+/** Provider queue services record commands and private RPC receipts without owning pending execution inputs. */
+export const SESSION_QUEUE_OPERATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_queue_operations (
+  operation_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,
+  queued_input_id TEXT,
+  client_id TEXT,
+  status TEXT NOT NULL,
+  needs_reconciliation INTEGER NOT NULL DEFAULT 0,
+  payload TEXT NOT NULL,
+  before_snapshot TEXT,
+  provider_receipt TEXT,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_queue_operations_session ON session_queue_operations(session_id);
+CREATE INDEX IF NOT EXISTS idx_queue_operations_pending ON session_queue_operations(status, needs_reconciliation);
+`;
+
+/** Fork journals outlive source rows; an uncertain native creation must never be repeated after deletion. */
+export const SESSION_FORK_OPERATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_fork_operations (
+  operation_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_fork_operations_session ON session_fork_operations(session_id);
+`;
+
+/** Model operations retain native acceptance separately from model completion. */
+export const SESSION_NATIVE_RUN_OPERATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_native_run_operations (
+  operation_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_native_run_operations_session ON session_native_run_operations(session_id);
+`;
+
+/** User-confirmed official format migrations preserve their subprocess receipt and app revision. */
+export const SESSION_MIGRATION_OPERATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_migration_operations (
+  operation_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+  payload TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_migration_operations_session ON session_migration_operations(session_id);
 `;

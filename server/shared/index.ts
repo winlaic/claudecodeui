@@ -28,3 +28,12 @@ export type { SubagentActivity, SubagentInfo } from './types.js';
 export type { IProviderSessions } from './interfaces.js';
 export { toImageAttachments } from './image-attachments.js';
 export { prepareTranscriptMessages } from './message-unification.js';
+
+// Providers, Database, WebSocket and scheduled commands consume these shared session contracts.
+export type { AsyncQuestionMessage, AuthenticatedWebSocketRequest, ChatTurnDispatchResult, CodexAppServerConnection, CodexProcessLaunch, CodexRequestIdentity, NativeSubagentHistoryAnchor, NativeSubagentHistoryPage, ProviderForkResult, ProviderHistoryReference, ProviderHistorySnapshot, ProviderNativeRunRequest, ProviderNativeTurnState, ProviderPermissionDecision, ProviderPermissionProfile, ProviderQueuedInput, ProviderRunFunction, ProviderRuntimeGateway, ProviderSessionActivity, ProviderSessionMetadata, ProviderSessionSearchMatch, ProviderSessionSearchPage, ProviderSessionSettings, ProviderSessionState, ProviderSubmissionOutcome, ProviderSubmissionReceipt, RealtimeClientConnection, SessionAttachmentSource, SessionExecutionLease, SessionForkOperation, SessionForkOperationRecord, SessionHistoryOperation, SessionInputAttachment, SessionMetadataOperation, SessionMigrationOperation, SessionMigrationRecord, SessionMigrationReport, SessionNativeRunOperation, SessionNativeRunRecord, SessionQueueOperation, SessionQueueSnapshot, SessionRestoredInput, SessionReviewTarget, SessionTitleRequest, SideQuestion, SideQuestionEvent, SideQuestionOutcome, SideQuestionRequest, SideQuestionRuntime, SideQuestionSink } from './types.js';
+
+// Providers, Database, WebSocket and scheduled commands consume these shared session contracts.
+export type { IProvider, IProviderAuth, IProviderFork, IProviderHistoryMigration, IProviderHistoryOperations, IProviderModels, IProviderMutationReceipts, IProviderRuntime, IProviderSessionActivities, IProviderSessionMetadata, IProviderSessionQueue, IProviderSessionRuns, IProviderSessionSearch, IProviderSessionSynchronizer, IProviderSessionTitles, IProviderSkills, IProviderSubagentHistory } from './interfaces.js';
+
+// Providers, Database, WebSocket and scheduled commands consume these shared session contracts.
+export { IS_PLATFORM, SIDE_CONVERSATION_BOUNDARY_PROMPT, SIDE_CONVERSATION_DEVELOPER_INSTRUCTIONS, SIDE_QUESTION_ANSWER_SEPARATOR, areSessionInputsEquivalent, errorMessage, isClientMessageId, parseIncomingJsonObject, readAuthenticatedUserId, readLinuxProcessStartToken, readQueuedChatMessage } from './utils.js';

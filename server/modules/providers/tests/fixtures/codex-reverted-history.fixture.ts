@@ -25,6 +25,12 @@ export function seedRevertedHistory(root: string, project: string): void {
   getConnection().prepare('UPDATE sessions SET provider_session_id = ?, jsonl_path = ? WHERE session_id = ?').run(threadId, current, 'e2e-reverted');
   const indexPath = path.join(root, 'thread-index.json');
   const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
-  index[threadId] = { id: threadId, cwd: project, path: current };
+  index[threadId] = { id: threadId, cwd: project, path: current, turns: [
+    ['Retained prompt before revert', 'Retained answer before revert'], ['Replacement prompt after revert', 'Replacement answer after revert'],
+  ].map(([prompt, answer], number) => ({ id: 'reverted-turn-' + number, status: 'completed', items: [
+    { type: 'userMessage', id: 'reverted-user-' + number, clientId: null, content: [{ type: 'text', text: prompt, text_elements: [] }] },
+    { type: 'agentMessage', id: 'reverted-answer-' + number, text: answer },
+    { type: 'contextCompaction', id: 'reverted-compact-' + number },
+  ] })) };
   fs.writeFileSync(indexPath, JSON.stringify(index));
 }

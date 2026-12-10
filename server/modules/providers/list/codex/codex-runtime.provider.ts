@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import path from 'node:path';
 
+import { codexSessionMetadata } from '@/modules/providers/list/codex/codex-session-metadata.provider.js';
+import { CodexInputCodec } from '@/modules/providers/list/codex/codex-input.codec.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
+import { submitCodexNativeTurn } from '@/modules/providers/list/codex/codex-turn-submission.provider.js';
 import { CodexInputReceiptsReader } from '@/modules/providers/list/codex/codex-input-receipts.reader.js';
 import { notifyRunFailed, notifyRunStopped } from '@/modules/notifications/index.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
-import { createCodexMainEvents } from '@/modules/providers/list/codex/codex-main-events.js';
-import { attachCodexPermissions, codexPermissionGateway } from '@/modules/providers/list/codex/codex-main-permissions.js';
-import { appendFilesInputTag, normalizeImageDescriptors } from '@/shared/image-attachments.js';
-import type { AnyRecord, CodexAppServerConnection, ProviderRuntimeContext, ProviderRuntimeWriter, SideQuestionOutcome, SideQuestionRequest, SideQuestionSink } from '@/shared/types.js';
-import { AppError, createCompleteMessage, createNormalizedMessage } from '@/shared/utils.js';
+import { codexThreadObserver } from '@/modules/providers/list/codex/codex-thread-observer.service.js';
+import { codexSessionActivities } from '@/modules/providers/list/codex/codex-session-activities.provider.js';
+import { codexPermissionGateway } from '@/modules/providers/list/codex/codex-main-permissions.js';
+import type { AnyRecord, CodexAppServerConnection, ProviderNativeRunRequest, ProviderRuntimeContext, ProviderRuntimeWriter, SideQuestionOutcome, SideQuestionRequest, SideQuestionSink } from '@/shared/index.js';
+import { AppError, createCompleteMessage, createNormalizedMessage } from '@/shared/index.js';
+
+import type { ThreadResumeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadResumeResponse.js';
 
 type ActiveRun = {
   connection: CodexAppServerConnection;
@@ -23,16 +27,9 @@ const activeRuns = new Map<string, ActiveRun>();
 // before a connection can be registered for steering.
 const runControllers = new Map<string, AbortController>();
 
-function inputItems(command: string, options: AnyRecord, cwd: string): AnyRecord[] {
-  const images = normalizeImageDescriptors(options.images);
-  const text = appendFilesInputTag(command, options.files);
-  return [
-    { type: 'text', text: text.trim() || (images.length ? 'Please analyze the attached image(s).' : text), text_elements: [] },
-    ...images.map((image) => ({ type: 'localImage', path: path.resolve(cwd, image.path) })),
-  ];
-}
+const inputs = new CodexInputCodec();
 
-async function queryCodex(command: string, options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext): Promise<void> {
+async function executeCodexRun(command: string, options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext, request?: ProviderNativeRunRequest): Promise<void> {
   const sessionId: string = options.sessionId || randomUUID();
   const providerSessionId = context.resolveProviderSessionId(options.sessionId);
   const cwd = options.cwd || options.projectPath || process.cwd();
@@ -40,6 +37,7 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
   const controller = new AbortController();
   runControllers.set(sessionId, controller);
   let threadId = providerSessionId;
+  let acceptedTurnId: string | undefined;
   let errorSurfaced = false;
   let submissionAttempted = false;
   try {
@@ -51,13 +49,25 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
     const allowedEfforts = catalog.OPTIONS.find((option) => option.value === model)?.effort?.values?.map((value) => value.value) ?? [];
     const effort = allowedEfforts.includes(options.effort) ? options.effort : undefined;
     await codexAppServer.withConnection(async (connection) => {
+      const rpc = new CodexProtocolClient(connection);
+      codexSessionMetadata.observe(connection);
+      if (providerSessionId) codexThreadObserver.bind(connection, sessionId, providerSessionId, context.nativeEventWriter ?? writer, context);
       const result = await connection.call(providerSessionId ? 'thread/resume' : 'thread/start', {
-        ...(providerSessionId ? { threadId: providerSessionId } : {}), cwd, model,
-        sandbox: bypass ? 'danger-full-access' : 'workspace-write',
-        approvalPolicy: bypass || options.permissionMode === 'acceptEdits' ? 'never' : 'on-request',
-        approvalsReviewer: 'user',
-        ...(effort ? { config: { model_reasoning_effort: effort } } : {}),
+        ...(providerSessionId ? { threadId: providerSessionId, excludeTurns: true } : { historyMode: 'paginated' }),
+        ...(!request || !providerSessionId ? { cwd, ...(context.applyModelSelection !== false || !providerSessionId ? { model } : {}) } : {}),
+        ...((!request || !providerSessionId) && !(!providerSessionId && options.nativeStartupSettings?.permissions) && (!providerSessionId || context.applyPermissionMode !== false) ? {
+          sandbox: bypass ? 'danger-full-access' : 'workspace-write',
+          approvalPolicy: bypass || options.permissionMode === 'acceptEdits' ? 'never' : 'on-request', approvalsReviewer: 'user',
+        } : {}),
+        ...((!request || !providerSessionId) && effort && (!providerSessionId || context.applyEffortSelection !== false) ? { config: { model_reasoning_effort: effort } } : {}),
+        ...(!providerSessionId && options.nativeStartupSettings ? { model: options.nativeStartupSettings.model ?? model,
+          modelProvider: options.nativeStartupSettings.modelProvider, permissions: options.nativeStartupSettings.permissions,
+          approvalPolicy: options.nativeStartupSettings.approvalPolicy, serviceTier: options.nativeStartupSettings.serviceTier,
+          ...(options.nativeStartupSettings.effort ? { config: { model_reasoning_effort: options.nativeStartupSettings.effort } } : {}),
+        } : {}),
       }) as AnyRecord;
+      if (providerSessionId) codexSessionMetadata.rememberResume(connection, result as ThreadResumeResponse);
+      context.nativeEventWriter?.send({ kind: 'session_metadata', sessionId });
       threadId = result.thread?.id;
       if (!threadId) throw new Error('Codex returned no thread ID.');
       if (providerSessionId && threadId !== providerSessionId) throw new AppError('Codex resumed a different thread.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
@@ -67,13 +77,16 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       }
       const run: ActiveRun = { connection, threadId, turnId: null, controller, submissions: new Map() };
       activeRuns.set(sessionId, run);
-      const events = createCodexMainEvents(sessionId, threadId, writer, context);
-      const disposePermissions = attachCodexPermissions(connection, sessionId, threadId, writer);
+      codexThreadObserver.bind(connection, sessionId, threadId, context.nativeEventWriter ?? writer, context);
       let acceptCalled = false;
-      const announceTurn = (turnId: string) => {
-        run.turnId = turnId;
-        writer.send(createNormalizedMessage({ kind: 'status', provider: 'codex', sessionId, text: 'Working', threadId, turnId }));
-        if (!acceptCalled) {
+      let completed = false;
+      const announceTurn = (turnId: string, accepted = false) => {
+        acceptedTurnId = turnId;
+        if (!completed) {
+          run.turnId = turnId;
+          writer.send(createNormalizedMessage({ kind: 'status', provider: 'codex', sessionId, text: 'Working', threadId, turnId }));
+        }
+        if (accepted && !acceptCalled) {
           acceptCalled = true;
           if (typeof options.onTurnAccepted === 'function') options.onTurnAccepted(turnId);
         }
@@ -88,27 +101,18 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
         try {
           const params = raw as AnyRecord;
           if (params?.threadId !== threadId) return;
-          if (method === 'turn/started') announceTurn(params.turn.id);
           if (method === 'turn/completed') {
             // Ignore stale completions from resumed history or another turn.
-            if (run.turnId && run.turnId !== params.turn.id) return;
+            if (!acceptedTurnId || acceptedTurnId !== params.turn.id) return;
+            completed = true;
             run.turnId = null;
             resolveTurn(params.turn);
             return;
           }
-          if (method === 'error') {
-            if (params.willRetry) {
-              writer.send(createNormalizedMessage({ kind: 'status', provider: 'codex', sessionId, text: 'retrying', content: params.error?.message || 'Retrying request' }));
-              return;
-            }
-            errorSurfaced = true;
-            writer.send(createNormalizedMessage({ kind: 'error', provider: 'codex', sessionId, content: params.error?.message || params.message || 'Codex error' }));
-            return;
-          }
           if ((method === 'item/started' || method === 'item/completed') && params.item?.type === 'userMessage' && typeof params.item.clientId === 'string') {
             run.submissions.set(params.item.clientId, Promise.resolve(true));
+            if (params.item.clientId === options.messageId && typeof options.onUserInputAccepted === 'function') options.onUserInputAccepted();
           }
-          events.notification(method, params);
         } catch (error) {
           rejectTurn(error instanceof Error ? error : new Error(String(error)));
         }
@@ -116,25 +120,32 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       try {
         if (controller.signal.aborted) return;
         submissionAttempted = true;
-        const started = await connection.call('turn/start', { threadId, input: inputItems(command, options, cwd),
+        const onSubmitted = typeof options.onInputSubmitted === 'function' ? options.onInputSubmitted : undefined;
+        const started = request ? { turn: { id: await submitCodexNativeTurn(connection, threadId!, request, options, controller.signal) } }
+          : await rpc.call('turn/start', { threadId, input: inputs.encode(command, options, cwd),
           // A normal prompt needs the same receipt identity as steers and
           // question replies, including rollouts using legacy user events.
-          clientUserMessageId: options.messageId || randomUUID(), ...(effort ? { effort } : {}),
-        }) as AnyRecord;
-        if (!acceptCalled) announceTurn(started.turn.id);
+          clientUserMessageId: options.messageId || randomUUID(), ...(effort && context.applyEffortSelection !== false ? { effort } : {}),
+        }, onSubmitted);
+        const observedCompletion = codexThreadObserver.completed(connection, threadId, started.turn.id);
+        if (observedCompletion) completed = true;
+        if (!acceptCalled) announceTurn(started.turn.id, true);
+        if (observedCompletion) resolveTurn(observedCompletion);
         if (controller.signal.aborted) await connection.call('turn/interrupt', { threadId, turnId: started.turn.id });
         const turn = await completion;
-        if (turn.status === 'failed') throw new Error(turn.error?.message || 'Codex turn failed.');
+        if (turn.status === 'failed') {
+          errorSurfaced = codexThreadObserver.errorReported(connection, threadId, started.turn.id);
+          throw new Error(turn.error?.message || 'Codex turn failed.');
+        }
         if (turn.status === 'interrupted') controller.abort();
         if (controller.signal.aborted) return;
       } finally {
         stopNotifications();
         stopExit();
-        disposePermissions();
       }
     }, controller.signal);
     if (!controller.signal.aborted) {
-      writer.send(createCompleteMessage({ provider: 'codex', sessionId, actualSessionId: threadId || sessionId, exitCode: 0 }));
+      writer.send({ ...createCompleteMessage({ provider: 'codex', sessionId, actualSessionId: threadId || sessionId, exitCode: 0 }), turnId: acceptedTurnId });
       notifyRunStopped({ userId: writer.userId || null, provider: 'codex', sessionId: options.sessionId || threadId || null, sessionName: options.sessionSummary, stopReason: 'completed' });
     }
   } catch (error) {
@@ -143,7 +154,7 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       // place. Reconcile by clientId before a caller attempts any other path.
       if (typeof options.onTurnRejected === 'function') options.onTurnRejected(error, submissionAttempted);
       if (!errorSurfaced) writer.send(createNormalizedMessage({ kind: 'error', provider: 'codex', sessionId, content: error instanceof Error ? error.message : String(error) }));
-      writer.send(createCompleteMessage({ provider: 'codex', sessionId, exitCode: 1 }));
+      writer.send({ ...createCompleteMessage({ provider: 'codex', sessionId, exitCode: 1 }), turnId: acceptedTurnId });
       notifyRunFailed({ userId: writer.userId || null, provider: 'codex', sessionId: options.sessionId || threadId || null, sessionName: options.sessionSummary, error });
     }
   } finally {
@@ -155,7 +166,9 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
 }
 
 async function steerCodex(sessionId: string, command: string, options: AnyRecord): Promise<boolean> {
-  const run = activeRuns.get(sessionId);
+  const observed = codexThreadObserver.active(sessionId);
+  const foreground = activeRuns.get(sessionId);
+  const run = observed && observed.turnId !== foreground?.turnId ? observed : foreground ?? observed;
   if (!run) return false;
   if (options.expectedThreadId && options.expectedThreadId !== run.threadId) return false;
   const messageId = options.messageId;
@@ -169,7 +182,7 @@ async function steerCodex(sessionId: string, command: string, options: AnyRecord
   submitted = (async () => {
     try {
       const result = await run.connection.call('turn/steer', { threadId: run.threadId, expectedTurnId,
-        clientUserMessageId: messageId, input: inputItems(command, options, options.cwd || process.cwd()),
+        clientUserMessageId: messageId, input: inputs.encode(command, options, options.cwd || process.cwd()),
       }) as AnyRecord;
       return result.turnId === expectedTurnId;
     } catch (error) {
@@ -208,13 +221,29 @@ async function askCodexSideQuestion(request: SideQuestionRequest, sink: SideQues
 
 /** CodexProvider runs main turns on one bidirectional app-server connection; independent side questions retain their read-only fork. */
 export const codexRuntime = {
-  run: queryCodex,
+  run: (command: string, options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext) => executeCodexRun(command, options, writer, context),
+  runSessionOperation: (request: ProviderNativeRunRequest, options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext) => executeCodexRun('', options, writer, context, request),
+  async observeSession(options: AnyRecord, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext): Promise<void> {
+    const threadId = context.resolveProviderSessionId(options.sessionId);
+    if (threadId) await codexAppServer.withConnection(async (connection) => { codexThreadObserver.bind(connection, options.sessionId, threadId, writer, context); });
+  },
   steer: steerCodex,
-  getActiveTurnId(sessionId: string): string | null { return activeRuns.get(sessionId)?.turnId ?? null; },
+  getActiveTurnId(sessionId: string): string | null { return codexThreadObserver.active(sessionId)?.turnId ?? activeRuns.get(sessionId)?.turnId ?? null; },
+  listBackgroundWork: () => codexThreadObserver.backgroundWork(),
+  async stopBackgroundTask(sessionId: string, taskId: string): Promise<boolean> {
+    const current = codexThreadObserver.reference(sessionId);
+    if (!current) return false;
+    return codexSessionActivities.stop(current, taskId);
+  },
   async abort(sessionId: string): Promise<boolean> {
     const controller = runControllers.get(sessionId);
-    if (!controller) return false;
     const run = activeRuns.get(sessionId);
+    const observed = codexThreadObserver.active(sessionId);
+    if (observed && observed.turnId !== run?.turnId) {
+      await observed.connection.call('turn/interrupt', { threadId: observed.threadId, turnId: observed.turnId });
+      return true;
+    }
+    if (!controller) return false;
     if (run?.turnId) await run.connection.call('turn/interrupt', { threadId: run.threadId, turnId: run.turnId });
     controller.abort();
     return true;

@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
-import type { PendingPermissionRequest, PermissionMode,
-  ProjectSession,
-  LLMProvider,
-  Project,
-  CustomProviderModelInput,
-  ProviderModelActions,
-  ProviderModelOption,
-  ProviderModelsDefinition,
-  SessionEstablishedContext } from '@/shared/types';
+import type { PendingPermissionRequest, PermissionMode, ProjectSession, LLMProvider, Project, CustomProviderModelInput, ProviderModelActions, ProviderModelOption, ProviderModelsDefinition, ProviderSessionSettings, SessionEstablishedContext } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/selectedProvider';
 
@@ -584,6 +576,19 @@ export function useChatProviderState({
   const isComposerTarget = useCallback((sessionId: string) => (
     composerSessionRef.current?.sessionId === sessionId
   ), []);
+  /** Native settings dialogs and notifications hydrate the composer without issuing another selection write. */
+  const applyNativeSessionSettings = useCallback((sessionId: string, settings: ProviderSessionSettings) => {
+    const target = composerSessionRef.current;
+    if (target?.sessionId !== sessionId) return;
+    const saving = new Set(pendingSessionSavesRef.current.get(sessionId)?.values());
+    if (typeof settings.model === 'string' || settings.effort !== undefined) sessionSelectionLoadRequestIdRef.current++;
+    setSessionSelection((previous) => {
+      const current = previous?.sessionId === sessionId ? previous : { provider: target.provider, sessionId, model: null, effort: null, permissionMode: null };
+      const model = !saving.has('model') && typeof settings.model === 'string' ? settings.model : current.model;
+      const effort = !saving.has('effort') && settings.effort !== undefined ? settings.effort : current.effort;
+      return model === current.model && effort === current.effort ? previous : { ...current, model, effort };
+    });
+  }, []);
 
   const resolvePickTarget = useCallback((targetProvider: LLMProvider) => (
     pickTargetFor(composerSessionRef.current, targetProvider)
@@ -1261,6 +1266,7 @@ export function useChatProviderState({
     selectProviderModel,
     selectProviderEffort,
     seedSessionSelection,
+    applyNativeSessionSettings,
     savesPickOnSession,
     resolvePermissionModeForProvider,
     supportsMessageEditing,

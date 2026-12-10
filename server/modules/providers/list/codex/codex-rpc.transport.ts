@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
+import os from 'node:os';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import readline from 'node:readline';
 
-import type { CodexAppServerConnection, CodexProcessLaunch } from '@/shared/types.js';
-import { AppError } from '@/shared/utils.js';
+import type { CodexAppServerConnection, CodexProcessLaunch, ProviderSubmissionReceipt, ProviderSubmissionOutcome, CodexRequestIdentity } from '@/shared/index.js';
+import { AppError, readLinuxProcessStartToken } from '@/shared/index.js';
 
 type RpcFrame = {
   id?: number | string;
@@ -16,6 +18,8 @@ type RpcFrame = {
 export class CodexRpcTransport implements CodexAppServerConnection {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly reader: readline.Interface;
+  readonly connectionId = randomUUID();
+  private readonly receipts = new Map<number, ProviderSubmissionOutcome>();
   private readonly pending = new Map<number, { settle(frame: RpcFrame): void }>();
   private readonly notifications = new Set<(method: string, params: unknown) => void>();
   private readonly requests = new Set<{ handler: (id: string | number, method: string, params: unknown) => void; threadId?: string }>();
@@ -45,9 +49,13 @@ export class CodexRpcTransport implements CodexAppServerConnection {
     this.exited = new Promise((resolve) => this.child.once('close', (code, signal) => {
       this.fail(`codex app-server exited (code ${code ?? 'null'}, signal ${signal ?? 'null'})`);
       this.reader.close();
+      for (const [id, outcome] of this.receipts) if (outcome === 'pending') this.receipts.set(id, 'closed');
       resolve();
     }));
   }
+
+  /** Connection maintenance cannot close a native writer whose acknowledgement is still pending. */
+  get hasPendingMutation(): boolean { return [...this.receipts.values()].some((outcome) => outcome === 'pending'); }
 
   get available(): boolean { return this.exitReason === null; }
 
@@ -72,7 +80,10 @@ export class CodexRpcTransport implements CodexAppServerConnection {
       }
       return;
     }
-    if (typeof frame.id === 'number') this.pending.get(frame.id)?.settle(frame);
+    if (typeof frame.id === 'number') {
+      if (this.receipts.get(frame.id) === 'pending') this.receipts.set(frame.id, frame.error ? 'rejected' : 'succeeded');
+      this.pending.get(frame.id)?.settle(frame);
+    }
   }
 
   private fail(reason: string): void {
@@ -84,10 +95,23 @@ export class CodexRpcTransport implements CodexAppServerConnection {
     for (const handler of this.exits) handler(reason);
   }
 
-  call(method: string, params: unknown): Promise<unknown> {
+  releaseReceipt(requestId: number): void { this.receipts.delete(requestId); }
+
+  requestOutcome(requestId: number): ProviderSubmissionOutcome { return this.receipts.get(requestId) ?? 'unknown'; }
+
+  call(method: string, params: unknown, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<unknown> {
     if (!this.available) return Promise.reject(new AppError(`Codex app-server is unavailable: ${this.exitReason}`, { code: 'CODEX_APP_SERVER_UNAVAILABLE', statusCode: 502 }));
+    if (onSubmitted) {
+      if (this.receipts.size >= 256) return Promise.reject(new AppError('Too many native mutations await receipts.', { code: 'CODEX_RECEIPT_CAPACITY', statusCode: 429 }));
+    }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
+      if (onSubmitted) {
+        const payload: CodexRequestIdentity = { connectionId: this.connectionId, requestId: id, host: os.hostname(), pid: this.child.pid, processStart: this.child.pid ? readLinuxProcessStartToken(this.child.pid) : undefined };
+        this.receipts.set(id, 'pending');
+        try { onSubmitted({ id: `${this.connectionId}:${id}`, payload }); }
+        catch (error) { this.receipts.set(id, 'not-submitted'); reject(error); return; }
+      }
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new AppError(`Codex did not answer ${method} within ${this.requestTimeoutMs}ms.`, {

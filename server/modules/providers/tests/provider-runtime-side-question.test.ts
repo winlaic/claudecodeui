@@ -13,15 +13,7 @@ import {
 } from '@/modules/providers/list/claude/claude-runtime.provider.js';
 import { ClaudeSessionsProvider } from '@/modules/providers/list/claude/claude-sessions.provider.js';
 import { createProviderRuntimeService } from '@/modules/providers/services/provider-runtime.service.js';
-import type { IProvider, IProviderRuntime } from '@/shared/interfaces.js';
-import type {
-  AnyRecord,
-  LLMProvider,
-  ProviderRuntimeContext,
-  SideQuestionOutcome,
-  SideQuestionRequest,
-  SideQuestionSink,
-} from '@/shared/types.js';
+import type { IProvider, IProviderRuntime, AnyRecord, LLMProvider, ProviderRuntimeContext, SideQuestionOutcome, SideQuestionRequest, SideQuestionSink } from '@/shared/index.js';
 
 /**
  * The runtime dispatcher answers a side question only through the provider's
@@ -172,6 +164,7 @@ function createService(
   const providerMap = new Map(providers.map((provider) => [provider.id, provider]));
   return createProviderRuntimeService({
     resolveHistoryVersion: () => 0,
+    captureSessionSelection: () => ({ permission: true, model: true, effort: true }),
     listProviders: () => providers,
     resolveProvider(providerName) {
       const provider = providerMap.get(providerName as LLMProvider);

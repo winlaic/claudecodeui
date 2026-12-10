@@ -1,16 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
-import type { AnyRecord, CodexAppServerConnection, ProviderPermissionDecision, ProviderRuntimeWriter } from '@/shared/types.js';
-import { createNormalizedMessage } from '@/shared/utils.js';
+import type { AnyRecord, CodexAppServerConnection, ProviderPermissionDecision, ProviderRuntimeWriter } from '@/shared/index.js';
+import { createNormalizedMessage } from '@/shared/index.js';
 
-const pending = new Map<string, { sessionId: string; rpcId: string | number; prompt: AnyRecord; resolve(decision: ProviderPermissionDecision, canceled?: boolean): void }>();
+const pending = new Map<string, { sessionId: string; threadId: string; rpcId: string | number; prompt: AnyRecord; resolve(decision: ProviderPermissionDecision, canceled?: boolean): void }>();
 
 /** Main runtime exposes native approval and blocking question RPCs through the existing permission UI; side questions never register this handler. */
-export function attachCodexPermissions(connection: CodexAppServerConnection, sessionId: string, threadId: string, writer: ProviderRuntimeWriter): () => void {
+export function attachCodexPermissions(connection: CodexAppServerConnection, sessionId: string, threadId: string, writer: ProviderRuntimeWriter, history?: { sourceVersion: (turnId: string) => number | undefined; currentVersion: () => number | undefined }): () => void {
   const unsubscribe = connection.onRequest((rpcId, method, raw) => {
     const params = raw && typeof raw === 'object' ? raw as AnyRecord : {};
     if (params.threadId && params.threadId !== threadId) {
       return;
+    }
+    const sourceVersion = history?.sourceVersion(params.turnId);
+    if (history && (sourceVersion === undefined || sourceVersion !== history.currentVersion())) {
+      connection.reject(rpcId, 'The request no longer belongs to the current conversation history.');
+      writer.send({ kind: 'history_refresh_required', sessionId }); return;
     }
     const isQuestion = method === 'item/tool/requestUserInput';
     const isPermissions = method === 'item/permissions/requestApproval';
@@ -28,12 +33,13 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
     const questions = isQuestion ? (params.questions ?? []).map((question: AnyRecord) => ({
       question: question.question, header: question.header, options: question.options ?? [], custom: !question.options?.length || question.isOther !== false,
     })) : undefined;
-    const prompt = createNormalizedMessage({ kind: 'permission_request', sessionId, provider: 'codex', requestId,
+    const prompt = createNormalizedMessage({ kind: 'permission_request', sessionId, historyVersion: sourceVersion, threadId, turnId: params.turnId, provider: 'codex', requestId,
       toolName: isQuestion ? 'AskUserQuestion' : isElicitation ? 'McpElicitation' : isPermissions ? 'RequestPermissions' : method.includes('fileChange') ? 'Edit' : 'Bash',
       input: isQuestion ? { questions } : isElicitation ? params : { command: params.command, ...params },
       context: { ...params, ...(isQuestion ? { answerFormat: 'codex-rpc' } : {}), rememberable: false }, reason: params.reason || (isPermissions ? JSON.stringify(params.permissions) : undefined),
     });
-    pending.set(requestId, { sessionId, rpcId, prompt, resolve(decision, canceled = false) {
+    pending.set(requestId, { sessionId, threadId, rpcId, prompt, resolve(decision, canceled = false) {
+      if (history && sourceVersion !== history.currentVersion()) { decision = { allow: false }; canceled = true; }
       let result: unknown;
       if (isQuestion) {
         const input = decision.updatedInput as AnyRecord | undefined;
@@ -53,7 +59,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
     const params = raw as AnyRecord;
     if (method !== 'serverRequest/resolved' || params?.threadId !== threadId) return;
     for (const [requestId, entry] of pending) {
-      if (entry.sessionId === sessionId && entry.rpcId === params.requestId) {
+      if (entry.sessionId === sessionId && entry.threadId === threadId && entry.rpcId === params.requestId) {
         pending.delete(requestId);
         writer.send(createNormalizedMessage({ kind: 'permission_cancelled', sessionId, provider: 'codex', requestId }));
       }
@@ -63,7 +69,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
     unsubscribe();
     stopResolutions();
     for (const [requestId, entry] of pending) {
-      if (entry.sessionId === sessionId) {
+      if (entry.sessionId === sessionId && entry.threadId === threadId) {
         pending.delete(requestId);
         entry.resolve({ allow: false }, true);
       }

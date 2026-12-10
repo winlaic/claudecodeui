@@ -1,6 +1,7 @@
 import { CodexMessageProjector } from '@/modules/providers/list/codex/codex-message.projector.js';
-import type { AnyRecord, NormalizedMessage } from '@/shared/types.js';
-import { createNormalizedMessage } from '@/shared/utils.js';
+import type { AnyRecord, NormalizedMessage } from '@/shared/index.js';
+import { createNormalizedMessage } from '@/shared/index.js';
+
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 
 const messages = new CodexMessageProjector();
@@ -12,6 +13,7 @@ export function projectCodexItem(item: ThreadItem, context: {
   turnId: string;
   timestamp?: string;
   primaryInput?: boolean;
+  itemPhase?: 'started' | 'completed';
 }): NormalizedMessage[] {
   const timestamp = context.timestamp ?? new Date(item.completedAtMs ?? item.startedAtMs ?? Date.now()).toISOString();
   const raw: AnyRecord = { ...item, uuid: item.id, itemId: item.id, timestamp };
@@ -81,16 +83,19 @@ export function projectCodexItem(item: ThreadItem, context: {
         id: `${item.id}_${id}`, sessionId: context.sessionId, provider: 'codex', timestamp,
         kind: 'tool_use', toolName: 'Task', toolId: `${item.id}_${id}`,
         toolInput: { description: item.prompt || item.tool, prompt: item.prompt },
-        subagent: { id, description: item.prompt || item.tool, model: item.model ?? undefined,
-          status: state?.status === 'completed' ? 'completed' : state?.status === 'errored' ? 'failed' : 'running' },
+        subagent: { id, nativeHistory: { sourceThreadId: context.threadId, sourceTurnId: context.turnId, sourceItemId: item.id, childThreadId: id }, description: item.prompt || item.tool, model: item.model ?? undefined,
+          status: state?.status === 'completed' ? 'completed' : state?.status === 'errored' ? 'failed' : state && ['interrupted', 'shutdown', 'notFound'].includes(state.status) ? 'stopped' : 'running' },
         turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata,
       }));
     }
     case 'contextCompaction':
+      return [createNormalizedMessage({ id: item.id, sessionId: context.sessionId, provider: 'codex', timestamp,
+        kind: 'text', role: 'assistant', content: '', compact: { phase: context.itemPhase === 'started' ? 'running' : 'done' },
+        turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata })];
     case 'enteredReviewMode':
     case 'exitedReviewMode':
       return [createNormalizedMessage({ id: item.id, sessionId: context.sessionId, provider: 'codex', timestamp,
-        kind: 'task_notification', summary: item.type === 'contextCompaction' ? 'Context compacted' : item.type === 'enteredReviewMode' ? 'Review started' : 'Review completed',
+        kind: 'task_notification', summary: item.type === 'enteredReviewMode' ? 'Review started' : 'Review completed',
         status: 'info', turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata })];
     case 'hookPrompt':
       // Hook input is internal model context, not a user-authored prompt.

@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { closeConnection, initializeDatabase, sessionsDb, userDb } from '@/modules/database/index.js';
 import { providerRuntimeService } from '@/modules/providers/index.js';
 import { handleChatConnection } from '@/modules/websocket/services/chat-websocket.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
@@ -68,7 +68,7 @@ const waitForFrame = (
     };
     timer = setTimeout(() => {
       socket.off('frame', onFrame);
-      reject(new Error(`No matching frame within ${timeoutMs} ms.`));
+      reject(new Error(`No matching frame within ${timeoutMs} ms. Protocol errors: ${JSON.stringify(socket.frames.filter((frame) => frame.kind === "protocol_error"))}`));
     }, timeoutMs);
     socket.on('frame', onFrame);
   });
@@ -117,10 +117,12 @@ async function withOpenCodeGateway(runTest: (socket: ReturnType<typeof createFak
 
   try {
     sessionsDb.createAppSession(SESSION_ID, 'opencode', projectDir);
+    // Real permission notifications persist user preferences; the authenticated fixture must own a user row.
+    const userId = Number(userDb.createUser('opencode-stop-fixture', 'unused-test-hash').id);
     const socket = createFakeSocket();
     // The real runtime service and provider registry, so the abort travels
     // through the same layers as in production.
-    handleChatConnection(socket as never, { user: { id: 1 } } as never, { runtime: providerRuntimeService });
+    handleChatConnection(socket as never, { user: { id: userId } } as never, { runtime: providerRuntimeService });
     await runTest(socket);
   } finally {
     // A test that failed half-way leaves its turn and fake server running.
@@ -162,7 +164,7 @@ test('stopping an OpenCode turn sends one aborted complete and withdraws its pro
     assert.equal(completes[0].aborted, true);
     assert.equal(completes[0].exitCode, 0);
     assert.equal(socket.frames.find((frame) => frame.kind === 'permission_cancelled')?.requestId, 'per_abort');
-    assert.equal(socket.frames.some((frame) => frame.kind === 'error' || frame.kind === 'protocol_error'), false);
+    assert.equal(socket.frames.some((frame) => frame.kind === 'error' || frame.kind === 'protocol_error'), false, JSON.stringify(socket.frames.filter((frame) => frame.kind === 'error' || frame.kind === 'protocol_error')));
     assert.deepEqual(providerRuntimeService.getPendingApprovalsForSession(SESSION_ID), []);
   });
 });

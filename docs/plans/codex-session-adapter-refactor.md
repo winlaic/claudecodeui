@@ -1,6 +1,6 @@
 # CloudCLI Codex 会话兼容层重构 Plan
 
-状态：**用户已批准；分阶段实现中**。日期：2026-12-10。
+状态：**实现及可执行验收已完成；浏览器验收受环境限制；未合并或启用**。更新：2026-12-11。
 
 先阅读 [用户可见变化与审阅项](./codex-session-user-changes.md)。本文件给出系统边界、证据、契约、模块划分、实施顺序和验收条件。
 
@@ -15,7 +15,8 @@
 | 新分支 | `refactor/codex-session-adapter` |
 | CloudCLI 版本 | `1.37.12` |
 | 实际审计的 Codex CLI | `0.172.0` |
-| package.json 随包 CLI／SDK | `0.166.0`／`^0.166.0` |
+| 基线随包 CLI／SDK | `0.166.0`／`^0.166.0` |
+| 实现随包 CLI／SDK | `0.172.0`／已移除旧 SDK |
 
 目标是建立可持续升级的 Codex 会话适配框架，并在框架内完整提供主要原生会话操作。保留 CloudCLI 已有的 provider registry、项目组织、稳定应用会话 ID、消息 store、WebSocket 重放及工具展示设计，替换 Codex 内部对原生运行和历史的旧假设。
 
@@ -195,7 +196,7 @@ legacy 读取器继续服务旧格式和离线只读；只在格式／连接能�
 
 接入 `thread/queue/add/list/update/delete/reorder/start`。`queue/changed` 通知只含 threadId，需重新读取，不能假设通知携带完整队列。队列以 native submission ID 和 clientUserMessageId 关联应用输入。
 
-仅保留一个 Codex 队列推进责任：应用调用 native queue/start，实际消费归原生；不再让旧应用队列同时调用 turn/start。提交日志可保留已发送输入和回执用于核实，不能作为第二个自动调度器。
+Codex 独占自动队列推进责任：已装载的空闲线程会自动消费队列，Interrupted 线程需显式启动。CloudCLI 只观察队列和提供用户显式 queue/start，不再让旧应用队列同时调用 turn/start。提交日志可保留已发送输入和回执用于核实，不能作为第二个自动调度器。
 
 旧应用队列受控迁移，确认原生接收才清理旧项。断线后先 list 核实，再决定后续；不能看到超时就重新 add。原生跨进程重启的队列恢复和启动时机在阶段 1 做实验，产品行为由结果确定；若无法证明已接收输入的执行状态，则保留可恢复输入并等待明确结果，不冒险自动重复执行。
 
@@ -256,7 +257,7 @@ P0：阶段 2 和 3 的基础及核心操作。P1：阶段 4 和 5 的会话工�
 
 所有验证写入新 worktree 的 `./tmp`。独立 CloudCLI DB、Codex Home、原生 SQLite Home、项目 fixture、日志和测试端口；明确设置测试运行环境与临时目录。禁止测试默认继承当前用户原生 Home、凭据写入位置或运行服务的 DB。
 
-优先复用现有测试和本地 mock Responses，让真实 Codex app-server 驱动隔离 fixture；真实联网模型 smoke test 仅在需要且环境允许时执行。mock 不能替代原生历史和队列语义验证。无需为文档阶段构建、安装依赖或启动新服务。
+优先复用现有测试和本地 mock Responses，让真实 Codex app-server 驱动隔离 fixture；真实联网模型 smoke test 仅在需要且环境允许时执行。mock 不能替代原生历史和队列语义验证。依赖已按用户授权安装在独立 worktree，隔离测试服务只监听回环端口。
 
 必要验证矩阵：
 
@@ -312,4 +313,4 @@ P0：阶段 2 和 3 的基础及核心操作。P1：阶段 4 和 5 的会话工�
 - [temporary_structured_request.rs](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/temporary_structured_request.rs)：临时线程、隔离副作用、有限超时及取消。
 - [app_server_session.rs](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/app_server_session.rs#L445)：写名前读取并比较 expected_name，经 gate 后调用 name/set。
 
-待阶段 1 取得运行证据的事项包括：队列跨进程恢复和消费时机、revert 与未决反向请求／后台任务的关系、普通及 attached fork 的删除依赖、外部写入通知范围、生成协议的打包闭包。以上不能仅因 schema 中有字段就标记已验证。
+运行证据及实际实现见 [验收记录](./codex-session-adapter-progress.md)。队列消费、原地回退、fork 删除依赖和跨回合订阅由真实引擎及竞态测试验证；浏览器环境未完成的验证单独记录，不因 schema 有字段就标记已验证。

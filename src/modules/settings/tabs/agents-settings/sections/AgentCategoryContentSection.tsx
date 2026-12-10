@@ -1,3 +1,4 @@
+import { CodexAutomaticTitlesSetting } from '@/modules/settings/tabs/agents-settings/sections/CodexAutomaticTitlesSetting';
 import type { AgentCategory, AgentContextByProvider, AgentProvider, AgentSettingsProject, ClaudePermissionsState, CodexPermissionMode, CursorPermissionsState, McpProject, SkillsProject } from '@/shared/types';
 import { McpServers } from '@/modules/mcp';
 import { ProviderSkills } from '@/modules/skills';
@@ -77,11 +78,14 @@ export default function AgentCategoryContentSection({
       )}
 
       {selectedCategory === 'permissions' && selectedAgent === 'codex' && (
+        <>
+        <CodexAutomaticTitlesSetting />
         <PermissionsContent
           agent="codex"
           permissionMode={codexPermissionMode}
           onPermissionModeChange={onCodexPermissionModeChange}
         />
+        </>
       )}
 
       {selectedCategory === 'mcp' && (

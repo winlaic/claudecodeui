@@ -15,14 +15,12 @@ const findCodexModel = (value: string) =>
 
 /**
  * Runs the Codex CLI that chats spawn, with a throwaway CODEX_HOME so no user
- * config or login is read. The SDK spawns the native binary of the
- * `@openai/codex-<platform>` package installed next to the `@openai/codex` it
- * resolves; that package's own launcher, resolved the same way, runs it too.
+ * config or login is read. Resolve the directly bundled CLI launcher so the
+ * model metadata check follows the same dependency as the app-server.
  */
 const runChatCodexCli = async (args: string[]): Promise<string> => {
-  const sdkRequire = createRequire(import.meta.resolve('@openai/codex-sdk'));
-  const packageJsonPath = sdkRequire.resolve('@openai/codex/package.json');
-  const { bin } = sdkRequire('@openai/codex/package.json') as { bin: { codex: string } };
+  const packageJsonPath = require.resolve('@openai/codex/package.json');
+  const { bin } = require('@openai/codex/package.json') as { bin: { codex: string } };
   const codexHome = await mkdtemp(path.join(os.tmpdir(), 'cloudcli-codex-models-'));
   try {
     return execFileSync(process.execPath, [path.join(path.dirname(packageJsonPath), bin.codex), ...args], {

@@ -7,8 +7,10 @@ import { rgPath } from '@vscode/ripgrep';
 
 import { isClaudeNonTurnMessageRow, stripAnsiSequences, readCodexConversationMessage, readCodexMemoryCitations, readCodexProposedPlan, formatQuestionReply, parseFilesInputTag } from '@/shared/index.js';
 import type { AnyRecord } from '@/shared/index.js';
+import { readCodexHistoryMode } from '@/modules/providers/list/codex/codex-history.reader.js';
+import { providerRegistry } from '@/modules/providers/provider.registry.js';
+import { sessionStateDb,projectsDb,sessionsDb } from '@/modules/database/index.js';
 import { codexRolloutStorage } from '@/modules/providers/list/codex/codex-rollout-storage.js';
-import { projectsDb, sessionsDb } from '@/modules/database/index.js';
 
 type SearchableProvider = 'claude' | 'codex';
 
@@ -24,6 +26,9 @@ type SessionConversationMatch = {
   timestamp: string | null;
   provider: SearchableProvider;
   messageUuid?: string | null;
+  turnId?: string;
+  nativeItemId?: string;
+  historyVersion?: number;
 };
 
 type SessionConversationResult = {
@@ -77,6 +82,8 @@ type SearchRuntime = {
   totalMatches: number;
   isAborted: () => boolean;
   matchedSessionKeys: Set<string>;
+  nativeSessions: Set<string>;
+  queryWord: string;
   claudeSessionsByFileKey: Map<string, SearchableSessionRow[]>;
   claudeFileResultsCache: Map<string, Map<string, SessionConversationResult>>;
 };
@@ -975,6 +982,22 @@ async function parseCodexSessionMatches(
   const seenMessageIds = new Set<string>();
 
   try {
+    if (runtime.nativeSessions.has(getSessionKey(session))) {
+      const version = sessionStateDb.get(session.session_id).historyVersion;
+      const search = providerRegistry.resolveProvider('codex').sessionSearch!;
+      let cursor: string | undefined;
+      do {
+        const page = await search.search({ nativeSessionId: session.provider_session_id ?? session.session_id, projectPath: session.project_path ?? '' }, runtime.queryWord, 'all', cursor);
+        if (version !== sessionStateDb.get(session.session_id).historyVersion) return null;
+        for (const match of page.matches) {
+          if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) break;
+          if (!runtime.matchesQuery(match.text)) continue;
+          addSessionMatch(runtime, matches, { ...runtime.buildSnippet(match.text), role: match.role, timestamp: match.timestamp ?? null, provider: 'codex', messageUuid: match.messageId, turnId: match.turnId, nativeItemId: match.itemId, historyVersion: version });
+        }
+        cursor = page.cursor ?? undefined;
+      } while (cursor && runtime.totalMatches < runtime.limit && matches.length < MAX_MATCHES_PER_SESSION && !runtime.isAborted());
+      return matches.length ? { sessionId: session.session_id, provider: 'codex', sessionSummary: session.custom_name ?? 'Codex Session', matches } : null;
+    }
     for await (const line of codexRolloutStorage.readLines(session.jsonl_path)) {
       if (runtime.totalMatches >= runtime.limit || runtime.isAborted()) {
         break;
@@ -1086,11 +1109,14 @@ export async function searchConversations(
     return { results: [], titleResults, totalMatches: 0, query: safeQuery };
   }
 
+  const nativeSessions = new Set<string>();
+  for (const session of searchableSessions) if (session.provider === 'codex' && await readCodexHistoryMode(session.jsonl_path) === 'paginated') nativeSessions.add(getSessionKey(session));
+
   const sessionsByPathKey = new Map<string, SearchableSessionRow[]>();
   const searchablePathEntries: SearchablePathEntry[] = [];
 
   const sourcePathsByFile = new Map<string, string[]>();
-  const sourceFiles = [...new Map(searchableSessions.map(session =>
+  const sourceFiles = [...new Map(searchableSessions.filter((session) => !nativeSessions.has(getSessionKey(session))).map(session =>
     [normalizeComparablePath(session.jsonl_path), session],
   )).entries()];
   let nextSourceIndex = 0;
@@ -1128,11 +1154,11 @@ export async function searchConversations(
     words,
     signal ?? undefined,
   );
-  if (isAborted() || matchedFileKeys.size === 0) {
+  if (isAborted() || (matchedFileKeys.size === 0 && nativeSessions.size === 0)) {
     return { results: [], titleResults, totalMatches: 0, query: safeQuery };
   }
 
-  const matchedSessionKeys = new Set<string>();
+  const matchedSessionKeys = new Set<string>(nativeSessions);
   for (const fileKey of matchedFileKeys) {
     const sessions = sessionsByPathKey.get(fileKey);
     if (!sessions) {
@@ -1154,7 +1180,7 @@ export async function searchConversations(
     limit: safeLimit,
     totalMatches: 0,
     isAborted,
-    matchedSessionKeys,
+    matchedSessionKeys, nativeSessions, queryWord: words[0],
     claudeSessionsByFileKey: new Map<string, SearchableSessionRow[]>(),
     claudeFileResultsCache: new Map<string, Map<string, SessionConversationResult>>(),
   };

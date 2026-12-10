@@ -10,7 +10,7 @@ test('same-thread reverted history loads retained and replacement messages throu
   await context.addInitScript((token) => localStorage.setItem('auth-token', token), account.token);
   const history = await request.get('http://127.0.0.1:3088/api/providers/sessions/e2e-reverted/messages', { headers });
   expect(history.status()).toBe(200);
-  expect((await history.json()).data.messages.map((message: { content?: string; summary?: string }) => message.content ?? message.summary)).toEqual([
+  expect((await history.json()).data.messages.map((message: { content?: string; summary?: string }) => message.summary ?? message.content)).toEqual([
     'Retained prompt before revert', 'Retained answer before revert', 'Context compacted',
     'Replacement prompt after revert', 'Replacement answer after revert', 'Context compacted',
   ]);

@@ -1,18 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type {
-  ChangeEvent,
-  ClipboardEvent,
-  Dispatch,
-  FormEvent,
-  KeyboardEvent,
-  MouseEvent,
-  SetStateAction,
-  TouchEvent,
-} from 'react';
+import type { ChangeEvent, ClipboardEvent, Dispatch, FormEvent, KeyboardEvent, MouseEvent, SetStateAction, TouchEvent } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
-import type { SessionHistoryPreview } from '@/shared/types';
 
+import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
+import type { SessionHistoryPreview, AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
 import { api, ApiRequestError } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
@@ -20,11 +12,11 @@ import {
   PROVIDER_PERMISSION_PREFERENCE_KEYS,
 } from '@/shared/constants';
 import { readUserPreference } from '@/shared/userSettings';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
 import {
   appendQueuedMessage,
+  reservePendingHistoryEdit,
   clearQueuedMessage,
   hydrateChatDrafts,
   readDraftText,
@@ -103,6 +95,7 @@ type UseChatComposerStateArgs = {
   /** From the capability matrix, exactly like `supportsSessionForking`; false until it has loaded. Gates the `/btw` branch. */
   supportsSideQuestions?: boolean;
   confirmHistoryEdit?: (sessionId: string, targetTurnId: string, kind: 'edit-send') => Promise<SessionHistoryPreview | null>;
+  enqueueNative?: (sessionId: string, draft: QueuedDraft) => Promise<void>;
 };
 
 type MentionableFile = {
@@ -269,6 +262,7 @@ export function useChatComposerState({
   setPendingPermissionRequests,
   routeSessionId = null,
   confirmHistoryEdit,
+  enqueueNative,
 }: UseChatComposerStateArgs) {
   const { t } = useTranslation('chat');
   // The composer text together with the chat scope it belongs to. They are one
@@ -281,14 +275,6 @@ export function useChatComposerState({
   //
   // Restored synchronously from the draft mirror so a reload shows what was
   // being typed on the first paint rather than after the drafts request lands.
-  /**
-   * The already-sent message the composer is currently replacing, or null.
-   *
-   * Holds the anchor rather than the message, because that is all the send
-   * needs and it keeps a stale message object from being captured while the
-   * transcript refreshes underneath the composer.
-   */
-  const [editingAnchorId, setEditingAnchorId] = useState<string | null>(null);
 
   const [inputState, setInputState] = useState<{ scope: string | null; value: string }>(() => {
     if (typeof window === 'undefined') {
@@ -384,6 +370,9 @@ export function useChatComposerState({
       value: typeof next === 'function' ? next(previous.value) : next,
     }));
   }, [readInputRevision]);
+  const { editingAnchorId, setEditingAnchorId, beginEditMessage, cancelEditMessage } = useSentMessageEditing({
+    sessionId: sessionKey, inputRef: inputValueRef, attachments: attachedFiles, setInput, setAttachments: setAttachedFiles, textareaRef, reportError: addMessage,
+  });
   const submitDraftAction = useCallback(async (action: (text: string) => Promise<boolean>) => {
     const scope = draftScopeRef.current;
     const revision = readInputRevision();
@@ -898,7 +887,7 @@ export function useChatComposerState({
     if (textareaRef.current) {
       textareaRef.current.style.height = 'auto';
     }
-  }, [resetCommandMenuState, setInput]);
+  }, [resetCommandMenuState, setInput, setEditingAnchorId]);
 
   // Shared by the `/btw` command, Option/Alt+Enter, the background-send
   // dialog's side question choice and the send menu's side question row: all
@@ -964,6 +953,14 @@ export function useChatComposerState({
       submittedScope = fromComposer ? draftScopeRef.current : queuedSessionKey,
       submittedRevision = readInputRevision(submittedScope),
     }: { fromComposer?: boolean; submittedScope?: string | null; submittedRevision?: number } = {}) => {
+      const native = Boolean(enqueueNative && queuedSessionKey);
+      if (native) {
+        try { await enqueueNative!(queuedSessionKey!, durableDraft); }
+        catch (error) {
+          addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: new Date() });
+          return;
+        }
+      }
       const queuedFromOpenComposer = fromComposer && draftScopeRef.current === submittedScope;
       let clearedSubmittedText = false;
       // Attachments are not kept per chat: the queued ones leave even when another chat is
@@ -994,6 +991,7 @@ export function useChatComposerState({
         writeDraftText(submittedScope, '');
       }
 
+      if (native) { recordSentMessage(durableDraft.content, queuedSessionKey); return; }
       let queuedCard = durableDraft;
       let appendedToEarlierMessage = false;
       if (queuedSessionKey) {
@@ -1068,7 +1066,7 @@ export function useChatComposerState({
           : queuedCard.attachments,
       }));
     },
-    [addMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t],
+    [addMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t, enqueueNative],
   );
 
   // Sends a message into the session's running turn (`chat.steer`): the agent
@@ -1469,14 +1467,21 @@ export function useChatComposerState({
       }
 
       let editPreview: SessionHistoryPreview | null = null;
-      if (editingAnchorId && provider === 'codex') {
+      if (editingAnchorId && confirmHistoryEdit) {
         try { editPreview = await confirmHistoryEdit?.(targetSessionId, editingAnchorId, 'edit-send') ?? null; }
         catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: Date.now() }); }
         if (!editPreview) return;
       }
 
       const attachmentRecords = uploadedAttachments as ChatAttachment[];
+      let pendingEdit: ReturnType<typeof reservePendingHistoryEdit> | null = null;
+      if (editPreview && editingAnchorId) {
+        try { pendingEdit = reservePendingHistoryEdit({ sessionId: targetSessionId, targetTurnId: editingAnchorId, historyVersion: editPreview.historyVersion,
+          input: { content: messageContent, images: attachmentRecords.filter(isImageAttachment), files: attachmentRecords.filter((attachment) => !isImageAttachment(attachment)) } }); }
+        catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: new Date() }); return; }
+      }
       const userMessage: ChatMessage = {
+        ...(pendingEdit ? { id: pendingEdit.clientId } : {}),
         type: 'user',
         content: currentInput,
         images: attachmentRecords.filter(isImageAttachment),
@@ -1510,10 +1515,11 @@ export function useChatComposerState({
         type: editingAnchorId ? 'chat.edit-send' : 'chat.send',
         sessionId: targetSessionId,
         ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
-        ...(editPreview ? { historyVersion: editPreview.historyVersion, operationId: crypto.randomUUID() } : {}),
+        ...(editPreview && pendingEdit ? { historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
         content: messageContent,
         options: {
           ...sendOptions,
+          ...(pendingEdit ? { messageId: pendingEdit.clientId } : {}),
           attachments: uploadedAttachments,
         },
       });
@@ -1557,6 +1563,8 @@ export function useChatComposerState({
       buildSendOptions,
       currentSessionId,
       editingAnchorId,
+      setEditingAnchorId,
+      setInput,
       confirmHistoryEdit,
       executeCommand,
       isConnected,
@@ -1974,21 +1982,6 @@ export function useChatComposerState({
     },
     [],
   );
-
-  /** Loads an already-sent message back into the composer to be replaced. */
-  const beginEditMessage = useCallback((message: ChatMessage) => {
-    if (!message.transcriptAnchorId) return;
-    setEditingAnchorId(message.transcriptAnchorId);
-    setInput(message.content || '');
-    inputValueRef.current = message.content || '';
-    textareaRef.current?.focus();
-  }, [setInput]);
-
-  const cancelEditMessage = useCallback(() => {
-    setEditingAnchorId(null);
-    setInput('');
-    inputValueRef.current = '';
-  }, [setInput]);
 
   return {
     input,

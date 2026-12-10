@@ -6,11 +6,11 @@ import test from 'node:test';
 
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
-import type { ProviderRuntimeContext, SideQuestionOutcome, SideQuestionRequest } from '@/shared/types.js';
+import type { ProviderRuntimeContext, SideQuestionOutcome, SideQuestionRequest } from '@/shared/index.js';
 import {
   SIDE_CONVERSATION_BOUNDARY_PROMPT,
   SIDE_CONVERSATION_DEVELOPER_INSTRUCTIONS,
-} from '@/shared/utils.js';
+} from '@/shared/index.js';
 
 /**
  * A Codex side question is an ephemeral, read-only `thread/fork` with Codex's
@@ -166,6 +166,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
       return;
     }
     send({ jsonrpc: '2.0', id: message.id, result: { thread: { id: FORK, path: null, ephemeral: true }, model: 'gpt-5.6', cwd: '/' } });
+  } else if (message.method === 'turn/interrupt' || message.method === 'thread/unsubscribe') {
+    send({ jsonrpc: '2.0', id: message.id, result: {} });
   } else if (message.method === 'turn/start') {
     if (MODE === 'server-request') {
       // A server request whose id collides with the pending turn/start id.
@@ -213,6 +215,7 @@ async function withFakeAppServer(
   try {
     await runTest({ dir, log, pidFile, received });
   } finally {
+    await codexAppServer.closeConnections();
     appServer.resolveCommand = original;
     await rm(dir, { recursive: true, force: true });
   }
@@ -244,6 +247,7 @@ test('the fork is ephemeral, read-only and carries the side-conversation instruc
       cwd: '/work/project',
       model: 'gpt-5.6',
       ephemeral: true,
+      deferGoalContinuation: true,
       sandbox: 'read-only',
       approvalPolicy: 'never',
       developerInstructions: SIDE_CONVERSATION_DEVELOPER_INSTRUCTIONS,
@@ -252,7 +256,7 @@ test('the fork is ephemeral, read-only and carries the side-conversation instruc
         mcp_servers: {},
         web_search: 'disabled',
         apps: { _default: { enabled: false } },
-        features: { plugins: false },
+        features: { plugins: false, hooks: false },
       },
     });
   });
@@ -273,7 +277,7 @@ test('the fork disables every MCP server config/read names, by name, instead of 
       mcp_servers: { github: { enabled: false }, filesystem: { enabled: false } },
       web_search: 'disabled',
       apps: { _default: { enabled: false } },
-      features: { plugins: false },
+      features: { plugins: false, hooks: false },
     });
   }, ['github', 'filesystem']);
 });
@@ -359,7 +363,7 @@ test('the fork switches plugins off with features.plugins, whether or not plugin
   // alone kept the plugin's tool and skill out of the fork's model request,
   // but the plugin's MCP server process still started in the fork. The
   // app-server README says of that field "Saving this selection does not yet
-  // filter plugin capabilities". `config: { features: { plugins: false } }`
+  // filter plugin capabilities". `config: { features: { plugins: false, hooks: false } }`
   // on the fork started no plugin MCP server, exposed no plugin tool and
   // injected no plugin skill, with or without `disabledPluginIds`, while the
   // parent thread kept all three. It needs no plugin ids, so it also holds
@@ -368,7 +372,7 @@ test('the fork switches plugins off with features.plugins, whether or not plugin
     await withFakeAppServer(mode, async ({ received }) => {
       await appServer.askSideQuestion!(askInput(), () => {});
       const fork = (await received()).find((line) => line.method === 'thread/fork');
-      assert.deepEqual(fork?.params.config.features, { plugins: false }, `features override in ${mode} mode`);
+      assert.deepEqual(fork?.params.config.features, { plugins: false, hooks: false }, `features override in ${mode} mode`);
     }, [], ['github@openai-api-curated']);
   }
 });
@@ -457,8 +461,8 @@ test('a JSON-RPC error rejects with its message', { concurrency: false }, async 
   });
 });
 
-test('an aborted signal kills the child and rejects', { concurrency: false }, async () => {
-  await withFakeAppServer('hang', async ({ pidFile }) => {
+test('an aborted signal interrupts only its ephemeral turn and keeps the shared child alive', { concurrency: false }, async () => {
+  await withFakeAppServer('hang', async ({ pidFile, received }) => {
     const controller = new AbortController();
     let sawDelta = false;
     const pending = appServer.askSideQuestion!(askInput({ signal: controller.signal }), () => { sawDelta = true; });
@@ -471,15 +475,14 @@ test('an aborted signal kills the child and rejects', { concurrency: false }, as
     controller.abort();
     await assert.rejects(pending);
 
-    let alive = true;
-    for (let attempt = 0; attempt < 80 && alive; attempt += 1) {
-      try { process.kill(pid, 0); await settle(); } catch { alive = false; }
-    }
-    assert.equal(alive, false, 'the app-server child is gone after the abort');
+    process.kill(pid, 0);
+    const methods = (await received()).map((frame) => frame.method);
+    assert.ok(methods.includes('turn/interrupt'));
+    assert.ok(methods.includes('thread/unsubscribe'));
   });
 });
 
-test('a dismiss while initialize is still pending kills the child at once, not after the request timeout', { concurrency: false, timeout: 30000 }, async () => {
+test('a dismiss during initialization rejects promptly without killing the shared child', { concurrency: false, timeout: 30000 }, async () => {
   await withFakeAppServer('initialize-hang', async ({ pidFile, received }) => {
     const controller = new AbortController();
     const pending = appServer.askSideQuestion!(askInput({ signal: controller.signal }), () => {});
@@ -498,11 +501,8 @@ test('a dismiss while initialize is still pending kills the child at once, not a
     assert.ok(settled instanceof Error, `the ask rejects right after the abort (got ${String(settled)})`);
     assert.match(settled.message, /aborted/);
 
-    let alive = true;
-    for (let attempt = 0; attempt < 80 && alive; attempt += 1) {
-      try { process.kill(pid, 0); await settle(); } catch { alive = false; }
-    }
-    assert.equal(alive, false, 'the app-server child is gone after the abort');
+    process.kill(pid, 0);
+    assert.equal((await received()).filter((frame) => frame.method === 'turn/interrupt').length, 0);
   });
 });
 

@@ -1,8 +1,8 @@
 import { sessionsDb } from '@/modules/database/index.js';
 import { asyncQuestionsService } from '@/modules/providers/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
-import type { AnyRecord, AsyncQuestionMessage, ProviderRuntimeGateway } from '@/shared/types.js';
-import { AppError, isClientMessageId } from '@/shared/utils.js';
+import type { AnyRecord, AsyncQuestionMessage, ProviderRuntimeGateway } from '@/shared/index.js';
+import { AppError, isClientMessageId } from '@/shared/index.js';
 
 /** Chat WebSocket dispatch delegates durable answer admission and turn-race handling to this orchestrator. */
 export async function answerAsyncQuestions(
@@ -19,7 +19,8 @@ export async function answerAsyncQuestions(
     if (session?.provider !== 'codex' || !isClientMessageId(data.submissionId)) {
       throw new Error('A valid Codex session and stable submission ID are required.');
     }
-    claimed = asyncQuestionsService.claim(sessionId, messageId, data.submissionId, data.answers);
+    if (data.historyVersion !== undefined && (!Number.isSafeInteger(data.historyVersion) || data.historyVersion < 0)) throw new Error('Invalid question history version.');
+    claimed = asyncQuestionsService.claim(sessionId, messageId, data.submissionId, data.answers, data.historyVersion ?? 0);
     if (!claimed) return;
     const command = asyncQuestionsService.encode(claimed);
     const turnId = runtime.getActiveTurnId?.('codex', sessionId);

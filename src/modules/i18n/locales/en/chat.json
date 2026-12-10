@@ -415,7 +415,10 @@
       "label": "JSON (.json)",
       "description": "Every message, unformatted, for tooling."
     },
-    "includeSideQuestions": "Include side questions"
+    "includeSideQuestions": "Include side questions",
+    "progress": "Read {{count}} messages",
+    "cancel": "Cancel export",
+    "emptyHistory": "Complete history is unavailable. Reload before exporting."
   },
   "schedule": {
     "trigger": "Schedule this message",
@@ -538,8 +541,135 @@
       "accepted": "Accepted"
     },
     "reason": {
-      "SESSION_BUSY": "Stop the current turn first.",
+      "SESSION_BUSY": "Stop the session’s active work before changing its history.",
       "REQUIRES_NATIVE_MIGRATION": "Migrate this conversation to native paginated history first."
+    },
+    "unconfirmedEdit": "The edit request has not been confirmed. Check its receipt before submitting again; the replacement draft is retained.",
+    "acknowledge": "Restore draft and acknowledge",
+    "cancelUnsubmitted": "Cancel unsubmitted request"
+  },
+  "sessionTools": {
+    "title": "Session tools",
+    "settings": "Session settings",
+    "futureTurns": "Saved settings take effect on the next turn.",
+    "settingsNotLoaded": "Complete settings have not been observed on this connection; unchanged fields retain their native values.",
+    "keepNative": "Keep native choice",
+    "nativeDefault": "Native default",
+    "model": "Model",
+    "effort": "Reasoning effort",
+    "tier": "Service tier",
+    "approval": "Approval policy",
+    "mode": "Conversation mode",
+    "onRequest": "On request",
+    "untrusted": "Untrusted operations",
+    "never": "Never request approval",
+    "save": "Save",
+    "adoptTitle": "Adopt Codex title",
+    "syncArchive": "Sync native archive state",
+    "copyLink": "Copy session link",
+    "copyNativeId": "Copy native thread ID",
+    "autoTitles": "Generate Codex conversation titles",
+    "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title.",
+    "permissions": "Permission profile"
+  },
+  "nativeQueue": {
+    "title": "Codex pending inputs",
+    "settings": "Inputs run in order when the session is idle, using its current settings.",
+    "save": "Save",
+    "edit": "Edit",
+    "remove": "Remove",
+    "moveUp": "Move up",
+    "start": "Start now",
+    "pending": "An input is awaiting confirmation. Its text and attachments are retained.",
+    "retry": "Check / retry submission",
+    "legacy": "An old CloudCLI queued draft is paused. Transfer it after checking its contents; native acceptance is confirmed before clearing the old draft.",
+    "importLegacy": "Transfer to native queue",
+    "readOnly": "Complete migration or the outstanding session operation before changing the queue. Drafts are retained.",
+    "receiptPending": "The native request receipt still needs reconciliation.",
+    "kind": {
+      "add": "Add",
+      "update": "Update",
+      "remove": "Remove",
+      "reorder": "Reorder",
+      "start": "Start"
     }
+  },
+  "nativeActivity": {
+    "title": "Native background activity",
+    "empty": "No loaded child agents or background terminals.",
+    "stop": "Stop this task",
+    "notStopped": "The native task did not confirm a stop.",
+    "kind": {
+      "terminal": "Background command",
+      "agent": "Agent"
+    },
+    "state": {
+      "running": "Running",
+      "idle": "Idle"
+    }
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Rename",
+      "archive": "Archive",
+      "restore": "Restore",
+      "settings": "Session settings",
+      "delete": "Permanent deletion"
+    },
+    "pendingReceipt": "Native state changed; wait for the original request to settle before continuing."
+  },
+  "nativeCommands": {
+    "fork": "Fork",
+    "review": "Code review",
+    "compact": "Compact context",
+    "openSession": "Open new session",
+    "reviewTarget": "Review target",
+    "reviewArgument": "Branch, commit, or instructions",
+    "reviewScope": "Results",
+    "currentSession": "Current session",
+    "separateSession": "Separate new session",
+    "startReview": "Start review",
+    "targets": {
+      "uncommittedChanges": "Uncommitted changes",
+      "baseBranch": "Base branch",
+      "commit": "Commit",
+      "custom": "Custom instructions"
+    },
+    "state": {
+      "submitting": "Submitting",
+      "running": "Running",
+      "completed": "Completed",
+      "interrupted": "Interrupted",
+      "failed": "Failed",
+      "unknown": "Needs reconciliation"
+    },
+    "associateDescription": "Associate a native fork only after verifying its identity. This does not create another fork.",
+    "nativeId": "Verified native thread ID",
+    "associate": "Confirm verified fork association"
+  },
+  "migration": {
+    "title": "Migrate legacy history",
+    "description": "Use the official Codex tool to migrate this conversation while preserving its ID and history. Migration enables native revert and queue operations.",
+    "preview": "Official preview",
+    "scanning": "Inspecting…",
+    "confirm": "Confirm migration of this session",
+    "busy": "Codex still owns this conversation’s storage. Stop its work and wait for the native thread to unload before inspecting again.",
+    "report": {
+      "eligible": "Eligible",
+      "migrated": "Migrated",
+      "already_paginated": "Already paginated",
+      "skipped_empty": "Empty session skipped",
+      "skipped_busy": "Native storage is busy",
+      "failed": "Failed"
+    }
+  },
+  "nativeSearch": {
+    "query": "Search this conversation",
+    "scope": "Search scope",
+    "messages": "User and assistant messages",
+    "all": "Include tools and reasoning",
+    "search": "Search",
+    "more": "Continue search",
+    "turn": "Matching native turn"
   }
 }

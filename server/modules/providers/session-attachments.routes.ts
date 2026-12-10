@@ -1,0 +1,32 @@
+import { Router } from 'express';
+
+import { readSessionAttachment } from '@/modules/providers/services/session-attachments.service.js';
+import type { SessionAttachmentSource } from '@/shared/index.js';
+import { AppError, asyncHandler } from '@/shared/index.js';
+
+function id(value: unknown): string {
+  if (typeof value !== 'string' || !/^[a-zA-Z0-9._-]{1,120}$/.test(value)) throw new AppError('Invalid attachment owner.', { code: 'INVALID_ATTACHMENT_REQUEST', statusCode: 400 });
+  return value;
+}
+
+/** Provider router serves only attachments selected by a native input or application operation identity. */
+export const sessionAttachmentsRoutes = Router();
+sessionAttachmentsRoutes.get('/sessions/:sessionId/attachments', asyncHandler(async (req, res) => {
+  const index = Number(req.query.index);
+  const kind = req.query.kind;
+  if (!Number.isSafeInteger(index) || index < 0 || index > 63 || !['images', 'files'].includes(String(kind))) throw new AppError('Invalid attachment index.', { code: 'INVALID_ATTACHMENT_REQUEST', statusCode: 400 });
+  let source: SessionAttachmentSource;
+  if (req.query.source === 'message') source = { type: 'message', turnId: id(req.query.turnId), itemId: id(req.query.itemId) };
+  else if (req.query.source === 'queue') source = { type: 'queue', queuedInputId: id(req.query.queuedInputId) };
+  else if (req.query.source === 'queue-operation') source = { type: 'queue-operation', operationId: id(req.query.operationId) };
+  else if (req.query.source === 'operation' && ['restored', 'replacement', 'cancelled'].includes(String(req.query.input))) {
+    const inputIndex = req.query.inputIndex === undefined ? undefined : Number(req.query.inputIndex);
+    if (inputIndex !== undefined && (!Number.isSafeInteger(inputIndex) || inputIndex < 0 || inputIndex > 255)) throw new AppError('Invalid restored input index.', { code: 'INVALID_ATTACHMENT_REQUEST', statusCode: 400 });
+    source = { type: 'operation', operationId: id(req.query.operationId), input: req.query.input as 'restored' | 'replacement' | 'cancelled', inputIndex };
+  } else throw new AppError('Invalid attachment source.', { code: 'INVALID_ATTACHMENT_REQUEST', statusCode: 400 });
+  const attachment = await readSessionAttachment(id(req.params.sessionId), source, kind as 'images' | 'files', index);
+  res.setHeader('Content-Type', attachment.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(attachment.filename)}`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.send(attachment.content);
+}));
