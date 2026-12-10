@@ -76,6 +76,7 @@ type ChatMessagesPaneProps = {
   showThinking?: boolean;
   selectedProject: Project;
   /** Loads an already-sent message back into the composer; absent when the provider cannot re-run from a point. */
+  onRevertFromMessage?: (message: ChatMessage) => void;
   onEditMessage?: (message: ChatMessage) => void;
   /** Branches the conversation into a new session ending at a message. */
   onForkFromMessage?: (message: ChatMessage) => void;
@@ -137,6 +138,7 @@ function ChatMessagesPane({
   showLoadAllOverlay,
   createDiff,
   onEditMessage,
+  onRevertFromMessage,
   onForkFromMessage,
   onLoadFullTranscript,
   onFileOpen,
@@ -355,6 +357,7 @@ function ChatMessagesPane({
                     showThinking={showThinking}
                     selectedProject={selectedProject}
                     provider={provider}
+                    onRevertFromMessage={onRevertFromMessage}
                     onEditMessage={onEditMessage}
                     onForkFromMessage={onForkFromMessage}
                   />

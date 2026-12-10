@@ -514,5 +514,32 @@
     "submitting": "正在确认提交…",
     "submit": "提交答案",
     "disconnected": "连接已断开，答案已保存，请重连后再提交。"
+  },
+  "historyOperation": {
+    "revertTitle": "回退到这一轮之前",
+    "editTitle": "编辑后发送",
+    "impact": "将移除所选轮及之后共 {{count}} 轮对话。",
+    "filesUnchanged": "项目文件保持当前状态。",
+    "cancelQueue": "将取消 {{count}} 条待执行消息，内容保留供恢复。",
+    "cancel": "取消",
+    "confirm": "确认",
+    "revertResult": "回退",
+    "sendResult": "发送",
+    "reconcile": "核实执行结果",
+    "restoreDraft": "恢复草稿",
+    "restoreQueued": "恢复排队消息 {{count}}",
+    "state": {
+      "preparing": "准备中",
+      "submitting": "正在提交",
+      "applied": "已生效",
+      "failed": "未生效",
+      "unknown": "结果待核实",
+      "pending": "尚未发送",
+      "accepted": "已接收"
+    },
+    "reason": {
+      "SESSION_BUSY": "请先停止当前回合。",
+      "REQUIRES_NATIVE_MIGRATION": "此会话需要先迁移到新的原生历史格式。"
+    }
   }
 }

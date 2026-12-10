@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import { codexThreadIndex } from '@/modules/providers/list/codex/codex-thread-index.js';
 import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
 import {
@@ -78,14 +78,17 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
   private synchronizeThread(candidates: ParsedSession[], nameMap: Map<string, string>): Promise<string | null> {
     const threadId = candidates[0].sessionId;
     let expectedSessionId: string | undefined;
+    let expectedVersion: number | undefined;
     const stillMapped = () => {
       if (!expectedSessionId) return true;
       const session = sessionsDb.getSessionById(expectedSessionId);
-      return session?.provider === this.provider && session.provider_session_id === threadId;
+      return session?.provider === this.provider && session.provider_session_id === threadId
+        && sessionStateDb.get(expectedSessionId).historyVersion === expectedVersion;
     };
     return codexThreadIndex.synchronize(threadId, () => {
       const existing = sessionsDb.getSessionByProviderSessionId(threadId);
       expectedSessionId = existing?.session_id;
+      expectedVersion = existing ? sessionStateDb.get(existing.session_id).historyVersion : undefined;
       if (sessionsDb.isProviderSessionSuperseded(threadId, this.provider)) return false;
       // Legacy singleton discovery works offline (missing history_mode means
       // legacy in Codex's SessionMeta). Paginated events also repair an
@@ -115,7 +118,13 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
       }
       const sessionId = sessionsDb.createSession(threadId, this.provider, current.projectPath,
         sessionName, timestamps.createdAt, timestamps.updatedAt, currentPath);
-      if (previous?.jsonl_path !== currentPath) sessionHistoryCache.invalidate(sessionId);
+      if (previous?.jsonl_path !== currentPath) {
+        sessionHistoryCache.invalidate(sessionId);
+        if (previous?.jsonl_path && current.historyMode === 'paginated') {
+          const state = sessionStateDb.get(sessionId);
+          sessionStateDb.update(sessionId, { ...state, historyVersion: state.historyVersion + 1 });
+        }
+      }
       return sessionId;
     });
   }

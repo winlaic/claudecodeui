@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
-import type { ServerEvent,MarkSessionIdle,MarkSessionProcessing,PendingPermissionRequest,ProjectSession,LLMProvider,NormalizedMessage,GetSessionActivity,MarkSessionBackground,SideQuestionEvent,SteerOutcome } from '@/shared/types';
+import type { ServerEvent,MarkSessionIdle,MarkSessionProcessing,PendingPermissionRequest,ProjectSession,LLMProvider,NormalizedMessage,GetSessionActivity,MarkSessionBackground,SideQuestionEvent,SteerOutcome,AsyncQuestionMessage } from '@/shared/types';
 import { showCompletionTitleIndicator } from '@/modules/chat/utils/pageTitleNotification';
 import { playSessionNotification } from '@/shared/spokenSessionNames';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -9,7 +9,6 @@ import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { collectRunningBackgroundTasks, listRunningBackgroundLaunches, readBackgroundTaskId, readBackgroundTaskStatus } from '@/modules/chat/utils/backgroundTasks';
 import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
-import type { AsyncQuestionMessage } from '@/shared/types';
 
 const isActionablePermissionRequest = (request: { toolName?: unknown } | null | undefined): boolean => {
   return request?.toolName !== 'ExitPlanMode' && request?.toolName !== 'exit_plan_mode';
@@ -136,6 +135,8 @@ export function useChatRealtimeHandlers({
         }
       }
 
+      if (sid && typeof msg.historyVersion === 'number' && msg.historyVersion < (sessionStore.getSessionSlot(sid)?.historyVersion ?? 0)) return;
+
       switch (msg.kind) {
         case 'websocket_reconnected':
           onWebSocketReconnect?.();
@@ -146,7 +147,11 @@ export function useChatRealtimeHandlers({
           // session drops the superseded turns before the replacement streams
           // in, so a second tab does not end up showing the question twice.
           if (sid && typeof msg.anchorId === 'string') {
-            sessionStore.truncateAt(sid, msg.anchorId);
+            sessionStore.truncateAt(sid, msg.anchorId, typeof msg.historyVersion === 'number' ? msg.historyVersion : undefined);
+            if (typeof msg.historyVersion === 'number') {
+              codexInteractionsStore.setHistoryVersion(sid, msg.historyVersion);
+              void requestLatestMessages(sid, true);
+            }
           }
           return;
         }

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
+import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
+import { CodexInputReceiptsReader } from '@/modules/providers/list/codex/codex-input-receipts.reader.js';
 import { notifyRunFailed, notifyRunStopped } from '@/modules/notifications/index.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { createCodexMainEvents } from '@/modules/providers/list/codex/codex-main-events.js';
@@ -174,19 +176,19 @@ async function steerCodex(sessionId: string, command: string, options: AnyRecord
       const confirmed = run.submissions.get(messageId);
       if (confirmed && confirmed !== submitted) return confirmed;
       if (error instanceof AppError && error.code === 'CODEX_APP_SERVER_ERROR') {
-        // Native RPC rejection proves this input was not accepted. Select a
-        // different path only from structured thread state, never error text.
+        // Verify the receipt before deciding that a native rejection permits an idle send.
         try {
-          const result = await run.connection.call('thread/read', { threadId: run.threadId, includeTurns: true }) as AnyRecord;
-          const activeTurn = result.thread?.turns?.find((turn: AnyRecord) => turn.status === 'inProgress');
+          const rpc = new CodexProtocolClient(run.connection);
+          if (await new CodexInputReceiptsReader(rpc).hasInput(run.threadId, messageId, expectedTurnId)) return true;
+          const result = await rpc.call('thread/read', { threadId: run.threadId });
+          const activeTurn = (await rpc.call('thread/turns/list', { threadId: run.threadId, sortDirection: 'desc', limit: 1, itemsView: 'notLoaded' })).data.find((turn) => turn.status === 'inProgress');
           if (result.thread?.status?.type === 'idle') { run.turnId = null; return false; }
           if (activeTurn && activeTurn.id !== expectedTurnId) { run.turnId = activeTurn.id; return false; }
         } catch { /* Preserve the definitive RPC failure if state cannot be read. */ }
         throw error;
       }
       try {
-        const result = await run.connection.call('thread/read', { threadId: run.threadId, includeTurns: true }) as AnyRecord;
-        if (result.thread?.turns?.some((turn: AnyRecord) => turn.items?.some((item: AnyRecord) => item.clientId === messageId))) return true;
+        if (await new CodexInputReceiptsReader(new CodexProtocolClient(run.connection)).hasInput(run.threadId, messageId, expectedTurnId)) return true;
       } catch { /* Failure to read is uncertainty, never permission to resend. */ }
       throw new AppError('Submission status is unknown. Reconnect to reconcile before sending again.', { code: 'STEER_UNKNOWN', statusCode: 409 });
     }

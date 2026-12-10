@@ -1,4 +1,5 @@
 import express, { type Request, type Response } from 'express';
+import { sessionHistoryRoutes } from '@/modules/providers/session-history.routes.js';
 
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
 import { claudeSettingsPermissionsService } from '@/modules/providers/services/claude-settings-permissions.service.js';
@@ -25,6 +26,7 @@ import type {
 import { AppError, asyncHandler, createApiSuccessResponse, SIDE_QUESTION_ID_PATTERN } from '@/shared/index.js';
 
 const router = express.Router();
+router.use(sessionHistoryRoutes);
 
 function readPinUserId(req: Request): number {
   const userId = Number((req as Request & { user?: { id?: unknown } }).user?.id);

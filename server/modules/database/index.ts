@@ -28,4 +28,5 @@ export { userPreferencesDb } from '@/modules/database/repositories/user-preferen
 export { vapidKeysDb } from '@/modules/database/repositories/vapid-keys.js';
 export { scheduledMessagesDb } from './repositories/scheduled-messages.db.js';
 export { sessionStateDb } from '@/modules/database/repositories/session-state.db.js';
+export { sessionHistoryOperationsDb } from '@/modules/database/repositories/session-history-operations.db.js';
 export type { ScheduledMessageRow, ScheduledMessageStatus } from './repositories/scheduled-messages.db.js';

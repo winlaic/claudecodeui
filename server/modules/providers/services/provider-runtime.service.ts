@@ -1,7 +1,9 @@
+import { sessionStateDb } from '@/modules/database/index.js';
 import { errorMessage } from '@/shared/utils.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { sessionExecutionService } from '@/modules/providers/services/session-execution.service.js';
 import type { IProvider } from '@/shared/interfaces.js';
 import type {
   AnyRecord,
@@ -13,10 +15,12 @@ import type {
   SideQuestionOutcome,
   SideQuestionRequest,
   SideQuestionSink,
+  SessionExecutionLease,
 } from '@/shared/types.js';
 
 type ProviderRuntimeServiceDependencies = {
   listProviders(): IProvider[];
+  resolveHistoryVersion(sessionId: string): number;
   resolveProvider(provider: string): IProvider;
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
   resolveResumeModel(
@@ -33,6 +37,7 @@ type ProviderRuntimeServiceDependencies = {
 };
 
 const defaultDependencies: ProviderRuntimeServiceDependencies = {
+  resolveHistoryVersion: (sessionId) => sessionStateDb.get(sessionId).historyVersion,
   listProviders: () => providerRegistry.listProviders(),
   resolveProvider: (provider) => providerRegistry.resolveProvider(provider),
   resolveProviderSessionId: (sessionId) => sessionsService.resolveProviderSessionId(sessionId),
@@ -55,7 +60,9 @@ export function createProviderRuntimeService(
 
   const createRuntimeContext = (
     provider: IProvider,
+    sessionId?: string,
   ): ProviderRuntimeContext => ({
+    historyVersion: sessionId ? dependencies.resolveHistoryVersion(sessionId) : 0,
     resolveProviderSessionId: dependencies.resolveProviderSessionId,
     resolveResumeModel: (sessionId, requestedModel) =>
       dependencies.resolveResumeModel(provider.id, sessionId, requestedModel),
@@ -71,14 +78,19 @@ export function createProviderRuntimeService(
     },
   });
 
-  const run = (
+  const run = async (
     providerName: LLMProvider,
     command: string,
     options: AnyRecord,
     writer: ProviderRuntimeWriter,
+    executionLease?: SessionExecutionLease,
   ): Promise<unknown> => {
     const provider = dependencies.resolveProvider(providerName);
-    return provider.runtime.run(command, options, writer, createRuntimeContext(provider));
+    const sessionId = typeof options.sessionId === 'string' ? options.sessionId : undefined;
+    const lease = sessionId ? executionLease ?? sessionExecutionService.acquire(sessionId, 'run') : undefined;
+    if (sessionId && executionLease) sessionExecutionService.assertOwned(sessionId, executionLease);
+    try { return await provider.runtime.run(command, options, writer, createRuntimeContext(provider, sessionId)); }
+    finally { if (!executionLease) lease?.release(); }
   };
 
   return {

@@ -1,7 +1,10 @@
-import { asyncQuestionsDb, sessionsDb } from '@/modules/database/index.js';
-import type { AsyncQuestionMessage,AnyRecord } from '@/shared/types.js';
+import { asyncQuestionsDb, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
+import type { AsyncQuestionMessage } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
+import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+
+import type { ThreadItemsListResponse } from '../../../../vendor/codex-app-server-protocol/v2/ThreadItemsListResponse.js';
 
 const listeners = new Set<(message: AsyncQuestionMessage) => void>();
 
@@ -13,47 +16,58 @@ export const asyncQuestionsService = {
   },
   list(sessionId: string): AsyncQuestionMessage[] {
     const threadId = sessionsDb.getSessionById(sessionId)?.provider_session_id;
-    return asyncQuestionsDb.list(sessionId).filter((message) => message.threadId === threadId);
+    const version = sessionStateDb.get(sessionId).historyVersion;
+    return asyncQuestionsDb.list(sessionId).filter((message) => message.threadId === threadId && message.status !== 'revoked' && (message.historyVersion ?? 0) === version);
   },
-  async refresh(sessionId: string): Promise<AsyncQuestionMessage[]> {
+  async refresh(sessionId: string, rebuild = false): Promise<AsyncQuestionMessage[]> {
+    const version = sessionStateDb.get(sessionId).historyVersion;
     const messages = asyncQuestionsService.list(sessionId);
     const uncertain = messages.filter((message) => message.status === 'submitting');
-    if (uncertain.length) {
+    if (uncertain.length || rebuild || asyncQuestionsDb.list(sessionId).some((message) => message.needsHistoryRebuild) || messages.some((message) => !message.sourceTurnId || (message.status === 'answered' && !message.answerSourceTurnId))) {
       try {
         const threadId = sessionsDb.getSessionById(sessionId)?.provider_session_id;
-        if (threadId && uncertain.some((message) => message.threadId === threadId)) {
-          await codexAppServer.withConnection(async ({ call }) => {
-            const result = await call('thread/read', { threadId, includeTurns: true }) as AnyRecord;
-            for (const turn of result.thread?.turns ?? []) for (const item of turn.items ?? []) {
-              if (item.type === 'userMessage') {
-                for (const message of uncertain) if (item.clientId === message['submissionId']) asyncQuestionsService.settle(message, 'answered');
-                for (const part of item.content ?? []) if (part.type === 'text') asyncQuestionsService.observeReply(sessionId, part.text);
+        if (threadId) {
+          await codexAppServer.withConnection(async (connection) => {
+            const rpc = new CodexProtocolClient(connection);
+            let cursor: string | null = null;
+            do {
+              const page: ThreadItemsListResponse = await rpc.call('thread/items/list', { threadId, cursor, limit: 100, sortDirection: 'asc' });
+              for (const { item, turnId } of page.data) {
+                if (item.type === 'agentMessage' && item.delivery === 'async' && item.questions?.length) {
+                  asyncQuestionsService.record(sessionId, threadId, item.id, item.questions, turnId, version);
+                }
+                if (item.type !== 'userMessage') continue;
+                for (const message of uncertain) if (item.clientId === message.submissionId) asyncQuestionsService.settle(message, 'answered');
+                for (const part of item.content) if (part.type === 'text') asyncQuestionsService.observeReply(sessionId, part.text, turnId, version);
               }
-            }
+              cursor = page.nextCursor;
+            } while (cursor);
+            for (const message of asyncQuestionsDb.list(sessionId)) if (message.needsHistoryRebuild && message.historyVersion === version) asyncQuestionsDb.update({ ...message, needsHistoryRebuild: false });
           });
         }
       } catch { /* A failed read cannot establish non-acceptance. Keep the reservation. */ }
     }
     return asyncQuestionsService.list(sessionId);
   },
-  observeReply(sessionId: string, content: string): void {
+  observeReply(sessionId: string, content: string, sourceTurnId?: string, historyVersion?: number): void {
     const matches = content.matchAll(/<send_user_message_question_reply>([\s\S]*?)<\/send_user_message_question_reply>/g);
     for (const match of matches) {
+      if (historyVersion !== undefined && historyVersion !== sessionStateDb.get(sessionId).historyVersion) return;
       let replies: Array<{ questionItemId: string; answer: string }>;
       try { replies = JSON.parse(match[1]); } catch { continue; }
       if (!Array.isArray(replies)) continue;
       for (const message of asyncQuestionsService.list(sessionId)) {
-        if (message.status === 'answered') continue;
+        if (message.status === 'answered' && message.answerSourceTurnId) continue;
         if (!message.questions.every((question) => replies.some((reply) => reply.questionItemId === question.id && typeof reply.answer === 'string'))) continue;
-        const next: AsyncQuestionMessage = { ...message, status: 'answered', answers: message.questions.map((question) => replies.find((reply) => reply.questionItemId === question.id)!.answer), error: undefined };
+        const next: AsyncQuestionMessage = { ...message, status: 'answered', answerSourceTurnId: sourceTurnId, answers: message.questions.map((question) => replies.find((reply) => reply.questionItemId === question.id)!.answer), error: undefined };
         asyncQuestionsDb.update(next);
         asyncQuestionsService.publish(next);
       }
     }
   },
-  record(sessionId: string, threadId: string, messageId: string, questions: Array<{ title: string; options?: string[] | null }>): AsyncQuestionMessage | undefined {
-    if (!questions.length) return;
-    asyncQuestionsDb.record({ sessionId, threadId, messageId, createdAt: new Date().toISOString(), status: 'pending',
+  record(sessionId: string, threadId: string, messageId: string, questions: Array<{ title: string; options?: string[] | null }>, sourceTurnId?: string, historyVersion = sessionStateDb.get(sessionId).historyVersion): AsyncQuestionMessage | undefined {
+    if (!questions.length || historyVersion !== sessionStateDb.get(sessionId).historyVersion) return;
+    asyncQuestionsDb.record({ sessionId, threadId, messageId, createdAt: new Date().toISOString(), status: 'pending', sourceTurnId, historyVersion,
       questions: questions.map((question, index) => ({
         id: JSON.stringify(['request_user_input_async', messageId, index]),
         question: question.title,
@@ -65,7 +79,7 @@ export const asyncQuestionsService = {
   claim(sessionId: string, messageId: string, submissionId: string, answers: unknown): AsyncQuestionMessage | undefined {
     const session = sessionsDb.getSessionById(sessionId);
     const current = asyncQuestionsDb.get(sessionId, session?.provider_session_id ?? '', messageId);
-    if (!current || session?.provider !== 'codex' || session.provider_session_id !== current.threadId) {
+    if (!current || current.status === 'revoked' || (current.historyVersion ?? 0) !== sessionStateDb.get(sessionId).historyVersion || session?.provider !== 'codex' || session.provider_session_id !== current.threadId) {
       throw new AppError('The questions no longer belong to this conversation thread.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
     }
     if (!Array.isArray(answers) || answers.length !== current.questions.length
@@ -78,7 +92,7 @@ export const asyncQuestionsService = {
   },
   settle(message: AsyncQuestionMessage, status: AsyncQuestionMessage['status'], error?: string): void {
     const current = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
-    if (!current || current.submissionId !== message.submissionId || current.status === 'answered') return;
+    if (!current || current.submissionId !== message.submissionId || current.status === 'answered' || current.status === 'revoked' || current.historyVersion !== message.historyVersion) return;
     const next = { ...current, status, error };
     asyncQuestionsDb.update(next);
     asyncQuestionsService.publish(next);

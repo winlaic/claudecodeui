@@ -7,6 +7,8 @@ import { CodexMcpProvider } from '@/modules/providers/list/codex/codex-mcp.provi
 import { CodexSessionSynchronizer } from '@/modules/providers/list/codex/codex-session-synchronizer.provider.js';
 import { CodexSessionsProvider } from '@/modules/providers/list/codex/codex-sessions.provider.js';
 import { CodexSkillsProvider } from '@/modules/providers/list/codex/codex-skills.provider.js';
+import { CodexHistoryOperations } from '@/modules/providers/list/codex/codex-history-operations.provider.js';
+import { CodexQueueProvider } from '@/modules/providers/list/codex/codex-queue.provider.js';
 import type {
   IProviderAuth,
   IProviderFork,
@@ -25,6 +27,8 @@ export class CodexProvider extends AbstractProvider {
   readonly skills: IProviderSkills = new CodexSkillsProvider();
   readonly sessions: IProviderSessions = new CodexSessionsProvider();
   readonly fork: IProviderFork = new CodexForkProvider();
+  readonly historyOperations = new CodexHistoryOperations();
+  readonly sessionQueue = new CodexQueueProvider();
   readonly sessionSynchronizer: IProviderSessionSynchronizer = new CodexSessionSynchronizer();
 
   constructor() {

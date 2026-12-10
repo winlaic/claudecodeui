@@ -11,6 +11,7 @@ import type {
 } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
+import type { SessionHistoryPreview } from '@/shared/types';
 
 import { api, ApiRequestError } from '@/shared/api';
 import {
@@ -101,6 +102,7 @@ type UseChatComposerStateArgs = {
   setPendingPermissionRequests: Dispatch<SetStateAction<PendingPermissionRequest[]>>;
   /** From the capability matrix, exactly like `supportsSessionForking`; false until it has loaded. Gates the `/btw` branch. */
   supportsSideQuestions?: boolean;
+  confirmHistoryEdit?: (sessionId: string, targetTurnId: string, kind: 'edit-send') => Promise<SessionHistoryPreview | null>;
 };
 
 type MentionableFile = {
@@ -266,6 +268,7 @@ export function useChatComposerState({
   setIsUserScrolledUp,
   setPendingPermissionRequests,
   routeSessionId = null,
+  confirmHistoryEdit,
 }: UseChatComposerStateArgs) {
   const { t } = useTranslation('chat');
   // The composer text together with the chat scope it belongs to. They are one
@@ -1465,6 +1468,13 @@ export function useChatComposerState({
         }
       }
 
+      let editPreview: SessionHistoryPreview | null = null;
+      if (editingAnchorId && provider === 'codex') {
+        try { editPreview = await confirmHistoryEdit?.(targetSessionId, editingAnchorId, 'edit-send') ?? null; }
+        catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: Date.now() }); }
+        if (!editPreview) return;
+      }
+
       const attachmentRecords = uploadedAttachments as ChatAttachment[];
       const userMessage: ChatMessage = {
         type: 'user',
@@ -1500,6 +1510,7 @@ export function useChatComposerState({
         type: editingAnchorId ? 'chat.edit-send' : 'chat.send',
         sessionId: targetSessionId,
         ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
+        ...(editPreview ? { historyVersion: editPreview.historyVersion, operationId: crypto.randomUUID() } : {}),
         content: messageContent,
         options: {
           ...sendOptions,
@@ -1546,6 +1557,7 @@ export function useChatComposerState({
       buildSendOptions,
       currentSessionId,
       editingAnchorId,
+      confirmHistoryEdit,
       executeCommand,
       isConnected,
       isLoading,

@@ -341,3 +341,10 @@ export function olderPagePrecedesCachedHistory(
 export function isOlderHistoryVersion(slot: { historyVersion?: number }, page: { historyVersion?: number }): boolean {
   return page.historyVersion !== undefined && slot.historyVersion !== undefined && page.historyVersion < slot.historyVersion;
 }
+
+//----------------- APPLICATION HISTORY REVISION FILTERING ------------
+/** Drops provider events from discarded history while retaining local drafts with no source revision. */
+export function retainHistoryRevisionMessages(messages: NormalizedMessage[], historyVersion: number | undefined): NormalizedMessage[] {
+  if (historyVersion === undefined) return messages;
+  return messages.filter((message) => message.historyVersion === undefined || message.historyVersion >= historyVersion);
+}

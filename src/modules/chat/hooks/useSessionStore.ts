@@ -1,3 +1,5 @@
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ApiRequestError } from '@/shared/api';
 /**
  * Session-keyed message store.
  *
@@ -7,10 +9,9 @@
  * No localStorage for messages. Backend JSONL is the source of truth.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { readNormalizedMessageTime as readMessageTime, olderPagePrecedesCachedHistory, isOlderHistoryVersion } from '@/shared/utils';
-import { requestSessionHistoryPage, applyHistoryInteractions, refreshLatestHistorySlot } from '@/modules/chat/utils/sessionHistoryReader';
+import { readNormalizedMessageTime as readMessageTime, olderPagePrecedesCachedHistory, isOlderHistoryVersion, retainHistoryRevisionMessages } from '@/shared/utils';
+import { requestSessionHistoryPage, applyHistoryInteractions, refreshLatestHistorySlot, rebuildHistoryCursor } from '@/modules/chat/utils/sessionHistoryReader';
 import type { LLMProvider, NormalizedMessage, SessionSlot, LatestHistoryRefreshResult, CanRequestHistory } from '@/shared/types';
 import { createOptimisticUserEchoReconciler, pruneRealtimeSupersededByServer } from '@/modules/chat/utils/sessionMessageReconciliation';
 import {
@@ -262,6 +263,7 @@ export function useSessionStore() {
         slot.hasMore = data.hasMore;
         slot.cursor = data.cursor;
         slot.historyVersion = data.historyVersion;
+        slot.realtimeMessages = retainHistoryRevisionMessages(slot.realtimeMessages, data.historyVersion);
         slot.totalKnown = data.totalKnown;
         slot.offset = (requestOptions.offset ?? 0) + data.messages.length;
         slot.fetchedAt = Date.now();
@@ -356,6 +358,16 @@ export function useSessionStore() {
         if (changed) notify(sessionId);
         return { slot, prependedCount };
       } catch (error) {
+        if (error instanceof ApiRequestError && error.code === 'HISTORY_CURSOR_STALE') {
+          const previousCount = slot.serverMessages.length;
+          try {
+            if (await rebuildHistoryCursor(sessionId, slot, canRequest)) {
+              prependedCount = Math.max(0, slot.serverMessages.length - previousCount);
+              recomputeMergedIfNeeded(slot); notify(sessionId);
+              return { slot, prependedCount };
+            }
+          } catch (recoveryError) { console.error('[SessionStore] Cursor recovery failed', recoveryError); }
+        }
         console.error(`[SessionStore] fetchMore failed for ${sessionId}:`, error);
         if (changed) notify(sessionId);
         return { slot, prependedCount };
@@ -375,16 +387,18 @@ export function useSessionStore() {
    * transcript shows the question twice. Runs on every subscribed client, not
    * just the one that made the edit.
    */
-  const truncateAt = useCallback((sessionId: string, anchorId: string) => {
+  const truncateAt = useCallback((sessionId: string, anchorId: string, historyVersion?: number) => {
     const slot = storeRef.current.get(sessionId);
     if (!slot) return;
+    if (historyVersion !== undefined && historyVersion <= (slot.historyVersion ?? -1)) return;
+    if (historyVersion !== undefined) { slot.historyVersion = historyVersion; slot.cursor = undefined; slot.totalKnown = false; slot.fetchedAt = 0; }
 
     const cutIndex = slot.serverMessages.findIndex(
       (message) => message.transcriptAnchorId === anchorId,
     );
-    if (cutIndex < 0) return;
+    if (cutIndex < 0 && historyVersion === undefined) return;
 
-    slot.serverMessages = slot.serverMessages.slice(0, cutIndex);
+    slot.serverMessages = cutIndex < 0 ? EMPTY : slot.serverMessages.slice(0, cutIndex);
     // Anything already streamed belonged to the turn being replaced — except
     // the replacement itself. The client that made the edit appends its
     // optimistic echo before the server acknowledges, so clearing live rows
@@ -412,6 +426,7 @@ export function useSessionStore() {
 
   const appendRealtime = useCallback((sessionId: string, msg: NormalizedMessage) => {
     const slot = getSlot(sessionId);
+    if (typeof msg.historyVersion === 'number' && msg.historyVersion < (slot.historyVersion ?? 0)) return;
     const normalizedMessage =
       msg.sessionId === sessionId
         ? msg

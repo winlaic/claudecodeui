@@ -2,12 +2,13 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import readline from 'node:readline';
 
-
+import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import type { FetchHistoryOptions, FetchHistoryResult, NormalizedMessage } from '@/shared/types.js';
 import { AppError, prepareTranscriptMessages } from '@/shared/index.js';
+
 import type { ThreadItemsListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItemsListResponse.js';
 
 type HistoryPosition = {
@@ -69,6 +70,10 @@ export class CodexHistoryReader {
               cursor = initial.nextCursor;
             } while (!first && cursor);
             primaryUsers.set(entry.turnId, first);
+          }
+          for (const { item, turnId } of entries) {
+            if (item.type === 'agentMessage' && item.delivery === 'async' && item.questions?.length) asyncQuestionsService.record(sessionId, threadId, item.id, item.questions, turnId, version);
+            if (item.type === 'userMessage') for (const part of item.content) if (part.type === 'text') asyncQuestionsService.observeReply(sessionId, part.text, turnId, version);
           }
           position.buffered = prepareTranscriptMessages(entries.flatMap((entry) => projectCodexItem(entry.item, {
             sessionId, threadId, turnId: entry.turnId, primaryInput: primaryUsers.get(entry.turnId) === entry.item.id,

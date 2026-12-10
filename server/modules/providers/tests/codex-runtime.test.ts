@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
 import { CodexSessionsProvider } from '@/modules/providers/list/codex/codex-sessions.provider.js';
@@ -121,12 +122,12 @@ test('ordinary native user receipts reach chat with stable IDs before history in
 });
 
 for (const found of [false, true]) {
-  test(`steer timeout checks thread/read and does not resend; receipt found=${found}`, async (t) => {
+  test(`steer timeout checks paginated native receipts and does not resend; receipt found=${found}`, async (t) => {
     const harness = connectionHarness();
     const original = harness.connection.call;
     harness.connection.call = async (method, params) => {
       if (method === 'turn/steer') { harness.calls.push({ method, params: params as AnyRecord }); throw new AppError('timeout', { code: 'CODEX_APP_SERVER_TIMEOUT' }); }
-      if (method === 'thread/read') return { thread: { turns: [{ items: found ? [{ clientId: 'stable-id' }] : [] }] } };
+      if (method === 'thread/items/list') return { data: found ? [{ turnId: 'turn-1', item: { type: 'userMessage', clientId: 'stable-id' } }] : [], nextCursor: null };
       return original(method, params);
     };
     t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));

@@ -230,6 +230,8 @@ export type MessageKind =
   | 'permission_cancelled'
   | 'session_created'
   | 'history_truncated'
+  | 'history_operation'
+  | 'async_question'
   | 'task_notification'
   | 'task_status';
 
@@ -816,6 +818,43 @@ export type ProviderSessionState = {
   titleSource: 'legacy' | 'manual' | 'native' | 'fallback';
 };
 
+/** Provider-native history reference resolved by the application before invoking an adapter. */
+export type ProviderHistoryReference = { nativeSessionId: string; projectPath: string };
+
+/** A resumable user input restored by conversation revert; attachments remain application descriptors. */
+export type SessionRestoredInput = { content: string; images?: NormalizedMessage['images']; files?: NormalizedMessage['files'] };
+
+/** Native history facts used to validate an operation and reconcile its outcome. */
+export type ProviderHistorySnapshot = {
+  nativeSessionId: string;
+  path: string | null;
+  turnIds: string[];
+  active: boolean;
+  canRevert: boolean;
+  reason?: string;
+  restoredInput?: SessionRestoredInput;
+  queuedInputs: Array<{ id: string; clientId: string; input: SessionRestoredInput }>;
+};
+
+/** Persistent application mutation result; unknown outcomes are reconciled without resubmitting. */
+export type SessionHistoryOperation = {
+  operationId: string;
+  sessionId: string;
+  kind: 'revert' | 'edit-send';
+  targetTurnId: string;
+  historyVersion: number;
+  status: 'preparing' | 'submitting' | 'applied' | 'failed' | 'unknown';
+  restoredInput?: SessionRestoredInput;
+  error?: string;
+  cancelledQueuedInputs?: SessionRestoredInput[];
+  sendStatus?: 'pending' | 'submitting' | 'accepted' | 'failed' | 'unknown';
+  sendClientId?: string;
+  replacementInput?: SessionRestoredInput;
+};
+
+/** Internal execution lease; callers must pass the actual object, never a serialized client value. */
+export type SessionExecutionLease = { sessionId: string; kind: 'run' | 'mutation'; release(): void };
+
 /** Effective native process launch; connection identity includes its environment, with credentials kept private. */
 export type CodexProcessLaunch = { command: string; args: string[]; env: NodeJS.ProcessEnv };
 
@@ -835,8 +874,15 @@ export type AsyncQuestionMessage = {
   threadId: string;
   messageId: string;
   createdAt: string;
+  /** Source identity and application revision; legacy records can lack either. */
+  sourceTurnId?: string;
+  /** Turn containing the accepted answer, used when a later revert removes only that answer. */
+  answerSourceTurnId?: string;
+  /** Legacy question provenance needs one authoritative native-history scan after truncation. */
+  needsHistoryRebuild?: boolean;
+  historyVersion?: number;
   questions: Array<{ id: string; question: string; options: string[] }>;
-  status: 'pending' | 'submitting' | 'answered';
+  status: 'pending' | 'submitting' | 'answered' | 'revoked';
   submissionId?: string;
   answers?: string[];
   error?: string;
@@ -863,6 +909,8 @@ export type ProviderRuntimePermissionGateway = {
  * adapters from importing services that resolve back through providerRegistry.
  */
 export type ProviderRuntimeContext = {
+  /** Application history revision captured before this run; adapters carry it on source events. */
+  historyVersion?: number;
   resolveProviderSessionId(sessionId: string | null | undefined): string | null;
   resolveResumeModel(
     sessionId: string | undefined,
@@ -1898,6 +1946,9 @@ export type SandboxCommandService = {
 };
 
 //----------------- CHAT RUNTIME GATEWAY ------------
+/** Run dispatch outcome; a deferred admission retains queued drafts for later rather than losing them. */
+export type ChatTurnDispatchResult = { started: boolean; error: string | null; deferred?: boolean };
+
 /** Application boundary for dispatching provider runs and approvals. */
 export type ProviderRuntimeGateway = SideQuestionRuntime & {
   hasRuntime(provider: string): boolean;
@@ -1906,6 +1957,7 @@ export type ProviderRuntimeGateway = SideQuestionRuntime & {
     command: string,
     options: AnyRecord,
     writer: ProviderRuntimeWriter,
+    executionLease?: SessionExecutionLease,
   ): Promise<unknown>;
   abort(provider: LLMProvider, sessionId: string): Promise<boolean>;
   stopBackgroundTask(provider: LLMProvider, sessionId: string, taskId: string): Promise<boolean>;

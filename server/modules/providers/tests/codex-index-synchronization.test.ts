@@ -8,7 +8,7 @@ import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/datab
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexSessionSynchronizer } from '@/modules/providers/list/codex/codex-session-synchronizer.provider.js';
 import { codexThreadIndex } from '@/modules/providers/list/codex/codex-thread-index.js';
-import { CodexSessionsProvider } from '@/modules/providers/list/codex/codex-sessions.provider.js';
+import { CodexLegacySessionsReader } from '@/modules/providers/list/codex/codex-legacy-sessions.reader.js';
 import type { CodexAppServerConnection } from '@/shared/types.js';
 
 function deferred<T>() {
@@ -87,7 +87,7 @@ test('late old-file events preserve the native current history, edit anchors and
   assert.equal(after?.jsonl_path, current);
   assert.equal(after?.custom_name, before?.custom_name);
   assert.equal(after?.updated_at, before?.updated_at);
-  const provider = new CodexSessionsProvider();
+  const provider = new CodexLegacySessionsReader();
   const history = await provider.fetchHistory('thread');
   assert.ok(history.messages.some(message => message.content === 'current-turn'));
   assert.ok(!history.messages.some(message => message.content === 'old-turn'));

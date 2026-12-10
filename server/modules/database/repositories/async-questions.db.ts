@@ -12,6 +12,11 @@ export const asyncQuestionsDb = {
     return row ? JSON.parse(row.payload) : undefined;
   },
   record(message: AsyncQuestionMessage): void {
+    const existing = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
+    if (existing && existing.historyVersion === message.historyVersion && message.sourceTurnId && !existing.sourceTurnId) {
+      asyncQuestionsDb.update({ ...existing, sourceTurnId: message.sourceTurnId, status: existing.status === 'revoked' ? 'pending' : existing.status }); return;
+    }
+    if (existing && (existing.historyVersion ?? 0) < (message.historyVersion ?? 0)) { asyncQuestionsDb.update(message); return; }
     getConnection().prepare('INSERT OR IGNORE INTO async_question_messages (session_id, message_id, thread_id, payload) VALUES (?, ?, ?, ?)')
       .run(message.sessionId, message.messageId, message.threadId, JSON.stringify(message));
   },

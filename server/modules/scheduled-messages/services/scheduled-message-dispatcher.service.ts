@@ -1,3 +1,4 @@
+import { sessionExecutionService } from '@/modules/providers/index.js';
 import { scheduledMessagesDb, sessionDraftsDb } from '@/modules/database/index.js';
 import type { QueuedSessionMessageRecord, ScheduledMessageRow } from '@/modules/database/index.js';
 import { announceScheduledMessagesChanged } from '@/modules/scheduled-messages/services/scheduled-messages.service.js';
@@ -21,6 +22,7 @@ import { readQueuedChatMessage } from '@/shared/utils.js';
 const POLL_INTERVAL_MS = 30_000;
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
+let unsubscribeExecutionIdle: (() => void) | null = null;
 let unsubscribeRunSettled: (() => void) | null = null;
 /**
  * Sessions whose scheduled sends are still going, from this pass or an
@@ -62,7 +64,7 @@ async function sendClaimedQueuedMessage(
 
   // The registry check and run reservation are separate operations. If a run
   // wins that tiny race, put the turn back so the next poll tries again.
-  if (!result.started && result.error === 'A run was already in progress for this session.') {
+  if (!result.started && result.deferred) {
     sessionDraftsDb.restoreQueuedMessage(candidate);
     return;
   }
@@ -81,7 +83,7 @@ async function sendClaimedQueuedMessage(
 function isSessionBusy(sessionId: string, runtime: ProviderRuntimeGateway): boolean {
   // sessionsSending too: a scheduled turn can complete before its send settles,
   // and the session's next due row would then interrupt this queued turn.
-  return chatRunRegistry.isProcessing(sessionId) || runtime.hasBackgroundWork(sessionId) || sessionsSending.has(sessionId);
+  return sessionExecutionService.isBusy(sessionId) || chatRunRegistry.isProcessing(sessionId) || runtime.hasBackgroundWork(sessionId) || sessionsSending.has(sessionId);
 }
 
 /**
@@ -264,11 +266,17 @@ export function initializeScheduledMessageDispatcher(runtime: ProviderRuntimeGat
     });
   });
 
+  unsubscribeExecutionIdle = sessionExecutionService.onIdle((sessionId) => {
+    void dispatchQueuedMessages(runtime, sessionId).catch((error) => console.error('[ScheduledMessages] Admission-idle dispatch failed', error));
+  });
+
   // Catch up on anything that came due while the server was not running.
   poll();
 }
 
 export function closeScheduledMessageDispatcher(): void {
+  unsubscribeExecutionIdle?.();
+  unsubscribeExecutionIdle = null;
   if (unsubscribeRunSettled) {
     unsubscribeRunSettled();
     unsubscribeRunSettled = null;

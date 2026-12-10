@@ -622,45 +622,6 @@ export const sessionsService = {
   },
 
   /**
-   * Whether editing a message on this session's provider means rewinding it on
-   * disk first, rather than handing the anchor to the runtime as a resume
-   * option.
-   *
-   * Answering this without doing anything is the point: the rewind moves the
-   * session onto a different provider transcript and cannot be undone, so the
-   * gateway has to know which shape the run takes before it commits to one.
-   */
-  providerRewindsForEdit(sessionId: string): boolean {
-    const session = sessionsDb.getSessionById(sessionId);
-    if (!session) {
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    return Boolean(providerRegistry.resolveProvider(session.provider as LLMProvider).sessions.rewindSession);
-  },
-
-  /**
-   * Rewinds a session on disk so `keepThroughId` is the last row it holds.
-   *
-   * Only call this once the run is admitted — see `providerRewindsForEdit`.
-   */
-  async rewindSessionForEdit(sessionId: string, keepThroughId: string | null): Promise<void> {
-    const session = sessionsDb.getSessionById(sessionId);
-    if (!session) {
-      throw new AppError(`Session "${sessionId}" was not found.`, {
-        code: 'SESSION_NOT_FOUND',
-        statusCode: 404,
-      });
-    }
-
-    const sessions = providerRegistry.resolveProvider(session.provider as LLMProvider).sessions;
-    await sessions.rewindSession?.(sessionId, keepThroughId);
-  },
-
-  /**
    * Clears a session's context. The session keeps its id, its name and its
    * whole visible history; the next message starts a new provider session, so
    * the model reads none of what came before.

@@ -23,6 +23,8 @@ import type {
   SideQuestionSink,
   UpsertProviderMcpServerInput,
   WorkflowAgentActivity,
+  ProviderHistoryReference,
+  ProviderHistorySnapshot,
 } from '@/shared/types.js';
 
 //----------------- PROVIDER CONTRACT INTERFACES ------------
@@ -104,6 +106,22 @@ export interface IProvider {
    * its absence is what makes "fork session" unavailable.
    */
   readonly fork?: IProviderFork;
+  /** Optional in-place history operations, separated from read-only transcript projection. */
+  readonly historyOperations?: IProviderHistoryOperations;
+  /** Native pending-input queue, distinct from application scheduled messages. */
+  readonly sessionQueue?: IProviderSessionQueue;
+}
+
+/** Application history coordination cancels and inspects pending provider inputs through this facet. */
+export interface IProviderSessionQueue {
+  remove(reference: ProviderHistoryReference, queuedInputId: string): Promise<void>;
+}
+
+/** Application history coordination consumes this provider-native mutation boundary. */
+export interface IProviderHistoryOperations {
+  inspect(reference: ProviderHistoryReference, targetTurnId?: string): Promise<ProviderHistorySnapshot>;
+  revert(reference: ProviderHistoryReference, targetTurnId: string): Promise<ProviderHistorySnapshot>;
+  hasInput(reference: ProviderHistoryReference, clientId: string): Promise<boolean>;
 }
 
 // ---------------------------
@@ -256,20 +274,6 @@ export interface IProviderSessions {
     anchorId: string,
   ): Promise<{ found: boolean; resumeThroughId: string | null }>;
 
-  /**
-   * Rewinds the session so `keepThroughId` is the last row of its
-   * conversation, and points the session at whatever provider session now
-   * holds it. `null` keeps nothing: the conversation starts over.
-   *
-   * Implemented only by providers whose runtime cannot resume a transcript
-   * partway and have to branch instead. Codex is one — it has no
-   * resume-at-a-row, so the rewind is a `thread/fork` that leaves the pre-edit
-   * thread on disk and moves the session onto the copy. Providers that can
-   * resume partway leave this undefined, and the anchor is handed to their
-   * runtime as a resume option instead; that is the difference the edit
-   * gateway branches on.
-   */
-  rewindSession?(sessionId: string, keepThroughId: string | null): Promise<void>;
 
   /**
    * Reads what one agent of a workflow run did, from the transcript the run

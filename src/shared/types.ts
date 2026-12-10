@@ -549,6 +549,8 @@ export type SideQuestionEvent = {
 
 /** A provider-agnostic transcript event as normalized by the backend adapters, with all kind-specific fields kept flat; it is the shape the session store holds and that chat converts into ChatMessage for rendering, so treat it as the wire contract rather than a view model. */
 export type NormalizedMessage = {
+  /** Application history revision captured at the event source, excluding stale replay after revert. */
+  historyVersion?: number;
   id: string;
   /**
    * The provider's own id for the transcript row behind this message, when the
@@ -755,6 +757,8 @@ type MessageKind =
   | 'permission_cancelled'
   | 'session_created'
   | 'history_truncated'
+  | 'history_operation'
+  | 'async_question'
   | 'task_notification'
   | 'task_status';
 
@@ -888,7 +892,10 @@ export type AsyncQuestionMessage = {
   messageId: string;
   createdAt: string;
   questions: Array<{ id: string; question: string; options: string[] }>;
-  status: 'pending' | 'submitting' | 'answered';
+  sourceTurnId?: string;
+  answerSourceTurnId?: string;
+  historyVersion?: number;
+  status: 'pending' | 'submitting' | 'answered' | 'revoked';
   submissionId?: string;
   answers?: string[];
   error?: string;
@@ -2108,3 +2115,13 @@ export type LatestHistoryRefreshResult = {
 
 /** Chat history paging and the session store share this CanRequestHistory contract. */
 export type CanRequestHistory = () => boolean;
+
+//----------------- SESSION HISTORY OPERATIONS ------------
+/** Original or replacement draft retained by a durable native history operation. */
+export type SessionRestoredInput = { content: string; images?: ChatImage[]; files?: ChatAttachment[] };
+/** Server preview bound to an application history revision, with explicit queue cancellation impact. */
+export type SessionHistoryPreview = { historyVersion: number; targetTurnId: string; removedTurns: number; canRevert: boolean; reason?: string; restoredInput?: SessionRestoredInput; queuedInputs: Array<{ id: string; input: SessionRestoredInput }> };
+/** Two-step edit or native revert receipt; uncertain writes must be reconciled, never retried automatically. */
+export type SessionHistoryOperation = { operationId: string; sessionId: string; kind: 'revert' | 'edit-send'; targetTurnId: string; historyVersion: number; status: 'preparing' | 'submitting' | 'applied' | 'failed' | 'unknown'; restoredInput?: SessionRestoredInput; replacementInput?: SessionRestoredInput; cancelledQueuedInputs?: SessionRestoredInput[]; error?: string; sendStatus?: 'pending' | 'submitting' | 'accepted' | 'failed' | 'unknown' };
+/** One dialog preview, owned by the chat confirmation hook. */
+export type SessionHistoryConfirmation = { sessionId: string; kind: SessionHistoryOperation['kind']; preview: SessionHistoryPreview };

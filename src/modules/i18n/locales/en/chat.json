@@ -514,5 +514,32 @@
     "submitting": "Checking submission…",
     "submit": "Submit",
     "disconnected": "Disconnected. Your answers are saved; reconnect before submitting."
+  },
+  "historyOperation": {
+    "revertTitle": "Revert before this turn",
+    "editTitle": "Edit and send",
+    "impact": "Remove this turn and all following turns ({{count}} total).",
+    "filesUnchanged": "Project files keep their current state.",
+    "cancelQueue": "Cancel {{count}} pending inputs and retain their drafts for recovery.",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "revertResult": "Revert",
+    "sendResult": "Send",
+    "reconcile": "Check execution result",
+    "restoreDraft": "Restore draft",
+    "restoreQueued": "Restore queued input {{count}}",
+    "state": {
+      "preparing": "Preparing",
+      "submitting": "Submitting",
+      "applied": "Applied",
+      "failed": "Not applied",
+      "unknown": "Needs reconciliation",
+      "pending": "Not sent",
+      "accepted": "Accepted"
+    },
+    "reason": {
+      "SESSION_BUSY": "Stop the current turn first.",
+      "REQUIRES_NATIVE_MIGRATION": "Migrate this conversation to native paginated history first."
+    }
   }
 }

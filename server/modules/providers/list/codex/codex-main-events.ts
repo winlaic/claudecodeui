@@ -1,11 +1,14 @@
-import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
-import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/index.js';
+import type { AnyRecord, NormalizedMessage, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/index.js';
 import { createNormalizedMessage } from '@/shared/index.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 
+import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
+
 /** Main Codex runtime maps app-server items into existing transcript rows with stable native IDs. */
 export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext) {
+  const historyVersion = context.historyVersion ?? 0;
+  const send = (message: NormalizedMessage) => writer.send({ ...message, historyVersion });
   const items = new Map<string, AnyRecord>();
   let currentTurnId = '';
   const primaryInputs = new Map<string, string>();
@@ -14,14 +17,14 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
     if (item.type === 'userMessage') {
       if (!primaryInputs.has(currentTurnId)) primaryInputs.set(currentTurnId, item.id);
       const text = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
-      asyncQuestionsService.observeReply(sessionId, text);
+      asyncQuestionsService.observeReply(sessionId, text, currentTurnId, historyVersion);
     }
     for (const message of projectCodexItem(item as ThreadItem, {
       sessionId, threadId, turnId: currentTurnId, primaryInput: primaryInputs.get(currentTurnId) === item.id,
-    })) writer.send(message);
+    })) send(message);
     if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
-      const questionMessage = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions);
-      if (questionMessage) writer.send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
+      const questionMessage = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions, currentTurnId, historyVersion);
+      if (questionMessage) send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
     }
   };
   return {
@@ -51,7 +54,7 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
         for (const message of context.normalizeMessage({ type: 'item', itemType: 'todo_list', itemId: `plan_${params.turnId}`, items: params.plan?.map((step: AnyRecord) => ({ text: step.step, completed: step.status === 'completed' })) }, sessionId)) writer.send(message);
       } else if (method === 'thread/tokenUsage/updated') {
         const usage = params.tokenUsage?.total;
-        if (usage) writer.send(createNormalizedMessage({ sessionId, provider: 'codex', kind: 'status', text: 'token_budget', tokenBudget: {
+        if (usage) send(createNormalizedMessage({ sessionId, provider: 'codex', kind: 'status', text: 'token_budget', tokenBudget: {
           used: usage.totalTokens, total: params.tokenUsage.modelContextWindow || 200000, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens,
           breakdown: { input: usage.inputTokens, output: usage.outputTokens },
         } }));

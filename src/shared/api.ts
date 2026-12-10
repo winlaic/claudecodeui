@@ -294,6 +294,12 @@ export const api = {
   // visible; `cleared` is false when there was no context to clear.
   clearSessionContext: (sessionId: string) =>
     post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/clear-context`),
+  sessionHistory: {
+    preview: (sessionId: string, targetTurnId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/preview`, { targetTurnId }),
+    revert: (sessionId: string, body: { targetTurnId: string; historyVersion: number; operationId: string }) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/revert`, body),
+    latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations`),
+    reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}/reconcile`),
+  },
   renameSession: (sessionId: string, summary: string) =>
     put(`/api/providers/sessions/${sessionId}`, { summary }),
   // What one agent of a workflow run did, read from its transcript on demand

@@ -3,6 +3,7 @@ export { providerSkillsService } from './services/skills.service.js';
 export { providerMcpService } from './services/mcp.service.js';
 export { providerCapabilitiesService } from './services/provider-capabilities.service.js';
 export { providerRuntimeService } from './services/provider-runtime.service.js';
+export { sessionExecutionService } from '@/modules/providers/services/session-execution.service.js';
 
 // providerModelsService: used by Commands to list models and resolve the active session model.
 export { providerModelsService } from './services/provider-models.service.js';
@@ -36,3 +37,6 @@ export {
 } from './services/side-questions.service.js';
 // WebSocket and provider routes expose persisted asynchronous question state.
 export { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
+
+// Provider routes, the chat gateway and startup use durable native history coordination.
+export { sessionHistoryOperationsService } from '@/modules/providers/services/session-history-operations.service.js';

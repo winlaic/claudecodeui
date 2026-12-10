@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot, GitBranchIcon, PencilIcon, XIcon } from 'lucide-react';
+import { Bot, RotateCcwIcon, GitBranchIcon, PencilIcon, XIcon } from 'lucide-react';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
@@ -34,6 +34,7 @@ type MessageComponentProps = {
    * provider cannot re-run a conversation from a chosen point, which is what
    * hides the affordance rather than showing one that would fail.
    */
+  onRevertFromMessage?: (message: ChatMessage) => void;
   onEditMessage?: (message: ChatMessage) => void;
   /**
    * Branches the conversation into a new session ending at this message.
@@ -63,7 +64,7 @@ function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDism
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onEditMessage, onForkFromMessage }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onRevertFromMessage, onEditMessage, onForkFromMessage }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // A side question never groups with its neighbours: it is drawn as its own
   // tinted aside regardless of what came before or after it.
@@ -211,6 +212,12 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
                     >
                       <PencilIcon className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {onRevertFromMessage && message.transcriptAnchorId && (
+                    <button type="button" onClick={() => onRevertFromMessage(message)} title={t('historyOperation.revertTitle')} aria-label={t('historyOperation.revertTitle')}
+                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100">
+                      <RotateCcwIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
                   {onForkFromMessage && message.transcriptAnchorId && (

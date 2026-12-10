@@ -2,13 +2,18 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownIcon } from 'lucide-react';
 
+import { HistoryOperationResult } from '@/modules/chat/composer/HistoryOperationResult';
+import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
+import type { SessionRestoredInput, SessionHistoryOperation } from '@/shared/types';
+import { useHistoryOperationPreview } from '@/modules/chat/hooks/useHistoryOperationPreview';
+import { SessionHistoryPreviewModal } from '@/modules/chat/modals/SessionHistoryPreviewModal';
 import { useTasksSettings } from '@/modules/task-master';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import PermissionContext from '@/modules/chat/context/PermissionContext';
 import { MarkdownWorkspaceContext } from '@/modules/chat/context/MarkdownWorkspaceContext';
 import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
-import { api } from '@/shared/api';
+import { api, readApiJson } from '@/shared/api';
 import type {
   ChatMessage,
   LLMProvider,
@@ -254,6 +259,8 @@ function ChatInterface({
     }
   }, [handleClearContext, t]);
 
+  const historyPreview = useHistoryOperationPreview(selectedSession?.id ?? routeSessionId);
+
   const {
     input,
     setInput,
@@ -343,7 +350,36 @@ function ChatInterface({
     resolvePermissionModeForProvider,
     supportsSideQuestions,
     routeSessionId,
+    confirmHistoryEdit: historyPreview.confirm,
   });
+
+  const historyDraftSessionRef = useRef(selectedSession?.id);
+  useEffect(() => { historyDraftSessionRef.current = selectedSession?.id; }, [selectedSession?.id]);
+
+  const restoreHistoryDraft = useCallback(async (draft: SessionRestoredInput) => {
+    const targetSessionId = selectedSession?.id;
+    const files = await restoreHistoryDraftAttachments(draft);
+    if (historyDraftSessionRef.current !== targetSessionId) return;
+    setInput((current) => [current, draft.content].filter(Boolean).join('\n\n'));
+    setAttachedFiles((current) => [...current, ...files]);
+    textareaRef.current?.focus();
+  }, [selectedSession?.id, setInput, setAttachedFiles, textareaRef]);
+
+  const handleRevertFromMessage = useCallback(async (message: ChatMessage) => {
+    const sessionId = selectedSession?.id;
+    if (!sessionId || !message.transcriptAnchorId) return;
+    try {
+      const preview = await historyPreview.confirm(sessionId, message.transcriptAnchorId, 'revert');
+      if (!preview) return;
+      const { data: operation } = await readApiJson<{ data: SessionHistoryOperation }>(await api.sessionHistory.revert(sessionId, {
+        targetTurnId: message.transcriptAnchorId, historyVersion: preview.historyVersion, operationId: crypto.randomUUID(),
+      }));
+      if (operation.status === 'applied') {
+        if (operation.restoredInput) await restoreHistoryDraft(operation.restoredInput);
+        await requestLatestMessages(sessionId, true);
+      }
+    } catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: Date.now() }); }
+  }, [selectedSession?.id, historyPreview.confirm, restoreHistoryDraft, requestLatestMessages, addMessage]);
 
   // On WebSocket reconnect, request a bounded persisted-tail sync (deferred
   // while Chat is hidden), then re-subscribe — the
@@ -578,6 +614,7 @@ function ChatInterface({
               // Editing replaces the turn and everything after it, so it is only
               // offered when the session is idle — a half-truncated transcript with
               // a live stream writing into it is not recoverable.
+              onRevertFromMessage={provider === 'codex' && !isProcessing ? handleRevertFromMessage : undefined}
               onEditMessage={supportsMessageEditing && !isProcessing ? beginEditMessage : undefined}
               onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
               onLoadFullTranscript={loadFullTranscript}
@@ -602,7 +639,8 @@ function ChatInterface({
 
           {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage}
             boundSessionId={selectedSession?.id || currentSessionId || null} routeSessionId={routeSessionId} isConnected={isConnected} />}
-          <ChatComposer
+          {provider === 'codex' && selectedSession?.id && <HistoryOperationResult key={selectedSession.id} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
+        <ChatComposer
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}
@@ -685,6 +723,7 @@ function ChatInterface({
         </div>
       </div>
 
+      <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} />
       <CommandResultModal
         payload={commandModalPayload}
         onClose={closeCommandModal}

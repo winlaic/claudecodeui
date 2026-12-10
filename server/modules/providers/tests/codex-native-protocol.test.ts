@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { CodexHistoryOperations } from '@/modules/providers/list/codex/codex-history-operations.provider.js';
 
 import { createNativeCodexFixture, waitForNative } from '@/modules/providers/tests/fixtures/codex-native.fixture.js';
 import { CodexHistoryReader } from '@/modules/providers/list/codex/codex-history.reader.js';
@@ -84,6 +85,8 @@ test('real native engine: fork, paginated history, same-ID revert, queue restora
   await fixture.restart();
   await fixture.run(async (rpc, connection) => {
     assert.ok((await rpc.call('thread/turns/list', { threadId })).data.length);
+    const cold = await new CodexHistoryOperations().inspect({ nativeSessionId: threadId, projectPath: fixture.project });
+    assert.equal(cold.queuedInputs.length, 2);
     await rpc.call('thread/resume', { threadId, excludeTurns: true });
     const queue = (await rpc.call('thread/queue/list', { threadId })).data;
     assert.deepEqual(queue.map((entry) => entry.clientUserMessageId), ['native-test-queue-c', 'native-test-queue-b']);

@@ -1,4 +1,4 @@
-import { sessionsDb } from '@/modules/database/index.js';
+import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import { ChatSessionWriter } from '@/modules/websocket/services/chat-session-writer.service.js';
 import { broadcastSessionUpserted } from '@/modules/websocket/services/session-upsert-broadcast.service.js';
 import type {
@@ -29,6 +29,7 @@ type ChatRun = {
   providerSessionId: string | null;
   status: ChatRunStatus;
   lastSeq: number;
+  historyVersion: number;
   events: NormalizedMessage[];
   writer: ChatSessionWriter;
   startedAt: number;
@@ -115,6 +116,7 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
     ...message,
     sessionId: run.appSessionId,
     seq: run.lastSeq,
+    historyVersion: message.historyVersion ?? run.historyVersion,
   };
 
   if (message.kind === 'complete') {
@@ -247,6 +249,7 @@ export const chatRunRegistry = {
       providerSessionId: input.providerSessionId,
       status: 'running',
       lastSeq: 0,
+      historyVersion: sessionStateDb.get(input.appSessionId).historyVersion,
       events: [],
       writer: null as unknown as ChatSessionWriter,
       startedAt: Date.now(),

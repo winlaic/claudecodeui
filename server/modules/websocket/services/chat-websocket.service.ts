@@ -2,7 +2,7 @@ import path from 'node:path';
 
 import type { WebSocket } from 'ws';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import {
   MAX_CONCURRENT_SIDE_QUESTIONS_PER_SESSION,
   providerCapabilitiesService,
@@ -10,6 +10,8 @@ import {
   sessionsService,
   sideQuestionsService,
   asyncQuestionsService,
+  sessionExecutionService,
+  sessionHistoryOperationsService,
 } from '@/modules/providers/index.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients, WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
@@ -28,9 +30,10 @@ import type {
   SideQuestion,
   SideQuestionEvent,
   ProviderRuntimeGateway,
+  SessionExecutionLease,
+  ChatTurnDispatchResult,
 } from '@/shared/types.js';
-import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN } from '@/shared/utils.js';
-import { AppError } from '@/shared/utils.js';
+import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN,AppError } from '@/shared/utils.js';
 import { answerAsyncQuestions } from '@/modules/websocket/services/async-question-answer.service.js';
 
 /**
@@ -231,9 +234,18 @@ async function dispatchRun(
   data: AnyRecord,
   dependencies: ChatWebSocketDependencies,
   extraRuntimeOptions: AnyRecord = {},
-  beforeRun?: (run: NonNullable<ReturnType<typeof chatRunRegistry.startRun>>) => void | Promise<void>,
-): Promise<{ started: boolean; error: string | null }> {
+  beforeRun?: (run: NonNullable<ReturnType<typeof chatRunRegistry.startRun>>, lease: SessionExecutionLease, runtimeOptions: AnyRecord) => void | Promise<void>,
+  afterRun?: (failure: string | null) => void | Promise<void>,
+): Promise<ChatTurnDispatchResult> {
   const provider = session.provider as LLMProvider;
+
+  let lease: SessionExecutionLease;
+  try { lease = sessionExecutionService.acquire(sessionId, 'run'); }
+  catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'SESSION_BUSY', message, sessionId);
+    return { started: false, error: message, deferred: true };
+  }
 
   const run = chatRunRegistry.startRun({
     appSessionId: sessionId,
@@ -244,6 +256,7 @@ async function dispatchRun(
   });
 
   if (!run) {
+    lease.release();
     if (ws) {
       sendProtocolError(
         ws,
@@ -252,7 +265,7 @@ async function dispatchRun(
         sessionId
       );
     }
-    return { started: false, error: 'A run is already in progress for this session.' };
+    return { started: false, error: 'A run is already in progress for this session.', deferred: true };
   }
 
   const clientOptions = (data.options ?? {}) as AnyRecord;
@@ -294,8 +307,9 @@ async function dispatchRun(
     // conversation here and a rewind for a run that was never admitted cannot
     // be taken back. Inside the try so a rewind that throws still releases the
     // run instead of leaving the session processing forever.
-    await beforeRun?.(run);
-    await dependencies.runtime.run(provider, command, runtimeOptions, run.writer);
+    await beforeRun?.(run, lease, runtimeOptions);
+    run.historyVersion = sessionStateDb.get(sessionId).historyVersion;
+    await dependencies.runtime.run(provider, command, runtimeOptions, run.writer, lease);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.error(`[Chat] Provider runtime "${provider}" failed`, { sessionId, error: failure });
@@ -306,6 +320,7 @@ async function dispatchRun(
     // a queued message can start the session's next run before this promise
     // settles, and the session-keyed completeRun would kill that new run.
     chatRunRegistry.completeRunIfCurrent(run, { exitCode: 1 });
+    try { await afterRun?.(failure); } finally { lease.release(); }
   }
 
   return { started: true, error: failure };
@@ -469,10 +484,8 @@ function handleChatSideQuestion(
  * Handles `chat.edit-send`: replaces an already-sent message and everything
  * after it with a new turn.
  *
- * Nothing is deleted. The provider resumes the conversation partway and
- * appends the replacement, so the abandoned attempt stays in the transcript
- * file and is simply no longer part of the live conversation — the same shape
- * Claude Code's rewind and Codex's fork-with-cut-point produce.
+ * Native history operations use a durable revert followed by an independently
+ * acknowledged send. Other providers keep their runtime resume contract.
  */
 async function handleChatEditSend(
   ws: WebSocket,
@@ -489,6 +502,25 @@ async function handleChatEditSend(
   const anchorId = typeof data.anchorId === 'string' ? data.anchorId.trim() : '';
   if (!anchorId) {
     sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId);
+    return;
+  }
+
+  if (sessionHistoryOperationsService.supports(sessionId)) {
+    if (!Number.isSafeInteger(data.historyVersion) || typeof data.operationId !== 'string' || !isClientMessageId(data.operationId)) {
+      sendProtocolError(ws, 'EDIT_PREVIEW_REQUIRED', 'Preview the edit and send its historyVersion and UUID operationId.', sessionId);
+      return;
+    }
+    let sendStarted = false;
+    await dispatchRun(ws, userId, sessionId, session, data, dependencies, {}, async (_run, lease, options) => {
+      const operation = await sessionHistoryOperationsService.execute({ sessionId, targetTurnId: anchorId,
+        historyVersion: data.historyVersion, operationId: data.operationId, kind: 'edit-send',
+        replacementInput: { content: typeof data.content === 'string' ? data.content : '', images: options.images, files: options.files },
+      }, lease);
+      if (operation.status !== 'applied') throw new AppError(operation.error ?? 'The history operation was not applied.', { code: 'EDIT_REVERT_FAILED', statusCode: 409 });
+      const sending = sessionHistoryOperationsService.beginSend(sessionId, operation.operationId);
+      options.messageId = sending.sendClientId;
+      sendStarted = true;
+    }, async (error) => { if (sendStarted) await sessionHistoryOperationsService.settleSend(sessionId, data.operationId, error ?? undefined); });
     return;
   }
 
@@ -515,58 +547,9 @@ async function handleChatEditSend(
     return;
   }
 
-  // Providers split here on what their runtime can do. Claude resumes its
-  // transcript partway, so the anchor rides along as a run option. Codex
-  // cannot — a thread only grows — so the conversation is rewound on disk and
-  // the run that follows is an ordinary resume of whatever the session then
-  // points at. Which of the two applies is decided here; the rewind itself
-  // waits until the run has actually been admitted.
-  const rewinds = sessionsService.providerRewindsForEdit(sessionId);
-
-  await dispatchRun(
-    ws,
-    userId,
-    sessionId,
-    session,
-    data,
-    dependencies,
-    // `null` is meaningful: the edited turn was the first prompt, so the
-    // conversation starts over instead of resuming.
-    rewinds
-      ? {}
-      : { resumeAnchorId: resumeThroughId ?? undefined, resumeFromScratch: resumeThroughId === null },
-    async (run) => {
-      // Emitted through the run's writer so it is sequenced and replayed like
-      // any other event — a second tab watching this session has to truncate
-      // too.
-      //
-      // Before the rewind, not after it. A rewind that has to branch spawns a
-      // process and waits on a JSON-RPC round trip, and holding the frame
-      // until that came back left the message the user had just edited away
-      // sitting on screen for about a second — the very flicker this feature
-      // exists to avoid. Announcing first is safe because a rewind that fails
-      // still ends the run, and the terminal `complete` makes every client
-      // re-read the transcript, which puts back anything that turned out not
-      // to have been replaced after all.
-      run.writer.send({
-        kind: 'history_truncated',
-        provider,
-        sessionId,
-        anchorId,
-      });
-
-      if (rewinds) {
-        try {
-          await sessionsService.rewindSessionForEdit(sessionId, resumeThroughId);
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          sendProtocolError(ws, 'EDIT_REWIND_FAILED', `Could not rewind the conversation: ${message}`, sessionId);
-          // Ends the run before the provider is asked to continue a
-          // conversation that was not rewound after all.
-          throw error;
-        }
-      }
-    },
+  await dispatchRun(ws, userId, sessionId, session, data, dependencies,
+    { resumeAnchorId: resumeThroughId ?? undefined, resumeFromScratch: resumeThroughId === null },
+    (run) => { run.writer.send({ kind: 'history_truncated', provider, sessionId, anchorId }); },
   );
 }
 
@@ -873,7 +856,7 @@ export async function runDetachedChatTurn(
     interruptActiveRun?: boolean;
   },
   dependencies: ChatWebSocketDependencies,
-): Promise<{ started: boolean; error: string | null }> {
+): Promise<ChatTurnDispatchResult> {
   const session = sessionsDb.getSessionById(input.sessionId);
   if (!session) {
     return { started: false, error: 'The session no longer exists.' };
@@ -887,7 +870,7 @@ export async function runDetachedChatTurn(
   const activeRun = chatRunRegistry.getRun(input.sessionId);
   if (activeRun && activeRun.status === 'running') {
     if (!input.interruptActiveRun) {
-      return { started: false, error: 'A run was already in progress for this session.' };
+      return { started: false, error: 'A run was already in progress for this session.', deferred: true };
     }
     // Same shape as `chat.abort`: cancel the provider run and emit the
     // terminal `complete` on its behalf, so every watching client sees the

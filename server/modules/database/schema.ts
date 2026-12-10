@@ -8,6 +8,18 @@ CREATE TABLE IF NOT EXISTS provider_session_state (
 );
 `;
 
+/** Application mutations persist their precondition and outcome to survive interrupted RPC exchanges. */
+export const SESSION_HISTORY_OPERATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_history_operations (
+    operation_id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(session_id) ON DELETE CASCADE,
+    payload TEXT NOT NULL,
+    before_snapshot TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_session_history_operations_session ON session_history_operations(session_id);
+`;
+
 const USER_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

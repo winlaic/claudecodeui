@@ -1,6 +1,6 @@
-import { api } from '@/shared/api';
+import { api, ApiRequestError } from '@/shared/api';
 import type { NormalizedMessage, SessionMessagesRequestOptions, SessionHistoryPage, SessionSlot, LatestHistoryRefreshResult, CanRequestHistory } from '@/shared/types';
-import { olderPagePrecedesCachedHistory, isOlderHistoryVersion } from '@/shared/utils';
+import { olderPagePrecedesCachedHistory, isOlderHistoryVersion, retainHistoryRevisionMessages } from '@/shared/utils';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
 import { hasReachedCachedTailTimeBoundary, mergeLatestServerPage, mergeOlderServerPage, planLatestPageBridge, resolveLatestPagePagination, SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat/utils/sessionMessagePagination';
@@ -15,9 +15,8 @@ export async function requestSessionHistoryPage(
   const response = await api.providers.sessionMessages(sessionId, options, {
     signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
   const body = await response.json();
+  if (!response.ok) throw new ApiRequestError(body?.error?.message ?? body?.message ?? `HTTP ${response.status}`, { status: response.status, code: body?.error?.code ?? body?.code ?? body?.details?.code });
   const data = body?.data ?? body;
   const messages: NormalizedMessage[] = Array.isArray(data.messages) ? data.messages : [];
 
@@ -47,6 +46,7 @@ export async function requestSessionHistoryPage(
 /** Used by the chat session store to coordinate persisted history reads. */
 export function applyHistoryInteractions(sessionId: string, page: SessionHistoryPage): void {
   if (page.interactions.sideQuestions) sideQuestionStore.replaceForSession(sessionId, page.interactions.sideQuestions);
+  if (page.historyVersion !== undefined) codexInteractionsStore.setHistoryVersion(sessionId, page.historyVersion);
   if (page.interactions.asyncQuestions) codexInteractionsStore.replaceQuestions(sessionId, page.interactions.asyncQuestions, page.interactions.threadId);
 }
 
@@ -184,10 +184,37 @@ export async function refreshLatestHistorySlot(
   slot.totalKnown = isCursorPage ? !nextHasMore : latestPage.totalKnown;
   slot.cursor = nextCursor;
   slot.historyVersion = latestPage.historyVersion;
+  slot.realtimeMessages = retainHistoryRevisionMessages(slot.realtimeMessages, latestPage.historyVersion);
   slot.offset = nextServerMessages.length;
   slot.hasMore = nextHasMore;
   slot.fetchedAt = Date.now();
   applyHistoryInteractions(sessionId, latestPage);
 
   return { applied: true, changed: true, deferred: false };
+}
+
+/** Session store rebuilds an expired read cursor with bounded pages; this never repeats a mutation. */
+export async function rebuildHistoryCursor(sessionId: string, slot: SessionSlot, canRequest: CanRequestHistory): Promise<boolean> {
+  const desired = Math.max(slot.serverMessages.length + SESSION_MESSAGES_PAGE_SIZE, SESSION_MESSAGES_PAGE_SIZE);
+  let page = await requestSessionHistoryPage(sessionId, { limit: SESSION_MESSAGES_PAGE_SIZE });
+  let rows = page.messages;
+  const version = page.historyVersion;
+  while (rows.length < desired && page.hasMore && page.cursor) {
+    if (!canRequest()) return false;
+    const next = await requestSessionHistoryPage(sessionId, { limit: SESSION_MESSAGES_PAGE_SIZE, cursor: page.cursor });
+    if (next.historyVersion !== version || !next.messages.length) return false;
+    rows = [...next.messages, ...rows]; page = next;
+  }
+  if (!canRequest() || isOlderHistoryVersion(slot, page)) return false;
+  slot.serverMessages = rows;
+  slot.cursor = page.cursor;
+  slot.historyVersion = version;
+  slot.realtimeMessages = retainHistoryRevisionMessages(slot.realtimeMessages, version);
+  slot.hasMore = page.hasMore;
+  slot.totalKnown = page.totalKnown;
+  slot.total = rows.length;
+  slot.offset = rows.length;
+  slot.fetchedAt = Date.now();
+  applyHistoryInteractions(sessionId, page);
+  return true;
 }

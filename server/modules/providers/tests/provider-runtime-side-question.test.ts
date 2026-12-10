@@ -171,6 +171,7 @@ function createService(
 ) {
   const providerMap = new Map(providers.map((provider) => [provider.id, provider]));
   return createProviderRuntimeService({
+    resolveHistoryVersion: () => 0,
     listProviders: () => providers,
     resolveProvider(providerName) {
       const provider = providerMap.get(providerName as LLMProvider);
