@@ -1,3 +1,5 @@
+import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
+import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/index.js';
 import { createNormalizedMessage } from '@/shared/index.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
@@ -5,45 +7,28 @@ import { asyncQuestionsService } from '@/modules/providers/services/async-questi
 /** Main Codex runtime maps app-server items into existing transcript rows with stable native IDs. */
 export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext) {
   const items = new Map<string, AnyRecord>();
+  let currentTurnId = '';
+  const primaryInputs = new Map<string, string>();
   const emit = (item: AnyRecord) => {
     items.set(item.id, item);
-    if (item.type === 'agentMessage' || item.type === 'reasoning' || item.type === 'plan') {
-      const content = item.type === 'reasoning' ? [...(item.summary ?? []), ...(item.content ?? [])].join('\n') : item.text || '';
-      const raw = { uuid: item.id, type: item.type === 'reasoning' ? 'thinking' : 'assistant', message: { role: 'assistant', content } };
-      for (const message of context.normalizeMessage(raw, sessionId)) writer.send(message);
-      if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
-        const questionMessage = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions);
-        if (questionMessage) writer.send({ kind: 'async_question', id: `question_${item.id}`, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
-      }
-      return;
-    }
     if (item.type === 'userMessage') {
-      // Ordinary prompts also need receipts: their optimistic row may fall
-      // outside a bounded history page before indexing catches up.
-      const content = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
-      const images = (item.content ?? []).flatMap((part: AnyRecord) => part.type === 'localImage' ? [{ path: part.path }] : part.type === 'image' && typeof part.url === 'string' ? [{ data: part.url }] : []);
-      const id = typeof item.clientId === 'string' && item.clientId ? item.clientId : item.id;
-      asyncQuestionsService.observeReply(sessionId, content);
-      for (const message of context.normalizeMessage({ uuid: id, type: 'user', message: { role: 'user', content }, images }, sessionId)) writer.send(message);
-      return;
+      if (!primaryInputs.has(currentTurnId)) primaryInputs.set(currentTurnId, item.id);
+      const text = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
+      asyncQuestionsService.observeReply(sessionId, text);
     }
-    const types: Record<string, string> = {
-      commandExecution: 'command_execution', fileChange: 'file_change', mcpToolCall: 'mcp_tool_call', webSearch: 'web_search',
-    };
-    if (types[item.type]) {
-      const raw = { ...item, type: 'item', itemType: types[item.type], itemId: item.id, output: item.aggregatedOutput,
-        exitCode: item.exitCode, status: item.status === 'inProgress' ? 'in_progress' : item.status,
-        changes: item.changes?.map((change: AnyRecord) => ({ ...change, kind: typeof change.kind === 'object' ? change.kind.type : change.kind })),
-        query: item.action?.query || item.query,
-      };
-      for (const message of context.normalizeMessage(raw, sessionId)) writer.send(message);
-      return;
+    for (const message of projectCodexItem(item as ThreadItem, {
+      sessionId, threadId, turnId: currentTurnId, primaryInput: primaryInputs.get(currentTurnId) === item.id,
+    })) writer.send(message);
+    if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
+      const questionMessage = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions);
+      if (questionMessage) writer.send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
     }
-    if (item.type === 'contextCompaction') writer.send(createNormalizedMessage({ id: item.id, sessionId, provider: 'codex', kind: 'task_notification', summary: 'Context compacted', status: 'info' }));
   };
   return {
     item: emit,
     notification(method: string, params: AnyRecord) {
+      if (typeof params.turnId === 'string') currentTurnId = params.turnId;
+      if (method === 'turn/started' && typeof params.turn?.id === 'string') currentTurnId = params.turn.id;
       if (method === 'item/started' || method === 'item/completed') {
         if (params.item) emit(params.item);
       } else if (method === 'item/agentMessage/delta' || method === 'item/plan/delta') {

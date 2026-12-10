@@ -112,6 +112,7 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
         }
       });
       try {
+        if (controller.signal.aborted) return;
         submissionAttempted = true;
         const started = await connection.call('turn/start', { threadId, input: inputItems(command, options, cwd),
           // A normal prompt needs the same receipt identity as steers and
@@ -119,6 +120,7 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
           clientUserMessageId: options.messageId || randomUUID(), ...(effort ? { effort } : {}),
         }) as AnyRecord;
         if (!acceptCalled) announceTurn(started.turn.id);
+        if (controller.signal.aborted) await connection.call('turn/interrupt', { threadId, turnId: started.turn.id });
         const turn = await completion;
         if (turn.status === 'failed') throw new Error(turn.error?.message || 'Codex turn failed.');
         if (turn.status === 'interrupted') controller.abort();
@@ -207,9 +209,11 @@ export const codexRuntime = {
   run: queryCodex,
   steer: steerCodex,
   getActiveTurnId(sessionId: string): string | null { return activeRuns.get(sessionId)?.turnId ?? null; },
-  abort(sessionId: string): boolean {
+  async abort(sessionId: string): Promise<boolean> {
     const controller = runControllers.get(sessionId);
     if (!controller) return false;
+    const run = activeRuns.get(sessionId);
+    if (run?.turnId) await run.connection.call('turn/interrupt', { threadId: run.threadId, turnId: run.turnId });
     controller.abort();
     return true;
   },

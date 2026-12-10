@@ -1131,6 +1131,7 @@ router.get(
     const result = await sessionsService.fetchHistory(sessionId, {
       limit,
       offset,
+      cursor: readOptionalQueryString(req.query.cursor),
     });
     // The session's whole side-question list, on every page: side questions
     // are not part of the paged transcript, and the client wants to draw

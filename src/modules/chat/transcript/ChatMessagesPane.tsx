@@ -219,7 +219,7 @@ function ChatMessagesPane({
           </div>
         </div>
       )}
-      <div className="mx-auto w-full chat-content-width space-y-3 px-2 sm:space-y-4 sm:px-4">
+      <div className="chat-content-width mx-auto w-full space-y-3 px-2 sm:space-y-4 sm:px-4">
       {(isLoadingSessionMessages || isProcessing) && chatMessages.length === 0 ? (
         <div className="mt-8 text-center text-gray-500 dark:text-gray-400">
           <div className="flex items-center justify-center space-x-2">
@@ -259,9 +259,9 @@ function ChatMessagesPane({
           {/* Indicator showing there are more messages to load (hide when all loaded) */}
           {hasMoreMessages && !isLoadingMoreMessages && !allMessagesLoaded && (
             <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-              {totalMessages > 0 && (
+              {sessionMessagesCount > 0 && (
                 <span>
-                  {t('session.messages.showingOf', { shown: sessionMessagesCount, total: totalMessages })}{' '}
+                  {totalMessages > 0 ? t('session.messages.showingOf', { shown: sessionMessagesCount, total: totalMessages }) : t('session.messages.showingLoaded', { shown: sessionMessagesCount })}{' '}
                   <span className="text-xs">{t('session.messages.scrollToLoad')}</span>
                 </span>
               )}

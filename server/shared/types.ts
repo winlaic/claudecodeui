@@ -809,12 +809,22 @@ export type ProviderRuntimeWriter = {
 };
 
 //----------------- CODEX BIDIRECTIONAL CHAT ------------
-/** JSON-RPC connection owned by one Codex main run; server requests retain their original id. */
+/** Application-owned revision and title provenance for a provider session; native content remains provider-owned. */
+export type ProviderSessionState = {
+  historyVersion: number;
+  nativeTitle: string | null;
+  titleSource: 'legacy' | 'manual' | 'native' | 'fallback';
+};
+
+/** Effective native process launch; connection identity includes its environment, with credentials kept private. */
+export type CodexProcessLaunch = { command: string; args: string[]; env: NodeJS.ProcessEnv };
+
+/** Bidirectional native connection leased by a runtime or operation; request handlers can be scoped to one thread. */
 export type CodexAppServerConnection = {
   call(method: string, params: unknown): Promise<unknown>;
   onNotification(handler: (method: string, params: unknown) => void): () => void;
   onExit(handler: (reason: string) => void): () => void;
-  onRequest(handler: (id: string | number, method: string, params: unknown) => void): () => void;
+  onRequest(handler: (id: string | number, method: string, params: unknown) => void, threadId?: string): () => void;
   respond(id: string | number, result: unknown): void;
   reject(id: string | number, message: string): void;
 };
@@ -906,6 +916,8 @@ export type FetchHistoryOptions = {
   offset?: number;
   providerSessionId?: string;
   transcriptPath?: string;
+  /** Provider-neutral opaque continuation for clients loading earlier pages. */
+  cursor?: string;
 };
 
 /**
@@ -920,6 +932,12 @@ export type FetchHistoryResult = {
   offset: number;
   limit: number | null;
   tokenUsage?: unknown;
+  /** False when total reports only the loaded count; native turn counts are never presented as message totals. */
+  totalKnown?: boolean;
+  /** Earlier-page cursor; null means this view reached the beginning. */
+  cursor?: string | null;
+  /** Application history version, distinct from websocket delivery sequence. */
+  historyVersion?: number;
 };
 
 // ---------------------------
@@ -1915,4 +1933,18 @@ export type CodexConversationMessage = {
   kind: 'text' | 'thinking';
   content: string;
   id?: string;
+};
+
+//----------------- CODEX LEGACY HISTORY ------------
+/** Legacy history and subagent readers use this bounded subagent association. */
+
+
+// ─── Subagents ──────────────────────────────────────────────────────────────
+
+export type CodexSubagentRecord = {
+  toolCallId: string;
+  message: AnyRecord;
+  agentPath?: string;
+  agentThreadId?: string;
+  isComplete: boolean;
 };

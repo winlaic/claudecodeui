@@ -19,6 +19,9 @@ export { reapOrphanedOpenCodeServers } from './list/opencode/opencode-runtime.pr
 // the same Codex install that chats run.
 export { resolveCodexCommandLine } from './list/codex/codex-cli.js';
 
+// Server shutdown releases the native connections held across Codex turns.
+export { closeCodexConnections } from '@/modules/providers/list/codex/codex-app-server.client.js';
+
 export { initializeSessionsWatcher } from './services/sessions-watcher.service.js';
 export { closeSessionsWatcher } from './services/sessions-watcher.service.js';
 

@@ -1,3 +1,13 @@
+/** Database migrations create provider session revisions independently of the existing sessions table. */
+export const PROVIDER_SESSION_STATE_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS provider_session_state (
+    session_id TEXT PRIMARY KEY REFERENCES sessions(session_id) ON DELETE CASCADE,
+    history_version INTEGER NOT NULL DEFAULT 0,
+    native_title TEXT,
+    title_source TEXT NOT NULL DEFAULT 'legacy'
+);
+`;
+
 const USER_TABLE_SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

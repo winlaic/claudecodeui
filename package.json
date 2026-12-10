@@ -17,7 +17,8 @@
     "dist/",
     "dist-server/",
     "scripts/",
-    "README.md"
+    "README.md",
+    "vendor/codex-app-server-protocol/"
   ],
   "homepage": "https://cloudcli.ai",
   "repository": {
@@ -181,7 +182,7 @@
     "@codemirror/theme-one-dark": "^6.1.2",
     "@iarna/toml": "^2.2.5",
     "@octokit/rest": "^22.0.0",
-    "@openai/codex": "0.166.0",
+    "@openai/codex": "0.172.0",
     "@openai/codex-sdk": "^0.166.0",
     "@opencode-ai/sdk": "^1.19.5",
     "@replit/codemirror-minimap": "^0.5.2",

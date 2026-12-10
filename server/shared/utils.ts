@@ -1886,3 +1886,61 @@ export function createCodexFileChangeInput(filePath: string, changeType: string,
     ...(changeType === 'delete' ? { deleted: true } : {}),
   };
 }
+
+//----------------- CODEX LEGACY PROJECTION ------------
+
+
+/** Codex history and subagent projection share this readNonEmptyString conversion. */
+export function readNonEmptyString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+
+/** Codex history and subagent projection share this extractCodexToolOutput conversion. */
+export function extractCodexToolOutput(output: unknown): string {
+  if (typeof output === 'string') {
+    return output;
+  }
+
+  if (!Array.isArray(output)) {
+    return output == null ? '' : JSON.stringify(output);
+  }
+
+  return output
+    .map((item) => {
+      const record = readObjectRecord(item);
+      return typeof record?.text === 'string' ? record.text : '';
+    })
+    .filter(Boolean)
+    .join('');
+}
+
+
+/**
+ * Converts Codex's `update_plan` steps into the todo shape Claude's
+ * `TodoWrite` already uses, so one renderer covers both providers.
+ */
+/** Codex history and subagent projection share this readCodexPlanInput conversion. */
+export function readCodexPlanInput(rawArguments: unknown): AnyRecord {
+  try {
+    const parsed = JSON.parse(String(rawArguments || '{}')) as AnyRecord;
+    const steps = Array.isArray(parsed.plan) ? parsed.plan : [];
+    return {
+      todos: steps.map((step: AnyRecord) => ({
+        content: typeof step?.step === 'string' ? step.step : String(step?.content ?? ''),
+        status: typeof step?.status === 'string' ? step.status : 'pending',
+      })),
+    };
+  } catch {
+    return { todos: [] };
+  }
+}
+
+
+/** Codex history and subagent projection share this humanizeCodexToolName conversion. */
+export function humanizeCodexToolName(toolName: string): string {
+  return toolName
+    .replace(/__/g, ' ')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}

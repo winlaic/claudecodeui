@@ -9,54 +9,16 @@
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
-import type { LLMProvider, NormalizedMessage } from '@/shared/types';
-import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
+import { readNormalizedMessageTime as readMessageTime, olderPagePrecedesCachedHistory, isOlderHistoryVersion } from '@/shared/utils';
+import { requestSessionHistoryPage, applyHistoryInteractions, refreshLatestHistorySlot } from '@/modules/chat/utils/sessionHistoryReader';
+import type { LLMProvider, NormalizedMessage, SessionSlot, LatestHistoryRefreshResult, CanRequestHistory } from '@/shared/types';
 import { createOptimisticUserEchoReconciler, pruneRealtimeSupersededByServer } from '@/modules/chat/utils/sessionMessageReconciliation';
 import {
-  hasReachedCachedTailTimeBoundary,
-  mergeLatestServerPage,
   mergeOlderServerPage,
-  planLatestPageBridge,
-  resolveLatestPagePagination,
   SESSION_MESSAGES_PAGE_SIZE,
 } from '@/modules/chat/utils/sessionMessagePagination';
-import type { SessionMessagesRequestOptions } from '@/modules/chat/utils/sessionMessagePagination';
-import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
-
-// ─── NormalizedMessage (mirrors server/adapters/types.js) ────────────────────
-
-
-// ─── Per-session slot ────────────────────────────────────────────────────────
-
-export type SessionStatus = 'idle' | 'loading' | 'streaming' | 'error';
-
-export type SessionSlot = {
-  serverMessages: NormalizedMessage[];
-  realtimeMessages: NormalizedMessage[];
-  merged: NormalizedMessage[];
-  /** @internal Cache-invalidation refs for computeMerged */
-  _lastServerRef: NormalizedMessage[];
-  _lastRealtimeRef: NormalizedMessage[];
-  /** @internal Pagination also determines the visible realtime window. */
-  _lastHasMore: boolean;
-  /**
-   * @internal Serializes history reads for this session so an older-page
-   * request calculates its offset after any latest-page refresh completes.
-   */
-  _historyMutationQueue: Promise<void>;
-  /** @internal Remembers receipt ownership so one native prompt cannot retire two local sends. */
-  _reconcileUserEchoes: ReturnType<typeof createOptimisticUserEchoReconciler>;
-  status: SessionStatus;
-  fetchedAt: number;
-  total: number;
-  hasMore: boolean;
-  offset: number;
-  tokenUsage: unknown;
-};
 
 const EMPTY: NormalizedMessage[] = [];
-const SESSION_HISTORY_REQUEST_TIMEOUT_MS = 30_000;
 
 function createEmptySlot(): SessionSlot {
   return {
@@ -69,6 +31,7 @@ function createEmptySlot(): SessionSlot {
     status: 'idle',
     fetchedAt: 0,
     total: 0,
+    totalKnown: true,
     hasMore: false,
     offset: 0,
     // `undefined` means "no page has reported usage for this session yet", and
@@ -83,13 +46,6 @@ function createEmptySlot(): SessionSlot {
   };
 }
 
-type SessionHistoryPage = {
-  messages: NormalizedMessage[];
-  total: number;
-  hasMore: boolean;
-  tokenUsage?: unknown;
-};
-
 function enqueueHistoryMutation<T>(
   slot: SessionSlot,
   operation: () => Promise<T>,
@@ -100,49 +56,6 @@ function enqueueHistoryMutation<T>(
     () => undefined,
   );
   return result;
-}
-
-async function requestSessionHistoryPage(
-  sessionId: string,
-  options: SessionMessagesRequestOptions,
-): Promise<SessionHistoryPage> {
-  const response = await api.providers.sessionMessages(sessionId, options, {
-    signal: AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-
-  const body = await response.json();
-  const data = body?.data ?? body;
-  const messages: NormalizedMessage[] = Array.isArray(data.messages) ? data.messages : [];
-
-  // The server sends the session's whole side-question list on every page
-  // (not just the page's own rows), so the store is replaced here rather
-  // than merged, regardless of which page this request fetched.
-  if (Array.isArray(data.sideQuestions)) {
-    sideQuestionStore.replaceForSession(sessionId, data.sideQuestions);
-  }
-  if (Array.isArray(data.asyncQuestions)) codexInteractionsStore.replaceQuestions(sessionId, data.asyncQuestions, typeof data.questionThreadId === 'string' ? data.questionThreadId : undefined);
-
-  return {
-    messages,
-    total: typeof data.total === 'number' ? data.total : messages.length,
-    hasMore: Boolean(data.hasMore),
-    ...(
-      data && typeof data === 'object' && 'tokenUsage' in data
-        ? { tokenUsage: data.tokenUsage }
-        : {}
-    ),
-  };
-}
-
-/**
- * Compute merged messages: server + realtime, deduped by id and adjacent
- * assistant echo (same trimmed text), so finalized stream rows do not stack
- * on top of the persisted copy before realtime is cleared.
- */
-function readMessageTime(m: NormalizedMessage): number | null {
-  const time = Date.parse(m.timestamp);
-  return Number.isFinite(time) ? time : null;
 }
 
 /**
@@ -271,153 +184,10 @@ function recomputeMergedIfNeeded(slot: SessionSlot): boolean {
   return true;
 }
 
-type LatestHistoryRefreshResult = {
-  applied: boolean;
-  changed: boolean;
-  deferred: boolean;
-};
-
-type CanRequestHistory = () => boolean;
-
-// Token usage is JSON response data, so compare its serialized value instead
-// of treating each freshly parsed response object as a state change.
-function hasEquivalentTokenUsage(left: unknown, right: unknown): boolean {
-  return Object.is(left, right) || JSON.stringify(left) === JSON.stringify(right);
-}
-
-function olderPagePrecedesCachedHistory(
-  olderMessages: NormalizedMessage[],
-  cachedMessages: NormalizedMessage[],
-): boolean {
-  const olderNewest = olderMessages[olderMessages.length - 1];
-  const cachedOldest = cachedMessages[0];
-  if (!olderNewest || !cachedOldest) return true;
-
-  const olderTime = readMessageTime(olderNewest);
-  const cachedTime = readMessageTime(cachedOldest);
-  return olderTime === null || cachedTime === null || olderTime <= cachedTime;
-}
-
-/**
- * Fetches and atomically applies a bounded persisted-tail reconciliation.
- * Every request is finite. Claude/Codex bridge discovery may use more than one
- * bounded chunk because their response `total` omits paginated tool results.
- */
-async function refreshLatestSlotFromServer(
-  sessionId: string,
-  slot: SessionSlot,
-  limit: number,
-  canRequest: CanRequestHistory = () => true,
-): Promise<LatestHistoryRefreshResult> {
-  if (!canRequest()) {
-    return { applied: false, changed: false, deferred: true };
-  }
-
-  const previousServerMessages = slot.serverMessages;
-  const previousTotal = slot.total;
-  const previousHasMore = slot.hasMore;
-  const latestPage = await requestSessionHistoryPage(sessionId, {
-    limit,
-    offset: 0,
-  });
-
-  let nextServerMessages: NormalizedMessage[] | null = null;
-  let nextHasMore = previousHasMore;
-
-  // A page with no older rows is the complete authoritative transcript. This
-  // also removes cached rows after a provider-side truncation.
-  if (!latestPage.hasMore) {
-    nextServerMessages = latestPage.messages;
-    nextHasMore = false;
-  } else if (previousServerMessages.length === 0) {
-    nextServerMessages = latestPage.messages;
-    nextHasMore = true;
-  } else {
-    let fetchedWindow = latestPage.messages;
-    let oldestFetchedPage = latestPage;
-    let bridgeRowsFetched = 0;
-    let reachedStartOfHistory = false;
-    let mergedPage = mergeLatestServerPage(previousServerMessages, fetchedWindow);
-
-    while (
-      mergedPage.overlapLength === 0
-      && !hasReachedCachedTailTimeBoundary(previousServerMessages, fetchedWindow)
-    ) {
-      const bridgeRequest = planLatestPageBridge(
-        previousServerMessages,
-        latestPage.messages,
-        previousTotal,
-        latestPage.total,
-        bridgeRowsFetched,
-      );
-      if (!bridgeRequest) break;
-      if (!canRequest()) {
-        return { applied: false, changed: false, deferred: true };
-      }
-
-      const bridgePage = await requestSessionHistoryPage(sessionId, bridgeRequest);
-      if (bridgePage.total !== latestPage.total) {
-        console.warn(`[SessionStore] History changed while bridging ${sessionId}; retaining cached suffix.`);
-        return { applied: false, changed: false, deferred: false };
-      }
-      if (bridgePage.messages.length === 0) break;
-
-      const bridgeMerge = mergeOlderServerPage(fetchedWindow, bridgePage.messages);
-      if (
-        bridgeMerge.overlapLength > 0
-        || !olderPagePrecedesCachedHistory(bridgePage.messages, fetchedWindow)
-      ) {
-        console.warn(`[SessionStore] History shifted while bridging ${sessionId}; retaining cached suffix.`);
-        return { applied: false, changed: false, deferred: false };
-      }
-
-      fetchedWindow = bridgeMerge.messages;
-      oldestFetchedPage = bridgePage;
-      bridgeRowsFetched += bridgePage.messages.length;
-      mergedPage = mergeLatestServerPage(previousServerMessages, fetchedWindow);
-
-      if (!bridgePage.hasMore) {
-        reachedStartOfHistory = true;
-        break;
-      }
-    }
-
-    if (reachedStartOfHistory) {
-      nextServerMessages = fetchedWindow;
-      nextHasMore = false;
-    } else if (mergedPage.overlapLength > 0) {
-      nextServerMessages = mergedPage.messages;
-      nextHasMore = resolveLatestPagePagination(
-        previousServerMessages.length,
-        nextServerMessages.length,
-        previousHasMore,
-        oldestFetchedPage.hasMore,
-      ).hasMore;
-    }
-  }
-
-  let changed = false;
-  if (
-    latestPage.tokenUsage !== undefined
-    && !hasEquivalentTokenUsage(latestPage.tokenUsage, slot.tokenUsage)
-  ) {
-    slot.tokenUsage = latestPage.tokenUsage;
-    changed = true;
-  }
-
-  if (!nextServerMessages) {
-    console.warn(`[SessionStore] Could not bridge latest history for ${sessionId}; retaining cached suffix.`);
-    return { applied: false, changed, deferred: false };
-  }
-
-  slot.serverMessages = nextServerMessages;
-  slot.total = latestPage.total;
-  slot.offset = nextServerMessages.length;
-  slot.hasMore = nextHasMore;
-  slot.fetchedAt = Date.now();
-  recomputeMergedIfNeeded(slot);
-
-  return { applied: true, changed: true, deferred: false };
+async function refreshLatestSlotFromServer(sessionId: string, slot: SessionSlot, limit: number, canRequest?: CanRequestHistory): Promise<LatestHistoryRefreshResult> {
+  const result = await refreshLatestHistorySlot(sessionId, slot, limit, canRequest);
+  if (result.applied) recomputeMergedIfNeeded(slot);
+  return result;
 }
 
 // ─── Stale threshold ─────────────────────────────────────────────────────────
@@ -482,12 +252,21 @@ export function useSessionStore() {
 
       try {
         const data = await requestSessionHistoryPage(sessionId, requestOptions);
+        if (isOlderHistoryVersion(slot, data)) {
+          slot.status = 'idle';
+          notify(sessionId);
+          return slot;
+        }
         slot.serverMessages = data.messages;
         slot.total = data.total;
         slot.hasMore = data.hasMore;
+        slot.cursor = data.cursor;
+        slot.historyVersion = data.historyVersion;
+        slot.totalKnown = data.totalKnown;
         slot.offset = (requestOptions.offset ?? 0) + data.messages.length;
         slot.fetchedAt = Date.now();
         slot.status = 'idle';
+        applyHistoryInteractions(sessionId, data);
         recomputeMergedIfNeeded(slot);
         if (data.tokenUsage !== undefined) {
           slot.tokenUsage = data.tokenUsage;
@@ -533,10 +312,13 @@ export function useSessionStore() {
           const data = await requestSessionHistoryPage(sessionId, {
             limit: opts.limit ?? SESSION_MESSAGES_PAGE_SIZE,
             offset: slot.offset,
+            ...(slot.cursor ? { cursor: slot.cursor } : {}),
           });
           const olderMerge = mergeOlderServerPage(cachedMessages, data.messages);
+          if (isOlderHistoryVersion(slot, data)) break;
           const shiftedWhileFetching = (
-            data.total !== expectedTotal
+            (slot.cursor === undefined && data.total !== expectedTotal)
+            || (data.historyVersion !== undefined && data.historyVersion !== slot.historyVersion)
             || olderMerge.overlapLength > 0
             || !olderPagePrecedesCachedHistory(data.messages, cachedMessages)
           );
@@ -556,8 +338,12 @@ export function useSessionStore() {
 
           slot.serverMessages = olderMerge.messages;
           slot.hasMore = data.hasMore;
-          slot.total = data.total;
+          slot.cursor = data.cursor;
+          slot.historyVersion = data.historyVersion;
+          slot.totalKnown = data.totalKnown;
+          slot.total = data.cursor !== undefined ? slot.serverMessages.length : data.total;
           slot.offset = slot.serverMessages.length;
+          applyHistoryInteractions(sessionId, data);
           prependedCount = olderMerge.prependedCount;
           if (data.tokenUsage !== undefined) {
             slot.tokenUsage = data.tokenUsage;

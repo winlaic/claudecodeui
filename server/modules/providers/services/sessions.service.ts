@@ -214,6 +214,7 @@ async function readCurrentContextHistory(
   session: { session_id: string; provider: string; provider_session_id: string | null; project_path: string | null; jsonl_path: string | null },
   requestedLimit: number | null,
   requestedOffset: number,
+  cursor?: string,
 ): Promise<FetchHistoryResult> {
   const sessionId = session.session_id;
 
@@ -239,7 +240,7 @@ async function readCurrentContextHistory(
   // re-parsing the whole file per request. Cursor and OpenCode read their
   // messages from elsewhere (store.db / shared SQLite), so that file's stat
   // says nothing about their history — they stay on the direct path.
-  const transcriptPath = provider === 'claude' || provider === 'codex'
+  const transcriptPath = !providerSessions.historyPaging && (provider === 'claude' || provider === 'codex')
     ? session.jsonl_path
     : null;
   const fullHistory = await sessionHistoryCache.getFullHistory({
@@ -271,6 +272,7 @@ async function readCurrentContextHistory(
       offset: requestedOffset,
       projectPath,
       providerSessionId,
+      ...(cursor ? { cursor } : {}),
     });
   }
 
@@ -720,7 +722,7 @@ export const sessionsService = {
 
   async fetchHistory(
     sessionId: string,
-    options: Pick<FetchHistoryOptions, 'limit' | 'offset'> = {},
+    options: Pick<FetchHistoryOptions, 'limit' | 'offset' | 'cursor'> = {},
   ): Promise<FetchHistoryResult> {
     const session = sessionsDb.getSessionById(sessionId);
     if (!session) {
@@ -765,7 +767,7 @@ export const sessionsService = {
       };
     }
 
-    return readCurrentContextHistory(session, requestedLimit, requestedOffset);
+    return readCurrentContextHistory(session, requestedLimit, requestedOffset, options.cursor);
   },
 
   /**

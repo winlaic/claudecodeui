@@ -356,7 +356,7 @@ export function useChatSessionState({
     const slot = result.slot;
     if (slot && activeSessionIdRef.current === sessionId) {
       setHasMoreMessages(slot.hasMore);
-      setTotalMessages(slot.total);
+      setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
       messagesOffsetRef.current = slot.offset;
       if (slot.tokenUsage !== undefined) {
         setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
@@ -502,7 +502,7 @@ export function useChatSessionState({
         });
         const { slot, prependedCount } = result;
         setHasMoreMessages(slot.hasMore);
-        setTotalMessages(slot.total);
+        setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
         messagesOffsetRef.current = slot.offset;
         if (slot.tokenUsage !== undefined) {
           setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
@@ -790,7 +790,7 @@ export function useChatSessionState({
     }).then(slot => {
       if (slot) {
         setHasMoreMessages(slot.hasMore);
-        setTotalMessages(slot.total);
+        setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
         messagesOffsetRef.current = slot.offset;
         if (slot.tokenUsage !== undefined) {
           setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
@@ -896,7 +896,7 @@ export function useChatSessionState({
               // not render all of it — the window below is widened to exactly
               // what the resolved target needs.
               setHasMoreMessages(false);
-              setTotalMessages(slot.total);
+              setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
               messagesOffsetRef.current = slot.offset;
               setAllMessagesLoaded(true);
               allMessagesLoadedRef.current = true;
@@ -1072,7 +1072,7 @@ export function useChatSessionState({
         }
 
         setHasMoreMessages(false);
-        setTotalMessages(slot.total);
+        setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
         messagesOffsetRef.current = slot.offset;
         setVisibleMessageCount(Infinity);
         setAllMessagesLoaded(true);

@@ -2,10 +2,7 @@ import type { NormalizedMessage } from '@/shared/types';
 
 export const SESSION_MESSAGES_PAGE_SIZE = 20;
 
-export type SessionMessagesRequestOptions = {
-  limit?: number | null;
-  offset?: number;
-};
+export type { SessionMessagesRequestOptions } from '@/shared/types';
 
 export type LatestPageMergeResult = {
   messages: NormalizedMessage[];

@@ -876,6 +876,10 @@ export type PendingSteer = {
  */
 export type SteerOutcome = 'accepted' | 'refused' | 'delivered' | 'unknown';
 
+//----------------- SESSION HISTORY REQUESTS ------------
+/** Provider-neutral persisted-history request; opaque cursors supersede offsets when provided. */
+export type SessionMessagesRequestOptions = { limit?: number | null; offset?: number; cursor?: string };
+
 //----------------- ASYNCHRONOUS CODEX QUESTIONS ------------
 /** Durable question group from the backend; submitting means acceptance is still being checked and must not be retried. */
 export type AsyncQuestionMessage = {
@@ -2043,3 +2047,64 @@ type TaskStatus =
 
 /** A TaskMaster task's priority; high, medium and low are the known values and the string fallback tolerates anything else TaskMaster emits. */
 type TaskPriority = 'high' | 'medium' | 'low' | string;
+
+//----------------- CHAT SESSION HISTORY STATE ------------
+/** Chat history paging and the session store share this SessionStatus contract. */
+export type SessionStatus = 'idle' | 'loading' | 'streaming' | 'error';
+
+/** Chat history paging and the session store share this SessionSlot contract. */
+export type SessionSlot = {
+  serverMessages: NormalizedMessage[];
+  realtimeMessages: NormalizedMessage[];
+  merged: NormalizedMessage[];
+  /** @internal Cache-invalidation refs for computeMerged */
+  _lastServerRef: NormalizedMessage[];
+  _lastRealtimeRef: NormalizedMessage[];
+  /** @internal Pagination also determines the visible realtime window. */
+  _lastHasMore: boolean;
+  /**
+   * @internal Serializes history reads for this session so an older-page
+   * request calculates its offset after any latest-page refresh completes.
+   */
+  _historyMutationQueue: Promise<void>;
+  /** @internal Remembers receipt ownership so one native prompt cannot retire two local sends. */
+  _reconcileUserEchoes: (server: NormalizedMessage[], realtime: NormalizedMessage[]) => NormalizedMessage[];
+  status: SessionStatus;
+  fetchedAt: number;
+  total: number;
+  /** Cursor marks the next stable earlier page; undefined selects the legacy offset contract. */
+  cursor?: string | null;
+  /** Revision prevents old responses from restoring a discarded conversation suffix. */
+  historyVersion?: number;
+  /** Unknown native totals are displayed as the number of loaded messages. */
+  totalKnown: boolean;
+  hasMore: boolean;
+  offset: number;
+  tokenUsage: unknown;
+};
+
+/** Chat history paging and the session store share this SessionHistoryPage contract. */
+export type SessionHistoryPage = {
+  messages: NormalizedMessage[];
+  total: number;
+  hasMore: boolean;
+  tokenUsage?: unknown;
+  cursor?: string | null;
+  historyVersion?: number;
+  totalKnown: boolean;
+  interactions: {
+    sideQuestions?: SideQuestion[];
+    asyncQuestions?: AsyncQuestionMessage[];
+    threadId?: string;
+  };
+};
+
+/** Chat history paging and the session store share this LatestHistoryRefreshResult contract. */
+export type LatestHistoryRefreshResult = {
+  applied: boolean;
+  changed: boolean;
+  deferred: boolean;
+};
+
+/** Chat history paging and the session store share this CanRequestHistory contract. */
+export type CanRequestHistory = () => boolean;

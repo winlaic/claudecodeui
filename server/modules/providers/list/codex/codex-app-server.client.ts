@@ -1,8 +1,7 @@
-import { spawn } from 'node:child_process';
 import { stat } from 'node:fs/promises';
-import readline from 'node:readline';
 
 import type { CodexAppServerConnection } from '@/shared/types.js';
+import { CodexConnectionService } from '@/modules/providers/list/codex/codex-connection.service.js';
 import { createCodexProcessEnv, resolveCodexCli } from '@/modules/providers/list/codex/codex-cli.js';
 import {
   AppError,
@@ -14,40 +13,18 @@ import {
 /**
  * Minimal JSON-RPC client for `codex app-server`.
  *
- * Main chat owns one connection for the whole turn, allowing native steering
- * and server requests alongside streaming notifications. Forks and side
- * questions use independent connections with interactive requests rejected.
+ * Main chat leases identity-scoped connections across turns. Transport and
+ * lifecycle live in separate components; temporary side conversations remain isolated.
  */
-
-/** RPC deadline; an uncertain submission is reconciled rather than resent. */
-const REQUEST_TIMEOUT_MS = 30_000;
 
 /**
  * How long a side-question turn may run before it is given up on. Not
- * measured like `REQUEST_TIMEOUT_MS`: a side question is a model turn, not a
+ * measured like the RPC deadline: a side question is a model turn, not a
  * handshake request, and can legitimately run for minutes on a hard
  * question. 5 minutes is a generous ceiling against a turn that never sends
  * `turn/completed` (a hung child, a provider bug) rather than a tuned value.
  */
 const SIDE_QUESTION_TURN_TIMEOUT_MS = 5 * 60_000;
-
-type JsonRpcResponse = {
-  id?: number;
-  result?: unknown;
-  error?: { code?: number; message?: string };
-};
-
-/** A line from the app-server: a reply to us, a notification, or a server request. */
-type JsonRpcLine = {
-  id?: number | string;
-  method?: string;
-  params?: unknown;
-  result?: unknown;
-  error?: { code?: number; message?: string };
-};
-
-/** Handler for a notification the app-server sent us (never a reply). */
-type NotificationHandler = (method: string, params: unknown) => void;
 
 /**
  * One fork of a Codex thread.
@@ -61,206 +38,26 @@ export type CodexThreadFork = {
   path: string;
 };
 
-/**
- * Runs one exchange against a freshly spawned `codex app-server`.
- *
- * A process per operation rather than a pooled long-lived one: the handshake
- * costs a fraction of a second, forking happens at most once per user action,
- * and a shared child would need lifecycle handling — restarts, back-pressure,
- * a crash taking every pending fork with it — for no measurable gain next to
- * the model turn that follows.
- */
+const connections = new CodexConnectionService();
+
+/** Server shutdown consumes this through the providers barrel. */
+export function closeCodexConnections(): Promise<void> { return connections.closeAll(); }
+
 async function withAppServer<T>(
   run: (helpers: CodexAppServerConnection) => Promise<T>,
   signal?: AbortSignal,
-  experimentalApi = false,
+  owner?: string,
 ): Promise<T> {
-  if (signal?.aborted) throw new AppError('Codex operation was aborted.', { code: 'CODEX_APP_SERVER_ABORTED', statusCode: 499 });
-  // Resolved through the exported object, not a module-local function, so
-  // tests can replace `codexAppServer.resolveCommand` with a fake app-server
-  // script the same way they already replace `forkThread`.
-  const launch = codexAppServer.resolveCommand();
-  const child = spawn(launch.command, [...launch.args, 'app-server'], {
-    env: launch.env,
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-
-  // The server logs sandbox and skill warnings to stderr on every start. They
-  // are not failures and drowning the app log in them helps nobody, so stderr
-  // is only kept around to explain a spawn that dies.
-  let stderr = '';
-  child.stderr?.on('data', (chunk) => {
-    stderr = (stderr + String(chunk)).slice(-2000);
-  });
-
-  let nextRequestId = 1;
-  const pending = new Map<number, (response: JsonRpcResponse) => void>();
-  const notificationListeners = new Set<NotificationHandler>();
-  const requestListeners = new Set<(id: string | number, method: string, params: unknown) => void>();
-  const respond = (id: string | number, result: unknown) => {
-    child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id, result })}\n`);
-  };
-  const reject = (id: string | number, message: string) => {
-    child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id, error: { code: -32601, message } })}\n`);
-  };
-  let exitReason: string | null = null;
-
-  const onNotification = (handler: NotificationHandler): (() => void) => {
-    notificationListeners.add(handler);
-    return () => notificationListeners.delete(handler);
-  };
-
-  const exitListeners = new Set<(reason: string) => void>();
-  const onExit = (handler: (reason: string) => void): (() => void) => {
-    exitListeners.add(handler);
-    return () => exitListeners.delete(handler);
-  };
-
-  const reader = readline.createInterface({ input: child.stdout });
-  reader.on('line', (line) => {
-    if (!line.trim()) {
-      return;
-    }
-    let message: JsonRpcLine;
-    try {
-      message = JSON.parse(line) as JsonRpcLine;
-    } catch {
-      // Any non-JSON banner is not a reply to anything this client asked for.
-      return;
-    }
-
-    // A line with `method` is never a reply, even when its `id` happens to
-    // match one of our own pending requests (the app-server reuses our
-    // `turn/start` id when it turns around and asks *us* something).
-    if (typeof message.method === 'string') {
-      if (typeof message.id === 'number' || typeof message.id === 'string') {
-        if (requestListeners.size) {
-          for (const handler of requestListeners) handler(message.id, message.method, message.params);
-          return;
-        }
-        // A server request (`item/tool/requestUserInput`,
-        // `mcpServer/elicitation/request`, `item/tool/call`, …) that
-        // `approvalPolicy: 'never'` does not suppress. A side question has no
-        // one to answer it, so it is rejected at once rather than left
-        // pending — an unanswered one stalls the turn that is waiting on it.
-        child.stdin?.write(`${JSON.stringify({
-          jsonrpc: '2.0',
-          id: message.id,
-          error: { code: -32601, message: 'Side questions do not support interactive requests.' },
-        })}\n`);
-        return;
-      }
-      for (const handler of notificationListeners) {
-        handler(message.method, message.params);
-      }
-      return;
-    }
-
-    if (typeof message.id !== 'number') {
-      return;
-    }
-    pending.get(message.id)?.(message as JsonRpcResponse);
-    pending.delete(message.id);
-  });
-
-  const failPending = (reason: string) => {
-    exitReason = reason;
-    for (const resolve of pending.values()) {
-      resolve({ error: { message: reason } });
-    }
-    pending.clear();
-    for (const listener of exitListeners) {
-      listener(reason);
-    }
-  };
-
-  child.on('error', (error) => failPending(error.message));
-  child.on('exit', (code, signal) => {
-    failPending(`codex app-server exited (code ${code ?? 'null'}, signal ${signal ?? 'null'})`);
-  });
-  // A child that dies mid-request leaves its pipes broken, and the next write
-  // raises EPIPE on the stream rather than at the call site. Without a
-  // listener that is an unhandled 'error' event, which takes the whole server
-  // down over one failed fork.
-  child.stdin?.on('error', (error) => failPending(error.message));
-  child.stdout?.on('error', (error) => failPending(error.message));
-  child.stderr?.on('error', () => {});
-
-  const call = (method: string, params: unknown): Promise<unknown> =>
-    new Promise((resolve, reject) => {
-      if (exitReason) {
-        reject(new AppError(`Codex app-server is not running: ${exitReason}`, {
-          code: 'CODEX_APP_SERVER_UNAVAILABLE',
-          statusCode: 502,
-        }));
-        return;
-      }
-
-      const id = nextRequestId++;
-      const timer = setTimeout(() => {
-        pending.delete(id);
-        reject(new AppError(`Codex app-server did not answer "${method}" within ${REQUEST_TIMEOUT_MS}ms.`, {
-          code: 'CODEX_APP_SERVER_TIMEOUT',
-          statusCode: 504,
-        }));
-      }, REQUEST_TIMEOUT_MS);
-
-      pending.set(id, (response) => {
-        clearTimeout(timer);
-        if (response.error) {
-          reject(new AppError(response.error.message || `Codex app-server rejected "${method}".`, {
-            code: typeof response.error.code === 'number' ? 'CODEX_APP_SERVER_ERROR' : 'CODEX_APP_SERVER_UNAVAILABLE',
-            statusCode: 502,
-            details: { method, rpcCode: response.error.code },
-          }));
-          return;
-        }
-        resolve(response.result);
-      });
-
-      child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
-    });
-
-  // Attached before `initialize`: `run` adds its own abort listener only
-  // once the handshake has returned, so a dismiss while `initialize` hangs
-  // would otherwise leave the child up until REQUEST_TIMEOUT_MS. Killing it
-  // fails that pending call through the exit handler above.
-  const killOnAbort = () => child.kill();
-  signal?.addEventListener('abort', killOnAbort, { once: true });
-
-  try {
-    // Native steering and user-input requests are experimental on bundled
-    // 0.166.0. The same capability also enables them on newer installations.
-    await call('initialize', {
-      clientInfo: { name: 'cloudcli', title: 'CloudCLI', version: '1' },
-      capabilities: experimentalApi ? { experimentalApi: true } : {},
-    });
-    child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'initialized', params: {} })}\n`);
-
-    return await run({ call, onNotification, onExit, respond, reject, onRequest(handler) {
-      requestListeners.add(handler);
-      return () => requestListeners.delete(handler);
-    } });
-  } catch (error) {
-    if (error instanceof AppError && exitReason) {
-      throw new AppError(`${error.message}${stderr ? ` — ${stderr.trim().split('\n').slice(-1)[0]}` : ''}`, {
-        code: error.code,
-        statusCode: error.statusCode,
-      });
-    }
-    throw error;
-  } finally {
-    signal?.removeEventListener('abort', killOnAbort);
-    reader.close();
-    child.kill();
-  }
+  return connections.withConnection(codexAppServer.resolveCommand(), run, signal, owner);
 }
 
 /** Used by Codex runtime and sessions providers for bidirectional chat, forks, edits and side questions. */
 export const codexAppServer = {
-  /** Main runtime owns this connection until its turn completes; fork/side-question callers keep their default request rejection. */
-  withConnection<T>(run: (connection: CodexAppServerConnection) => Promise<T>, signal?: AbortSignal): Promise<T> {
-    return withAppServer(run, signal, true);
+  /** Provider shutdown and isolated integration tests release all pooled native processes. */
+  closeConnections(): Promise<void> { return connections.closeAll(); },
+  /** Main turns supply a runtime identity to lease a shared connection; temporary operations remain disposable. */
+  withConnection<T>(run: (connection: CodexAppServerConnection) => Promise<T>, signal?: AbortSignal, executionIdentity = 'configured-account'): Promise<T> {
+    return withAppServer(run, signal, executionIdentity);
   },
   /**
    * Resolves how to start the Codex that chats run, without its `app-server`

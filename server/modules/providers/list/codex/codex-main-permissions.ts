@@ -10,7 +10,6 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
   const unsubscribe = connection.onRequest((rpcId, method, raw) => {
     const params = raw && typeof raw === 'object' ? raw as AnyRecord : {};
     if (params.threadId && params.threadId !== threadId) {
-      connection.reject(rpcId, 'This request belongs to another thread.');
       return;
     }
     const isQuestion = method === 'item/tool/requestUserInput';
@@ -49,7 +48,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
       writer.send(createNormalizedMessage({ kind: canceled ? 'permission_cancelled' : 'permission_resolved', sessionId, provider: 'codex', requestId }));
     } });
     writer.send(prompt);
-  });
+  }, threadId);
   const stopResolutions = connection.onNotification((method, raw) => {
     const params = raw as AnyRecord;
     if (method !== 'serverRequest/resolved' || params?.threadId !== threadId) return;

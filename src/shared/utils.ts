@@ -3,7 +3,7 @@ import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import type { NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
 
 //----------------- DEPLOYMENT MODE ------------
 
@@ -313,4 +313,31 @@ export function getLocalizedPluginText(
     name: t('name', { defaultValue: displayName, fallbackLng: false }),
     description: t('description', { defaultValue: description, fallbackLng: false }),
   };
+}
+
+//----------------- CHAT HISTORY VALIDATION ------------
+
+/** Chat paging and realtime reconciliation use a finite timestamp, or null when absent. */
+export function readNormalizedMessageTime(message: NormalizedMessage): number | null {
+  const value = Date.parse(message.timestamp);
+  return Number.isFinite(value) ? value : null;
+}
+
+/** Chat cursor paging verifies that an earlier page precedes the cached history boundary. */
+export function olderPagePrecedesCachedHistory(
+  olderMessages: NormalizedMessage[],
+  cachedMessages: NormalizedMessage[],
+): boolean {
+  const olderNewest = olderMessages[olderMessages.length - 1];
+  const cachedOldest = cachedMessages[0];
+  if (!olderNewest || !cachedOldest) return true;
+
+  const olderTime = readNormalizedMessageTime(olderNewest);
+  const cachedTime = readNormalizedMessageTime(cachedOldest);
+  return olderTime === null || cachedTime === null || olderTime <= cachedTime;
+}
+
+/** Chat history queries reject replies predating the currently published application revision. */
+export function isOlderHistoryVersion(slot: { historyVersion?: number }, page: { historyVersion?: number }): boolean {
+  return page.historyVersion !== undefined && slot.historyVersion !== undefined && page.historyVersion < slot.historyVersion;
 }

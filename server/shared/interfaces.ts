@@ -234,6 +234,8 @@ export interface IProviderMcp {
  * shared transport shapes consumed by API routes and realtime streams.
  */
 export interface IProviderSessions {
+  /** Cursor providers bypass full-transcript file caches; legacy providers retain their existing offset path. */
+  readonly historyPaging?: 'cursor';
   normalizeMessage(raw: unknown, sessionId: string | null): NormalizedMessage[];
   fetchHistory(sessionId: string, options?: FetchHistoryOptions): Promise<FetchHistoryResult>;
 
