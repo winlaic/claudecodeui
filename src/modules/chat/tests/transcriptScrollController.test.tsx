@@ -22,7 +22,7 @@ function transcript() {
     scrollTop: { get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, height - 500)); writes.push(top); } },
     scrollHeight: { get: () => height }, clientHeight: { value: 500 },
   });
-  container.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 } as DOMRect);
+  container.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500, left: 0, right: 300, width: 300 } as DOMRect);
   const addRow = (id: string, y: number, h = 200) => {
     const row = document.createElement('div'); row.dataset.messageIds = JSON.stringify([id]); row.dataset.scrollKey = id;
     let offset = y;
@@ -157,4 +157,51 @@ it('keeps following when collapsed content clamps the viewport to its new bottom
   tail.move(-1000); view.grow(-1000); view.container.scrollTop = 1000; // Browser clamps an out-of-range offset after layout shrinks.
   view.resize(); view.grow(100); view.resize();
   expect(view.container.scrollTop).toBe(1100); view.controller.disconnect();
+});
+
+it('keeps grabbed text when scroll precedes touchmove and an older-page request starts before the input catches up', () => {
+  const originalCaret = Object.getOwnPropertyDescriptor(document, 'caretRangeFromPoint');
+  const originalPosition = Object.getOwnPropertyDescriptor(document, 'caretPositionFromPoint');
+  const originalRangeRect = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect');
+  const view = transcript(); view.read(220);
+  const block = document.createElement('div'); block.dataset.transcriptBlock = 'paragraph';
+  const text = document.createTextNode('A very long user prompt with stable text.'); block.appendChild(text); view.b.row.appendChild(block);
+  let canReadPointer = true; let glyphTop = 120;
+  Object.defineProperty(document, 'caretPositionFromPoint', { configurable: true, value: undefined });
+  Object.defineProperty(document, 'caretRangeFromPoint', { configurable: true, value: () => {
+    if (!canReadPointer) return null;
+    const range = document.createRange(); range.setStart(text, 5); range.collapse(true); return range;
+  } });
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => ({
+    top: glyphTop - view.container.scrollTop + 220, height: 20, bottom: glyphTop - view.container.scrollTop + 240,
+  } as DOMRect) });
+  try {
+    view.controller.touchInput({ phase: 'start', x: 20, y: 140 });
+    view.controller.touchInput({ phase: 'move', x: 20, y: 160 }); view.controller.userScroll(true);
+    view.container.scrollTop = 200; view.controller.userScroll();
+    canReadPointer = false; // The compositor has advanced; the last delivered pointer falls on a non-text gap.
+    view.container.scrollTop = 180; view.controller.userScroll();
+    expect(view.controller.beforeCommit()?.textOffset).toBe(5);
+    view.controller.preserveReading();
+    expect(view.controller.beforeCommit()?.textOffset).toBe(5);
+    glyphTop += 30; view.grow(30); view.resize();
+    expect(view.container.scrollTop).toBe(210);
+  } finally {
+    view.controller.disconnect();
+    for (const [target, key, descriptor] of [[document, 'caretRangeFromPoint', originalCaret], [document, 'caretPositionFromPoint', originalPosition], [Range.prototype, 'getBoundingClientRect', originalRangeRect]] as const) {
+      if (descriptor) Object.defineProperty(target, key, descriptor); else Reflect.deleteProperty(target, key);
+    }
+  }
+});
+
+it('persists the current bottom-follow policy while retaining a held touch anchor', () => {
+  const view = transcript(); view.read(220);
+  try {
+    view.controller.touchInput({ phase: 'start', x: 20, y: 140 });
+    view.container.scrollTop = 240; view.controller.userScroll();
+    view.container.scrollTop = 1970; view.controller.userScroll();
+    const saved = JSON.parse(sessionStorage.getItem('cloudcli:transcript-reading:project:session-a')!);
+    expect(saved.isAtBottom).toBe(true);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+  } finally { view.controller.disconnect(); }
 });

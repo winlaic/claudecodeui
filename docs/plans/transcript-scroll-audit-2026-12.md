@@ -1,5 +1,7 @@
 # 长对话滚动审计与修复
 
+Android Chrome 持续按住拖动及超长单段 prompt 的后续修复见 [触摸阅读锚点报告](transcript-touch-scroll-2026-12.md)。本文保留上一轮的架构审计、结果和当时的限制。
+
 工作分支：`refactor/codex-session-adapter`；修改前回退点：`06af207`。原工程未修改，浏览器测试使用独立的 3088/5188 fixture，不连接生产会话。
 
 ## 1. 架构与控制链路

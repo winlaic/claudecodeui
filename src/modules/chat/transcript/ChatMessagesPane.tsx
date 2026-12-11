@@ -155,7 +155,7 @@ function ChatMessagesPane({
   selectedProject,
 }: ChatMessagesPaneProps) {
   const { t } = useTranslation('chat');
-  const scrollGestures = useTranscriptScrollGestures(onUserScrollUp);
+  const scrollGestures = useTranscriptScrollGestures(onUserScrollUp, scrollController.touchInput);
   const lazyRows = useLazyRowObserver(scrollContainerRef);
   const restorationId = scrollController.restorationTarget()?.messageId;
   const groupedVisibleMessages = useMemo(

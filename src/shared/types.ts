@@ -2234,6 +2234,8 @@ export type NativeSubagentHistoryPage = { activity: SubagentActivity[]; cursor: 
 //----------------- TRANSCRIPT READING POSITION ------------
 /** A stable message/block and its viewport offset, independent of the loaded page count. */
 export type TranscriptReadingPosition = {
+  /** Character position within the content block, when the reader anchored an active touch. */
+  textOffset?: number;
   messageId: string | null;
   rowKey: string | null;
   blockIndex: number | null;
@@ -2242,7 +2244,15 @@ export type TranscriptReadingPosition = {
 };
 
 /** Geometry captured before a transcript DOM commit; numeric offsets are only a deletion fallback. */
-export type TranscriptScrollSnapshot = TranscriptReadingPosition & { top: number; height: number };
+export type TranscriptScrollSnapshot = TranscriptReadingPosition & {
+  top: number;
+  height: number;
+  /** Live touch geometry is transient; persisted reading offsets remain relative to the transcript viewport. */
+  touch?: { x: number; y: number; viewportTop: number };
+};
+
+/** Gesture lifecycle forwarded by the chat pane to its scroll owner; multi-touch/end cancels the active reading point. */
+export type TranscriptTouchInput = { phase: 'start' | 'move'; x: number; y: number } | { phase: 'end' };
 
 /** The chat transcript's sole scroll owner, shared by session state and its React lifecycle bridge. */
 export type TranscriptScrollController = {
@@ -2251,6 +2261,7 @@ export type TranscriptScrollController = {
   afterCommit: (snapshot: TranscriptScrollSnapshot | null) => void;
   disconnect: () => void;
   userScroll: (upwardGesture?: boolean) => boolean;
+  touchInput: (input: TranscriptTouchInput) => void;
   followBottom: () => void;
   navigateTo: (element: HTMLElement) => void;
   preserveReading: () => void;

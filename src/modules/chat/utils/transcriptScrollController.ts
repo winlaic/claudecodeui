@@ -1,3 +1,4 @@
+import { captureTranscriptTextAnchor, readTranscriptAnchorRect } from '@/modules/chat/utils/transcriptTextAnchor';
 import type { TranscriptReadingPosition, TranscriptScrollController, TranscriptScrollSnapshot } from '@/shared/types';
 
 // Block anchors keep long Markdown messages stable when content above the visible paragraph changes.
@@ -22,6 +23,12 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   let following = true;
   let restoring: TranscriptReadingPosition | null = null;
   let position: TranscriptScrollSnapshot | null = null;
+  // The active touch selects actual reading content and prevents a new partial row from taking its place.
+  let touchPoint: { x: number; y: number } | null = null;
+  // Native panning can report scroll before its coalesced touchmove coordinates arrive.
+  let touchPanning = false;
+  // The first delivered move aligns the anchor if native panning started before that input.
+  let touchMoved = false;
   let observedTop = 0;
   let observerRevision = 0;
   let observer: ResizeObserver | null = null;
@@ -32,18 +39,33 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
 
   function save() {
     if (!viewKey || !position || restoring || !initialized) return;
-    const { messageId, rowKey, blockIndex, offset, isAtBottom } = position;
-    try { sessionStorage.setItem(STORAGE_PREFIX + viewKey, JSON.stringify({ messageId, rowKey, blockIndex, offset, isAtBottom })); } catch { /* Storage can be unavailable or full. */ }
+    const { messageId, rowKey, blockIndex, textOffset, offset, isAtBottom } = position;
+    try { sessionStorage.setItem(STORAGE_PREFIX + viewKey, JSON.stringify({ messageId, rowKey, blockIndex, textOffset, offset, isAtBottom })); } catch { /* Storage can be unavailable or full. */ }
+  }
+
+  function liveTouchPoint() {
+    if (!touchPoint || !container) return null;
+    const rect = container.getBoundingClientRect();
+    return touchPoint.x >= rect.left && touchPoint.x < rect.right
+      && touchPoint.y >= rect.top && touchPoint.y < rect.bottom ? touchPoint : null;
+  }
+
+  function expectedOffset(offset: number, touch?: TranscriptScrollSnapshot['touch']) {
+    const point = liveTouchPoint();
+    if (!point || !touch || !container) return offset;
+    return offset + touch.viewportTop - container.getBoundingClientRect().top - container.clientTop;
   }
 
   function capture(): TranscriptScrollSnapshot | null {
     if (!container) return null;
     const viewportTop = container.getBoundingClientRect().top + container.clientTop;
+    const point = liveTouchPoint();
+    const readingY = point?.y ?? viewportTop;
     // Rows are ordered in flow; avoid measuring every historical row on each streaming commit or scroll.
     let low = 0; let high = rows.length;
     while (low < high) {
       const mid = (low + high) >>> 1;
-      if (rows[mid].getBoundingClientRect().bottom <= viewportTop) low = mid + 1;
+      if (rows[mid].getBoundingClientRect().bottom <= readingY) low = mid + 1;
       else high = mid;
     }
     let row = rows[low];
@@ -54,15 +76,18 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       if (candidate.getBoundingClientRect().top >= viewportTop + container.clientHeight) break;
       if (candidate.dataset.rowMounted !== 'false') { row = candidate; break; }
     }
+    const textAnchor = row && point ? captureTranscriptTextAnchor(row, point.x, point.y, BLOCK_SELECTOR) : null;
     const blocks = row ? Array.from(row.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)) : [];
     const blockIndex = row && row.getBoundingClientRect().height > container.clientHeight
-      ? blocks.findIndex(block => block.getBoundingClientRect().bottom > viewportTop) : -1;
+      ? blocks.findIndex(block => block.getBoundingClientRect().bottom > readingY) : -1;
     const anchor = blockIndex >= 0 ? blocks[blockIndex] : row;
     return {
       messageId: row ? (JSON.parse(row.dataset.messageIds ?? '[]') as string[])[0] ?? null : null,
       rowKey: row?.dataset.scrollKey ?? null,
-      blockIndex: blockIndex >= 0 ? blockIndex : null,
-      offset: anchor ? anchor.getBoundingClientRect().top - viewportTop : 0,
+      blockIndex: textAnchor ? textAnchor.blockIndex : blockIndex >= 0 ? blockIndex : null,
+      ...(textAnchor ? { textOffset: textAnchor.textOffset } : {}),
+      ...(point ? { touch: { ...point, viewportTop } } : {}),
+      offset: textAnchor ? textAnchor.rect.top - viewportTop : anchor ? anchor.getBoundingClientRect().top - viewportTop : 0,
       isAtBottom: following,
       top: container.scrollTop,
       height: container.scrollHeight,
@@ -75,13 +100,12 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     observedTop = container.scrollTop;
   }
 
-  function restore(anchor: TranscriptReadingPosition): boolean {
+  function restore(anchor: TranscriptReadingPosition, touch?: TranscriptScrollSnapshot['touch']): boolean {
     if (!container) return false;
     const row = (anchor.messageId ? byId.get(anchor.messageId) : null) ?? (anchor.rowKey ? byKey.get(anchor.rowKey) : null);
     if (!row) return false;
-    const block = anchor.blockIndex === null ? row : row.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)[anchor.blockIndex] ?? row;
-    const currentOffset = block.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientTop;
-    writeTop(container.scrollTop + currentOffset - anchor.offset);
+    const currentOffset = readTranscriptAnchorRect(row, anchor, BLOCK_SELECTOR).top - container.getBoundingClientRect().top - container.clientTop;
+    writeTop(container.scrollTop + currentOffset - expectedOffset(anchor.offset, touch));
     return true;
   }
 
@@ -112,14 +136,17 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     }
     if (!initialized) { following = true; initialized = true; onReadingChange(false); }
     if (following) writeTop(Math.max(0, container.scrollHeight - container.clientHeight));
-    else if (snapshot && !restore(snapshot)) {
+    else if (snapshot && !restore(snapshot, snapshot.touch)) {
       // A deleted/regrouped anchor has no stable node. Preserve geometry for this commit, then choose a new visible anchor.
       writeTop(snapshot.top + container.scrollHeight - snapshot.height);
       snapshot = null;
     }
     // Keep the same reader-selected anchor through later lazy mounts and image loads.
     // Recapturing here would select a newly prepended partial row above it and let that row grow beneath the anchor.
-    position = !following && snapshot ? { ...snapshot, top: container.scrollTop, height: container.scrollHeight } : capture();
+    const point = liveTouchPoint();
+    position = !following && snapshot ? { ...snapshot, offset: expectedOffset(snapshot.offset, snapshot.touch),
+      touch: point ? { ...point, viewportTop: container.getBoundingClientRect().top + container.clientTop } : undefined,
+      top: container.scrollTop, height: container.scrollHeight } : capture();
     observedTop = container.scrollTop;
   }
 
@@ -141,7 +168,17 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     const movingUp = container.scrollTop < observedTop - 0.5;
     if (upwardGesture || (!clampedByLayout && movingUp)) following = false;
     else if (!clampedByLayout) following = maxTop - container.scrollTop < 50;
-    position = capture(); observedTop = container.scrollTop;
+    if (liveTouchPoint() && touchPanning && position && !clampedByLayout) {
+      // Preserve the grabbed text through native scroll/touchmove reordering. Re-reading an old pointer can select another line.
+      const viewportTop = container.getBoundingClientRect().top + container.clientTop;
+      position = { ...position, isAtBottom: following, offset: position.offset + observedTop - container.scrollTop
+        + (position.touch?.viewportTop ?? viewportTop) - viewportTop,
+        touch: { ...touchPoint!, viewportTop }, top: container.scrollTop, height: container.scrollHeight };
+    } else {
+      position = capture();
+    }
+    if (touchPoint && Math.abs(container.scrollTop - observedTop) >= 0.5) touchPanning = true;
+    observedTop = container.scrollTop;
     onReadingChange(!following); save();
     return true;
   }
@@ -154,7 +191,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       if (container !== nextContainer || viewKey !== nextKey) {
         save(); disconnectObserver();
         container = nextContainer; viewKey = nextKey; observedTop = container.scrollTop;
-        initialized = false; following = true; position = null;
+        initialized = false; following = true; position = null; touchPoint = null;
         restoring = readPosition(viewKey);
         rows = []; byId.clear(); byKey.clear();
       }
@@ -174,11 +211,31 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     beforeCommit() {
       if (!active || !ready || !initialized || restoring) return null;
       if (container && Math.abs(container.scrollTop - observedTop) > 0.5) recordScroll();
+      const point = liveTouchPoint();
+      if (point && !touchPanning && (position?.touch?.x !== point.x || position?.touch?.y !== point.y)) position = capture();
       return position;
     },
     afterCommit(snapshot) { syncRows(); reconcile(snapshot ?? position); },
-    disconnect() { save(); disconnectObserver(); active = false; window.removeEventListener('pagehide', onPageHide); listening = false; },
+    disconnect() { save(); disconnectObserver(); active = false; touchPoint = null; window.removeEventListener('pagehide', onPageHide); listening = false; },
     userScroll: recordScroll,
+    touchInput(input) {
+      if (input.phase === 'end') { touchPoint = null; return; }
+      if (input.phase === 'move' && !touchPoint) return;
+      const previousPoint = touchPoint;
+      touchPoint = { x: input.x, y: input.y };
+      if (input.phase === 'start') {
+        touchPanning = false; touchMoved = false;
+        if (active && ready && initialized) position = capture();
+      } else if (container && active && ready && initialized) {
+        const firstMoveAfterPan = !touchMoved && touchPanning;
+        touchMoved = true;
+        const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+        const atBoundary = previousPoint && ((input.y > previousPoint.y && container.scrollTop <= 0)
+          || (input.y < previousPoint.y && container.scrollTop >= maxTop));
+        // At a native boundary the content stays put while the finger moves over it; choose the currently touched text.
+        if (firstMoveAfterPan || atBoundary) position = capture();
+      }
+    },
     followBottom() {
       restoring = null; following = true; onReadingChange(false);
       reconcile(null); save();
@@ -191,7 +248,12 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
         - (container.clientHeight - Math.min(element.getBoundingClientRect().height, container.clientHeight)) / 2);
       position = capture(); onReadingChange(true); save();
     },
-    preserveReading() { following = false; position = capture(); onReadingChange(true); },
+    preserveReading() {
+      following = false;
+      // History can start from a scroll event before its touchmove arrives; keep the gesture's known text anchor.
+      position = touchPanning && position ? { ...position, isAtBottom: false } : capture();
+      onReadingChange(true);
+    },
     isRestoring() { return restoring !== null; },
     restorationTarget() { return restoring; },
     finishUnavailableRestoration() { restoring = null; initialized = false; reconcile(null); save(); },
