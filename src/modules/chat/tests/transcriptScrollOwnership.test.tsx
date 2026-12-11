@@ -257,3 +257,30 @@ describe('search jump ownership', () => {
     );
   });
 });
+
+it('a late older-page response cannot restore the previous conversation on the first scroll', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([
+    [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
+    [SESSION_B, [buildMessage(1, '2026-01-01T00:00:05.000Z')]],
+  ]);
+  const store = createStore(messages);
+  store.fetchFromServer.mockImplementation(async (id) => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: id === SESSION_A, offset: 1 }));
+  let finish!: (value: Awaited<ReturnType<typeof store.fetchMore>>) => void;
+  store.fetchMore.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  const container = createContainer(5000, 500);
+  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  container.element.scrollTop = 0;
+  let older!: Promise<void>;
+  act(() => { older = result.current.handleScroll(); });
+  expect(store.fetchMore).toHaveBeenCalledOnce();
+  await act(async () => { rerender({ session: { id: SESSION_B } as ProjectSession }); });
+  container.element.scrollTop = 4500;
+  await act(async () => { finish({ slot: { fetchedAt: 1, status: 'idle', total: 100, hasMore: false, offset: 21 }, prependedCount: 20 }); await older; });
+  container.writes.length = 0;
+  // The first scroll changes user intent and runs the layout effect. A stale
+  // restoration must not be left waiting to override this conversation.
+  await act(async () => { container.element.scrollTop = 4400; await result.current.handleScroll(); });
+  expect(container.writes).toEqual([4400]);
+});
