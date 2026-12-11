@@ -79,3 +79,21 @@
 - 冷历史能显示已知模型及 effort，未观察到的原生设置显示未知，不伪造实际值。
 
 当前工程仍运行原目录的版本；本 worktree 未合并、未部署，现用 CloudCLI 与 Nginx 未重启。
+
+## 输入栏整合（2026-12-11）
+
+按用户反馈撤销 NativeSessionTools 和 SessionSettingsModal，将压缩放入原工具区，将审批策略与服务档位并入 ComposerModelMenu，新增独立 ComposerConversationModeMenu。自动标题开关移入 settings 模块，不再由共享 UI 或 chat 消费。移除额外单会话搜索、Review 弹窗与简陋原生后台面板；相关后端能力保留，迁移预览改由历史操作确认流程打开。
+
+重复设置的原因是前次实现同时保留了原 ComposerModelMenu／ComposerPermissionMenu 和新增 SessionSettingsModal：两套控件均通过同一原生设置协调服务写入。此次删除第二套设置 UI；模型与推理强度仍使用原有选择 hook，新增原生设置 hook 只负责审批、服务档位、对话模式和压缩，单字段写入与回执错误均在原输入栏展示。新会话设置通过首条消息传入真实 CLI，恢复已有线程不重复应用启动设置。
+
+原紫色 BackgroundTasksStrip 使用对话任务事件和运行轮询的摘要，Codex 原生后台活动使用 loaded 子线程关系和 background terminals API，任务 ID 可以重合，但覆盖范围和时间不同。按用户进一步要求，Codex 直接弃用旧紫色条；BackgroundActivityMenu 只使用原生查询，显示蓝色运行数角标、受限高度的滚动列表、任务状态和单项结束操作。其他 provider 仍沿用原先的摘要显示。
+
+新增实现按控件、原生读写 hook、后台列表拆分，无新的大组件或第二份会话存储。验证日志位于 tmp/composer-*，浏览器布局文字证据为 tmp/composer-control-geometry.json 与 tmp/background-popover-geometry.json。
+
+最终验证：
+
+- 前端全量 191 个文件、1396 项全部通过（tmp/composer-client-final.log，限制 4 个 worker）。
+- Codex 运行层 20 项与真实 CLI 的首轮设置、原生压缩／审阅集成 2 项，共 22 项通过（tmp/composer-final-native.log）。
+- 浏览器 7 项全部通过（tmp/composer-browser-tests.log）：原有 5 项回归，加输入栏设置／压缩以及 60 项后台活动的气泡展示、结束与计数更新。390px 下气泡高 385.5px、宽 223px、左边距 8px，输入框高度不变；1280／390／360px 输入栏按钮均无重叠。
+- npm run build、npm run typecheck、npm run lint -- --threads=2 通过，保留既有 lint 和大 chunk 提示；新 hook 未引入额外 lint 警告。
+- 原目录工作区保持 clean。新 worktree 构建产物已更新；本轮不自动中断用户正在使用的服务，重启当前 worktree 的入口并刷新页面即可完整启用。

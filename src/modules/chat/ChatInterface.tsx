@@ -9,7 +9,7 @@ import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
 import { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
 import { NativeQueuePanel } from '@/modules/chat/composer/NativeQueuePanel';
 import { MetadataOperationResult } from '@/modules/chat/composer/MetadataOperationResult';
-import { NativeSessionTools } from '@/modules/chat/composer/NativeSessionTools';
+import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeComposerControls';
 import { HistoryOperationResult } from '@/modules/chat/composer/HistoryOperationResult';
 import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
 import type { SessionRestoredInput, SessionHistoryOperation, ChatMessage, LLMProvider, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions } from '@/shared/types';
@@ -261,8 +261,15 @@ function ChatInterface({
     }
   }, [handleClearContext, t]);
 
-  const sessionMetadata = useSessionMetadata(selectedSession?.id ?? routeSessionId ?? null, subscribe);
+  const sessionMetadata = useSessionMetadata(selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null, subscribe);
   const { refresh: refreshSessionMetadata } = sessionMetadata;
+  const nativeComposer = useNativeComposerControls({
+    provider,
+    sessionId: selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null,
+    draftScope: `${provider}:${selectedProject?.projectId ?? ''}:${newSessionTrigger ?? 0}`,
+    snapshot: sessionMetadata.data,
+    onRefresh: refreshSessionMetadata,
+  });
   useEffect(() => {
     const sessionId = selectedSession?.id ?? routeSessionId;
     if (sessionId && sessionMetadata.data?.native) applyNativeSessionSettings(sessionId, sessionMetadata.data.native.settings);
@@ -337,6 +344,7 @@ function ChatInterface({
     cyclePermissionMode,
     currentProviderModel,
     currentProviderEffort,
+    nativeStartupSettings: nativeComposer.startupSettings,
     isLoading: isProcessing,
     processingSessions,
     canAbortSession,
@@ -610,6 +618,7 @@ function ChatInterface({
               loadEarlierMessages={loadEarlierMessages}
               revealMessage={revealMessage}
               backgroundTasks={sessionActivity?.tasks}
+              hasNativeBackgroundActivities={Boolean(sessionMetadata.data?.capabilities.activities.supported)}
               sendMessage={sendMessage}
               loadAllMessages={loadAllMessages}
               allMessagesLoaded={allMessagesLoaded}
@@ -651,7 +660,6 @@ function ChatInterface({
 
           {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage}
             boundSessionId={selectedSession?.id || currentSessionId || null} routeSessionId={routeSessionId} isConnected={isConnected} />}
-          {sessionMetadata.data && selectedSession?.id && <NativeSessionTools key={`session-tools-${selectedSession.id}`} sessionId={selectedSession.id} snapshot={sessionMetadata.data} models={currentProviderModelOptions} onRefresh={refreshSessionMetadata} />}
           {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationResult key={`history-result-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
           {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueuePanel key={`native-queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
           {selectedSession?.id && <MigrationOperationResult key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
@@ -677,6 +685,12 @@ function ChatInterface({
           availableModelOptions={currentProviderModelOptions}
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
+          nativeControls={nativeComposer.controls}
+          backgroundContext={sessionMetadata.data?.capabilities.activities.supported ? {
+            sessionId: selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null,
+            available: sessionMetadata.data.capabilities.activities.available,
+            onRefresh: refreshSessionMetadata,
+          } : undefined}
           tokenBudget={tokenBudget}
           onShowTokenUsage={showCostModal}
           onClearContext={supportsContextClearing && (currentSessionId || selectedSession?.id) ? handleClearContextClick : undefined}
@@ -741,7 +755,7 @@ function ChatInterface({
         </div>
       </div>
 
-      <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} />
+      <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} onMigrationStarted={refreshSessionMetadata} />
       <CommandResultModal
         payload={commandModalPayload}
         onClose={closeCommandModal}

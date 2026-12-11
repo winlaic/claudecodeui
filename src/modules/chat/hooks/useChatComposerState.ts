@@ -33,6 +33,7 @@ import { useAskSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 import { createClientMessageId as createSteerMessageId } from '@/shared/utils';
 import { usePendingSteers } from '@/modules/chat/hooks/usePendingSteers';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
+import type { ProviderSessionSettings } from '@/shared/types';
 
 type UseChatComposerStateArgs = {
   selectedProject: Project | null;
@@ -50,6 +51,8 @@ type UseChatComposerStateArgs = {
    */
   currentProviderModel: string;
   currentProviderEffort: string;
+  /** Explicit native choices made before a new thread exists; established sessions use the settings API. */
+  nativeStartupSettings?: ProviderSessionSettings;
   isLoading: boolean;
   processingSessions?: SessionActivityMap;
   canAbortSession: boolean;
@@ -240,6 +243,7 @@ export function useChatComposerState({
   resolvePermissionModeForProvider,
   currentProviderModel,
   currentProviderEffort,
+  nativeStartupSettings,
   isLoading,
   processingSessions,
   canAbortSession,
@@ -808,10 +812,12 @@ export function useChatComposerState({
       toolsSettings,
       skipPermissions: toolsSettings?.skipPermissions || false,
       sessionSummary: getNotificationSessionSummary(selectedSession, currentInput),
+      ...(provider === 'codex' && nativeStartupSettings ? { nativeSessionSettings: nativeStartupSettings } : {}),
     };
   }, [
     currentProviderEffort,
     currentProviderModel,
+    nativeStartupSettings,
     permissionMode,
     provider,
     resolvePermissionModeForProvider,

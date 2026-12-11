@@ -5,7 +5,7 @@ import { api, readApiJson } from '@/shared/api';
 import { Button, Dialog, DialogContent, DialogTitle } from '@/shared/ui';
 import type { SessionMigrationReport } from '@/shared/types';
 
-/** Native session tools require the official preview before the user confirms a legacy format migration. */
+/** SessionHistoryPreviewModal offers the official preview before confirming a legacy history migration. */
 export function SessionMigrationModal({ sessionId, onClose, onStarted }: { sessionId: string; onClose: () => void; onStarted: () => void }) {
   const { t } = useTranslation('chat');
   // The preview binds the confirmation to its history revision and official eligibility report.

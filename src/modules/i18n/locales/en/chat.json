@@ -232,7 +232,41 @@
       "memory": "Open CLAUDE.md memory file for editing",
       "config": "Open settings and configuration",
       "status": "Show system status and version information"
-    }
+    },
+    "codexModelMenu": "Select model, approval policy and reasoning effort",
+    "approvalPolicy": "Approval policy",
+    "keepNative": "Keep current Codex settings",
+    "approvalPolicies": {
+      "on-request": "On request",
+      "untrusted": "Untrusted actions",
+      "never": "Never ask"
+    },
+    "approvalPolicyDescriptions": {
+      "on-request": "Codex requests approval when needed.",
+      "untrusted": "Actions outside the trusted set require approval.",
+      "never": "Do not request approval; deny actions outside the permission boundary."
+    },
+    "conversationMode": "Conversation mode",
+    "conversationModes": {
+      "default": "Default",
+      "plan": "Plan"
+    },
+    "conversationModeDescriptions": {
+      "default": "Carry out the task directly.",
+      "plan": "Analyze the task and prepare a plan first."
+    },
+    "serviceTier": "Service tier",
+    "serviceTiers": {
+      "default": "Standard (default)",
+      "priority": "Priority",
+      "flex": "Flex"
+    },
+    "serviceTierDescriptions": {
+      "default": "Use the default Codex service tier.",
+      "priority": "Select priority service, when supported by this model and account.",
+      "flex": "Select flexible service, when supported by this model and account."
+    },
+    "currentServiceTier": "Current service tier: {{tier}}"
   },
   "providerSelection": {
     "title": "Choose Your AI Assistant",
@@ -549,28 +583,8 @@
     "cancelUnsubmitted": "Cancel unsubmitted request"
   },
   "sessionTools": {
-    "title": "Session tools",
-    "settings": "Session settings",
-    "futureTurns": "Saved settings take effect on the next turn.",
-    "settingsNotLoaded": "Complete settings have not been observed on this connection; unchanged fields retain their native values.",
-    "keepNative": "Keep native choice",
-    "nativeDefault": "Native default",
-    "model": "Model",
-    "effort": "Reasoning effort",
-    "tier": "Service tier",
-    "approval": "Approval policy",
-    "mode": "Conversation mode",
-    "onRequest": "On request",
-    "untrusted": "Untrusted operations",
-    "never": "Never request approval",
-    "save": "Save",
-    "adoptTitle": "Adopt Codex title",
-    "syncArchive": "Sync native archive state",
-    "copyLink": "Copy session link",
-    "copyNativeId": "Copy native thread ID",
     "autoTitles": "Generate Codex conversation titles",
-    "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title.",
-    "permissions": "Permission profile"
+    "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title."
   },
   "nativeQueue": {
     "title": "Codex pending inputs",
@@ -671,5 +685,15 @@
     "search": "Search",
     "more": "Continue search",
     "turn": "Matching native turn"
+  },
+  "backgroundActivities": {
+    "title": "Background activity",
+    "runningCount": "{{count}} running tasks",
+    "empty": "No native background activity",
+    "stop": "End",
+    "stopTask": "End task: {{name}}",
+    "stopping": "Ending",
+    "close": "Close background activity",
+    "refresh": "Refresh background activity"
   }
 }

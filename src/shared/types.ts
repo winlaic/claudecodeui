@@ -2148,6 +2148,23 @@ export type SessionHistoryConfirmation = { sessionId: string; kind: SessionHisto
 //----------------- NATIVE SESSION METADATA ------------
 /** Future-turn choices exposed through the provider-neutral session settings API. */
 export type ProviderSessionSettings = { model?: string | null; effort?: string | null; serviceTier?: string | null; approvalPolicy?: 'never' | 'on-request' | 'untrusted'; mode?: 'default' | 'plan'; permissions?: string | null };
+/** Native controls shared by the chat coordinator and composer; settings refer to subsequent turns, compaction to the current thread. */
+export type NativeComposerControls = {
+  settings: ProviderSessionSettings;
+  settingsDisabled: boolean;
+  onSelectApprovalPolicy: (policy: NonNullable<ProviderSessionSettings['approvalPolicy']>) => void;
+  onSelectMode: (mode: NonNullable<ProviderSessionSettings['mode']>) => void;
+  onSelectServiceTier: (tier: string | null) => void;
+  canCompact: boolean;
+  onCompact: () => void;
+  error?: string;
+};
+/** Native background popover context passed from the chat coordinator to the composer. */
+export type ComposerBackgroundContext = {
+  sessionId: string | null;
+  available: boolean;
+  onRefresh: () => Promise<void>;
+};
 /** Project-scoped native permissions profile with availability reported by the engine. */
 export type NativePermissionProfile = { id: string; description: string | null; allowed: boolean };
 /** Metadata writes expose durable outcomes separately from their native mirrored fields and model turns. */

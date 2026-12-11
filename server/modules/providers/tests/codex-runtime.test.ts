@@ -82,6 +82,43 @@ for (const permissionMode of ['default', 'acceptEdits', 'bypassPermissions']) {
   }
 }
 
+test('a new native thread applies composer approval and plan choices without changing the permission boundary', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('Plan this task', { sessionId: 'new-app-session', permissionMode: 'default',
+    nativeSessionSettings: { approvalPolicy: 'untrusted', mode: 'plan', serviceTier: 'flex' },
+  }, { send() {} }, { ...context, resolveProviderSessionId: () => null });
+  await waitFor(() => harness.calls.some((call) => call.method === 'turn/start'));
+  const start = harness.calls.find((call) => call.method === 'thread/start')!;
+  assert.equal(start.params.approvalPolicy, 'untrusted');
+  assert.equal(start.params.sandbox, 'workspace-write');
+  assert.equal(start.params.serviceTier, 'flex');
+  const turn = harness.calls.find((call) => call.method === 'turn/start')!;
+  assert.deepEqual(turn.params.collaborationMode, { mode: 'plan', settings: { model: 'test-model', reasoning_effort: null, developer_instructions: null } });
+  harness.complete(); await run;
+});
+
+test('resuming an existing thread preserves its native settings instead of reapplying startup choices', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('Continue', { sessionId: 'existing-app-session', permissionMode: 'default',
+    nativeSessionSettings: { approvalPolicy: 'never', mode: 'default' },
+  }, { send() {} }, { ...context, applyPermissionMode: false });
+  await waitFor(() => harness.calls.some((call) => call.method === 'turn/start'));
+  assert.equal(harness.calls.find((call) => call.method === 'thread/resume')!.params.approvalPolicy, undefined);
+  assert.equal(harness.calls.find((call) => call.method === 'turn/start')!.params.collaborationMode, undefined);
+  harness.complete(); await run;
+});
+
+test('invalid initial composer settings fail before creating a native thread', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const messages: AnyRecord[] = [];
+  await codexRuntime.run('Task', { nativeSessionSettings: { mode: 'unknown' } }, { send: (event) => messages.push(event as AnyRecord) }, context);
+  assert.equal(harness.calls.length, 0);
+  assert.ok(messages.some((event) => event.kind === 'error' && event.content === 'Invalid conversation mode.'));
+});
+
 test('steering uses the same connection and expected turn, deduplicates IDs and never interrupts', async (t) => {
   const harness = connectionHarness();
   t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));

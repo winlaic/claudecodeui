@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { codexSessionMetadata } from '@/modules/providers/list/codex/codex-session-metadata.provider.js';
+import { readCodexComposerSettings } from '@/modules/providers/list/codex/codex-composer-settings.js';
 import { CodexInputCodec } from '@/modules/providers/list/codex/codex-input.codec.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { submitCodexNativeTurn } from '@/modules/providers/list/codex/codex-turn-submission.provider.js';
@@ -41,6 +42,7 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
   let errorSurfaced = false;
   let submissionAttempted = false;
   try {
+    const composerSettings = !providerSessionId ? readCodexComposerSettings(options.nativeSessionSettings) : undefined;
     if (options.expectedThreadId && options.expectedThreadId !== providerSessionId) {
       throw new AppError('The questions no longer belong to this conversation thread.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
     }
@@ -65,6 +67,8 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
           approvalPolicy: options.nativeStartupSettings.approvalPolicy, serviceTier: options.nativeStartupSettings.serviceTier,
           ...(options.nativeStartupSettings.effort ? { config: { model_reasoning_effort: options.nativeStartupSettings.effort } } : {}),
         } : {}),
+        ...(composerSettings?.approvalPolicy ? { approvalPolicy: composerSettings.approvalPolicy } : {}),
+        ...(composerSettings?.serviceTier !== undefined ? { serviceTier: composerSettings.serviceTier } : {}),
       }) as AnyRecord;
       if (providerSessionId) codexSessionMetadata.rememberResume(connection, result as ThreadResumeResponse);
       context.nativeEventWriter?.send({ kind: 'session_metadata', sessionId });
@@ -126,6 +130,10 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
           // A normal prompt needs the same receipt identity as steers and
           // question replies, including rollouts using legacy user events.
           clientUserMessageId: options.messageId || randomUUID(), ...(effort && context.applyEffortSelection !== false ? { effort } : {}),
+          // A new thread has no settings endpoint yet. Its first turn installs the selected native mode for later turns as well.
+          ...(composerSettings?.mode ? { collaborationMode: { mode: composerSettings.mode, settings: {
+            model: result.model ?? model, reasoning_effort: effort ?? result.reasoningEffort ?? null, developer_instructions: null,
+          } } } : {}),
         }, onSubmitted);
         const observedCompletion = codexThreadObserver.completed(connection, threadId, started.turn.id);
         if (observedCompletion) completed = true;

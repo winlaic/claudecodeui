@@ -10,8 +10,9 @@ function rpcCalls(): Array<Record<string, any>> {
 
 test('real web entry steers one turn and restores asynchronous answers across refresh and two tabs', async ({ page, context, request }) => {
   test.setTimeout(180_000);
-  const registered = await request.post('http://127.0.0.1:3088/api/auth/register', { data: { username: 'codex-e2e', password: 'local-browser-fixture-password' } });
-  const account = await registered.json();
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
   expect(account.success).toBe(true);
   const onboarded = await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   expect((await onboarded.json()).success).toBe(true);
@@ -24,19 +25,21 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await composer.fill('Original long task');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(1);
+  const { root: firstRoot } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
+  const originalTurnId = JSON.parse(fs.readFileSync(path.join(firstRoot, 'thread.json'), 'utf8')).turns.at(-1).id;
   await composer.fill('supplement during the original task');
   await page.getByRole('button', { name: /Send options/i }).click();
   await page.getByRole('menuitem', { name: /^Steer/ }).click();
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/steer').length).toBe(1);
   const firstTurn = rpcCalls().find((call) => call.method === 'turn/start')!;
   const steered = rpcCalls().find((call) => call.method === 'turn/steer')!;
-  expect(steered.params.expectedTurnId).toBe('turn-1');
+  expect(steered.params.expectedTurnId).toBe(originalTurnId);
   expect(steered.params.threadId).toBe(firstTurn.params.threadId);
   expect(steered.connectionId).toBe(firstTurn.connectionId);
   expect(rpcCalls().filter((call) => call.method === 'initialize' && call.connectionId === firstTurn.connectionId)).toHaveLength(1);
   expect(rpcCalls().some((call) => call.method === 'turn/interrupt')).toBe(false);
   await composer.fill('ordinary composer draft must survive answers');
-  const group = page.locator('[data-question-id="question-turn-1"]');
+  const group = page.locator(`[data-question-id="question-${originalTurnId}"]`);
   await expect(group).toBeVisible();
   await group.getByRole('button', { name: /Suggested B/ }).click();
   await expect(group.getByRole('textbox', { name: 'Which approach?' })).toHaveValue('Suggested B');
@@ -50,7 +53,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(composer).toHaveValue('ordinary composer draft must survive answers');
   const secondTab = await context.newPage();
   await secondTab.goto('/session/e2e-main');
-  const secondGroup = secondTab.locator('[data-question-id="question-turn-1"]');
+  const secondGroup = secondTab.locator(`[data-question-id="question-${originalTurnId}"]`);
   await expect(secondGroup).toBeVisible();
   await group.getByRole('button', { name: /Next/ }).click();
   await secondGroup.getByRole('button', { name: /Next/ }).click();
@@ -59,13 +62,13 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(secondGroup).toHaveCount(0);
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/steer' && call.params.input[0].text.includes('<send_user_message_question_reply>')).length).toBe(1);
   await expect(composer).toHaveValue('ordinary composer draft must survive answers');
-  const pureText = page.locator('[data-question-id="text-question-turn-1"]');
+  const pureText = page.locator(`[data-question-id="text-question-${originalTurnId}"]`);
   await pureText.getByRole('textbox', { name: 'Output label?' }).fill('custom output label');
   await pureText.getByRole('button', { name: /Answer later/ }).click();
   await expect(pureText.getByRole('textbox')).toBeHidden();
   await expect(page.getByText('Original task finished; received supplements and question replies.').first()).toBeVisible({ timeout: 40_000 });
   await page.reload();
-  await expect(page.locator('[data-question-id="question-turn-1"]')).toHaveCount(0);
+  await expect(page.locator(`[data-question-id="question-${originalTurnId}"]`)).toHaveCount(0);
   await pureText.getByRole('button', { name: /Expand|Collapse/ }).click();
   if (!(await pureText.getByRole('textbox').isVisible())) await pureText.getByRole('button', { name: /Expand|Collapse/ }).click();
   await expect(pureText.getByRole('textbox')).toHaveValue('custom output label');

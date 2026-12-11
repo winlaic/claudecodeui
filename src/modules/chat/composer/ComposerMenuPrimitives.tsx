@@ -14,17 +14,19 @@ export function ComposerMenuSurface({
   anchor,
   menuRef,
   ariaLabel,
+  role = 'menu',
   children,
 }: {
   anchor: ComposerMenuAnchor;
   menuRef: Ref<HTMLDivElement>;
   ariaLabel: string;
+  role?: 'menu' | 'dialog';
   children: ReactNode;
 }) {
   return (
     <div
       ref={menuRef}
-      role="menu"
+      role={role}
       aria-label={ariaLabel}
       className="fixed z-[100] min-w-48 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
       style={{

@@ -324,7 +324,7 @@ export const api = {
   },
   sessionActivities: {
     history: (sessionId: string, request: unknown) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities/history`, request),
-    read: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities`),
+    read: (sessionId: string, options: ApiRequestOptions = {}) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities`, options),
     stop: (sessionId: string, activityId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities/stop`, { activityId }),
   },
   sessionMetadata: {

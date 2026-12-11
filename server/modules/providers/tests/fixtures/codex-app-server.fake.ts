@@ -9,6 +9,7 @@ const root = process.env.CODEX_E2E_STATE_DIR!;
 const statePath = path.join(root, 'thread.json');
 const historyPath = process.env.CODEX_E2E_HISTORY_PATH!;
 const state: AnyRecord = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+state.settings ??= { model: 'test-model', effort: 'medium', approvalPolicy: 'never', mode: 'default', permissions: ':workspace', serviceTier: null };
 const connectionId = randomUUID();
 let active: AnyRecord | null = null;
 let finishTimer: ReturnType<typeof setTimeout> | null = null;
@@ -18,7 +19,7 @@ const thread = (id: string): AnyRecord | null => {
   const indexed = readIndex()[id];
   if (!indexed) return null;
   return { ...indexed, historyMode: 'paginated', forkedFromId: indexed.forkedFromId ?? null, parentThreadId: null,
-    name: indexed.name ?? null, model: 'test-model', modelProvider: 'fixture', reasoningEffort: 'medium',
+    name: indexed.name ?? null, model: state.settings.model, modelProvider: 'fixture', reasoningEffort: state.settings.effort,
     createdAt: 1_780_000_000, updatedAt: 1_780_000_001,
     turns: id === state.id ? state.turns : indexed.turns ?? [], status: { type: id === state.id && active ? 'active' : 'idle' } };
 };
@@ -55,6 +56,7 @@ function finish(text = 'Original task finished; received supplements and questio
   if (status === 'completed' && state.queue?.length) { const queued = state.queue.shift(); save(); setTimeout(() => startTurn({ input: queued.input, clientUserMessageId: queued.clientUserMessageId }, () => {}), 0); }
 }
 function startTurn(params: AnyRecord, reply: (result: AnyRecord) => void): void {
+    if (params.collaborationMode) state.settings.mode = params.collaborationMode.mode;
     const turn: AnyRecord = { id: `turn-${state.nextTurn++}`, status: 'inProgress', items: [], error: null };
     active = turn;
     state.turns.push(turn);
@@ -142,7 +144,32 @@ reader.on('line', (line) => {
     reply({ queuedSubmission: input }); notify('thread/queue/changed', {}); return;
   }
   if (message.method === 'thread/start' || message.method === 'thread/resume') {
-    reply({ thread: { ...thread(params.threadId ?? state.id), turns: params.excludeTurns ? [] : state.turns }, model: 'test-model', modelProvider: 'fixture', reasoningEffort: 'medium', approvalPolicy: 'never', activePermissionProfile: { id: ':workspace' } }); return;
+    if (params.model) state.settings.model = params.model;
+    if (params.approvalPolicy) state.settings.approvalPolicy = params.approvalPolicy;
+    if (params.config?.model_reasoning_effort) state.settings.effort = params.config.model_reasoning_effort;
+    if (params.permissions) state.settings.permissions = params.permissions;
+    save();
+    reply({ thread: { ...thread(params.threadId ?? state.id), turns: params.excludeTurns ? [] : state.turns }, model: state.settings.model, modelProvider: 'fixture',
+      reasoningEffort: state.settings.effort, approvalPolicy: state.settings.approvalPolicy, serviceTier: state.settings.serviceTier,
+      activePermissionProfile: { id: state.settings.permissions }, collaborationMode: { mode: state.settings.mode, settings: { model: state.settings.model, reasoning_effort: state.settings.effort, developer_instructions: null } } }); return;
+  }
+  if (message.method === 'thread/settings/update') {
+    for (const field of ['model', 'effort', 'approvalPolicy', 'serviceTier', 'permissions']) if (params[field] !== undefined) state.settings[field] = params[field];
+    if (params.collaborationMode) state.settings.mode = params.collaborationMode.mode;
+    save(); reply({});
+    notify('thread/settings/updated', { threadId: params.threadId, threadSettings: { model: state.settings.model, effort: state.settings.effort,
+      approvalPolicy: state.settings.approvalPolicy, serviceTier: state.settings.serviceTier, activePermissionProfile: { id: state.settings.permissions },
+      collaborationMode: { mode: state.settings.mode, settings: { model: state.settings.model, reasoning_effort: state.settings.effort, developer_instructions: null } } } }); return;
+  }
+  if (message.method === 'thread/compact/start') {
+    const turn: AnyRecord = { id: `turn-${state.nextTurn++}`, status: 'inProgress', items: [], error: null };
+    active = turn; state.turns.push(turn); save(); reply({});
+    notify('turn/started', { turn });
+    const item = { type: 'contextCompaction', id: `compact-${turn.id}` };
+    turn.items.push(item); save(); notify('item/started', { turnId: turn.id, item });
+    setTimeout(() => { notify('item/completed', { turnId: turn.id, item }); turn.status = 'completed';
+      notify('turn/completed', { turn }); active = null; save(); }, 300);
+    return;
   }
   if (message.method === 'turn/start') { startTurn(params, reply); return; }
   if (message.method === 'turn/steer') {

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
-import type { ProviderModelOption } from '@/shared/types';
+import type { NativeComposerControls, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import {
@@ -25,6 +25,7 @@ type ComposerModelMenuProps = {
   modelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  nativeControls?: NativeComposerControls;
 };
 
 /**
@@ -39,6 +40,7 @@ function ComposerModelMenu({
   modelOptions,
   onSelectModel,
   modelsLoading,
+  nativeControls,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -69,12 +71,12 @@ function ComposerModelMenu({
 
   const hasEffortSection = resolvedEffortOptions.length > 0;
   const hasModelSection = modelOptions.length > 0 || modelsLoading;
-  if (!hasEffortSection && !hasModelSection) {
+  if (!hasEffortSection && !hasModelSection && !nativeControls) {
     return null;
   }
 
-  const triggerLabel = hasModelSection ? modelLabel : effortLabel;
-  const ariaLabel = t('composer.modelMenu', {
+  const triggerLabel = hasModelSection ? modelLabel : hasEffortSection ? effortLabel : t('composer.model');
+  const ariaLabel = t(nativeControls ? 'composer.codexModelMenu' : 'composer.modelMenu', {
     defaultValue: 'Select model and reasoning effort',
   });
 
@@ -101,6 +103,26 @@ function ComposerModelMenu({
 
       {isOpen && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={ariaLabel}>
+          {nativeControls && <>
+            <ComposerMenuHeading>{t('composer.approvalPolicy')}</ComposerMenuHeading>
+            {!nativeControls.settings.approvalPolicy && <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('composer.keepNative')}</p>}
+            {(['on-request', 'untrusted', 'never'] as const).map((policy) => <ComposerMenuItem key={policy}
+              label={t(`composer.approvalPolicies.${policy}`)}
+              description={t(`composer.approvalPolicyDescriptions.${policy}`)}
+              isSelected={nativeControls.settings.approvalPolicy === policy} disabled={nativeControls.settingsDisabled}
+              onSelect={() => { nativeControls.onSelectApprovalPolicy(policy); setIsOpen(false); }} />)}
+            {(hasEffortSection || hasModelSection) && <ComposerMenuSeparator />}
+          </>}
+          {nativeControls && <>
+            <ComposerMenuHeading>{t('composer.serviceTier')}</ComposerMenuHeading>
+            {([null, 'priority', 'flex'] as const).map((tier) => <ComposerMenuItem key={tier ?? 'default'}
+              label={t(`composer.serviceTiers.${tier ?? 'default'}`)} description={t(`composer.serviceTierDescriptions.${tier ?? 'default'}`)}
+              isSelected={nativeControls.settings.serviceTier === tier} disabled={nativeControls.settingsDisabled}
+              onSelect={() => { nativeControls.onSelectServiceTier(tier); setIsOpen(false); }} />)}
+            {nativeControls.settings.serviceTier && !['priority', 'flex'].includes(nativeControls.settings.serviceTier) &&
+              <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('composer.currentServiceTier', { tier: nativeControls.settings.serviceTier })}</p>}
+            {(hasEffortSection || hasModelSection) && <ComposerMenuSeparator />}
+          </>}
           {hasEffortSection && (
             <>
               <ComposerMenuHeading>

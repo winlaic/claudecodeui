@@ -10,12 +10,12 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
+import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIcon, Minimize2 } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, ComposerBackgroundContext, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -40,6 +40,8 @@ import { ScheduleMessagePopover } from '@/modules/chat/composer/ScheduleMessageP
 import { ScheduledMessageList } from '@/modules/chat/composer/ScheduledMessageList';
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import ComposerPermissionMenu from '@/modules/chat/composer/ComposerPermissionMenu';
+import ComposerConversationModeMenu from '@/modules/chat/composer/ComposerConversationModeMenu';
+import { BackgroundActivityMenu } from '@/modules/chat/composer/BackgroundActivityMenu';
 import ComposerSendMenu from '@/modules/chat/composer/ComposerSendMenu';
 
 type MentionableFile = {
@@ -74,6 +76,10 @@ type ChatComposerProps = {
   availableModelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  /** Native session settings and compaction use the same controls as the ordinary composer. */
+  nativeControls?: NativeComposerControls;
+  /** Native background tasks have one composer popover instead of a floating transcript strip. */
+  backgroundContext?: ComposerBackgroundContext;
   tokenBudget: Record<string, unknown> | null;
   onShowTokenUsage: () => void;
   /** Clears the session's context; absent when the session cannot be cleared. */
@@ -164,6 +170,8 @@ export default function ChatComposer({
   availableModelOptions,
   onSelectModel,
   modelsLoading,
+  nativeControls,
+  backgroundContext,
   tokenBudget,
   onClearContext,
   onShowTokenUsage,
@@ -545,9 +553,16 @@ export default function ChatComposer({
               </PromptInputButton>
             )}
 
+            {nativeControls && <PromptInputButton
+              tooltip={{ content: t('nativeCommands.compact') }}
+              aria-label={t('nativeCommands.compact')}
+              disabled={isLoading || !nativeControls.canCompact}
+              onClick={nativeControls.onCompact}
+            ><Minimize2 /></PromptInputButton>}
+            {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
           </PromptInputTools>
 
-          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             <ScheduleMessagePopover
               disabled={!input.trim()}
               onSchedule={onScheduleMessage}
@@ -561,7 +576,14 @@ export default function ChatComposer({
               modelOptions={availableModelOptions}
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
+              nativeControls={nativeControls}
             />
+
+            {nativeControls && <ComposerConversationModeMenu
+              mode={nativeControls.settings.mode}
+              onSelectMode={nativeControls.onSelectMode}
+              disabled={nativeControls.settingsDisabled}
+            />}
 
             <ComposerPermissionMenu
               permissionMode={permissionMode}
@@ -631,6 +653,8 @@ export default function ChatComposer({
               </PromptInputSubmit>
             )}
           </div>
+
+          {nativeControls?.error && <p role="alert" className="order-last basis-full px-2 text-xs text-destructive">{nativeControls.error}</p>}
 
           <div
             className={`order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground/50 transition-opacity duration-200 lg:block ${

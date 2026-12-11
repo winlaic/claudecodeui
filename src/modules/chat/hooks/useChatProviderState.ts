@@ -576,7 +576,7 @@ export function useChatProviderState({
   const isComposerTarget = useCallback((sessionId: string) => (
     composerSessionRef.current?.sessionId === sessionId
   ), []);
-  /** Native settings dialogs and notifications hydrate the composer without issuing another selection write. */
+  /** Native settings notifications hydrate the existing composer selections without issuing another write. */
   const applyNativeSessionSettings = useCallback((sessionId: string, settings: ProviderSessionSettings) => {
     const target = composerSessionRef.current;
     if (target?.sessionId !== sessionId) return;

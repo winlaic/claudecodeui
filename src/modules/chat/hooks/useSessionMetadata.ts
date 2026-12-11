@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api, readApiJson } from '@/shared/api';
 import type { ServerEvent, SessionMetadataSnapshot } from '@/shared/types';
 
-/** ChatInterface shares one metadata snapshot across history actions and session tool controls. */
+/** ChatInterface shares one metadata snapshot across history actions and the native composer controls. */
 export function useSessionMetadata(sessionId: string | null, subscribe: (listener: (event: ServerEvent) => void) => () => void) {
   // Metadata is scoped with its session so switching views cannot expose stale capabilities.
   const [snapshot, setSnapshot] = useState<{ sessionId: string; data: SessionMetadataSnapshot } | null>(null);

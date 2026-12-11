@@ -5,7 +5,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
-import type { PermissionMode, Project, ProjectSession, SessionEstablishedContext } from '@/shared/types';
+import type { LLMProvider, PermissionMode, Project, ProjectSession, ProviderSessionSettings, SessionEstablishedContext } from '@/shared/types';
 
 /**
  * The first message of a brand-new chat allocates its session id with
@@ -47,8 +47,8 @@ const releaseCreates = async (status = 201) => {
 const createRequests = (fetchMock: ReturnType<typeof vi.fn>) => fetchMock.mock.calls
   .filter(([url, init]) => String(url) === '/api/providers/sessions' && (init as RequestInit | undefined)?.method === 'POST');
 
-const renderComposer = (initialSession: ProjectSession | null) => {
-  const sent: Array<{ type: string; sessionId?: string; content?: string }> = [];
+const renderComposer = (initialSession: ProjectSession | null, options: { provider?: LLMProvider; nativeStartupSettings?: ProviderSessionSettings } = {}) => {
+  const sent: Array<{ type: string; sessionId?: string; content?: string; options?: Record<string, unknown> }> = [];
   const established: string[] = [];
   const contexts: SessionEstablishedContext[] = [];
   const view = renderHook(({ session, trigger = 0 }: { session: ProjectSession | null; trigger?: number }) =>
@@ -57,7 +57,8 @@ const renderComposer = (initialSession: ProjectSession | null) => {
       selectedSession: session,
       currentSessionId: session?.id ?? null,
       newSessionTrigger: trigger,
-      provider: 'claude',
+      provider: options.provider ?? 'claude',
+      nativeStartupSettings: options.nativeStartupSettings,
       permissionMode: 'default',
       cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
@@ -132,6 +133,16 @@ test('submitting again while the new chat\'s session is being created allocates 
   // The ignored submit may come from the form: without this the browser would
   // run a native form submission and reload the page.
   assert.equal(secondSubmit.preventDefault.mock.calls.length, 1);
+});
+
+test('a new Codex conversation carries explicit approval and plan choices with its first message', async () => {
+  const nativeStartupSettings = { mode: 'plan', approvalPolicy: 'untrusted', serviceTier: 'flex' } as const;
+  const { view, chatSends } = renderComposer(null, { provider: 'codex', nativeStartupSettings });
+  await act(async () => { view.result.current.setInput('Prepare a plan'); });
+  await act(async () => { void view.result.current.handleSubmit({ preventDefault() {} } as never); });
+  await releaseCreates();
+  assert.equal(createRequests(fetchMock).length, 1);
+  assert.deepEqual(chatSends()[0]?.options?.nativeSessionSettings, nativeStartupSettings);
 });
 
 test('a failed session creation does not block the retry', async () => {

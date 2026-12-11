@@ -335,7 +335,41 @@
       "memory": "打开 CLAUDE.md 记忆文件进行编辑",
       "config": "打开设置与配置",
       "status": "显示系统状态与版本信息"
-    }
+    },
+    "codexModelMenu": "选择模型、审批策略和推理强度",
+    "approvalPolicy": "审批策略",
+    "keepNative": "沿用 Codex 当前配置",
+    "approvalPolicies": {
+      "on-request": "按需确认",
+      "untrusted": "不信任的操作需确认",
+      "never": "不请求确认"
+    },
+    "approvalPolicyDescriptions": {
+      "on-request": "由 Codex 在需要时请求审批。",
+      "untrusted": "不在可信范围内的操作需要审批。",
+      "never": "不发起审批请求，受权限限制的操作直接拒绝。"
+    },
+    "conversationMode": "对话模式",
+    "conversationModes": {
+      "default": "默认",
+      "plan": "计划"
+    },
+    "conversationModeDescriptions": {
+      "default": "直接执行任务。",
+      "plan": "先分析并制定计划。"
+    },
+    "serviceTier": "服务档位",
+    "serviceTiers": {
+      "default": "标准（默认）",
+      "priority": "Priority（优先）",
+      "flex": "Flex（弹性）"
+    },
+    "serviceTierDescriptions": {
+      "default": "使用 Codex 默认服务档位。",
+      "priority": "选择优先服务档位，需要当前模型及账号支持。",
+      "flex": "选择弹性服务档位，需要当前模型及账号支持。"
+    },
+    "currentServiceTier": "当前服务档位：{{tier}}"
   },
   "export": {
     "trigger": "导出对话",
@@ -549,28 +583,8 @@
     "cancelUnsubmitted": "取消尚未提交的请求"
   },
   "sessionTools": {
-    "title": "会话工具",
-    "settings": "会话设置",
-    "futureTurns": "保存的设置从下一轮开始生效。",
-    "settingsNotLoaded": "此连接尚未读取完整设置；未修改的字段会保留原生值。",
-    "keepNative": "保留当前原生选择",
-    "nativeDefault": "原生默认",
-    "model": "模型",
-    "effort": "推理强度",
-    "tier": "服务档位",
-    "approval": "审批策略",
-    "mode": "对话模式",
-    "onRequest": "按需确认",
-    "untrusted": "不信任的操作需确认",
-    "never": "不请求确认",
-    "save": "保存",
-    "adoptTitle": "采用 Codex 标题",
-    "syncArchive": "同步原生归档状态",
-    "copyLink": "复制会话链接",
-    "copyNativeId": "复制原生线程 ID",
     "autoTitles": "自动生成 Codex 会话标题",
-    "autoTitlesDescription": "使用独立后台模型请求生成标题；失败时保留首句标题。",
-    "permissions": "权限配置"
+    "autoTitlesDescription": "使用独立后台模型请求生成标题；失败时保留首句标题。"
   },
   "nativeQueue": {
     "title": "Codex 待发消息",
@@ -671,5 +685,15 @@
     "search": "搜索",
     "more": "继续搜索",
     "turn": "匹配的原生回合"
+  },
+  "backgroundActivities": {
+    "title": "后台活动",
+    "runningCount": "{{count}} 个任务运行中",
+    "empty": "当前没有原生后台活动",
+    "stop": "结束",
+    "stopTask": "结束任务：{{name}}",
+    "stopping": "结束中",
+    "close": "收起后台活动",
+    "refresh": "刷新后台活动"
   }
 }
