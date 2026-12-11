@@ -128,7 +128,7 @@ function ChatInterface({
     isLoadingSessionMessages,
     sessionLoadError,
     retrySessionLoad,
-    isLoadingMoreMessages,
+    showOlderMessagesLoading,
     hasMoreMessages,
     totalMessages,
     isUserScrolledUp,
@@ -614,7 +614,7 @@ function ChatInterface({
               isTaskMasterInstalled={isTaskMasterInstalled}
               onShowAllTasks={onShowAllTasks}
               setInput={setInput}
-              isLoadingMoreMessages={isLoadingMoreMessages}
+              showOlderMessagesLoading={showOlderMessagesLoading}
               hasMoreMessages={hasMoreMessages}
               totalMessages={totalMessages}
               visibleMessageCount={visibleMessageCount}

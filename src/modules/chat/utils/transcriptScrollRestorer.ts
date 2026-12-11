@@ -40,7 +40,7 @@ export function createTranscriptScrollRestorer() {
         finish() { if (active === request) active = null; },
       };
     },
-    recordScroll(container: HTMLDivElement) {
+    recordViewport(container: HTMLDivElement) {
       const request = active ?? pending;
       if (request?.container === container && request.isCurrent()) request.position = capturePosition(container);
     },

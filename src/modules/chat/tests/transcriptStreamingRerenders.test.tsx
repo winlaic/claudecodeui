@@ -87,7 +87,7 @@ function paneProps(chatMessages: ChatMessage[]) {
     isTaskMasterInstalled: false,
     onShowAllTasks: null,
     setInput: noop,
-    isLoadingMoreMessages: false,
+    showOlderMessagesLoading: false,
     hasMoreMessages: false,
     totalMessages: chatMessages.length,
     visibleMessageCount: 1000,

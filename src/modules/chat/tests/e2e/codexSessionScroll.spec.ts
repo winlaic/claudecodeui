@@ -140,15 +140,16 @@ for (const scrollBack of [false, true]) test(`older pagination preserves the lat
     const anchor = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getBoundingClientRect().bottom > top)!;
     return { timestamp: anchor.getAttribute('data-message-timestamp'), offset: anchor.getBoundingClientRect().top - top, scrollTop: element.scrollTop };
   }, moveToTop);
-  // The loading indicator temporarily occupies space; an untouched viewport should preserve the view that triggered loading.
-  const original = await readViewport(true);
+  await readViewport(true);
   await expect.poll(() => olderStarted).toBe(true);
+  await expect(page.getByText('Loading older messages...', { exact: true })).toBeVisible();
   if (scrollBack) {
     await pane.hover();
     await page.mouse.wheel(0, 700);
     await expect.poll(() => pane.evaluate(element => element.scrollTop)).toBeGreaterThan(500);
   }
-  const before = scrollBack ? await readViewport() : original;
+  // Preserve the current reading position after the loading area has appeared, including when there is no further scrolling.
+  const before = await readViewport();
   releaseOlder();
   await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
   await page.waitForTimeout(500);

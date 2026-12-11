@@ -49,7 +49,8 @@ type ChatMessagesPaneProps = {
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
   setInput: Dispatch<SetStateAction<string>>;
-  isLoadingMoreMessages: boolean;
+  /** Shared with the scroll coordinator so loading-layout capture and its visible row have the same lifecycle. */
+  showOlderMessagesLoading: boolean;
   hasMoreMessages: boolean;
   totalMessages: number;
   visibleMessageCount: number;
@@ -121,7 +122,7 @@ function ChatMessagesPane({
   isTaskMasterInstalled,
   onShowAllTasks,
   setInput,
-  isLoadingMoreMessages,
+  showOlderMessagesLoading,
   hasMoreMessages,
   totalMessages,
   visibleMessageCount,
@@ -254,7 +255,7 @@ function ChatMessagesPane({
       ) : (
         <>
           {/* Loading indicator for older messages (hide when load-all is active) */}
-          {isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded && (
+          {showOlderMessagesLoading && (
             <div className="py-3 text-center text-gray-500 dark:text-gray-400">
               <div className="flex items-center justify-center space-x-2">
                 <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-gray-400" />

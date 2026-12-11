@@ -545,7 +545,7 @@ export function useChatSessionState({
     const container = scrollContainerRef.current;
     if (!container) return;
 
-    scrollRestorer.recordScroll(container);
+    scrollRestorer.recordViewport(container);
     const nearBottom = isNearBottom();
     setIsUserScrolledUp(!nearBottom);
     scrollPositionRef.current = {
@@ -586,6 +586,15 @@ export function useChatSessionState({
 
   const handleUserScrollUp = useCallback(() => handleScroll('upward-gesture'), [handleScroll]);
 
+  // The transcript and scroll capture share the same loading-row visibility, including its surrounding layout.
+  const showOlderMessagesLoading = isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded;
+  useLayoutEffect(() => {
+    if (!isActive || !showOlderMessagesLoading) return;
+    const container = scrollContainerRef.current;
+    // The loading row and load-all affordance occupy flow space without necessarily emitting a native scroll event.
+    if (container) scrollRestorer.recordViewport(container);
+  }, [isActive, scrollRestorer, showOlderMessagesLoading, showLoadAllOverlay]);
+
   const wasChatActiveRef = useRef(isActive);
   useLayoutEffect(() => {
     const becameActive = isActive && !wasChatActiveRef.current;
@@ -600,7 +609,7 @@ export function useChatSessionState({
         ? scrollPositionRef.current.top
         : container.scrollHeight;
     }
-  }, [activeSessionId, chatMessages.length, isActive, isUserScrolledUp, scrollRestorer]);
+  }, [activeSessionId, chatMessages.length, isActive, isUserScrolledUp, scrollRestorer, showOlderMessagesLoading]);
 
   // Reset scroll/pagination state on session change
   useLayoutEffect(() => {
@@ -1134,7 +1143,7 @@ export function useChatSessionState({
     isLoadingSessionMessages,
     sessionLoadError,
     retrySessionLoad,
-    isLoadingMoreMessages,
+    showOlderMessagesLoading,
     hasMoreMessages,
     totalMessages,
     isUserScrolledUp,
