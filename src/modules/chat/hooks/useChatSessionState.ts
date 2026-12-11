@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+
 import { useSessionHistoryLoader } from '@/modules/chat/hooks/useSessionHistoryLoader';
 import { useTranscriptViewScope } from '@/modules/chat/hooks/useTranscriptViewScope';
 import { useTranscriptTailScroll } from '@/modules/chat/hooks/useTranscriptTailScroll';
-
+import { createTranscriptScrollRestorer } from '@/modules/chat/utils/transcriptScrollRestorer';
 import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
 import { readCompleteTranscript } from '@/modules/chat/utils/completeTranscriptReader';
 import { api } from '@/shared/api';
@@ -121,31 +122,6 @@ type UseChatSessionStateArgs = {
   sessionStore: SessionStore;
 };
 
-type ScrollRestoreState = {
-  height: number;
-  top: number;
-  anchor: HTMLElement | null;
-  anchorOffset: number | null;
-  isCurrent: () => boolean;
-};
-
-function captureScrollRestoreState(container: HTMLDivElement, isCurrent: () => boolean): ScrollRestoreState {
-  const containerBounds = container.getBoundingClientRect();
-  const anchor = Array.from(container.querySelectorAll<HTMLElement>('.chat-message'))
-    .find((element) => element.getBoundingClientRect().bottom >= containerBounds.top)
-    ?? null;
-
-  return {
-    isCurrent,
-    height: container.scrollHeight,
-    top: container.scrollTop,
-    anchor,
-    anchorOffset: anchor
-      ? anchor.getBoundingClientRect().top - containerBounds.top
-      : null,
-  };
-}
-
 /* ------------------------------------------------------------------ */
 /*  Helper: Convert a ChatMessage to a NormalizedMessage for the store */
 /* ------------------------------------------------------------------ */
@@ -258,7 +234,8 @@ export function useChatSessionState({
   const isLoadingMoreRef = useRef(false);
   const allMessagesLoadedRef = useRef(false);
   const topLoadLockRef = useRef(false);
-  const pendingScrollRestoreRef = useRef<ScrollRestoreState | null>(null);
+  // Pagination tracks and restores the current viewport independently of message and running-session state.
+  const scrollRestorer = useMemo(createTranscriptScrollRestorer, []);
   const messagesOffsetRef = useRef(0);
   const scrollPositionRef = useRef({ height: 0, top: 0 });
   const loadAllFinishedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -317,7 +294,7 @@ export function useChatSessionState({
     wasNearTopRef.current = false;
     searchScrollActiveRef.current = false;
     topLoadLockRef.current = false;
-    pendingScrollRestoreRef.current = null;
+    scrollRestorer.reset();
     lastLoadedSessionKeyRef.current = null;
 
     if (loadAllOverlayTimerRef.current) {
@@ -328,7 +305,7 @@ export function useChatSessionState({
       clearTimeout(loadAllFinishedTimerRef.current);
       loadAllFinishedTimerRef.current = null;
     }
-  }, [newSessionTrigger, onSessionIdle, resetStreamingState]);
+  }, [newSessionTrigger, onSessionIdle, resetStreamingState, scrollRestorer]);
 
   /* ---------------------------------------------------------------- */
   /*  Derive processing state for the viewed session                  */
@@ -507,7 +484,7 @@ export function useChatSessionState({
       isLoadingMoreRef.current = true;
       setIsLoadingMoreMessages(true);
       const ownsView = captureScrollView();
-      const scrollRestoreState = captureScrollRestoreState(container, ownsView);
+      const scrollRequest = scrollRestorer.begin(container, ownsView);
 
       try {
         const result = await sessionStore.fetchMore(selectedSession.id, {
@@ -539,7 +516,7 @@ export function useChatSessionState({
           return false;
         }
 
-        pendingScrollRestoreRef.current = scrollRestoreState;
+        scrollRequest.commit();
         setVisibleMessageCount((prev) => prev + SESSION_MESSAGES_PAGE_SIZE);
         if (!slot.hasMore) {
           allMessagesLoadedRef.current = true;
@@ -552,13 +529,14 @@ export function useChatSessionState({
         }
         return true;
       } finally {
+        scrollRequest.finish();
         if (ownsView()) {
           isLoadingMoreRef.current = false;
           setIsLoadingMoreMessages(false);
         }
       }
     },
-    [captureScrollView, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, selectedProject, selectedSession, sessionStore],
+    [captureScrollView, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, scrollRestorer, selectedProject, selectedSession, sessionStore],
   );
 
   const handleScroll = useCallback(async (source: 'viewport' | 'gesture' = 'viewport') => {
@@ -567,6 +545,7 @@ export function useChatSessionState({
     const container = scrollContainerRef.current;
     if (!container) return;
 
+    scrollRestorer.recordScroll(container);
     const nearBottom = isNearBottom();
     setIsUserScrolledUp(!nearBottom);
     scrollPositionRef.current = {
@@ -602,7 +581,7 @@ export function useChatSessionState({
       const didLoad = await loadOlderMessages(container);
       if (didLoad) topLoadLockRef.current = true;
     }
-  }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, loadOlderMessages]);
+  }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, loadOlderMessages, scrollRestorer]);
 
   const handleUserScroll = useCallback(() => handleScroll('gesture'), [handleScroll]);
 
@@ -613,29 +592,14 @@ export function useChatSessionState({
     if (!isActive || !scrollContainerRef.current) return;
 
     const container = scrollContainerRef.current;
-    if (pendingScrollRestoreRef.current) {
-      const { height, top, anchor, anchorOffset, isCurrent } = pendingScrollRestoreRef.current;
-      pendingScrollRestoreRef.current = null;
-      if (isCurrent()) {
-        if (anchor?.isConnected && anchorOffset !== null) {
-          const nextAnchorOffset = (
-            anchor.getBoundingClientRect().top
-            - container.getBoundingClientRect().top
-          );
-          container.scrollTop += nextAnchorOffset - anchorOffset;
-        } else {
-          container.scrollTop = top + Math.max(container.scrollHeight - height, 0);
-        }
-        return;
-      }
-    }
+    if (scrollRestorer.restore(container)) return;
 
     if (becameActive) {
       container.scrollTop = isUserScrolledUp
         ? scrollPositionRef.current.top
         : container.scrollHeight;
     }
-  }, [activeSessionId, chatMessages.length, isActive, isUserScrolledUp]);
+  }, [activeSessionId, chatMessages.length, isActive, isUserScrolledUp, scrollRestorer]);
 
   // Reset scroll/pagination state on session change
   useLayoutEffect(() => {
@@ -658,16 +622,16 @@ export function useChatSessionState({
 
     setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
     topLoadLockRef.current = false;
-    pendingScrollRestoreRef.current = null;
+    scrollRestorer.reset();
     isLoadingMoreRef.current = false;
     setIsLoadingMoreMessages(false);
     wasNearTopRef.current = false;
     isUserScrolledUpRef.current = false;
     setIsUserScrolledUp(false);
-  }, [selectedProject?.projectId, selectedSession?.id]);
+  }, [scrollRestorer, selectedProject?.projectId, selectedSession?.id]);
 
   const canFollowTail = useCallback(() => !isUserScrolledUpRef.current && !isLoadingMoreRef.current
-    && !pendingScrollRestoreRef.current && !searchScrollActiveRef.current, []);
+    && !scrollRestorer.hasPending() && !searchScrollActiveRef.current, [scrollRestorer]);
   useTranscriptTailScroll({ containerRef: scrollContainerRef, projectId: selectedProject?.projectId ?? null,
     sessionId: activeSessionId, isActive, loading: isLoadingSessionMessages, rowCount: chatMessages.length,
     canFollow: canFollowTail, scrollToBottom });
@@ -1010,7 +974,7 @@ export function useChatSessionState({
   useEffect(() => {
     if (!isActive) return;
     if (!scrollContainerRef.current || chatMessages.length === 0) return;
-    if (isLoadingMoreRef.current || isLoadingMoreMessages || pendingScrollRestoreRef.current) return;
+    if (isLoadingMoreRef.current || isLoadingMoreMessages || scrollRestorer.hasPending()) return;
     if (searchScrollActiveRef.current) return;
 
     if (!isUserScrolledUp) {
@@ -1020,7 +984,7 @@ export function useChatSessionState({
         }
       }, 50);
     }
-  }, [chatMessages.length, deferScroll, isActive, isLoadingMoreMessages, isUserScrolledUp, scrollToBottom]);
+  }, [chatMessages.length, deferScroll, isActive, isLoadingMoreMessages, isUserScrolledUp, scrollRestorer, scrollToBottom]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -1049,7 +1013,7 @@ export function useChatSessionState({
     }
 
     const container = scrollContainerRef.current;
-    const scrollRestoreState = container ? captureScrollRestoreState(container, ownsView) : null;
+    const scrollRequest = container ? scrollRestorer.begin(container, ownsView) : null;
 
     try {
       const slot = await sessionStore.fetchFromServer(requestSessionId, {
@@ -1064,9 +1028,7 @@ export function useChatSessionState({
       if (!ownsView()) return;
 
       if (slot) {
-        if (scrollRestoreState) {
-          pendingScrollRestoreRef.current = scrollRestoreState;
-        }
+        scrollRequest?.commit();
 
         setHasMoreMessages(false);
         setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
@@ -1092,12 +1054,13 @@ export function useChatSessionState({
         setShowLoadAllOverlay(false);
       }
     } finally {
+      scrollRequest?.finish();
       if (ownsView()) {
         isLoadingMoreRef.current = false;
         setIsLoadingAllMessages(false);
       }
     }
-  }, [captureScrollView, isActive, selectedSession, selectedProject, isLoadingAllMessages, sessionStore]);
+  }, [captureScrollView, isActive, selectedSession, selectedProject, isLoadingAllMessages, scrollRestorer, sessionStore]);
 
   /**
    * Fetches the whole transcript into the store and returns it, without

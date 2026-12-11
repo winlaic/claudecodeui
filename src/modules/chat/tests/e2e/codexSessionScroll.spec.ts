@@ -114,3 +114,48 @@ test('an unseen conversation opens its first page at the tail without requesting
   await page.mouse.wheel(0, -80);
   await expect.poll(() => olderReads).toBe(1);
 });
+
+for (const scrollBack of [false, true]) test(`older pagination preserves the latest viewport${scrollBack ? ' after the user scrolls back during loading' : ' without further scrolling'}`, async ({ page, context, request }) => {
+  await signIn(request, context);
+  let releaseOlder!: () => void;
+  const olderReady = new Promise<void>((resolve) => { releaseOlder = resolve; });
+  let olderStarted = false;
+  await page.route('**/api/providers/sessions/e2e-main/messages*', async (route) => {
+    const url = new URL(route.request().url());
+    const older = url.searchParams.has('cursor') || Number(url.searchParams.get('offset') ?? 0) > 0;
+    if (older) { olderStarted = true; await olderReady; }
+    await route.fulfill({ json: { success: true, data: {
+      messages: Array.from({ length: 20 }, (_, index) => ({ id: `stable-row-${older ? index : 20 + index}`, sessionId: 'e2e-main', provider: 'codex', kind: 'text', role: 'assistant',
+        content: `Stable row ${older ? index : 20 + index}\n\n${'A paragraph with enough transcript content to occupy real layout space.\n\n'.repeat(4)}`,
+        timestamp: new Date(Date.UTC(2026, 11, 11, 0, 0, older ? index : 20 + index)).toISOString() })),
+      total: 40, hasMore: !older,
+    } } });
+  });
+  await page.goto('/session/e2e-main');
+  const pane = page.locator('.chat-messages-pane');
+  await expect(page.getByText('Stable row 39', { exact: true })).toBeVisible();
+  const readViewport = (moveToTop = false) => pane.evaluate((element, move) => {
+    if (move) element.scrollTop = 0;
+    const top = element.getBoundingClientRect().top;
+    const anchor = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getBoundingClientRect().bottom > top)!;
+    return { timestamp: anchor.getAttribute('data-message-timestamp'), offset: anchor.getBoundingClientRect().top - top, scrollTop: element.scrollTop };
+  }, moveToTop);
+  // The loading indicator temporarily occupies space; an untouched viewport should preserve the view that triggered loading.
+  const original = await readViewport(true);
+  await expect.poll(() => olderStarted).toBe(true);
+  if (scrollBack) {
+    await pane.hover();
+    await page.mouse.wheel(0, 700);
+    await expect.poll(() => pane.evaluate(element => element.scrollTop)).toBeGreaterThan(500);
+  }
+  const before = scrollBack ? await readViewport() : original;
+  releaseOlder();
+  await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
+  await page.waitForTimeout(500);
+  const after = await pane.evaluate((element, timestamp) => {
+    const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getAttribute('data-message-timestamp') === timestamp)!;
+    return { offset: row.getBoundingClientRect().top - element.getBoundingClientRect().top, scrollTop: element.scrollTop };
+  }, before.timestamp);
+  console.log(JSON.stringify({ scrollBack, before, after, anchorShift: after.offset - before.offset }));
+  expect(Math.abs(after.offset - before.offset)).toBeLessThan(3);
+});

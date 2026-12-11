@@ -60,7 +60,7 @@ function createContainer(scrollHeight: number, clientHeight: number) {
     },
   });
 
-  return { element: element as HTMLDivElement, writes, scrollHeight };
+  return { element: element as HTMLDivElement, writes, scrollHeight, setHeight: (height: number) => { scrollHeight = height; } };
 }
 
 function createStore(messagesBySession: Map<string, NormalizedMessage[]>) {
@@ -309,4 +309,55 @@ it('layout scroll events during the first history request do not become user scr
   expect(result.current.isLoadingSessionMessages).toBe(true);
   await act(async () => { await result.current.handleScroll(); });
   expect(result.current.isUserScrolledUp).toBe(false);
+});
+
+it('an older-page response preserves scrolling done after the request began', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(1, '2026-01-01T00:00:01.000Z')]]]);
+  const store = createStore(messages);
+  store.fetchFromServer.mockImplementation(async () => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 }));
+  let finish!: (value: Awaited<ReturnType<typeof store.fetchMore>>) => void;
+  store.fetchMore.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  const container = createContainer(5000, 500);
+  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  container.element.scrollTop = 0;
+  let older!: Promise<void>;
+  act(() => { older = result.current.handleScroll(); });
+  expect(store.fetchMore).toHaveBeenCalledOnce();
+  await act(async () => { container.element.scrollTop = 600; await result.current.handleScroll(); });
+  container.setHeight(7000);
+  messages.set(SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
+  await act(async () => {
+    finish({ slot: { fetchedAt: 1, status: 'idle', total: 100, hasMore: false, offset: 2 }, prependedCount: 1 });
+    await older;
+    rerender({ session: { id: SESSION_A } as ProjectSession });
+  });
+  console.log(JSON.stringify({ scrolledWhileLoading: 600, addedHeight: 2000, restoredTop: container.element.scrollTop }));
+  expect(container.element.scrollTop).toBe(2600);
+});
+
+it('loading the full transcript also preserves scrolling done while waiting', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(1, '2026-01-01T00:00:01.000Z')]]]);
+  const store = createStore(messages);
+  const slot = { fetchedAt: 1, status: 'idle' as const, total: 100, hasMore: true, offset: 1 };
+  store.fetchFromServer.mockResolvedValue(slot);
+  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  let finish!: (value: typeof slot) => void;
+  store.fetchFromServer.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  const container = createContainer(5000, 500);
+  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  container.element.scrollTop = 0;
+  let loading!: Promise<void>;
+  act(() => { loading = result.current.loadAllMessages(); });
+  await act(async () => { container.element.scrollTop = 600; await result.current.handleScroll(); });
+  container.setHeight(7000);
+  messages.set(SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
+  await act(async () => {
+    finish({ ...slot, hasMore: false, offset: 2 });
+    await loading;
+    rerender({ session: { id: SESSION_A } as ProjectSession });
+  });
+  expect(container.element.scrollTop).toBe(2600);
 });
