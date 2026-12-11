@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 
 //----------------- LLM PROVIDER MODEL CATALOG ------------
@@ -2160,6 +2160,8 @@ export type NativeComposerControls = {
   canCompact: boolean;
   onCompact: () => void;
   error?: string;
+  /** Dismiss only the current view's request error, keeping its native settings and operation receipts intact. */
+  onDismissError?: () => void;
 };
 /** Native background popover context passed from the chat coordinator to the composer. */
 export type ComposerBackgroundContext = {
@@ -2187,6 +2189,13 @@ export type SessionQueueOperation = { operationId: string; sessionId: string; ki
 export type NativeSessionActivity = { id: string; kind: 'terminal' | 'agent'; label: string; status: 'running' | 'idle';
   nativeSessionId?: string; processId?: string; turnId?: string; cwd?: string; cpuPercent?: number | null; rssKb?: string | null };
 
+//----------------- COMPOSER OPERATION ERRORS ------------
+/** A failed or unresolved composer operation, including only the recovery actions relevant to its error. */
+export type ComposerOperationError = { id: string; title: string; message: string; actions?: ReactNode; dismissible?: boolean };
+/** Chat operation observers register and clear their current error without owning a separate result panel. */
+export type ComposerErrorReporter = (source: string, error: ComposerOperationError | null) => void;
+
+// ---------------------------
 //----------------- NATIVE MODEL OPERATIONS ------------
 /** Review scope selected in the chat tools; adapted to the native API on the server. */
 export type SessionReviewTarget = { type: 'uncommittedChanges' } | { type: 'baseBranch'; branch: string } | { type: 'commit'; sha: string; title: string | null } | { type: 'custom'; instructions: string };

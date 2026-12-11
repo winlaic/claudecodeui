@@ -47,6 +47,8 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
   }, [perform, scope, sessionId, snapshot?.capabilities.metadata.available]);
 
   const operation = operations[scope];
+  const dismissError = useCallback(() => setOperations((previous) => previous[scope]?.error
+    ? { ...previous, [scope]: { ...previous[scope], error: undefined } } : previous), [scope]);
   const pending = Boolean(operation?.pending);
   const startupSettings = !sessionId && draft?.scope === scope ? draft.settings : undefined;
   const supported = snapshot?.capabilities.metadata.supported ?? provider === 'codex';
@@ -70,6 +72,7 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
         });
       },
       error: operation?.error,
+      onDismissError: dismissError,
     },
   };
 }

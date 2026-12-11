@@ -235,10 +235,19 @@ test('ending a turn restores unread supplements and files in their original orde
   assert.deepEqual(view.result.current.pendingSteers, []);
 });
 
-test('Enter during a turn still queues, as before', async () => {
+test('Enter during a turn steers by default without creating a queued submission', async () => {
   const { view, sent } = render();
   await submit(view, 'after this');
 
+  assert.equal(steerFrames(sent).length, 1);
+  assert.equal(steerFrames(sent)[0].content, 'after this');
+  assert.equal(queued.size, 0);
+});
+
+test('Queue remains an explicit send-menu choice while the provider supports steering', async () => {
+  const { view, sent } = render();
+  await act(async () => { view.result.current.setInput('after this'); });
+  await act(async () => { await view.result.current.handleSendMenuChoice('queue'); });
   assert.equal(steerFrames(sent).length, 0);
   assert.equal(queued.get('session-1')?.content, 'after this');
 });

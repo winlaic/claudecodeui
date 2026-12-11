@@ -15,7 +15,7 @@ import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIco
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, ComposerBackgroundContext, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -30,6 +30,7 @@ import CommandMenu from '@/modules/chat/composer/CommandMenu';
 import ActivityIndicator from '@/modules/chat/composer/ActivityIndicator';
 import ComposerAttachment from '@/modules/chat/composer/ComposerAttachment';
 import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejectionNotice';
+import { ComposerOperationErrors } from '@/modules/chat/composer/ComposerOperationErrors';
 import VoiceInputButton from '@/modules/chat/composer/VoiceInputButton';
 import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
@@ -78,6 +79,13 @@ type ChatComposerProps = {
   modelsLoading: boolean;
   /** Native session settings and compaction use the same controls as the ordinary composer. */
   nativeControls?: NativeComposerControls;
+  /** Keep receipt observation and the single error notice scoped to the current conversation. */
+  operationScope?: string;
+  /** Headless session recovery and real queued inputs share the native composer presentation. */
+  sessionOperations?: ReactNode;
+  /** Failed HTTP commands share the same error notice when no operation receipt is available. */
+  actionError?: ComposerOperationError;
+  onDismissActionError?: () => void;
   /** Native background tasks have one composer popover instead of a floating transcript strip. */
   backgroundContext?: ComposerBackgroundContext;
   tokenBudget: Record<string, unknown> | null;
@@ -171,6 +179,10 @@ export default function ChatComposer({
   onSelectModel,
   modelsLoading,
   nativeControls,
+  operationScope = 'new',
+  sessionOperations,
+  actionError,
+  onDismissActionError,
   backgroundContext,
   tokenBudget,
   onClearContext,
@@ -297,7 +309,10 @@ export default function ChatComposer({
   const hasQueuedDraft = Boolean(queuedDraft);
   const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0);
   const canQueueDraft = isLoading && hasAnyInput;
-  const submitHint = canQueueDraft
+  const canSteerDraft = canQueueDraft && supportsSteering && !input.trimStart().startsWith('/');
+  const submitHint = canSteerDraft
+    ? t(sendByCtrlEnter ? 'input.hintText.ctrlEnterSteer' : 'input.hintText.steer')
+    : canQueueDraft
     ? hasQueuedDraft
       ? t('input.hintText.appendQueued', { defaultValue: 'Enter to add to the queued message' })
       : t('input.hintText.queue', { defaultValue: 'Enter to queue your next message' })
@@ -337,6 +352,9 @@ export default function ChatComposer({
         scheduledMessages={scheduledMessages}
         onCancel={onCancelScheduledMessage}
       />
+
+      <ComposerOperationErrors key={operationScope} error={nativeControls?.error} onDismissError={nativeControls?.onDismissError}
+        actionError={actionError} onDismissActionError={onDismissActionError}>{sessionOperations}</ComposerOperationErrors>
 
       {isEditingSentMessage && (
         <div className="mx-auto mb-2 flex chat-content-width items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
@@ -653,8 +671,6 @@ export default function ChatComposer({
               </PromptInputSubmit>
             )}
           </div>
-
-          {nativeControls?.error && <p role="alert" className="order-last basis-full px-2 text-xs text-destructive">{nativeControls.error}</p>}
 
           <div
             className={`order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground/50 transition-opacity duration-200 lg:block ${

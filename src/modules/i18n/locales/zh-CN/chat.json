@@ -146,6 +146,8 @@
       "ctrlEnter": "Ctrl+Enter 发送 • Shift+Enter 换行 • Tab 切换模式 • / 斜杠命令",
       "enter": "Enter 发送 • Shift+Enter 换行 • Tab 切换模式 • / 斜杠命令",
       "queue": "Enter 排队发送下一条消息",
+      "steer": "Enter 插话 • Shift+Enter 换行 • Tab 切换模式",
+      "ctrlEnterSteer": "Ctrl+Enter 插话 • Shift+Enter 换行 • Tab 切换模式",
       "appendQueued": "Enter 添加到排队消息"
     },
     "clickToChangeMode": "点击更改权限模式（或在输入框中按 Tab）",
@@ -459,6 +461,7 @@
   },
   "sendMenu": {
     "trigger": "发送选项",
+    "steerTrigger": "{{key}} 插话 · 点击查看发送选项",
     "queue": {
       "label": "排队发送",
       "descriptionResponding": "本轮回复结束后发送",
@@ -584,11 +587,27 @@
     "acknowledge": "恢复草稿并确认结果",
     "cancelUnsubmitted": "取消尚未提交的请求"
   },
+  "operationError": {
+    "title": "操作未完成",
+    "dismiss": "关闭错误提示",
+    "historyFailed": "会话回退未完成",
+    "historySendFailed": "历史已回退，但新消息未发送",
+    "historyUnconfirmed": "会话历史操作结果尚未确认",
+    "fork": "会话分叉未完成",
+    "metadata": "{{action}}未完成",
+    "nativeRun": "{{action}}未完成",
+    "migration": "历史迁移未完成",
+    "queue": "待发消息操作未完成",
+    "unconfirmed": "暂时无法确认实际结果，请先核实再重试。",
+    "unknown": "操作未完成，请检查会话状态。"
+  },
   "sessionTools": {
     "autoTitles": "自动生成 Codex 会话标题",
     "autoTitlesDescription": "使用独立后台模型请求生成标题；失败时保留首句标题。"
   },
   "nativeQueue": {
+    "readyToStart": "可启动这条待发消息",
+    "copyToInput": "复制到输入框",
     "title": "Codex 待发消息",
     "settings": "会话空闲时按顺序执行，使用会话当前设置。",
     "save": "保存",

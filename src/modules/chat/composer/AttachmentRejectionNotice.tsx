@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { XIcon } from 'lucide-react';
+import { ComposerErrorNotice } from '@/modules/chat/composer/ComposerErrorNotice';
 
 import { MAX_CHAT_ATTACHMENT_COUNT, MAX_CHAT_ATTACHMENT_SIZE_MB } from '@/shared/constants';
 import type { AttachmentRejection } from '@/shared/types';
@@ -22,14 +22,8 @@ const AttachmentRejectionNotice = ({ rejections, onDismiss }: AttachmentRejectio
   }
 
   return (
-    <div
-      role="alert"
-      className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-    >
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">
-          {t('input.attachmentRejected.title', { count: rejections.length })}
-        </p>
+    <ComposerErrorNotice title={t('input.attachmentRejected.title', { count: rejections.length })}
+      onDismiss={onDismiss} dismissLabel={t('input.attachmentRejected.dismiss')}>
         <ul className="mt-1 space-y-0.5">
           {rejections.map((rejection, index) => (
             <li key={`${rejection.fileName}-${index}`} className="flex min-w-0 gap-1">
@@ -42,16 +36,7 @@ const AttachmentRejectionNotice = ({ rejections, onDismiss }: AttachmentRejectio
             </li>
           ))}
         </ul>
-      </div>
-      <button
-        type="button"
-        onClick={onDismiss}
-        className="shrink-0 rounded-md p-0.5 hover:bg-destructive/15 focus:outline-none focus:ring-2 focus:ring-destructive/40"
-        aria-label={t('input.attachmentRejected.dismiss')}
-      >
-        <XIcon className="h-3.5 w-3.5" aria-hidden />
-      </button>
-    </div>
+    </ComposerErrorNotice>
   );
 };
 

@@ -73,7 +73,11 @@ test('native settings and compaction integrate with existing composer controls a
   fs.writeFileSync(path.resolve('tmp/composer-control-geometry.json'), JSON.stringify(geometry, null, 2));
   await compact.click();
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'thread/compact/start').length).toBe(priorCompactCount + 1);
-  await expect(page.getByRole('status').filter({ hasText: 'Compact context: Completed' })).toBeVisible();
+  await expect.poll(async () => {
+    const result = await request.get('http://127.0.0.1:3088/api/providers/sessions/e2e-main/native-runs', { headers: { Authorization: `Bearer ${account.token}` } });
+    return (await result.json()).data?.status;
+  }).toBe('completed');
+  await expect(page.getByRole('status').filter({ hasText: 'Compact context: Completed' })).toHaveCount(0);
   expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(priorTurnCount);
   await expect(composer).toHaveValue('Unsent draft stays intact');
   expect(errors).toEqual([]);

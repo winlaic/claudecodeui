@@ -281,3 +281,25 @@ test('every hint, wherever it appears, gates on hover and a fine pointer', () =>
     assert.ok(hint.includes('[@media(hover:hover)_and_(pointer:fine)]:inline-block'), `${label}'s hint carries the gate, got: ${hint}`);
   }
 });
+
+test('Steer is the first default action with Enter hint and a matching trigger icon', () => {
+  const onSelect = vi.fn<(choice: SendMenuChoice) => void>();
+  render(<ComposerSendMenu state="responding" hasInput supportsSteering supportsSideQuestions onSelect={onSelect} />);
+  const trigger = screen.getByRole('button', { name: 'Send options' });
+  assert.equal(trigger.getAttribute('title'), 'Enter to steer · Click for send options');
+  assert.ok(trigger.querySelector('.lucide-corner-up-right'));
+  const menu = open();
+  const rows = items(menu);
+  assert.ok(rows[0].textContent?.startsWith('Steer'));
+  assert.equal(hintOf(rows[0]), '↵');
+  assert.equal(hintOf(item(menu, 'Queue')), null);
+  fireEvent.click(rows[0]);
+  assert.deepEqual(onSelect.mock.calls, [['steer']]);
+});
+
+test('the configured Ctrl/Command submit key belongs to Steer while Queue stays explicit', () => {
+  render(<ComposerSendMenu state="responding" hasInput supportsSteering sendByCtrlEnter onSelect={() => {}} />);
+  const menu = open();
+  assert.match(hintOf(items(menu)[0]) ?? '', /^(Ctrl\+↵|⌘↵)$/);
+  assert.equal(hintOf(item(menu, 'Queue')), null);
+});

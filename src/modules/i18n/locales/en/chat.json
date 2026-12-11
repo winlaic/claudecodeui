@@ -183,6 +183,8 @@
       "ctrlEnter": "Ctrl+Enter to send • Shift+Enter for new line • Tab to change modes • / for slash commands",
       "enter": "Enter to send • Shift+Enter for new line • Tab to change modes • / for slash commands",
       "queue": "Enter to queue your next message",
+      "steer": "Enter to steer • Shift+Enter for new line • Tab to change modes",
+      "ctrlEnterSteer": "Ctrl+Enter to steer • Shift+Enter for new line • Tab to change modes",
       "appendQueued": "Enter to add to the queued message"
     },
     "clickToChangeMode": "Click to change permission mode (or press Tab in input)",
@@ -329,6 +331,7 @@
   },
   "sendMenu": {
     "trigger": "Send options",
+    "steerTrigger": "{{key}} to steer · Click for send options",
     "queue": {
       "label": "Queue",
       "descriptionResponding": "Send when this turn ends",
@@ -584,11 +587,27 @@
     "acknowledge": "Restore draft and acknowledge",
     "cancelUnsubmitted": "Cancel unsubmitted request"
   },
+  "operationError": {
+    "title": "Operation could not be completed",
+    "dismiss": "Dismiss error",
+    "historyFailed": "Conversation revert could not be completed",
+    "historySendFailed": "History was reverted, but the new message was not sent",
+    "historyUnconfirmed": "The history operation could not be confirmed",
+    "fork": "Conversation fork could not be completed",
+    "metadata": "{{action}} could not be completed",
+    "nativeRun": "{{action}} could not be completed",
+    "migration": "History migration could not be completed",
+    "queue": "Queued message operation could not be completed",
+    "unconfirmed": "The result could not be confirmed. Check it before retrying.",
+    "unknown": "The operation could not be completed. Check the conversation status."
+  },
   "sessionTools": {
     "autoTitles": "Generate Codex conversation titles",
     "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title."
   },
   "nativeQueue": {
+    "readyToStart": "Ready to start this queued message",
+    "copyToInput": "Copy to input",
     "title": "Codex pending inputs",
     "settings": "Inputs run in order when the session is idle, using its current settings.",
     "save": "Save",

@@ -1,15 +1,18 @@
 import { useTranslation } from 'react-i18next';
 import { PencilIcon, XIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 type QueuedMessageCardProps = {
   content: string;
   attachmentCount?: number;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
+  description?: string;
+  actions?: ReactNode;
 };
 
 /**
- * Rendered by chat's ChatComposer to show the message queued for a busy
+ * Rendered by chat's ChatComposer and NativeQueueInputs to show the message queued for a busy
  * session (every follow-up queued so far, joined), with edit and delete
  * actions before it is auto-sent.
  */
@@ -18,6 +21,8 @@ export default function QueuedMessageCard({
   attachmentCount = 0,
   onEdit,
   onDelete,
+  description,
+  actions,
 }: QueuedMessageCardProps) {
   const { t } = useTranslation('chat');
 
@@ -30,7 +35,7 @@ export default function QueuedMessageCard({
           <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-primary/70">
             <span>{t('input.queue.label', { defaultValue: 'Queued' })}</span>
             <span className="normal-case text-muted-foreground/60">
-              · {t('input.queue.willSend', { defaultValue: 'Will send when this finishes' })}
+              · {description ?? t('input.queue.willSend', { defaultValue: 'Will send when this finishes' })}
             </span>
           </div>
           {/* Follow-ups queued while one waits are joined into this message, so
@@ -51,7 +56,7 @@ export default function QueuedMessageCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
-          <button
+          {onEdit && <button
             type="button"
             onClick={onEdit}
             aria-label={t('input.queue.edit', { defaultValue: 'Edit queued message' })}
@@ -59,8 +64,8 @@ export default function QueuedMessageCard({
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <PencilIcon className="h-3.5 w-3.5" />
-          </button>
-          <button
+          </button>}
+          {onDelete && <button
             type="button"
             onClick={onDelete}
             aria-label={t('input.queue.delete', { defaultValue: 'Delete queued message' })}
@@ -68,9 +73,10 @@ export default function QueuedMessageCard({
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
           >
             <XIcon className="h-3.5 w-3.5" />
-          </button>
+          </button>}
         </div>
       </div>
+      {actions && <div className="mt-1 flex flex-wrap items-center justify-end gap-1">{actions}</div>}
     </div>
   );
 }

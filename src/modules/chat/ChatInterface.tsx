@@ -2,15 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownIcon } from 'lucide-react';
 
-import { MigrationOperationResult } from '@/modules/chat/composer/MigrationOperationResult';
-import { ForkOperationResult } from '@/modules/chat/composer/ForkOperationResult';
-import { NativeRunResult } from '@/modules/chat/composer/NativeRunResult';
+import { MigrationOperationError } from '@/modules/chat/composer/MigrationOperationError';
+import { ForkOperationError } from '@/modules/chat/composer/ForkOperationError';
+import { NativeRunError } from '@/modules/chat/composer/NativeRunError';
 import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
 import { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
-import { NativeQueuePanel } from '@/modules/chat/composer/NativeQueuePanel';
-import { MetadataOperationResult } from '@/modules/chat/composer/MetadataOperationResult';
+import { NativeQueueInputs } from '@/modules/chat/composer/NativeQueueInputs';
+import { MetadataOperationError } from '@/modules/chat/composer/MetadataOperationError';
 import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeComposerControls';
-import { HistoryOperationResult } from '@/modules/chat/composer/HistoryOperationResult';
+import { useComposerActionError } from '@/modules/chat/hooks/useComposerActionError';
+import { HistoryOperationError } from '@/modules/chat/composer/HistoryOperationError';
 import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
 import type { SessionRestoredInput, SessionHistoryOperation, ChatMessage, LLMProvider, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions } from '@/shared/types';
 import { useHistoryOperationPreview } from '@/modules/chat/hooks/useHistoryOperationPreview';
@@ -86,6 +87,8 @@ function ChatInterface({
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
   const { t } = useTranslation('chat');
+  const operationScope = selectedSession?.id ?? (selectedProject ? `project:${selectedProject.projectId}` : 'new');
+  const actionErrors = useComposerActionError(operationScope);
   const processingSessions = useProcessingSessions();
   const {
     markSessionProcessing: onSessionProcessing,
@@ -388,6 +391,7 @@ function ChatInterface({
   const handleRevertFromMessage = useCallback(async (message: ChatMessage) => {
     const sessionId = selectedSession?.id;
     if (!sessionId || !message.transcriptAnchorId) return;
+    const reportError = actionErrors.begin();
     try {
       const preview = await historyPreview.confirm(sessionId, message.transcriptAnchorId, 'revert');
       if (!preview) return;
@@ -398,8 +402,8 @@ function ChatInterface({
         if (operation.restoredInput) await restoreHistoryDraft(operation.restoredInput);
         await requestLatestMessages(sessionId, true);
       }
-    } catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: Date.now() }); }
-  }, [selectedSession?.id, historyPreview.confirm, restoreHistoryDraft, requestLatestMessages, addMessage]);
+    } catch (error) { reportError(t('operationError.historyFailed'), error); }
+  }, [actionErrors.begin, selectedSession?.id, historyPreview.confirm, restoreHistoryDraft, requestLatestMessages, t]);
 
   // On WebSocket reconnect, request a bounded persisted-tail sync (deferred
   // while Chat is hidden), then re-subscribe — the
@@ -482,6 +486,7 @@ function ChatInterface({
     const anchorId = message.transcriptAnchorId;
     const sourceSessionId = selectedSession?.id;
     if (!anchorId || !sourceSessionId) return;
+    const reportError = actionErrors.begin();
 
     try {
       const response = await api.forkSession(sourceSessionId, { upToAnchorId: anchorId });
@@ -493,8 +498,9 @@ function ChatInterface({
       onNavigateToSession?.(forkedSessionId);
     } catch (error) {
       console.error('Error forking session:', error);
+      reportError(t('operationError.fork'), error);
     }
-  }, [onNavigateToSession, selectedSession?.id]);
+  }, [actionErrors.begin, onNavigateToSession, selectedSession?.id, t]);
 
   const boundScheduleSessionId = selectedSession?.id || currentSessionId || null;
   const scheduledSessionId = routeSessionId && routeSessionId !== boundScheduleSessionId ? null : boundScheduleSessionId;
@@ -664,13 +670,18 @@ function ChatInterface({
 
           {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage}
             boundSessionId={selectedSession?.id || currentSessionId || null} routeSessionId={routeSessionId} isConnected={isConnected} />}
-          {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationResult key={`history-result-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
-          {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueuePanel key={`native-queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
-          {selectedSession?.id && <MigrationOperationResult key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
-          {selectedSession?.id && <ForkOperationResult key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
-          {selectedSession?.id && <NativeRunResult key={`native-run-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
-          {selectedSession?.id && <MetadataOperationResult key={`metadata-result-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
         <ChatComposer
+          operationScope={operationScope}
+          actionError={actionErrors.error}
+          onDismissActionError={actionErrors.dismiss}
+          sessionOperations={<>
+            {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationError key={`history-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} isConnected={isConnected} />}
+            {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueueInputs key={`queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
+            {selectedSession?.id && <MigrationOperationError key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+            {selectedSession?.id && <ForkOperationError key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+            {selectedSession?.id && <NativeRunError key={`run-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+            {selectedSession?.id && <MetadataOperationError key={`metadata-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
+          </>}
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}

@@ -1617,12 +1617,15 @@ export function useChatComposerState({
       }
       submittingScopesRef.current.add(scope);
       try {
-        await submitMessage(event, queuedSubmission, submitOptions);
+        // Ordinary follow-ups enter the active turn; explicit queue choices and queued dispatch retain their own intent.
+        const options = submitOptions ?? (!queuedSubmission && isLoading && supportsSteering && !inputValueRef.current.trimStart().startsWith('/')
+          ? { steerIntoTurn: true } : undefined);
+        await submitMessage(event, queuedSubmission, options);
       } finally {
         submittingScopesRef.current.delete(scope);
       }
     },
-    [submitMessage],
+    [isLoading, submitMessage, supportsSteering],
   );
 
   // The send menu's entry point: side question never becomes a turn, so it never goes

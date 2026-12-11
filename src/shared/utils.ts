@@ -315,6 +315,15 @@ export function getLocalizedPluginText(
   };
 }
 
+//----------------- COMPOSER OPERATION ERRORS ------------
+
+/** Composer observers surface failures and unresolved terminal receipts; an in-flight receipt alone is normal progress. */
+export function hasSessionOperationError(operation: { status: string; error?: string; needsReconciliation?: boolean }, requestError?: string | null, fromSnapshot = false): boolean {
+  if (operation.error || requestError || operation.status === 'failed' || operation.status === 'unknown') return true;
+  return Boolean(fromSnapshot && operation.needsReconciliation && (operation.status === 'applied' || operation.status === 'completed' || operation.status === 'interrupted'));
+}
+
+// ---------------------------
 //----------------- CHAT HISTORY VALIDATION ------------
 
 /** Chat paging and realtime reconciliation use a finite timestamp, or null when absent. */
