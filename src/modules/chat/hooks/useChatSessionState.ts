@@ -499,7 +499,7 @@ export function useChatSessionState({
 
   const loadOlderMessages = useCallback(
     async (container: HTMLDivElement) => {
-      if (!isActive) return false;
+      if (!isActive || isLoadingSessionMessages) return false;
       if (!container || isLoadingMoreRef.current || isLoadingMoreMessages) return false;
       if (allMessagesLoadedRef.current) return false;
       if (!hasMoreMessages || !selectedSession || !selectedProject) return false;
@@ -558,11 +558,12 @@ export function useChatSessionState({
         }
       }
     },
-    [captureScrollView, hasMoreMessages, isActive, isLoadingMoreMessages, selectedProject, selectedSession, sessionStore],
+    [captureScrollView, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, selectedProject, selectedSession, sessionStore],
   );
 
-  const handleScroll = useCallback(async () => {
-    if (!isActive) return;
+  const handleScroll = useCallback(async (source: 'viewport' | 'gesture' = 'viewport') => {
+    // Loading/layout scrolls must not claim user intent before the first page is positioned.
+    if (!isActive || isLoadingSessionMessages || searchScrollActiveRef.current) return;
     const container = scrollContainerRef.current;
     if (!container) return;
 
@@ -573,7 +574,8 @@ export function useChatSessionState({
       top: container.scrollTop,
     };
 
-    const scrolledNearTop = container.scrollTop < 100;
+    // A short page can be at both ends. Its programmatic tail positioning is not a request for older history.
+    const scrolledNearTop = container.scrollTop < 100 && (!nearBottom || source === 'gesture');
 
     // "Load all" prompt: appear (with fade-in) when the user reaches the top
     if (scrolledNearTop && hasMoreMessages && !allMessagesLoadedRef.current) {
@@ -600,7 +602,9 @@ export function useChatSessionState({
       const didLoad = await loadOlderMessages(container);
       if (didLoad) topLoadLockRef.current = true;
     }
-  }, [hasMoreMessages, isActive, isNearBottom, loadOlderMessages]);
+  }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, loadOlderMessages]);
+
+  const handleUserScroll = useCallback(() => handleScroll('gesture'), [handleScroll]);
 
   const wasChatActiveRef = useRef(isActive);
   useLayoutEffect(() => {
@@ -1021,8 +1025,9 @@ export function useChatSessionState({
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (!container) return;
-    container.addEventListener('scroll', handleScroll);
-    return () => container.removeEventListener('scroll', handleScroll);
+    const onScroll = () => { void handleScroll(); };
+    container.addEventListener('scroll', onScroll);
+    return () => container.removeEventListener('scroll', onScroll);
   }, [handleScroll]);
 
   // "Load all" overlay visibility is driven by scroll-to-top in handleScroll;
@@ -1187,6 +1192,7 @@ export function useChatSessionState({
     scrollToBottom,
     scrollToBottomAndReset,
     handleScroll,
+    handleUserScroll,
     requestLatestMessages,
   };
 }

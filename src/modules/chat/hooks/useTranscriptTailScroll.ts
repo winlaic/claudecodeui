@@ -23,7 +23,9 @@ export function useTranscriptTailScroll({ containerRef, projectId, sessionId, is
     const update = () => {
       if (!disposed && follow.current.canFollow()) follow.current.scrollToBottom();
     };
-    // Let search navigation and child mount effects claim their scroll before initial positioning.
+    // Position the loaded first page during layout, before native scroll events can reach pagination.
+    update();
+    // Child mount effects can change geometry after this layout pass.
     const frame = requestAnimationFrame(update);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
     observer?.observe(container);

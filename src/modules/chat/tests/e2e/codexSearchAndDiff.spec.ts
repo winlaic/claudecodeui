@@ -39,21 +39,38 @@ test('web conversation search excludes internal content and finds inherited and 
 
 test('live update, add and delete diffs display before the turn finishes and survive reload', async ({ page, context, request }) => {
   await signIn(request, context);
+  // This checks live diffs in a loaded transcript; initial hydration has its own race tests.
+  const initialHistory = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/providers/sessions/e2e-main/messages');
   await page.goto('/session/e2e-main');
+  await (await initialHistory).finished();
   const composer = page.locator('textarea').last();
   await expect(composer).toBeVisible();
   await composer.fill('Verify live file diffs');
   await composer.press('Enter');
-  for (const file of ['e2e-update.txt', 'e2e-added.txt', 'e2e-deleted.txt']) {
-    const card = page.locator('[data-state="closed"]').filter({ hasText: file });
-    await expect(page.getByText(file, { exact: true })).toHaveCount(1);
-    await card.getByRole('button').first().click();
+  const { root } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
+  try {
+    for (const file of ['e2e-update.txt', 'e2e-added.txt', 'e2e-deleted.txt']) {
+      const card = page.locator('[data-state="closed"]').filter({ hasText: file });
+      await expect(page.getByText(file, { exact: true })).toHaveCount(1);
+      await card.getByRole('button').first().click();
+    }
+    for (const text of ['before browser diff', 'after browser diff', 'added browser content', 'deleted browser content']) {
+      await expect(page.getByText(text, { exact: true })).toBeVisible();
+    }
+    const state = JSON.parse(fs.readFileSync(path.join(root, 'thread.json'), 'utf8'));
+    expect(state.turns.at(-1).status).toBe('inProgress');
+    await expect(page.getByText('File diff fixture finished', { exact: true })).toHaveCount(0);
+    fs.writeFileSync(path.resolve('tmp/codex-search-diff-fix/browser-live-diff.txt'), await page.locator('body').innerText());
+  } finally {
+    // Also release a failed assertion so the isolated fixture can serve the next test.
+    const state = JSON.parse(fs.readFileSync(path.join(root, 'thread.json'), 'utf8'));
+    const turn = state.turns.at(-1);
+    if (turn) {
+      const completions = path.join(root, 'complete-turn');
+      fs.mkdirSync(completions, { recursive: true });
+      fs.writeFileSync(path.join(completions, turn.id), 'complete');
+    }
   }
-  for (const text of ['before browser diff', 'after browser diff', 'added browser content', 'deleted browser content']) {
-    await expect(page.getByText(text, { exact: true })).toBeVisible();
-  }
-  await expect(page.getByText('File diff fixture finished', { exact: true })).toHaveCount(0);
-  fs.writeFileSync(path.resolve('tmp/codex-search-diff-fix/browser-live-diff.txt'), await page.locator('body').innerText());
   await expect(page.getByText('File diff fixture finished', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('File diff fixture finished', { exact: true })).toBeVisible();

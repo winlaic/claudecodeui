@@ -284,3 +284,29 @@ it('a late older-page response cannot restore the previous conversation on the f
   await act(async () => { container.element.scrollTop = 4400; await result.current.handleScroll(); });
   expect(container.writes).toEqual([4400]);
 });
+
+it('a native scroll at the tail of a short first page does not load older history', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
+  const store = createStore(messages);
+  store.fetchFromServer.mockImplementation(async () => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 }));
+  const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  const container = createContainer(548, 500);
+  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  await act(async () => { await result.current.handleScroll(); });
+  expect(store.fetchMore).not.toHaveBeenCalled();
+  await act(async () => { await result.current.handleUserScroll(); });
+  expect(store.fetchMore).toHaveBeenCalledOnce();
+});
+
+it('layout scroll events during the first history request do not become user scroll intent', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
+  const store = createStore(messages);
+  store.fetchFromServer.mockImplementation(() => new Promise(() => {}));
+  const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  const container = createContainer(5000, 500); container.element.scrollTop = 0;
+  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  expect(result.current.isLoadingSessionMessages).toBe(true);
+  await act(async () => { await result.current.handleScroll(); });
+  expect(result.current.isUserScrolledUp).toBe(false);
+});

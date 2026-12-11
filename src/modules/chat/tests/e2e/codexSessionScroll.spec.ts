@@ -76,3 +76,41 @@ test('a previous conversation page cannot defer its scroll restoration until the
   expect((await metrics()).bottom).toBeLessThan(100);
   expect((await metrics()).bottom).toBeGreaterThan(20);
 });
+
+test('an unseen conversation opens its first page at the tail without requesting older history', async ({ page, context, request }) => {
+  await signIn(request, context);
+  let releaseFirst!: () => void;
+  const firstReady = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  let olderReads = 0;
+  for (const session of ['e2e-main', 'e2e-reverted']) await page.route(`**/api/providers/sessions/${session}/messages*`, async (route) => {
+    const url = new URL(route.request().url());
+    const older = url.searchParams.has('cursor') || Number(url.searchParams.get('offset') ?? 0) > 0;
+    if (session === 'e2e-reverted') {
+      if (older) olderReads++;
+      else await firstReady;
+    }
+    await route.fulfill({ json: { success: true, data: {
+      messages: Array.from({ length: 20 }, (_, index) => ({ id: `${session}-${older ? index : 20 + index}`, sessionId: session, provider: 'codex', kind: 'text', role: 'assistant',
+        content: `${session} row ${older ? index : 20 + index}`, timestamp: new Date(Date.UTC(2026, 11, 11, 0, 0, older ? index : 20 + index)).toISOString() })),
+      total: 40, hasMore: session === 'e2e-reverted' && !older, cursor: session === 'e2e-reverted' && !older ? 'before-first-page' : null,
+    } } });
+  });
+  const pane = page.locator('.chat-messages-pane');
+  await page.goto('/session/e2e-main');
+  await expect(page.getByText('e2e-main row 39', { exact: true })).toBeVisible();
+  const geometry = await pane.evaluate((element) => ({ height: element.scrollHeight, viewport: element.clientHeight }));
+  const viewport = page.viewportSize()!;
+  // A folded/short latest page can put the tail within the 100px top threshold.
+  await page.setViewportSize({ width: viewport.width, height: viewport.height + geometry.height - geometry.viewport });
+  await page.locator('a[href="/session/e2e-reverted"]').click();
+  await expect(page.getByText('Loading session messages...', { exact: true })).toBeVisible();
+  releaseFirst();
+  await expect(page.getByText('e2e-reverted row 39', { exact: true })).toBeVisible();
+  await page.waitForTimeout(300);
+  const metrics = await pane.evaluate((element) => ({ top: element.scrollTop, bottom: element.scrollHeight - element.clientHeight - element.scrollTop }));
+  expect(olderReads).toBe(0);
+  expect(metrics.bottom).toBeLessThan(2);
+  await pane.hover();
+  await page.mouse.wheel(0, -80);
+  await expect.poll(() => olderReads).toBe(1);
+});

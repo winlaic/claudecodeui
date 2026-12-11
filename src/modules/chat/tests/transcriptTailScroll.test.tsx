@@ -6,8 +6,8 @@ import { useTranscriptTailScroll } from '@/modules/chat/hooks/useTranscriptTailS
 afterEach(() => vi.unstubAllGlobals());
 
 it('late content layout follows the latest message until the user scrolls up', () => {
-  let resize!: () => void; let frame!: FrameRequestCallback;
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { frame = callback; return 1; });
+  let resize!: () => void;
+  vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback: () => void) { resize = callback; }
@@ -19,7 +19,7 @@ it('late content layout follows the latest message until the user scrolls up', (
   const scroll = vi.fn();
   renderHook(() => useTranscriptTailScroll({ containerRef: { current: container }, projectId: 'p', sessionId: 'a',
     isActive: true, loading: false, rowCount: 20, canFollow: () => !userScrolledUp, scrollToBottom: scroll }));
-  act(() => frame(0));
+  // The first page is positioned during layout, without waiting for an animation frame.
   expect(scroll).toHaveBeenCalledOnce();
   act(() => resize());
   expect(scroll).toHaveBeenCalledTimes(2);
@@ -41,6 +41,7 @@ it('a queued geometry callback from the previous conversation cannot scroll the 
   const hook = renderHook(({ id }) => useTranscriptTailScroll({ containerRef, projectId: 'p', sessionId: id,
     isActive: true, loading: false, rowCount: 20, canFollow: () => true, scrollToBottom: scroll }), { initialProps: { id: 'a' } });
   hook.rerender({ id: 'b' });
+  scroll.mockClear();
   act(() => callbacks[0]());
   expect(scroll).not.toHaveBeenCalled();
   act(() => callbacks[1]());

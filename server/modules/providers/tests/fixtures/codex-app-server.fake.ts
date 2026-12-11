@@ -90,7 +90,12 @@ function startTurn(params: AnyRecord, reply: (result: AnyRecord) => void): void 
           changes: Object.fromEntries(changes.map(change => [change.path, { type: change.kind.type,
             ...(change.kind.type === 'update' ? { unified_diff: change.diff } : { content: change.diff }) }])) });
       }, 300);
-      finishTimer = setTimeout(() => finish('File diff fixture finished'), 5000);
+      // The browser releases completion after inspecting live diffs, independently of renderer speed.
+      finishTimer = setInterval(() => {
+        if (active?.id !== turn.id || !fs.existsSync(path.join(root, 'complete-turn', turn.id))) return;
+        if (finishTimer) clearInterval(finishTimer);
+        finish('File diff fixture finished');
+      }, 100);
       return;
     }
     if (!text.includes('<send_user_message_question_reply>') && !text.startsWith('Controls')) setTimeout(() => {

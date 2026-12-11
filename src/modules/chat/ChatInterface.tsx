@@ -146,7 +146,7 @@ function ChatInterface({
     scrollContainerRef,
     scrollToBottom,
     scrollToBottomAndReset,
-    handleScroll,
+    handleUserScroll,
     requestLatestMessages,
   } = useChatSessionState({
     isActive,
@@ -591,8 +591,8 @@ function ChatInterface({
               // hidden while more pages exist — so a short transcript is often not
               // scrollable at all and never emits `scroll`. Wheel and touch are
               // then the only way to reach the top pager or the "load all" overlay.
-              onWheel={handleScroll}
-              onTouchMove={handleScroll}
+              onWheel={handleUserScroll}
+              onTouchMove={handleUserScroll}
               isLoadingSessionMessages={isLoadingSessionMessages}
               sessionLoadError={sessionLoadError}
               onRetrySessionLoad={retrySessionLoad}
