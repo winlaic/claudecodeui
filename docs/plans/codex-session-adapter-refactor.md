@@ -1,6 +1,6 @@
 # CloudCLI Codex 会话兼容层重构 Plan
 
-状态：**实现及可执行验收已完成；浏览器验收受环境限制；未合并或启用**。更新：2026-12-11。
+状态：**实现及浏览器补验已完成；四项基线断言失败详见验收记录；未合并或启用**。更新：2026-12-11。
 
 先阅读 [用户可见变化与审阅项](./codex-session-user-changes.md)。本文件给出系统边界、证据、契约、模块划分、实施顺序和验收条件。
 
@@ -313,4 +313,4 @@ P0：阶段 2 和 3 的基础及核心操作。P1：阶段 4 和 5 的会话工�
 - [temporary_structured_request.rs](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/temporary_structured_request.rs)：临时线程、隔离副作用、有限超时及取消。
 - [app_server_session.rs](https://github.com/openai/codex/blob/3d86e43b075adeba2193ec5c22ac92f55afd82e6/codex-rs/tui/src/app_server_session.rs#L445)：写名前读取并比较 expected_name，经 gate 后调用 name/set。
 
-运行证据及实际实现见 [验收记录](./codex-session-adapter-progress.md)。队列消费、原地回退、fork 删除依赖和跨回合订阅由真实引擎及竞态测试验证；浏览器环境未完成的验证单独记录，不因 schema 有字段就标记已验证。
+运行证据及实际实现见 [验收记录](./codex-session-adapter-progress.md)。队列消费、原地回退、fork 删除依赖和跨回合订阅由真实引擎及竞态测试验证；浏览器五项用例已补验通过；四项原基线断言失败单独记录，不因 schema 有字段就标记已验证。

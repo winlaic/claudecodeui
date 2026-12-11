@@ -44,13 +44,13 @@
 
 | 检查 | 最终记录 |
 | --- | --- |
-| 前端全量 | 189 个文件、1383 项通过；随后新增的设置专项通过，未知占位项不会写入原生设置。 |
+| 前端全量 | 最新一轮 190 个文件、1384 项通过；随后新增的原生控制事件分流回归与插话专项 31 项通过。设置专项验证未知占位项不会写入原生设置。 |
 | 后端全量 | 初次完整运行 1195 项：1155 通过、7 失败、25 超时取消、8 跳过。后续逐项核实并修正 26 项超时 fixture 与 2 项停止问题，相关专项全部通过；仍保留下面四项原基线也失败的断言。没有把该全量运行记成全绿。 |
 | 后端最终专项 | 旁路 HTTP 7 项、WebSocket 18 项及跨会话拒绝 1 项通过；停止/运行注册 14 项通过；元数据、队列、附件及上下文协调 4 项通过。 |
 | 真实 Codex | 8 类隔离真实引擎场景通过。最后的队列/模型运行回归再次通过，包括压缩 running/done 标记、完整 fork 边界、Plan/权限保留和停止关联。 |
 | 类型与构建 | 完整 typecheck、前后端 build 通过；后端最后改动再次编译通过。 |
 | lint 与结构 | 完整 lint 及最后改动专项无 error；保留已有 warning。Git diff 已审阅并通过 whitespace 检查，临时脚本、DB、模型服务日志未进入提交。 |
-| 浏览器 fixture | 原生元数据、有效历史、队列、精确搜索与读取命中回合的 HTTP API 冒烟通过；5 项 Playwright 用例可发现，但浏览器执行未完成。 |
+| 浏览器 fixture | HTTP API 冒烟通过；真实浏览器经隔离 RPC fixture 驱动的 5 项 Playwright 测试全部通过，覆盖两标签页问答/插话、队列/审批/停止、分页切换、回退展示、原生搜索定位、实时文件差异及刷新恢复。原生存储语义另由真实 Codex 测试验证。 |
 
 四项基线断言失败已用原工程基点代码和独立测试 DB 复现：
 
@@ -62,7 +62,11 @@
 
 测试 fixture 的修正与产品修正分别核实：旁路路由/WebSocket 测试的 5 秒预算低于约 6–8 秒的 SQLite 初始化成本，调整为 30 秒后原断言通过；OpenCode 停止 fixture 补齐已登录用户行，避免权限通知外键错误。连续停止还暴露了真实的执行租约交接竞态，通用 run 的停止确认回调现在在宣布停止完成前释放该次执行准入，未知操作日志继续独立阻塞；晚到停止不能释放下一回合。
 
-浏览器执行环境：当前 Playwright 需要的 Chromium 未预装。独立目录安装遇到 JuiceFS 下载锁超时，直接下载同一官方 Chrome Headless Shell 包遭 TLS EOF；因此不能将浏览器端到端测试记为通过。浏览器 fixture 已随新原生历史及队列契约更新，HTTP 冒烟验证通过；真实浏览器交互仍未验收。
+浏览器下载与补验已完成：首次官方源下载遇到 TLS EOF，Playwright 安装器在官方源和国内镜像下均出现锁 mtime 校验失败；独立时间戳探测未复现不一致，因此不把根因直接归于 JuiceFS。改用 npmmirror 的 Chrome for Testing 国内镜像，按 HTTP Range 获取同版本 Chrome Headless Shell 159.0.8154.6，完整包 131851262 字节，MD5 为 `0492434a84607cbadea5e027be5e1b4c`，与官方源响应一致。
+
+浏览器文件位于 `tmp/browser-retry/chromium/chrome-headless-shell-linux64/chrome-headless-shell`。服务器缺少 NSS/NSPR，使用清华 Ubuntu 镜像获取当前 Ubuntu 22.04 的 `libnss3`、`libnspr4` 包并核对本机 APT 索引中的 SHA256，仅解压到 `tmp/browser-retry/runtime-libs`。测试进程通过 `CHROMIUM_EXECUTABLE` 和 `LD_LIBRARY_PATH` 使用这些文件，系统和 Python venv 未改动。
+
+浏览器补验实际发现并修复了前端边界问题：自动标题开关同时由聊天与设置消费，移动到共享 UI 后解除聊天对整个 Settings 模块的初始化依赖；原生队列和操作回执由各自 hooks 处理，不进入正文 store；不同工具面板有独立的 React key。E2E 对压缩验证结构化 phase 和实际显示文案，发送后等待原生回执再继续插话，避免把未接收的输入直接覆盖。最终 `tmp/browser-retry/e2e-third.log` 记录 5 项全部通过。
 
 ## 使用限制
 

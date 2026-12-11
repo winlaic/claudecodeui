@@ -22,7 +22,8 @@ test('real web entry steers one turn and restores asynchronous answers across re
   const composer = page.locator('textarea').last();
   await expect(composer).toBeVisible({ timeout: 30_000 });
   await composer.fill('Original long task');
-  await composer.press('Enter');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(1);
   await composer.fill('supplement during the original task');
   await page.getByRole('button', { name: /Send options/i }).click();
   await page.getByRole('menuitem', { name: /^Steer/ }).click();
@@ -82,10 +83,10 @@ test('real web entry steers one turn and restores asynchronous answers across re
 
   // Exercise the existing queue and approval controls through the same entry.
   await composer.fill('Controls long task');
-  await composer.press('Enter');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(3);
   await composer.fill('approval fixture queued after the running task');
-  await composer.press('Enter');
+  await composer.press('Control+Enter');
   expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(3);
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole('button', { name: /Allow & remember/ })).toHaveCount(0);
@@ -97,7 +98,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   expect(rpcCalls().find((call) => call.id === 'native-approval-rpc')!.result).toEqual({ decision: 'decline' });
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toHaveCount(0);
   await composer.fill('Controls stop task');
-  await composer.press('Enter');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(4);
   await page.getByRole('button', { name: 'Stop', exact: true }).last().click();
   await expect.poll(() => {

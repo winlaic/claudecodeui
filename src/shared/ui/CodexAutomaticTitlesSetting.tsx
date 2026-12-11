@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { readUserPreference, subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
 
-/** Agent settings and chat session tools expose the same persisted automatic-title preference. */
+/** Used by the settings and chat modules to expose the same persisted automatic-title preference without coupling their module initialization. */
 export function CodexAutomaticTitlesSetting() {
   const { t } = useTranslation('chat');
   const enabled = useSyncExternalStore(subscribeToUserPreferences, () => readUserPreference('codexAutoTitles', true));

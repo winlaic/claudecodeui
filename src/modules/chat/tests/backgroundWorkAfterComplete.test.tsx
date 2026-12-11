@@ -276,3 +276,14 @@ test('a refused stop settles every running row of the task', () => {
     ['toolu_agent_1', 'toolu_agent_2'],
   );
 });
+
+test('native session control frames stay out of the transcript and do not prevent subsequent real messages', () => {
+  const { dispatch, stored, log } = renderHandlers();
+  for (const kind of ['session_metadata', 'session_queue', 'history_operation', 'fork_operation', 'metadata_operation', 'native_run_operation', 'migration_operation']) {
+    dispatch({ kind, sessionId: 'viewed-session', operation: { operationId: 'native-operation' } } as unknown as ServerEvent);
+  }
+  dispatch(event({ kind: 'text', role: 'assistant', content: 'actual native output' }));
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].content, 'actual native output');
+  assert.deepEqual(log, []);
+});

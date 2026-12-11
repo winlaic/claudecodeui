@@ -30,7 +30,13 @@ test('a confirmed original prompt does not reappear outside the loaded window af
   const transcript = page.locator('.chat-messages-pane');
   await expect(composer).toBeVisible({ timeout: 30_000 });
   await composer.fill(prompt);
-  await composer.press('Enter');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => {
+    const { root } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
+    const state = JSON.parse(fs.readFileSync(path.join(root, 'thread.json'), 'utf8'));
+    return state.turns.find((turn: { status: string; items: Array<{ type: string; content?: Array<{ text?: string }> }> }) =>
+      turn.items.some((item) => item.type === 'userMessage' && item.content?.some((part) => part.text === prompt)))?.status;
+  }, { timeout: 30_000 }).toBe('completed');
   await expect(page.getByText('Original task finished; received supplements and question replies.', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
   await expect(transcript.getByText(prompt, { exact: true })).toHaveCount(1);
   await composer.fill(draft);

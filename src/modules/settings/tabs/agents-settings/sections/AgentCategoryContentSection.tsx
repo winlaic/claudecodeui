@@ -1,4 +1,4 @@
-import { CodexAutomaticTitlesSetting } from '@/modules/settings/tabs/agents-settings/sections/CodexAutomaticTitlesSetting';
+import { CodexAutomaticTitlesSetting } from '@/shared/ui';
 import type { AgentCategory, AgentContextByProvider, AgentProvider, AgentSettingsProject, ClaudePermissionsState, CodexPermissionMode, CursorPermissionsState, McpProject, SkillsProject } from '@/shared/types';
 import { McpServers } from '@/modules/mcp';
 import { ProviderSkills } from '@/modules/skills';

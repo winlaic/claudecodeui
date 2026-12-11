@@ -3,8 +3,7 @@ import { useHref } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 
 import { api, readApiJson } from '@/shared/api';
-import { Button } from '@/shared/ui';
-import { CodexAutomaticTitlesSetting } from '@/modules/settings';
+import { Button, CodexAutomaticTitlesSetting } from '@/shared/ui';
 import { SessionMigrationModal } from '@/modules/chat/modals/SessionMigrationModal';
 import { SessionReviewModal } from '@/modules/chat/modals/SessionReviewModal';
 import { SessionSettingsModal } from '@/modules/chat/modals/SessionSettingsModal';

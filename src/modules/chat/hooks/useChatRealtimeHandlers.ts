@@ -285,6 +285,14 @@ export function useChatRealtimeHandlers({
         // Owned by useScheduledMessages, which reads the composer banner's
         // list again. Not a transcript row.
         case 'scheduled_messages_changed':
+        // Session operation hooks own these control frames; they have no transcript message identity.
+        case 'session_metadata':
+        case 'session_queue':
+        case 'history_operation':
+        case 'fork_operation':
+        case 'metadata_operation':
+        case 'native_run_operation':
+        case 'migration_operation':
           return;
 
         default:

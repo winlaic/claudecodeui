@@ -651,13 +651,13 @@ function ChatInterface({
 
           {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage}
             boundSessionId={selectedSession?.id || currentSessionId || null} routeSessionId={routeSessionId} isConnected={isConnected} />}
-          {sessionMetadata.data && selectedSession?.id && <NativeSessionTools key={selectedSession.id} sessionId={selectedSession.id} snapshot={sessionMetadata.data} models={currentProviderModelOptions} onRefresh={refreshSessionMetadata} />}
-          {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationResult key={selectedSession.id} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
-          {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueuePanel key={selectedSession.id} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
+          {sessionMetadata.data && selectedSession?.id && <NativeSessionTools key={`session-tools-${selectedSession.id}`} sessionId={selectedSession.id} snapshot={sessionMetadata.data} models={currentProviderModelOptions} onRefresh={refreshSessionMetadata} />}
+          {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationResult key={`history-result-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} />}
+          {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueuePanel key={`native-queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
           {selectedSession?.id && <MigrationOperationResult key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
           {selectedSession?.id && <ForkOperationResult key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
           {selectedSession?.id && <NativeRunResult key={`native-run-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
-          {selectedSession?.id && <MetadataOperationResult key={selectedSession.id} sessionId={selectedSession.id} subscribe={subscribe} />}
+          {selectedSession?.id && <MetadataOperationResult key={`metadata-result-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
         <ChatComposer
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
