@@ -373,6 +373,9 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
 
     const convertedStart = converted.length;
     const sharedMetadata = {
+      // Keep the normalized row identity through streaming and history projection.
+      id: msg.id,
+      renderId: msg.renderId,
       displayText: msg.displayText,
       commandName: msg.commandName,
       commandMessage: msg.commandMessage,

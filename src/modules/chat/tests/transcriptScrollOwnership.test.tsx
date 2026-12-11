@@ -6,10 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NormalizedMessage, Project, ProjectSession } from '@/shared/types';
 
 /**
- * The transcript's scroll position is written from five places coordinated by
- * refs and timers rather than by one owner. These are the two cases where that
- * coordination was observably wrong; both are timing bugs, so they are driven
- * on fake timers rather than by clicking.
+ * Session state owns pagination/search request scoping. Geometry and conditional
+ * following are covered by transcriptScrollController and browser regressions.
  */
 
 vi.mock('@/shared/api', () => ({
@@ -60,6 +58,12 @@ function createContainer(scrollHeight: number, clientHeight: number) {
       writes.push(next);
     },
   });
+
+  const row = document.createElement('div');
+  row.dataset.messageIds = '["fixture-row"]';
+  row.getBoundingClientRect = () => ({ top: -scrollTop, bottom: scrollHeight - scrollTop, height: scrollHeight } as DOMRect);
+  element.getBoundingClientRect = () => ({ top: 0, bottom: clientHeight, height: clientHeight } as DOMRect);
+  element.appendChild(row);
 
   return { element: element as HTMLDivElement, writes, scrollHeight, setHeight: (height: number) => { scrollHeight = height; } };
 }
@@ -119,10 +123,7 @@ async function renderChatSessionState(options: {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  // The initial-scroll effect is a separate writer that re-scrolls to the
-  // bottom every animation frame until the height settles. It would satisfy an
-  // assertion meant for the deferred timer, so it is silenced here — these
-  // tests are about which writer wins, and it is not one of the two.
+  // Search/reveal frames are advanced explicitly; the transcript controller has no timer-based scrolling.
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   localStorage.clear();
@@ -132,76 +133,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   vi.resetModules();
-});
-
-describe('deferred scroll-to-bottom', () => {
-  it('does not yank the view back down when the user scrolls up inside the delay', async () => {
-    const messages = new Map<string, NormalizedMessage[]>([
-      [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
-    ]);
-    const store = createStore(messages);
-    const { result, rerender } = await renderChatSessionState({
-      session: { id: SESSION_A } as ProjectSession,
-      store,
-    });
-
-    const container = createContainer(5000, 500);
-    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
-
-    // A new row lands while the user is at the bottom: a scroll is armed for +50ms.
-    messages.set(SESSION_A, [
-      ...messages.get(SESSION_A)!,
-      buildMessage(1, '2026-01-01T00:00:01.000Z'),
-    ]);
-    act(() => {
-      rerender({ session: { id: SESSION_A } as ProjectSession });
-    });
-
-    // ...and the user drags upward before it fires.
-    act(() => {
-      result.current.setIsUserScrolledUp(true);
-    });
-    container.writes.length = 0;
-
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-
-    assert.deepEqual(
-      container.writes,
-      [],
-      `a scroll armed before the user scrolled up must not fire afterwards; got ${JSON.stringify(container.writes)}`,
-    );
-  });
-
-  it('still sticks to the bottom when the user has not scrolled away', async () => {
-    const messages = new Map<string, NormalizedMessage[]>([
-      [SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]],
-    ]);
-    const store = createStore(messages);
-    const { result, rerender } = await renderChatSessionState({
-      session: { id: SESSION_A } as ProjectSession,
-      store,
-    });
-
-    const container = createContainer(5000, 500);
-    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
-
-    messages.set(SESSION_A, [
-      ...messages.get(SESSION_A)!,
-      buildMessage(1, '2026-01-01T00:00:01.000Z'),
-    ]);
-    act(() => {
-      rerender({ session: { id: SESSION_A } as ProjectSession });
-    });
-    container.writes.length = 0;
-
-    act(() => {
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(container.writes).toContain(container.scrollHeight);
-  });
 });
 
 describe('search jump ownership', () => {
@@ -227,7 +158,13 @@ describe('search jump ownership', () => {
     sessionBRow.setAttribute('data-message-timestamp', '2026-01-01T00:00:05.000Z');
     container.element.appendChild(sessionBRow);
 
+    act(() => {
+    const previousTop = container.element.scrollTop;
     (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, !result.current.isLoadingSessionMessages);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = previousTop;
+  });
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
 
@@ -271,7 +208,13 @@ it('a late older-page response cannot restore the previous conversation on the f
   const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
   const container = createContainer(5000, 500);
-  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  act(() => {
+    const previousTop = container.element.scrollTop;
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, !result.current.isLoadingSessionMessages);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = previousTop;
+  });
   container.element.scrollTop = 0;
   let older!: Promise<void>;
   act(() => { older = result.current.handleScroll(); });
@@ -293,7 +236,13 @@ it('a native scroll at the tail of a short first page does not load older histor
   const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
   const container = createContainer(548, 500);
-  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  act(() => {
+    const previousTop = container.element.scrollTop;
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, !result.current.isLoadingSessionMessages);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = previousTop;
+  });
   await act(async () => { await result.current.handleScroll(); });
   expect(store.fetchMore).not.toHaveBeenCalled();
   await act(async () => { await result.current.handleUserScrollUp(); });
@@ -306,61 +255,16 @@ it('layout scroll events during the first history request do not become user scr
   store.fetchFromServer.mockImplementation(() => new Promise(() => {}));
   const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   const container = createContainer(5000, 500); container.element.scrollTop = 0;
-  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  act(() => {
+    const previousTop = container.element.scrollTop;
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, !result.current.isLoadingSessionMessages);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = previousTop;
+  });
   expect(result.current.isLoadingSessionMessages).toBe(true);
   await act(async () => { await result.current.handleScroll(); });
   expect(result.current.isUserScrolledUp).toBe(false);
-});
-
-it('an older-page response preserves scrolling done after the request began', async () => {
-  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(1, '2026-01-01T00:00:01.000Z')]]]);
-  const store = createStore(messages);
-  store.fetchFromServer.mockImplementation(async () => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 }));
-  let finish!: (value: Awaited<ReturnType<typeof store.fetchMore>>) => void;
-  store.fetchMore.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
-  await act(async () => {});
-  const container = createContainer(5000, 500);
-  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
-  container.element.scrollTop = 0;
-  let older!: Promise<void>;
-  act(() => { older = result.current.handleScroll(); });
-  expect(store.fetchMore).toHaveBeenCalledOnce();
-  await act(async () => { container.element.scrollTop = 600; await result.current.handleScroll(); });
-  container.setHeight(7000);
-  messages.set(SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
-  await act(async () => {
-    finish({ slot: { fetchedAt: 1, status: 'idle', total: 100, hasMore: false, offset: 2 }, prependedCount: 1 });
-    await older;
-    rerender({ session: { id: SESSION_A } as ProjectSession });
-  });
-  console.log(JSON.stringify({ scrolledWhileLoading: 600, addedHeight: 2000, restoredTop: container.element.scrollTop }));
-  expect(container.element.scrollTop).toBe(2600);
-});
-
-it('loading the full transcript also preserves scrolling done while waiting', async () => {
-  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(1, '2026-01-01T00:00:01.000Z')]]]);
-  const store = createStore(messages);
-  const slot = { fetchedAt: 1, status: 'idle' as const, total: 100, hasMore: true, offset: 1 };
-  store.fetchFromServer.mockResolvedValue(slot);
-  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
-  await act(async () => {});
-  let finish!: (value: typeof slot) => void;
-  store.fetchFromServer.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
-  const container = createContainer(5000, 500);
-  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
-  container.element.scrollTop = 0;
-  let loading!: Promise<void>;
-  act(() => { loading = result.current.loadAllMessages(); });
-  await act(async () => { container.element.scrollTop = 600; await result.current.handleScroll(); });
-  container.setHeight(7000);
-  messages.set(SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
-  await act(async () => {
-    finish({ ...slot, hasMore: false, offset: 2 });
-    await loading;
-    rerender({ session: { id: SESSION_A } as ProjectSession });
-  });
-  expect(container.element.scrollTop).toBe(2600);
 });
 
 it('another upward gesture loads the next short page without having to scroll down first', async () => {
@@ -375,7 +279,13 @@ it('another upward gesture loads the next short page without having to scroll do
   const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
   const container = createContainer(300, 500); container.element.scrollTop = 0;
-  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  act(() => {
+    const previousTop = container.element.scrollTop;
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, !result.current.isLoadingSessionMessages);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = previousTop;
+  });
   await act(async () => { await result.current.handleUserScrollUp(); rerender({ session: { id: SESSION_A } as ProjectSession }); });
   expect(store.fetchMore).toHaveBeenCalledOnce();
   // A short page remains at zero and emits no native scroll event between the two gestures.

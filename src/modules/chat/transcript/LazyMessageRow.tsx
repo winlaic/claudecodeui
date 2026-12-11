@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import type { ChatMessage } from '@/shared/types';
@@ -17,8 +17,8 @@ import type { LazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
  *
  * The placeholder reuses the row's last measured height, so scrolling back
  * through previously seen content changes no scroll geometry at all; rows
- * never yet measured use an estimate and rely on browser scroll anchoring
- * while they settle.
+ * never yet measured use an estimate; the transcript controller preserves the
+ * reading anchor as their actual content and async images settle.
  */
 
 /** Placeholder height for rows that have never been measured. */
@@ -29,6 +29,8 @@ type LazyMessageRowProps = {
   /** Mirrors the row's own `data-message-timestamp`, present even while unmounted. */
   /** Stable IDs for this row, including every member of a collapsed tool group. */
   messageIds?: string[];
+  /** Deterministic row identity used when a provider row has no native item ID. */
+  scrollKey?: string;
   timestamp: ChatMessage['timestamp'] | undefined;
   /**
    * Rows near the tail render their content on first commit so the initial
@@ -36,6 +38,8 @@ type LazyMessageRowProps = {
    * placeholder and mounts when scrolled toward.
    */
   initiallyNearViewport: boolean;
+  /** Restoring a saved position must measure its target content rather than a placeholder. */
+  restoringReadingPosition?: boolean;
   /** Extra classes on the row's own box, which is what the list spaces. */
   className?: string;
   children: ReactNode;
@@ -45,7 +49,9 @@ export default function LazyMessageRow({
   lazyRows,
   timestamp,
   messageIds,
+  scrollKey,
   initiallyNearViewport,
+  restoringReadingPosition = false,
   className,
   children,
 }: LazyMessageRowProps) {
@@ -78,11 +84,18 @@ export default function LazyMessageRow({
     return lazyRows.observe(element, handleNearViewportChange);
   }, [lazyRows, handleNearViewportChange]);
 
-  const isMounted = lazyRows === null || isNearViewport;
+  // Retain the restored row until the intersection observer has taken over at its new viewport position.
+  useLayoutEffect(() => {
+    if (restoringReadingPosition) setIsNearViewport(true);
+  }, [restoringReadingPosition]);
+
+  const isMounted = lazyRows === null || isNearViewport || restoringReadingPosition;
 
   return (
     <div
       ref={elementRef}
+      data-row-mounted={isMounted}
+      data-scroll-key={scrollKey}
       data-message-ids={messageIds ? JSON.stringify(messageIds) : undefined}
       data-message-timestamp={timestamp || undefined}
       className={className}

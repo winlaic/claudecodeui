@@ -147,6 +147,7 @@ function ChatInterface({
     showLoadAllOverlay,
     createDiff,
     scrollContainerRef,
+    scrollController,
     scrollToBottom,
     scrollToBottomAndReset,
     handleUserScrollUp,
@@ -592,6 +593,8 @@ function ChatInterface({
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
             <ChatMessagesPane
               scrollContainerRef={scrollContainerRef}
+              scrollController={scrollController}
+              isActive={isActive}
               // Folded short pages may not scroll; explicit upward gestures still request the next page.
               onUserScrollUp={handleUserScrollUp}
               isLoadingSessionMessages={isLoadingSessionMessages}

@@ -1,0 +1,160 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
+
+const resizeCallbacks: ResizeObserverCallback[] = [];
+const observedElements: Element[][] = [];
+beforeEach(() => {
+  sessionStorage.clear();
+  vi.stubGlobal('ResizeObserver', class {
+    targets: Element[] = [];
+    constructor(callback: ResizeObserverCallback) { resizeCallbacks.push(callback); observedElements.push(this.targets); }
+    observe(element: Element) { this.targets.push(element); } unobserve() {} disconnect() {}
+  });
+});
+afterEach(() => { resizeCallbacks.length = 0; observedElements.length = 0; vi.unstubAllGlobals(); });
+
+function transcript() {
+  const container = document.createElement('div');
+  let top = 0; let height = 2500;
+  const writes: number[] = [];
+  Object.defineProperties(container, {
+    scrollTop: { get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, height - 500)); writes.push(top); } },
+    scrollHeight: { get: () => height }, clientHeight: { value: 500 },
+  });
+  container.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 } as DOMRect);
+  const addRow = (id: string, y: number, h = 200) => {
+    const row = document.createElement('div'); row.dataset.messageIds = JSON.stringify([id]); row.dataset.scrollKey = id;
+    let offset = y;
+    row.getBoundingClientRect = () => ({ top: offset - top, bottom: offset - top + h, height: h } as DOMRect);
+    container.appendChild(row);
+    return { row, move: (delta: number) => { offset += delta; } };
+  };
+  const a = addRow('a', 0); const b = addRow('b', 200);
+  const changed = vi.fn(); const controller = createTranscriptScrollController(changed);
+  controller.connect(container, 'project:session-a', true, true); controller.afterCommit(null);
+  const read = (nextTop = 220) => { container.scrollTop = nextTop; controller.userScroll(); writes.length = 0; };
+  const resize = () => resizeCallbacks.at(-1)!([], {} as ResizeObserver);
+  return { container, controller, a, b, read, resize, writes, addRow, grow: (delta: number) => { height += delta; } };
+}
+
+it('preserves a negative anchor offset through prepend before painting, and through later async growth', () => {
+  const view = transcript(); view.read();
+  const snapshot = view.controller.beforeCommit();
+  expect(snapshot?.messageId).toBe('b'); expect(snapshot?.offset).toBe(-20);
+  view.a.move(1000); view.b.move(1000); view.grow(1000);
+  view.controller.afterCommit(snapshot);
+  expect(view.container.scrollTop).toBe(1220);
+  view.a.move(320); view.b.move(320); view.grow(320); view.resize();
+  expect(view.container.scrollTop).toBe(1540);
+  const writes = view.writes.length; view.resize();
+  expect(view.writes).toHaveLength(writes); // No resize → scroll feedback loop.
+  view.controller.disconnect();
+});
+
+it('captures scrolling performed during a slow request, instead of restoring request-start geometry', () => {
+  const view = transcript(); view.read(20); view.controller.preserveReading();
+  view.read(240); const snapshot = view.controller.beforeCommit();
+  view.a.move(500); view.b.move(500); view.grow(500); view.controller.afterCommit(snapshot);
+  expect(view.container.scrollTop).toBe(740);
+  view.controller.disconnect();
+});
+
+it('follows streaming dimensions only at the bottom and respects input before the native scroll event', () => {
+  const view = transcript();
+  view.grow(150); view.resize(); expect(view.container.scrollTop).toBe(2150);
+  view.container.scrollTop = 220; // Touch/wheel has moved the viewport; scroll event is not dispatched yet.
+  view.grow(150); view.resize(); expect(view.container.scrollTop).toBe(220);
+  view.controller.followBottom(); expect(view.container.scrollTop).toBe(2300);
+  view.controller.disconnect();
+});
+
+it('resolves a stable ID after a background refresh recreates its DOM node', () => {
+  const view = transcript(); view.read(); const snapshot = view.controller.beforeCommit();
+  view.b.row.remove(); view.addRow('b', 700); view.grow(500);
+  view.controller.afterCommit(snapshot); expect(view.container.scrollTop).toBe(720);
+  view.controller.disconnect();
+});
+
+it('isolates conversations and queued resize callbacks while restoring a persisted reading anchor', () => {
+  const view = transcript(); view.read();
+  const callbackA = resizeCallbacks.at(-1)!;
+  view.controller.connect(view.container, 'project:session-b', true, true); view.controller.afterCommit(null);
+  expect(view.container.scrollTop).toBe(2000);
+  view.writes.length = 0; callbackA([], {} as ResizeObserver); expect(view.writes).toHaveLength(0);
+  view.controller.connect(view.container, 'project:session-a', true, true); view.controller.afterCommit(null);
+  expect(view.container.scrollTop).toBe(220);
+  view.controller.disconnect();
+  const restored = createTranscriptScrollController(() => {});
+  restored.connect(view.container, 'project:session-a', true, true); restored.afterCommit(null);
+  expect(view.container.scrollTop).toBe(220); restored.disconnect();
+});
+
+it('keeps an unloaded restoration target pending until history reaches its message', () => {
+  sessionStorage.setItem('cloudcli:transcript-reading:project:session-a', JSON.stringify({ messageId: 'older', rowKey: 'older', blockIndex: null, offset: -15, isAtBottom: false }));
+  const view = transcript(); expect(view.controller.isRestoring()).toBe(true);
+  view.addRow('older', 100); view.controller.afterCommit(null);
+  expect(view.controller.isRestoring()).toBe(false); expect(view.container.scrollTop).toBe(115);
+  view.controller.disconnect();
+});
+
+it('keeps the original reader-selected row when a newly prepended partial row becomes visible above it', () => {
+  const view = transcript(); view.a.row.remove(); view.controller.afterCommit(null); view.read(148);
+  const snapshot = view.controller.beforeCommit(); expect(snapshot?.messageId).toBe('b');
+  const older = view.addRow('older', 1000, 200); view.container.prepend(older.row);
+  view.b.move(1000); view.grow(1000); view.controller.afterCommit(snapshot);
+  expect(view.container.scrollTop).toBe(1148);
+  view.controller.userScroll(); view.controller.userScroll(); // Repeated layout scroll events are not new user input.
+  // The older row's top stays fixed as its contents expand; the original row moves downward.
+  view.b.move(320); view.grow(320); view.resize(); expect(view.container.scrollTop).toBe(1468);
+  expect(view.controller.beforeCommit()?.messageId).toBe('b'); view.controller.disconnect();
+});
+
+it('anchors a visible paragraph inside a message taller than the viewport', () => {
+  const view = transcript(); view.a.row.remove(); view.b.row.remove();
+  const long = view.addRow('long', 200, 1200);
+  const paragraphs = Array.from({ length: 5 }, (_, index) => {
+    const p = document.createElement('p'); let y = 200 + index * 200;
+    p.getBoundingClientRect = () => ({ top: y - view.container.scrollTop, bottom: y - view.container.scrollTop + 200 } as DOMRect);
+    long.row.appendChild(p); return { move: (delta: number) => { y += delta; } };
+  });
+  view.controller.afterCommit(null); view.read(650);
+  const snapshot = view.controller.beforeCommit(); expect(snapshot?.blockIndex).toBe(2); expect(snapshot?.offset).toBe(-50);
+  for (const paragraph of paragraphs.slice(1)) paragraph.move(100);
+  view.grow(100); view.resize(); expect(view.container.scrollTop).toBe(750); view.controller.disconnect();
+});
+
+it('lets user movement cancel pending deep-history restoration', () => {
+  sessionStorage.setItem('cloudcli:transcript-reading:project:session-a', JSON.stringify({ messageId: 'older', rowKey: 'older', blockIndex: null, offset: -15, isAtBottom: false }));
+  const view = transcript(); expect(view.controller.isRestoring()).toBe(true);
+  view.container.scrollTop = 220; view.controller.userScroll();
+  expect(view.controller.isRestoring()).toBe(false);
+  const snapshot = view.controller.beforeCommit(); view.b.move(500); view.grow(500); view.controller.afterCommit(snapshot);
+  expect(view.container.scrollTop).toBe(720); view.controller.disconnect();
+});
+
+it('observes dynamic sizes again after the Chat tab is hidden and reactivated', () => {
+  const view = transcript(); view.read();
+  view.controller.connect(view.container, 'project:session-a', false, true); view.controller.afterCommit(null);
+  view.controller.connect(view.container, 'project:session-a', true, true); view.controller.afterCommit(null);
+  expect(observedElements.at(-1)).toContain(view.container);
+  view.b.move(100); view.grow(100); view.resize(); expect(view.container.scrollTop).toBe(320);
+  view.controller.disconnect();
+});
+
+it('a small upward scroll exits following even within the bottom threshold', () => {
+  const view = transcript();
+  view.addRow('tail', 1800, 700); view.controller.afterCommit(null);
+  view.container.scrollTop = 1990; view.controller.userScroll();
+  view.grow(100); view.resize(); expect(view.container.scrollTop).toBe(1990);
+  view.container.scrollTop = 2070; view.controller.userScroll(); view.grow(100); view.resize();
+  expect(view.container.scrollTop).toBe(2200); // Scrolling down into the tail resumes following.
+  view.controller.disconnect();
+});
+
+it('keeps following when collapsed content clamps the viewport to its new bottom', () => {
+  const view = transcript(); const tail = view.addRow('tail', 1800, 600); view.controller.afterCommit(null);
+  tail.move(-1000); view.grow(-1000); view.container.scrollTop = 1000; // Browser clamps an out-of-range offset after layout shrinks.
+  view.resize(); view.grow(100); view.resize();
+  expect(view.container.scrollTop).toBe(1100); view.controller.disconnect();
+});

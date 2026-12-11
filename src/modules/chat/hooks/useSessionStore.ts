@@ -498,15 +498,17 @@ export function useSessionStore() {
   const updateStreaming = useCallback((sessionId: string, accumulatedText: string, msgProvider: LLMProvider) => {
     const slot = getSlot(sessionId);
     const streamId = `__streaming_${sessionId}`;
+    const idx = slot.realtimeMessages.findIndex(m => m.id === streamId);
+    const previous = slot.realtimeMessages[idx];
     const msg: NormalizedMessage = {
       id: streamId,
+      renderId: previous?.renderId ?? `stream_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       sessionId,
       timestamp: new Date().toISOString(),
       provider: msgProvider,
       kind: 'stream_delta',
       content: accumulatedText,
     };
-    const idx = slot.realtimeMessages.findIndex(m => m.id === streamId);
     if (idx >= 0) {
       slot.realtimeMessages = [...slot.realtimeMessages];
       slot.realtimeMessages[idx] = msg;
@@ -518,8 +520,8 @@ export function useSessionStore() {
   }, [getSlot, notify]);
 
   /**
-   * Finalize streaming: convert the streaming message to a regular text message.
-   * The well-known streaming ID is replaced with a unique text message ID.
+   * A completed reply gets a distinct protocol ID so the next turn can use the
+   * streaming slot; renderId survives that transition to preserve its mounted content.
    */
   const finalizeStreaming = useCallback((sessionId: string) => {
     const slot = storeRef.current.get(sessionId);

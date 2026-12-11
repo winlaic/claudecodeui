@@ -4,6 +4,7 @@ import { createRef } from 'react';
 import { render } from '@testing-library/react';
 import { test, vi } from 'vitest';
 
+import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import type { ChatMessage } from '@/shared/types';
@@ -62,6 +63,8 @@ function buildHistory(): ChatMessage[] {
 const noop = () => undefined;
 const stable = {
   scrollContainerRef: createRef<HTMLDivElement>(),
+  scrollController: createTranscriptScrollController(() => undefined),
+  isActive: true,
   textareaRef: createRef<HTMLTextAreaElement>(),
   selectedSession: { id: 'session-1' },
   selectedProject: { projectId: 'project-1', name: 'repo', path: '/repo' },

@@ -75,6 +75,7 @@ test('revealing a row not yet rendered waits for it instead of scrolling to its 
   container.appendChild(neighbour);
   (hook.result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container;
   frames.length = 0;
+  const navigate = vi.spyOn(hook.result.current.scrollController, 'navigateTo').mockImplementation(() => {});
 
   await act(async () => {
     hook.result.current.revealMessage({ type: 'assistant', content: '', timestamp: '2026-08-21T10:32:10.000Z' });
@@ -83,14 +84,14 @@ test('revealing a row not yet rendered waits for it instead of scrolling to its 
   // First attempt: the target row has not been committed yet.
   assert.equal(frames.length, 1);
   await act(async () => { frames.shift()?.(0); });
-  assert.equal((neighbour.scrollIntoView as ReturnType<typeof vi.fn>).mock.calls.length, 0, 'the neighbour must not be scrolled to');
+  assert.equal(navigate.mock.calls.length, 0, 'the neighbour must not be scrolled to');
   assert.equal(frames.length, 1, 'the chain goes on');
 
   // The commit lands the row; the next attempt finds it.
   const target = row('2026-08-21T10:32:10.000Z');
   container.appendChild(target);
   await act(async () => { frames.shift()?.(0); });
-  assert.equal((target.scrollIntoView as ReturnType<typeof vi.fn>).mock.calls.length, 1);
+  assert.equal(navigate.mock.calls[0]?.[0], target);
   assert.equal(frames.length, 0);
 });
 
@@ -118,8 +119,9 @@ test('the last attempt settles for the nearest row, for a hit collapsed inside a
   await act(async () => {
     hook.result.current.revealMessage({ type: 'assistant', content: '', timestamp: '2026-08-21T10:32:10.000Z' });
   });
+  const navigate = vi.spyOn(hook.result.current.scrollController, 'navigateTo').mockImplementation(() => {});
   while (frames.length > 0) {
     await act(async () => { frames.shift()?.(0); });
   }
-  assert.equal((group.scrollIntoView as ReturnType<typeof vi.fn>).mock.calls.length, 1);
+  assert.equal(navigate.mock.calls[0]?.[0], group);
 });

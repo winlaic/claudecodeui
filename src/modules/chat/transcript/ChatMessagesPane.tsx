@@ -2,10 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { memo, useCallback, useMemo } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { BackgroundTaskSummary, ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition } from '@/shared/types';
+import type { BackgroundTaskSummary, ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptScrollController } from '@/shared/types';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
+import { TranscriptScrollBoundary } from '@/modules/chat/transcript/TranscriptScrollBoundary';
 import { useTranscriptScrollGestures } from '@/modules/chat/hooks/useTranscriptScrollGestures';
 import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
@@ -24,6 +25,8 @@ const INITIAL_MOUNTED_TAIL_ROWS = 30;
 
 type ChatMessagesPaneProps = {
   scrollContainerRef: RefObject<HTMLDivElement>;
+  scrollController: TranscriptScrollController;
+  isActive: boolean;
   /** Requests older history on explicit upward input, including when the current page is not scrollable. */
   onUserScrollUp: () => void;
   isLoadingSessionMessages: boolean;
@@ -101,6 +104,8 @@ const getGroupedMessageKey = (message: ChatMessage): string =>
  */
 function ChatMessagesPane({
   scrollContainerRef,
+  scrollController,
+  isActive,
   onUserScrollUp,
   isLoadingSessionMessages,
   sessionLoadError,
@@ -152,6 +157,7 @@ function ChatMessagesPane({
   const { t } = useTranslation('chat');
   const scrollGestures = useTranscriptScrollGestures(onUserScrollUp);
   const lazyRows = useLazyRowObserver(scrollContainerRef);
+  const restorationId = scrollController.restorationTarget()?.messageId;
   const groupedVisibleMessages = useMemo(
     () => groupConsecutiveTools(visibleMessages, Boolean(showThinking)),
     [visibleMessages, showThinking],
@@ -190,8 +196,13 @@ function ChatMessagesPane({
   );
 
   return (
+    <TranscriptScrollBoundary controller={scrollController} containerRef={scrollContainerRef}
+      viewKey={`${selectedProject.projectId}:${selectedSession?.id ?? currentSessionId ?? "new"}`}
+      active={isActive} ready={!isLoadingSessionMessages && chatMessages.length > 0}>
     <div
       ref={scrollContainerRef}
+      // The application owns both prepend and dynamic-size compensation in this container.
+      style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
       {...scrollGestures}
       className={`chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-3 sm:pt-4 ${
         hasActivityIndicator ? 'pb-12 sm:pb-14' : 'pb-3 sm:pb-4'
@@ -306,10 +317,12 @@ function ChatMessagesPane({
                 return (
                   <LazyMessageRow
                     key={`tool-group-${getMessageKey(item.messages[0])}`}
-                    messageIds={item.messages.flatMap((message) => [message.id, message.nativeItemId].filter((id): id is string => Boolean(id)))}
+                    scrollKey={`tool-group-${getMessageKey(item.messages[0])}`}
+                    messageIds={item.messages.flatMap((message) => [message.renderId, message.id, message.nativeItemId].filter((id): id is string => Boolean(id)))}
                     lazyRows={lazyRows}
                     timestamp={item.timestamp}
                     initiallyNearViewport={initiallyNearViewport}
+                    restoringReadingPosition={Boolean(restorationId && item.messages.some(message => message.id === restorationId || message.renderId === restorationId))}
                   >
                     <ToolGroupContainer
                       group={item}
@@ -334,13 +347,15 @@ function ChatMessagesPane({
               return (
                 <LazyMessageRow
                   key={getMessageKey(item)}
-                  messageIds={[item.id, item.nativeItemId].filter((id): id is string => Boolean(id))}
+                  scrollKey={getMessageKey(item)}
+                  messageIds={[item.renderId, item.id, item.nativeItemId].filter((id): id is string => Boolean(id))}
                   lazyRows={lazyRows}
                   timestamp={item.timestamp}
                   initiallyNearViewport={initiallyNearViewport}
                   // A side question's answer is the bottom half of the aside
                   // its question row starts, so the list's gap goes.
                   className={item.sideQuestion && item.type === 'assistant' ? '!mt-0' : undefined}
+                  restoringReadingPosition={Boolean(restorationId && (item.id === restorationId || item.renderId === restorationId))}
                 >
                   <MessageComponent
                     message={item}
@@ -365,6 +380,7 @@ function ChatMessagesPane({
       )}
       </div>
     </div>
+    </TranscriptScrollBoundary>
   );
 }
 

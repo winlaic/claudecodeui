@@ -368,6 +368,8 @@ export type SubagentInfo = {
 
 /** One rendered entry in a chat transcript — user turn, assistant turn, tool call and result, local command output, or subagent container — and the shape the chat message list and message components consume. */
 export type ChatMessage = {
+  /** Client render identity retained as a streamed reply becomes a completed message. */
+  renderId?: string;
   type: string;
   content?: string;
   displayText?: string;
@@ -556,6 +558,8 @@ export type SideQuestionEvent = {
 
 /** A provider-agnostic transcript event as normalized by the backend adapters, with all kind-specific fields kept flat; it is the shape the session store holds and that chat converts into ChatMessage for rendering, so treat it as the wire contract rather than a view model. */
 export type NormalizedMessage = {
+  /** Client render identity; protocol IDs can change when a streaming placeholder is finalized. */
+  renderId?: string;
   /** Native source identity retained by history and live item projection. */
   nativeItemId?: string;
   turnId?: string;
@@ -2226,3 +2230,31 @@ export type SessionSearchPage = { historyVersion: number; matches: Array<{ turnI
 export type NativeSubagentHistoryAnchor = { sourceThreadId: string; sourceTurnId: string; sourceItemId: string; childThreadId: string };
 /** Child timelines load older pages on demand and preserve their application history revision. */
 export type NativeSubagentHistoryPage = { activity: SubagentActivity[]; cursor: string | null; historyVersion: number; status?: SubagentInfo['status'] };
+
+//----------------- TRANSCRIPT READING POSITION ------------
+/** A stable message/block and its viewport offset, independent of the loaded page count. */
+export type TranscriptReadingPosition = {
+  messageId: string | null;
+  rowKey: string | null;
+  blockIndex: number | null;
+  offset: number;
+  isAtBottom: boolean;
+};
+
+/** Geometry captured before a transcript DOM commit; numeric offsets are only a deletion fallback. */
+export type TranscriptScrollSnapshot = TranscriptReadingPosition & { top: number; height: number };
+
+/** The chat transcript's sole scroll owner, shared by session state and its React lifecycle bridge. */
+export type TranscriptScrollController = {
+  connect: (container: HTMLDivElement, viewKey: string, active: boolean, ready: boolean) => void;
+  beforeCommit: () => TranscriptScrollSnapshot | null;
+  afterCommit: (snapshot: TranscriptScrollSnapshot | null) => void;
+  disconnect: () => void;
+  userScroll: (upwardGesture?: boolean) => boolean;
+  followBottom: () => void;
+  navigateTo: (element: HTMLElement) => void;
+  preserveReading: () => void;
+  isRestoring: () => boolean;
+  restorationTarget: () => TranscriptReadingPosition | null;
+  finishUnavailableRestoration: () => void;
+};
