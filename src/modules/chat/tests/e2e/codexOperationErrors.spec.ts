@@ -91,3 +91,66 @@ test('a failed revert HTTP request without a durable receipt uses the same nativ
   await error.getByRole('button', { name: 'Dismiss error', exact: true }).click();
   await expect(error).toHaveCount(0);
 });
+
+for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 740 }]) {
+  test(`edit confirmation fits ${viewport.width}px and cancellation preserves the edited draft`, async ({ page, context, request }) => {
+    await signIn(request, context);
+    await page.setViewportSize(viewport);
+    await page.route('**/api/providers/sessions/e2e-reverted/history/preview', (route) => route.fulfill({ json: { success: true, data: {
+      sessionId: 'e2e-reverted', targetTurnId: 'retained-turn', historyVersion: 0, removedTurns: 2, queuedInputs: [], canRevert: true,
+      restoredInput: { content: 'Long original prompt '.repeat(160) },
+    } } }));
+    await page.goto('/session/e2e-reverted');
+    await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Edit and resend', exact: true }).first().click();
+    const composer = page.locator('textarea').last();
+    await composer.fill('Keep my edited draft');
+    await composer.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Edit and send', exact: true });
+    await expect(dialog.getByRole('heading', { name: 'Edit and send', exact: true })).toBeVisible();
+    await expect(dialog.getByText('Revert this conversation, then send your edited prompt.', { exact: true })).toBeVisible();
+    const geometry = await dialog.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const heading = element.querySelector('h2')!.getBoundingClientRect();
+      const buttons = Array.from(element.querySelectorAll('button')).map(button => button.getBoundingClientRect());
+      return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        headingInset: heading.left - rect.left, buttonsFit: buttons.every(button => button.left >= rect.left && button.right <= rect.right && button.bottom <= rect.bottom),
+        overflowsHorizontally: element.scrollWidth > element.clientWidth };
+    });
+    console.log(JSON.stringify({ viewport, dialogGeometry: geometry }));
+    expect(geometry.left).toBeGreaterThanOrEqual(15);
+    expect(geometry.right).toBeLessThanOrEqual(viewport.width - 15);
+    expect(geometry.top).toBeGreaterThanOrEqual(15);
+    expect(geometry.bottom).toBeLessThanOrEqual(viewport.height - 15);
+    expect(geometry.headingInset).toBeGreaterThanOrEqual(20);
+    expect(geometry.buttonsFit).toBe(true);
+    expect(geometry.overflowsHorizontally).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(composer).toHaveValue('Keep my edited draft');
+    await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
+  });
+}
+
+for (const sidebarWidth of [220, 288]) {
+  test(`project actions share one row at sidebar width ${sidebarWidth}px`, async ({ page, context, request }) => {
+    await signIn(request, context);
+    await context.addInitScript((width) => localStorage.setItem('sidebar-width', String(width)), sidebarWidth);
+    await page.goto('/session/e2e-reverted');
+    await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Projects', exact: true }).click();
+    const newSession = page.getByRole('button', { name: 'New Session', exact: true }).first();
+    const select = page.getByRole('button', { name: 'Select', exact: true }).first();
+    await expect(newSession).toBeVisible();
+    await expect(select).toBeVisible();
+    const newBounds = (await newSession.boundingBox())!;
+    const selectBounds = (await select.boundingBox())!;
+    console.log(JSON.stringify({ sidebarWidth, newSession: newBounds, select: selectBounds }));
+    expect(Math.abs(newBounds.y - selectBounds.y)).toBeLessThan(1);
+    expect(newBounds.height).toBe(selectBounds.height);
+    expect(newBounds.x + newBounds.width).toBeLessThan(selectBounds.x);
+    await select.click();
+    await expect(page.getByRole('checkbox').first()).toBeVisible();
+    await expect(newSession).toBeVisible();
+  });
+}
