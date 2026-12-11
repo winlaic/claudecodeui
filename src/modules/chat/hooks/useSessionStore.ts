@@ -252,9 +252,12 @@ export function useSessionStore() {
       }
 
       try {
-        const data = await requestSessionHistoryPage(sessionId, requestOptions);
+        let data = await requestSessionHistoryPage(sessionId, requestOptions);
+        if (isOlderHistoryVersion(slot, data) && !slot.fetchedAt && canRequest()) data = await requestSessionHistoryPage(sessionId, requestOptions);
         if (isOlderHistoryVersion(slot, data)) {
+          if (!slot.fetchedAt) throw new ApiRequestError('History changed while loading. Retry this conversation.', { status: 409, code: 'HISTORY_CURSOR_STALE' });
           slot.status = 'idle';
+          slot.error = undefined;
           notify(sessionId);
           return slot;
         }
@@ -268,6 +271,7 @@ export function useSessionStore() {
         slot.offset = (requestOptions.offset ?? 0) + data.messages.length;
         slot.fetchedAt = Date.now();
         slot.status = 'idle';
+        slot.error = undefined;
         applyHistoryInteractions(sessionId, data);
         recomputeMergedIfNeeded(slot);
         if (data.tokenUsage !== undefined) {
@@ -279,6 +283,7 @@ export function useSessionStore() {
       } catch (error) {
         console.error(`[SessionStore] fetch failed for ${sessionId}:`, error);
         slot.status = 'error';
+        slot.error = error instanceof Error ? error.message : String(error);
         notify(sessionId);
         return slot;
       }

@@ -9,7 +9,6 @@ import { AppError, errorMessage } from '@/shared/index.js';
 
 const checking = new Set<string>();
 let stopIdle: (() => void) | undefined;
-let poll: ReturnType<typeof setInterval> | undefined;
 
 async function refreshSnapshot(sessionId: string): Promise<void> {
   if (checking.has(sessionId) || sessionExecutionService.isBusy(sessionId)) return;
@@ -69,13 +68,7 @@ export const sessionQueueRunsService = {
     console.log('[NativeQueue] Starting native pending-input snapshot recovery');
     sessionQueueService.restorePending();
     stopIdle = sessionExecutionService.onIdle((sessionId) => { const session = sessionsDb.getSessionById(sessionId); if (session?.provider === 'codex' && session.provider_session_id) void refreshSnapshot(sessionId); });
-    const scan = async () => {
-      // Sequence native reads through the shared connection; one failed session cannot stop recovery of others.
-      for (const session of sessionsDb.getAllSessions()) if (session.provider === 'codex' && session.provider_session_id && !session.isArchived) await refreshSnapshot(session.session_id);
-    };
-    void scan().catch((error) => console.error('[NativeQueue] Recovery scan failed', error));
-    poll = setInterval(() => { void scan().catch((error) => console.error('[NativeQueue] Scan failed', error)); }, 30_000);
-    poll.unref();
+    // Native dispatch owns dormant queues. Open views query their own queue, while idle events refresh only the session that just finished work.
   },
-  stopObservation(): void { stopIdle?.(); stopIdle = undefined; if (poll) clearInterval(poll); poll = undefined; },
+  stopObservation(): void { stopIdle?.(); stopIdle = undefined; },
 };

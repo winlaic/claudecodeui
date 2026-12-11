@@ -19,6 +19,21 @@ function page(ids: string[], cursor: string | null, historyVersion = 0): Respons
 afterEach(() => vi.restoreAllMocks());
 
 describe('native cursor history', () => {
+  it('loads the current revision after a late initial page was invalidated before it arrived', async () => {
+    let resolve!: (response: Response) => void;
+    const request = vi.spyOn(api.providers, 'sessionMessages')
+      .mockImplementationOnce(() => new Promise((done) => { resolve = done; }))
+      .mockResolvedValueOnce(page(['retained'], null, 2));
+    const { result } = renderHook(() => useSessionStore());
+    let loading!: Promise<unknown>;
+    await act(async () => { loading = result.current.fetchFromServer('cursor-session', { limit: 2 }); });
+    act(() => result.current.truncateAt('cursor-session', 'unloaded-turn', 2));
+    await act(async () => { resolve(page(['removed'], null, 1)); await loading; });
+    const slot = result.current.getSessionSlot('cursor-session');
+    expect(result.current.getMessages('cursor-session').map((row) => row.id)).toEqual(['retained']);
+    expect(slot?.fetchedAt).toBeGreaterThan(0);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
   it('uses the earlier cursor and keeps loaded counts separate from native totals', async () => {
     const request = vi.spyOn(api.providers, 'sessionMessages')
       .mockResolvedValueOnce(page(['C', 'D'], 'before-C'))

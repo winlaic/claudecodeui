@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSessionHistoryLoader } from '@/modules/chat/hooks/useSessionHistoryLoader';
 
 import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
 import { readCompleteTranscript } from '@/modules/chat/utils/completeTranscriptReader';
@@ -217,7 +218,9 @@ export function useChatSessionState({
 }: UseChatSessionStateArgs) {
   const { t } = useTranslation('chat');
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(selectedSession?.id || null);
-  const [isLoadingSessionMessages, setIsLoadingSessionMessages] = useState(false);
+  const { load: loadInitialHistory, reload: reloadInitialHistory, loading: isLoadingSessionMessages, error: sessionLoadError } = useSessionHistoryLoader(
+    selectedSession?.id ?? currentSessionId, isActive, sessionStore.fetchFromServer,
+  );
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
   const [totalMessages, setTotalMessages] = useState(0);
@@ -738,7 +741,6 @@ export function useChatSessionState({
     }
 
     if (!isActive) {
-      setIsLoadingSessionMessages(false);
       return;
     }
 
@@ -784,30 +786,16 @@ export function useChatSessionState({
 
     setCurrentSessionId(selectedSessionId);
 
-    lastLoadedSessionKeyRef.current = sessionKey;
-
-    // Fetch from server → store updates → chatMessages re-derives automatically
-    setIsLoadingSessionMessages(true);
-    sessionStore.fetchFromServer(selectedSessionId, {
-      limit: SESSION_MESSAGES_PAGE_SIZE,
-      offset: 0,
-      canRequest: () => (
-        isActiveRef.current
-        && activeSessionIdRef.current === selectedSessionId
-      ),
-    }).then(slot => {
-      if (slot) {
-        setHasMoreMessages(slot.hasMore);
-        setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
-        messagesOffsetRef.current = slot.offset;
-        if (slot.tokenUsage !== undefined) {
-          setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
-        }
+    // Loaded identity is committed only after a page for the current revision succeeds.
+    void loadInitialHistory(selectedSessionId, (slot) => {
+      lastLoadedSessionKeyRef.current = sessionKey;
+      setHasMoreMessages(slot.hasMore);
+      setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
+      messagesOffsetRef.current = slot.offset;
+      if (slot.tokenUsage !== undefined) {
+        setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
       }
-      setIsLoadingSessionMessages(false);
-    }).catch(() => {
-      setIsLoadingSessionMessages(false);
-    });
+    }, () => isActiveRef.current && activeSessionIdRef.current === selectedSessionId);
   }, [
     isActive,
     resetStreamingState,
@@ -815,7 +803,19 @@ export function useChatSessionState({
     selectedProject,
     selectedSession?.id,
     sessionStore,
+    loadInitialHistory,
   ]);
+
+  const retrySessionLoad = useCallback(() => {
+    const id = activeSessionIdRef.current;
+    if (!id || !isActiveRef.current || !selectedProject) return;
+    void reloadInitialHistory(id, (slot) => {
+      lastLoadedSessionKeyRef.current = `${id}:${selectedProject.projectId}`;
+      setHasMoreMessages(slot.hasMore); setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
+      messagesOffsetRef.current = slot.offset;
+      if (slot.tokenUsage !== undefined) setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
+    }, () => isActiveRef.current && activeSessionIdRef.current === id);
+  }, [reloadInitialHistory, selectedProject]);
 
   // Hidden refresh signals are coalesced. An initial page load supersedes a
   // pending latest refresh for an unhydrated/loading slot; otherwise activation
@@ -1180,6 +1180,8 @@ export function useChatSessionState({
     currentSessionId,
     setCurrentSessionId,
     isLoadingSessionMessages,
+    sessionLoadError,
+    retrySessionLoad,
     isLoadingMoreMessages,
     hasMoreMessages,
     totalMessages,

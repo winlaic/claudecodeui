@@ -303,7 +303,9 @@
     },
     "loading": {
       "olderMessages": "Loading older messages...",
-      "sessionMessages": "Loading session messages..."
+      "sessionMessages": "Loading session messages...",
+      "failed": "Could not load this conversation",
+      "retry": "Retry loading"
     },
     "messages": {
       "showingOf": "Showing {{shown}} of {{total}} messages",

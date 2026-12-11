@@ -1149,7 +1149,8 @@ router.get(
     // are not part of the paged transcript, and the client wants to draw
     // every one of them regardless of which page it is looking at.
     const sideQuestions = sideQuestionsService.listForSession(sessionId);
-    res.json(createApiSuccessResponse({ ...result, sideQuestions, asyncQuestions: await asyncQuestionsService.refresh(sessionId), questionThreadId: sessionsService.resolveProviderSessionId(sessionId) }));
+    asyncQuestionsService.refreshInBackground(sessionId);
+    res.json(createApiSuccessResponse({ ...result, sideQuestions, asyncQuestions: asyncQuestionsService.list(sessionId), questionThreadId: sessionsService.resolveProviderSessionId(sessionId) }));
   }),
 );
 

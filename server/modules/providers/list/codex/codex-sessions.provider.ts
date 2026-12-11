@@ -9,6 +9,8 @@ import { CodexMessageProjector } from '@/modules/providers/list/codex/codex-mess
 import { CodexHistoryReader, readCodexHistoryMode } from '@/modules/providers/list/codex/codex-history.reader.js';
 import { CodexHistoryOperations } from '@/modules/providers/list/codex/codex-history-operations.provider.js';
 import { readCodexLiveTurnIds } from '@/modules/providers/list/codex/codex-legacy-turns.reader.js';
+import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
+import { sliceTailPage } from '@/shared/index.js';
 
 /** Provider registry uses this facade for history, projection and edit boundaries. */
 export class CodexSessionsProvider implements IProviderSessions {
@@ -54,7 +56,13 @@ export class CodexSessionsProvider implements IProviderSessions {
       return result;
     }
 
-    return this.legacyHistory.fetchHistory(sessionId, options);
+    // Cursor support describes modern histories; legacy rollouts still use the original file-validated full-history cache.
+    const full = await sessionHistoryCache.getFullHistory({ sessionId, transcriptPath,
+      loadFull: () => this.legacyHistory.fetchHistory(sessionId, { ...options, limit: null, offset: 0 }) });
+    if (!full) return this.legacyHistory.fetchHistory(sessionId, options);
+    const limit = options.limit ?? null; const offset = options.offset ?? 0;
+    const { page, hasMore } = sliceTailPage(full.messages, limit, offset);
+    return { ...full, messages: page, hasMore, limit, offset };
   }
 }
 

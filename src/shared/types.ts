@@ -2090,6 +2090,8 @@ export type SessionSlot = {
   /** @internal Remembers receipt ownership so one native prompt cannot retire two local sends. */
   _reconcileUserEchoes: (server: NormalizedMessage[], realtime: NormalizedMessage[]) => NormalizedMessage[];
   status: SessionStatus;
+  /** Last persisted-history load failure; a failed request must not appear as an authoritative empty conversation. */
+  error?: string;
   fetchedAt: number;
   total: number;
   /** Cursor marks the next stable earlier page; undefined selects the legacy offset contract. */

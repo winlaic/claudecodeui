@@ -123,6 +123,8 @@ function ChatInterface({
     currentSessionId,
     setCurrentSessionId,
     isLoadingSessionMessages,
+    sessionLoadError,
+    retrySessionLoad,
     isLoadingMoreMessages,
     hasMoreMessages,
     totalMessages,
@@ -592,6 +594,8 @@ function ChatInterface({
               onWheel={handleScroll}
               onTouchMove={handleScroll}
               isLoadingSessionMessages={isLoadingSessionMessages}
+              sessionLoadError={sessionLoadError}
+              onRetrySessionLoad={retrySessionLoad}
               isProcessing={isProcessing}
               hasActivityIndicator={hasActivityIndicator}
               chatMessages={chatMessages}
