@@ -75,8 +75,7 @@ const stable = {
 function paneProps(chatMessages: ChatMessage[]) {
   return {
     ...stable,
-    onWheel: noop,
-    onTouchMove: noop,
+    onUserScrollUp: noop,
     isLoadingSessionMessages: false,
     chatMessages,
     currentSessionId: 'session-1',
@@ -91,7 +90,6 @@ function paneProps(chatMessages: ChatMessage[]) {
     isLoadingMoreMessages: false,
     hasMoreMessages: false,
     totalMessages: chatMessages.length,
-    sessionMessagesCount: chatMessages.length,
     visibleMessageCount: 1000,
     visibleMessages: chatMessages,
     loadEarlierMessages: noop,

@@ -6,6 +6,7 @@ import type { BackgroundTaskSummary, ChatMessage, Project, ProjectSession, LLMPr
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
+import { useTranscriptScrollGestures } from '@/modules/chat/hooks/useTranscriptScrollGestures';
 import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
@@ -23,8 +24,8 @@ const INITIAL_MOUNTED_TAIL_ROWS = 30;
 
 type ChatMessagesPaneProps = {
   scrollContainerRef: RefObject<HTMLDivElement>;
-  onWheel: () => void;
-  onTouchMove: () => void;
+  /** Requests older history on explicit upward input, including when the current page is not scrollable. */
+  onUserScrollUp: () => void;
   isLoadingSessionMessages: boolean;
   /** A failed history read is distinct from an empty conversation and keeps its retry action in view. */
   sessionLoadError?: string | null;
@@ -51,7 +52,6 @@ type ChatMessagesPaneProps = {
   isLoadingMoreMessages: boolean;
   hasMoreMessages: boolean;
   totalMessages: number;
-  sessionMessagesCount: number;
   visibleMessageCount: number;
   visibleMessages: ChatMessage[];
   loadEarlierMessages: () => void;
@@ -100,8 +100,7 @@ const getGroupedMessageKey = (message: ChatMessage): string =>
  */
 function ChatMessagesPane({
   scrollContainerRef,
-  onWheel,
-  onTouchMove,
+  onUserScrollUp,
   isLoadingSessionMessages,
   sessionLoadError,
   onRetrySessionLoad,
@@ -125,7 +124,6 @@ function ChatMessagesPane({
   isLoadingMoreMessages,
   hasMoreMessages,
   totalMessages,
-  sessionMessagesCount,
   visibleMessageCount,
   visibleMessages,
   loadEarlierMessages,
@@ -151,6 +149,7 @@ function ChatMessagesPane({
   selectedProject,
 }: ChatMessagesPaneProps) {
   const { t } = useTranslation('chat');
+  const scrollGestures = useTranscriptScrollGestures(onUserScrollUp);
   const lazyRows = useLazyRowObserver(scrollContainerRef);
   const groupedVisibleMessages = useMemo(
     () => groupConsecutiveTools(visibleMessages, Boolean(showThinking)),
@@ -192,8 +191,7 @@ function ChatMessagesPane({
   return (
     <div
       ref={scrollContainerRef}
-      onWheel={onWheel}
-      onTouchMove={onTouchMove}
+      {...scrollGestures}
       className={`chat-messages-pane relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden pt-3 sm:pt-4 ${
         hasActivityIndicator ? 'pb-12 sm:pb-14' : 'pb-3 sm:pb-4'
       }`}
@@ -262,18 +260,6 @@ function ChatMessagesPane({
                 <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-gray-400" />
                 <p className="text-sm">{t('session.loading.olderMessages')}</p>
               </div>
-            </div>
-          )}
-
-          {/* Indicator showing there are more messages to load (hide when all loaded) */}
-          {hasMoreMessages && !isLoadingMoreMessages && !allMessagesLoaded && (
-            <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-              {sessionMessagesCount > 0 && (
-                <span>
-                  {totalMessages > 0 ? t('session.messages.showingOf', { shown: sessionMessagesCount, total: totalMessages }) : t('session.messages.showingLoaded', { shown: sessionMessagesCount })}{' '}
-                  <span className="text-xs">{t('session.messages.scrollToLoad')}</span>
-                </span>
-              )}
             </div>
           )}
 

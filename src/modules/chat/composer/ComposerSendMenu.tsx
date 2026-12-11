@@ -104,9 +104,9 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
         aria-expanded={isOpen}
         aria-label={triggerLabel}
         title={defaultsToSteer ? t('sendMenu.steerTrigger', { key: sendByCtrlEnter ? (isApplePlatform ? '⌘+Enter' : 'Ctrl+Enter') : 'Enter' }) : triggerLabel}
-        className="relative h-10 w-10 shrink-0 rounded-lg"
+        className="relative h-8 w-8 shrink-0 rounded-lg"
       >
-        {defaultsToSteer ? <><CornerUpRightIcon className="h-5 w-5" /><ChevronUpIcon className="absolute bottom-1 right-1 h-2.5 w-2.5" /></> : <ChevronUpIcon className="h-5 w-5" />}
+        {defaultsToSteer ? <><CornerUpRightIcon className="h-4 w-4" /><ChevronUpIcon className="absolute bottom-1 right-1 h-2.5 w-2.5" /></> : <ChevronUpIcon className="h-4 w-4" />}
       </Button>
 
       {isOpen && anchor && createPortal(

@@ -149,7 +149,7 @@ function ChatInterface({
     scrollContainerRef,
     scrollToBottom,
     scrollToBottomAndReset,
-    handleUserScroll,
+    handleUserScrollUp,
     requestLatestMessages,
   } = useChatSessionState({
     isActive,
@@ -592,13 +592,8 @@ function ChatInterface({
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
             <ChatMessagesPane
               scrollContainerRef={scrollContainerRef}
-              // Not redundant with the `scroll` listener. A first page is 20 rows,
-              // tool results fold into their calls, and the "load earlier" link is
-              // hidden while more pages exist — so a short transcript is often not
-              // scrollable at all and never emits `scroll`. Wheel and touch are
-              // then the only way to reach the top pager or the "load all" overlay.
-              onWheel={handleUserScroll}
-              onTouchMove={handleUserScroll}
+              // Folded short pages may not scroll; explicit upward gestures still request the next page.
+              onUserScrollUp={handleUserScrollUp}
               isLoadingSessionMessages={isLoadingSessionMessages}
               sessionLoadError={sessionLoadError}
               onRetrySessionLoad={retrySessionLoad}
@@ -622,7 +617,6 @@ function ChatInterface({
               isLoadingMoreMessages={isLoadingMoreMessages}
               hasMoreMessages={hasMoreMessages}
               totalMessages={totalMessages}
-              sessionMessagesCount={chatMessages.length}
               visibleMessageCount={visibleMessageCount}
               visibleMessages={visibleMessages}
               loadEarlierMessages={loadEarlierMessages}

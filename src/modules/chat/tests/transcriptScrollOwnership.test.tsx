@@ -48,14 +48,15 @@ const buildMessage = (index: number, timestamp: string): NormalizedMessage => ({
 function createContainer(scrollHeight: number, clientHeight: number) {
   const element = document.createElement('div');
   const writes: number[] = [];
-  let scrollTop = scrollHeight - clientHeight;
+  let scrollTop = Math.max(0, scrollHeight - clientHeight);
 
   Object.defineProperty(element, 'scrollHeight', { get: () => scrollHeight });
   Object.defineProperty(element, 'clientHeight', { get: () => clientHeight });
   Object.defineProperty(element, 'scrollTop', {
     get: () => scrollTop,
     set: (next: number) => {
-      scrollTop = next;
+      // Clamp physical offsets as browsers do; retain requested writes for the deferred-scroll assertions.
+      scrollTop = Math.max(0, Math.min(next, scrollHeight - clientHeight));
       writes.push(next);
     },
   });
@@ -295,7 +296,7 @@ it('a native scroll at the tail of a short first page does not load older histor
   (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
   await act(async () => { await result.current.handleScroll(); });
   expect(store.fetchMore).not.toHaveBeenCalled();
-  await act(async () => { await result.current.handleUserScroll(); });
+  await act(async () => { await result.current.handleUserScrollUp(); });
   expect(store.fetchMore).toHaveBeenCalledOnce();
 });
 
@@ -360,4 +361,26 @@ it('loading the full transcript also preserves scrolling done while waiting', as
     rerender({ session: { id: SESSION_A } as ProjectSession });
   });
   expect(container.element.scrollTop).toBe(2600);
+});
+
+it('another upward gesture loads the next short page without having to scroll down first', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(99, '2026-01-01T00:00:02.000Z')]]]);
+  const store = createStore(messages);
+  const slot = { fetchedAt: 1, status: 'idle' as const, total: 100, hasMore: true, offset: 1 };
+  store.fetchFromServer.mockResolvedValue(slot);
+  store.fetchMore.mockImplementation(async () => {
+    messages.set(SESSION_A, [buildMessage(messages.get(SESSION_A)!.length, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
+    return { slot: { ...slot, offset: messages.get(SESSION_A)!.length }, prependedCount: 1 };
+  });
+  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  const container = createContainer(300, 500); container.element.scrollTop = 0;
+  (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+  await act(async () => { await result.current.handleUserScrollUp(); rerender({ session: { id: SESSION_A } as ProjectSession }); });
+  expect(store.fetchMore).toHaveBeenCalledOnce();
+  // A short page remains at zero and emits no native scroll event between the two gestures.
+  expect(container.element.scrollTop).toBe(0);
+  await act(async () => { await result.current.handleUserScrollUp(); });
+  console.log(JSON.stringify({ atTop: container.element.scrollTop, olderPageRequests: store.fetchMore.mock.calls.length }));
+  expect(store.fetchMore).toHaveBeenCalledTimes(2);
 });

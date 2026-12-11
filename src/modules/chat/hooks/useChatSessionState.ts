@@ -539,7 +539,7 @@ export function useChatSessionState({
     [captureScrollView, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, scrollRestorer, selectedProject, selectedSession, sessionStore],
   );
 
-  const handleScroll = useCallback(async (source: 'viewport' | 'gesture' = 'viewport') => {
+  const handleScroll = useCallback(async (source: 'viewport' | 'upward-gesture' = 'viewport') => {
     // Loading/layout scrolls must not claim user intent before the first page is positioned.
     if (!isActive || isLoadingSessionMessages || searchScrollActiveRef.current) return;
     const container = scrollContainerRef.current;
@@ -554,7 +554,7 @@ export function useChatSessionState({
     };
 
     // A short page can be at both ends. Its programmatic tail positioning is not a request for older history.
-    const scrolledNearTop = container.scrollTop < 100 && (!nearBottom || source === 'gesture');
+    const scrolledNearTop = container.scrollTop < 100 && (!nearBottom || source === 'upward-gesture');
 
     // "Load all" prompt: appear (with fade-in) when the user reaches the top
     if (scrolledNearTop && hasMoreMessages && !allMessagesLoadedRef.current) {
@@ -574,7 +574,8 @@ export function useChatSessionState({
 
     if (!allMessagesLoadedRef.current) {
       if (!scrolledNearTop) { topLoadLockRef.current = false; return; }
-      if (topLoadLockRef.current) {
+      // The lock suppresses layout-driven repeats; a new upward gesture explicitly requests another page.
+      if (topLoadLockRef.current && source !== 'upward-gesture') {
         if (container.scrollTop > 20) topLoadLockRef.current = false;
         return;
       }
@@ -583,7 +584,7 @@ export function useChatSessionState({
     }
   }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, loadOlderMessages, scrollRestorer]);
 
-  const handleUserScroll = useCallback(() => handleScroll('gesture'), [handleScroll]);
+  const handleUserScrollUp = useCallback(() => handleScroll('upward-gesture'), [handleScroll]);
 
   const wasChatActiveRef = useRef(isActive);
   useLayoutEffect(() => {
@@ -1155,7 +1156,7 @@ export function useChatSessionState({
     scrollToBottom,
     scrollToBottomAndReset,
     handleScroll,
-    handleUserScroll,
+    handleUserScrollUp,
     requestLatestMessages,
   };
 }
