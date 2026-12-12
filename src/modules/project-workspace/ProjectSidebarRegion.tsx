@@ -146,12 +146,13 @@ function ProjectSidebarRegion({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex transition-all duration-150 ease-out ${
+      // The drawer shares the workspace's keyboard-adjusted bounds, like its docked desktop counterpart.
+      className={`absolute inset-0 z-50 flex transition-all duration-150 ease-out ${
         sidebarOpen ? 'visible opacity-100' : 'invisible opacity-0'
       }`}
     >
       <button
-        className="fixed inset-0 bg-background/60 backdrop-blur-sm transition-opacity duration-150 ease-out"
+        className="absolute inset-0 bg-background/60 backdrop-blur-sm transition-opacity duration-150 ease-out"
         onClick={handleBackdropClick}
         onTouchStart={handleBackdropTouch}
         aria-label={t('versionUpdate.ariaLabels.closeSidebar')}

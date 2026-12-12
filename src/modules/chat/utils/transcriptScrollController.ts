@@ -195,10 +195,9 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     if (ownScroll) return false;
     restoring = null;
     const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
-    // Shrinking content can clamp an out-of-range top to the new bottom without any user input.
+    // Shorter content or a taller viewport can clamp an out-of-range top to the new bottom without user input.
     // Preserve the prior policy for that layout change, including readers who had already stopped following.
-    const clampedByLayout = position !== null && container.scrollHeight < position.height
-      && observedTop > maxTop && Math.abs(container.scrollTop - maxTop) < 0.5;
+    const clampedByLayout = position !== null && observedTop > maxTop && Math.abs(container.scrollTop - maxTop) < 0.5;
     const movingUp = container.scrollTop < observedTop - 0.5;
     if (upwardGesture || (!clampedByLayout && movingUp)) following = false;
     else if (!clampedByLayout) following = maxTop - container.scrollTop < 50;

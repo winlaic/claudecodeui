@@ -16,7 +16,8 @@ function ProjectWorkspaceShell({
 }: ProjectWorkspaceShellProps) {
   return (
     <div
-      className="fixed inset-0 flex bg-background"
+      // Non-scrolling controls must not pan the visual viewport when the keyboard reduces its bounds; scroll containers opt into panning.
+      className="fixed inset-0 flex touch-none bg-background"
       style={{ bottom: 'var(--keyboard-height, 0px)' }}
     >
       <ProjectEffects navigate={navigate} />

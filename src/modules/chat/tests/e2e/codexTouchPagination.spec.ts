@@ -81,7 +81,15 @@ for (const { longNewestPrompt, nativeStart } of [{ longNewestPrompt: false, nati
     const continued = await readTouchPoint(page, 220, startY + 80);
     console.log(JSON.stringify({ longNewestPrompt, nativeStart, before, duringCommit, committed, continued }));
     expect(committed.rowId).toBe(before.rowId);
-    expect(Math.abs((committed.rowOffset ?? 0) - (before.rowOffset ?? 0) - 60)).toBeLessThanOrEqual(2);
+    if (nativeStart) {
+      expect(Math.abs((committed.rowOffset ?? 0) - (before.rowOffset ?? 0) - 60)).toBeLessThanOrEqual(2);
+    } else {
+      // At the initial wall, native panning has not started yet. Its recognition threshold makes finger displacement differ from scroll displacement.
+      // Assert the actual reading identity, which the old viewport handoff lost once the new page became scrollable.
+      expect(before.textOffset).not.toBeNull();
+      expect(committed.textOffset).toBe(before.textOffset);
+      expect(continued.textOffset).toBe(before.textOffset);
+    }
     expect(continued.rowId).toBe(before.rowId);
     if (longNewestPrompt) {
       const beforeResize = await readTouchPoint(page, 220, startY + 80);

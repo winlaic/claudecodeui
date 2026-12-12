@@ -14,7 +14,8 @@ async function checkToolbarGeometry(button: Locator, state: string, width: numbe
   await expect(button).toBeVisible();
   const geometry = await button.evaluate((element) => {
     const rect = element.getBoundingClientRect();
-    const peers = Array.from(element.parentElement!.querySelectorAll('button')).filter(peer => peer !== element)
+    const toolbar = element.closest('.flex-wrap') ?? element.parentElement!;
+    const peers = Array.from(toolbar.querySelectorAll('button')).filter(peer => peer !== element)
       .map(peer => ({ label: peer.getAttribute('aria-label') || peer.textContent?.trim(), height: peer.getBoundingClientRect().height, top: peer.getBoundingClientRect().top }))
       .filter(peer => peer.height > 0);
     return { height: rect.height, top: rect.top, peers };
@@ -22,11 +23,45 @@ async function checkToolbarGeometry(button: Locator, state: string, width: numbe
   console.log(JSON.stringify({ state, width, geometry }));
   expect(geometry.height).toBe(32);
   expect(geometry.peers.length).toBeGreaterThan(0);
-  expect(geometry.peers.every(peer => peer.height === 32 && Math.abs(peer.top - geometry.top) < 1)).toBe(true);
+  expect(geometry.peers.every(peer => peer.height === 32)).toBe(true);
+  // Narrow toolbars may wrap; both halves of the split control still share one row.
+  if (await button.getAttribute('aria-haspopup') === 'menu') {
+    const aligned = await button.evaluate(element => Array.from(element.parentElement!.querySelectorAll('button'))
+      .every(peer => Math.abs(peer.getBoundingClientRect().top - element.getBoundingClientRect().top) < 1));
+    expect(aligned).toBe(true);
+  }
 }
 
-test('send, steering menu and stop align with the native toolbar on desktop and mobile', async ({ page, context, request }) => {
+test('wide send, split steering menu and stop match native toolbar heights on desktop and mobile', async ({ page, context, request }) => {
   await signIn(request, context);
+  let running = false;
+  const startedAt = Date.now();
+  const sent: Record<string, unknown>[] = [];
+  await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
+    sessions: running ? [{ sessionId: 'e2e-main', startedAt, canInterrupt: true }] : [],
+  } } }));
+  await page.routeWebSocket(/\/ws\?/, socket => {
+    const server = socket.connectToServer();
+    socket.onMessage(message => {
+      const frame = JSON.parse(message.toString()) as Record<string, unknown>;
+      // Test the real client's submission and UI state without leaving unrelated model questions in later geometry cases.
+      if (frame.type === 'chat.send') {
+        sent.push(frame); running = true;
+        socket.send(JSON.stringify({ kind: 'chat_subscribed', sessionId: 'e2e-main', isProcessing: true,
+          activeTurnId: 'toolbar-test-turn', pendingPermissions: [], asyncQuestions: [] }));
+      } else if (frame.type === 'chat.steer') {
+        sent.push(frame);
+        socket.send(JSON.stringify({ kind: 'chat_steer_accepted', sessionId: 'e2e-main', messageId: frame.messageId }));
+      } else if (frame.type === 'chat.abort') {
+        sent.push(frame); running = false;
+        socket.send(JSON.stringify({ kind: 'complete', sessionId: 'e2e-main', timestamp: new Date().toISOString() }));
+      } else if (frame.type === 'chat.subscribe') {
+        socket.send(JSON.stringify({ kind: 'chat_subscribed', sessionId: 'e2e-main', isProcessing: running,
+          activeTurnId: running ? 'toolbar-test-turn' : null, pendingPermissions: [], asyncQuestions: [] }));
+      } else server.send(message);
+    });
+    server.onMessage(message => socket.send(message));
+  });
   await page.goto('/session/e2e-main');
   const composer = page.locator('textarea').last();
   await expect(composer).toBeVisible();
@@ -34,20 +69,32 @@ test('send, steering menu and stop align with the native toolbar on desktop and 
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await checkToolbarGeometry(page.getByRole('button', { name: 'Send', exact: true }), 'send', width);
+    expect((await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!.width).toBeGreaterThanOrEqual(80);
   }
   await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => sent.filter(frame => frame.type === 'chat.send').length).toBe(1);
   await expect(page.getByRole('button', { name: 'Stop', exact: true }).last()).toBeVisible();
   await composer.fill('A follow-up draft');
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await checkToolbarGeometry(page.getByRole('button', { name: 'Send options', exact: true }), 'steering menu', width);
+    const primary = page.getByRole('button', { name: 'Steer', exact: true });
+    await expect(primary).toBeVisible();
+    expect((await primary.boundingBox())!.width).toBeGreaterThanOrEqual(80);
   }
+  await page.getByRole('button', { name: 'Steer', exact: true }).click();
+  await expect.poll(() => sent.filter(frame => frame.type === 'chat.steer').length).toBe(1);
+  expect(sent.find(frame => frame.type === 'chat.steer')).toMatchObject({ content: 'A follow-up draft', sessionId: 'e2e-main' });
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(composer).toHaveValue('');
   await composer.clear();
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await checkToolbarGeometry(page.getByRole('button', { name: 'Stop', exact: true }).last(), 'stop', width);
   }
   await page.getByRole('button', { name: 'Stop', exact: true }).last().click();
+  await expect.poll(() => sent.filter(frame => frame.type === 'chat.abort').length).toBe(1);
+  await expect(page.getByRole('button', { name: 'Send options', exact: true })).toHaveCount(0);
 });
 
 test('upward gestures keep paging a short switched conversation without the loaded-count banner', async ({ page, context, request }) => {

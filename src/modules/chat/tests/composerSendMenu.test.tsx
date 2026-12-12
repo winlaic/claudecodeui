@@ -282,12 +282,13 @@ test('every hint, wherever it appears, gates on hover and a fine pointer', () =>
   }
 });
 
-test('Steer is the first default action with Enter hint and a matching trigger icon', () => {
+test('Steer keeps its Enter hint while the separate options trigger uses a caret', () => {
   const onSelect = vi.fn<(choice: SendMenuChoice) => void>();
   render(<ComposerSendMenu state="responding" hasInput supportsSteering supportsSideQuestions onSelect={onSelect} />);
   const trigger = screen.getByRole('button', { name: 'Send options' });
-  assert.equal(trigger.getAttribute('title'), 'Enter to steer · Click for send options');
-  assert.ok(trigger.querySelector('.lucide-corner-up-right'));
+  assert.equal(trigger.getAttribute('title'), 'Send options');
+  assert.ok(trigger.querySelector('.lucide-chevron-up'));
+  assert.equal(trigger.querySelector('.lucide-corner-up-right'), null);
   const menu = open();
   const rows = items(menu);
   assert.ok(rows[0].textContent?.startsWith('Steer'));

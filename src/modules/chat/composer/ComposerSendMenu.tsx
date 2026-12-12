@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronUpIcon, CornerUpRightIcon } from 'lucide-react';
+import { ChevronUpIcon } from 'lucide-react';
 
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { Button } from '@/shared/ui/Button';
@@ -52,8 +52,7 @@ function ShortcutHint({ children }: { children: string }) {
 }
 
 /**
- * Rendered by chat's ChatComposer in place of the send button while a turn is
- * written or only background work runs. The destructive choice (Stop, or
+ * Rendered by ComposerSendControls as the options half of its running-session button. The destructive choice (Stop, or
  * Send anyway over background work) is last and red, as in the
  * background-send dialog, so a tap on the first row can never stop or
  * override anything.
@@ -103,10 +102,10 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={triggerLabel}
-        title={defaultsToSteer ? t('sendMenu.steerTrigger', { key: sendByCtrlEnter ? (isApplePlatform ? '⌘+Enter' : 'Ctrl+Enter') : 'Enter' }) : triggerLabel}
-        className="relative h-8 w-8 shrink-0 rounded-lg"
+        title={triggerLabel}
+        className="h-8 w-8 shrink-0 rounded-l-none rounded-r-lg border-l border-primary-foreground/20 shadow-none"
       >
-        {defaultsToSteer ? <><CornerUpRightIcon className="h-4 w-4" /><ChevronUpIcon className="absolute bottom-1 right-1 h-2.5 w-2.5" /></> : <ChevronUpIcon className="h-4 w-4" />}
+        <ChevronUpIcon className="h-4 w-4" />
       </Button>
 
       {isOpen && anchor && createPortal(

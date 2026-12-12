@@ -22,6 +22,12 @@ reader has chosen to stay there. Paging and caching are described in
 its stable positioned parent also contains the loading status. Nested tool scrollers and
 composer menus keep their own local positions and do not own transcript scrolling.
 
+The workspace shell uses `touch-action: none` for non-scrolling controls. Actual scroll
+containers opt into vertical panning; the transcript also contains vertical overscroll.
+This keeps gestures on sidebar footer controls from panning a reduced visual viewport
+when the keyboard is open, while preserving native scrolling inside lists. The mobile
+sidebar is positioned within the keyboard-adjusted workspace rather than the layout viewport.
+
 ## Reading anchors and touch release
 
 A reading position is scoped by the conversation key and contains stable message/row identity,
@@ -46,6 +52,9 @@ scrollTop += delta
 These are different operations: user movement changes where the reader is looking; layout
 compensation keeps the chosen content stable. A programmatic write is not new user intent.
 The controller records its achieved scrollTop to distinguish its own scroll events from input.
+If the previous position exceeds the new scroll range and the browser clamps it to the
+new bottom, the controller retains the reading policy. Both shrinking content and an
+expanding viewport can cause that clamp; explicit upward input still leaves bottom following.
 
 ## DOM commits and dynamic layout
 

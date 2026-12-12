@@ -1,0 +1,136 @@
+import { expect, test } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
+
+test.use({ hasTouch: true, isMobile: true });
+
+async function signIn(request: APIRequestContext, context: BrowserContext) {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  expect(account.success).toBe(true);
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+}
+
+async function enableNativeViewportPressure(page: Page) {
+  // Relax the fixed scale before HTML parses. Updating viewport constraints after the first layout is not reliable in CDP.
+  await page.route('**/session/e2e-main', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace('maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, ', '') });
+  });
+}
+
+for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 }, { width: 1024, height: 1366 }]) {
+  for (const mode of ['visual', 'layout']) test(`workspace footer gestures stay put with a ${mode} keyboard at ${viewport.width}x${viewport.height}`, async ({ page, context, request }) => {
+    await signIn(request, context);
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.setViewportSize(viewport);
+    if (mode === 'visual') await enableNativeViewportPressure(page);
+    await page.goto('/session/e2e-main');
+    await expect(page.locator('textarea').last()).toBeVisible();
+    await page.locator('textarea').last().fill('Keep the keyboard composer draft');
+    if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    await expect(settings).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    const metrics = () => page.evaluate(() => ({ scrollY, documentTop: document.scrollingElement!.scrollTop,
+      viewportTop: visualViewport!.offsetTop, viewportHeight: visualViewport!.height,
+      layoutHeight: innerHeight, scale: visualViewport!.scale,
+      shell: document.querySelector('.chat-messages-pane')!.parentElement!.closest('.fixed.inset-0')!.getBoundingClientRect().toJSON() }));
+    try {
+      const keyboardHeight = Math.round(viewport.height * 0.35);
+      const shrink = async () => {
+        if (mode === 'layout') await page.setViewportSize({ width: viewport.width, height: viewport.height - keyboardHeight });
+        else {
+          // Chromium's desktop CDP cannot open Android IME. Native page scale creates the same visual/layout height gap and actual viewport panning.
+          await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+          await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: viewport.height / (viewport.height - keyboardHeight) });
+        }
+        await expect.poll(async () => (await metrics()).shell.height).toBeCloseTo(viewport.height - keyboardHeight, 0);
+      };
+      for (const label of ['Report Issue', 'Join Community', 'Settings']) {
+        await shrink();
+        const button = label === 'Settings' ? settings : page.getByRole('link', { name: label, exact: true });
+        await expect(button).toBeVisible();
+        const bounds = (await button.boundingBox())!;
+        const before = await metrics();
+        expect(bounds.y + bounds.height).toBeLessThanOrEqual(before.shell.bottom);
+        const x = bounds.x + bounds.width / 2;
+        const y = bounds.y + bounds.height / 2;
+        await button.evaluate(element => {
+          element.addEventListener('touchstart', event => { element.setAttribute('data-touch-origin', (event.target as Element).closest('a,button')?.textContent?.trim() ?? ''); }, { once: true });
+        });
+        const timestamp = Date.now() / 1000;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [{ x, y, id: 1 }] });
+        for (let index = 1; index <= 4; index++) await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', timestamp: timestamp + index * 0.016,
+          touchPoints: [{ x, y: y - index * 50, id: 1 }],
+        });
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.08, touchPoints: [] });
+        // Wait for the actual native viewport gesture, including its momentum, to settle.
+        await page.evaluate(async () => {
+          let previous = visualViewport!.offsetTop; let stable = 0;
+          for (let frame = 0; frame < 120; frame++) {
+            await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+            stable = Math.abs(visualViewport!.offsetTop - previous) < 0.5 ? stable + 1 : 0; previous = visualViewport!.offsetTop;
+            if (stable >= 4) return;
+          }
+          throw new Error('Native viewport gesture did not settle');
+        });
+        const after = await metrics();
+        console.log(JSON.stringify({ viewport, mode, label, before, after, touchOrigin: await button.getAttribute('data-touch-origin') }));
+        expect(await button.getAttribute('data-touch-origin')).toBe(label);
+        expect.soft(after.viewportTop).toBeLessThanOrEqual(0.5);
+        expect.soft(after.scrollY).toBe(0);
+        expect.soft(after.documentTop).toBe(0);
+      }
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+      await page.setViewportSize(viewport);
+      await expect(page.locator('textarea').last()).toHaveValue('Keep the keyboard composer draft');
+    } finally { await cdp.detach(); }
+  });
+}
+
+for (const scenario of [{ width: 768, region: 'sidebar' }, { width: 390, region: 'sidebar' }, { width: 768, region: 'chat' }]) {
+  test(`native ${scenario.region} panning remains available inside the workspace at ${scenario.width}px`, async ({ page, context, request }) => {
+    await signIn(request, context);
+    await page.setViewportSize({ width: scenario.width, height: 1024 });
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await enableNativeViewportPressure(page);
+    await page.goto('/session/e2e-main');
+    await expect(page.locator('textarea').last()).toBeVisible();
+    if (scenario.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    const cdp = await context.newCDPSession(page);
+    try {
+      await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1024 / 666 });
+      await expect.poll(() => page.evaluate(() => visualViewport!.height)).toBeCloseTo(666, 0);
+      if (scenario.region === 'sidebar') {
+        await page.getByRole('button', { name: 'Settings', exact: true }).evaluate(element => {
+          const scroller = element.closest('.flex.h-full.flex-col')!.querySelector<HTMLElement>('.overflow-auto')!;
+          scroller.dataset.nativeScrollProbe = 'true';
+        });
+      } else await page.locator('.chat-messages-pane').evaluate(element => { element.setAttribute('data-native-scroll-probe', 'true'); });
+      const scroller = page.locator('[data-native-scroll-probe="true"]');
+      // Supply enough local content to test the existing scroll port's native gesture policy, independently of project/message counts.
+      await scroller.evaluate(element => {
+        const filler = document.createElement('div'); filler.style.height = '2000px'; filler.textContent = 'Scrollable gesture fixture';
+        const content = element.querySelector('.chat-content-width') ?? element; content.appendChild(filler);
+      });
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await scroller.evaluate(element => { element.scrollTop = 200; });
+      await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBe(200);
+      const bounds = (await scroller.boundingBox())!;
+      const x = bounds.x + Math.min(bounds.width / 2, 120); const y = bounds.y + Math.min(bounds.height * 0.6, 180);
+      const timestamp = Date.now() / 1000;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [{ x, y, id: 1 }] });
+      for (let index = 1; index <= 4; index++) await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove', timestamp: timestamp + index * 0.016, touchPoints: [{ x, y: y - index * 25, id: 1 }],
+      });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.08, touchPoints: [] });
+      await expect.poll(() => scroller.evaluate(element => element.scrollTop)).toBeGreaterThan(200);
+      const after = await scroller.evaluate(element => ({ scrollTop: element.scrollTop, viewportTop: visualViewport!.offsetTop, documentTop: scrollY }));
+      console.log(JSON.stringify({ scenario, after }));
+      expect(after.viewportTop).toBeLessThanOrEqual(0.5); expect(after.documentTop).toBe(0);
+    } finally { await cdp.detach(); }
+  });
+}

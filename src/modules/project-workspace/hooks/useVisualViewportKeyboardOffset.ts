@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-/** Keeps the fixed workspace shell above the virtual keyboard in iOS Safari. */
+/** Keeps the fixed workspace above a keyboard that reduces the visual viewport without resizing layout. */
 export function useVisualViewportKeyboardOffset() {
   useEffect(() => {
     const visualViewport = window.visualViewport;

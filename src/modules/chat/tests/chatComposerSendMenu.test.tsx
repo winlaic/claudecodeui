@@ -12,7 +12,7 @@ import type { SessionActivity } from '@/shared/types';
 import * as useVoiceInputModule from '@/modules/chat/hooks/useVoiceInput';
 
 /**
- * Where the composer draws the send menu: in place of the send button while a
+ * Where the composer draws the send menu: next to the direct send button while a
  * turn is written or only background work runs, never while idle. Stop in the
  * menu is the existing abort.
  *
@@ -113,7 +113,7 @@ test('turn running, composer empty: the green submit button is Stop, one tap abo
   const onAbortSession = vi.fn();
   render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession, input: '', hasInput: false, attachedFiles: [] })} /></UiPreferencesProvider>);
 
-  assert.ok(!hasMenuTrigger(), 'an empty composer keeps the plain button, not the menu');
+  assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
   const stop = screen.getByRole('button', { name: 'Stop' });
   assert.equal(onAbortSession.mock.calls.length, 0);
 
@@ -131,7 +131,7 @@ test('turn running, composer empty, cannot be interrupted: the one-tap Stop butt
   const onAbortSession = vi.fn();
   render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession, input: '', hasInput: false, attachedFiles: [], canAbortSession: false })} /></UiPreferencesProvider>);
 
-  assert.ok(!hasMenuTrigger(), 'an empty composer keeps the plain button, not the menu');
+  assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
   const stop = screen.getByRole('button', { name: 'Stop' });
   assert.ok((stop as HTMLButtonElement).disabled, 'disabled like the menu row would be');
 
@@ -143,7 +143,7 @@ test('turn running, composer empty, cannot be interrupted: the one-tap Stop butt
 test('background work, composer empty: the submit button is disabled', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, input: '', hasInput: false, attachedFiles: [] })} /></UiPreferencesProvider>);
 
-  assert.ok(!hasMenuTrigger(), 'an empty composer keeps the plain button, not the menu');
+  assert.ok(hasMenuTrigger(), 'background work exposes options even when the primary Send button is disabled');
   const submit = screen.getByRole('button', { name: 'Send' });
   assert.ok((submit as HTMLButtonElement).disabled, 'disabled with nothing to send');
 });
@@ -171,12 +171,12 @@ test('turn running, transcribing: the plain submit button is disabled, so a tap 
   spy.mockRestore();
 });
 
-test('while a turn is written the send button is the menu, and its Stop is the existing abort', () => {
+test('while a turn is written the send button has a separate menu, and its Stop is the existing abort', () => {
   const onAbortSession = vi.fn();
   render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession })} /></UiPreferencesProvider>);
 
   const trigger = screen.queryByRole('button', { name: 'Send options' });
-  assert.ok(trigger !== null, 'the menu replaces the send button');
+  assert.ok(trigger !== null, 'the menu accompanies the direct send button');
   assert.equal(onAbortSession.mock.calls.length, 0);
 
   fireEvent.click(trigger);
@@ -208,11 +208,11 @@ test('turn running, cannot be interrupted: the menu Stop row is disabled', () =>
   assert.equal(onAbortSession.mock.calls.length, 0, 'a disabled Stop row does nothing');
 });
 
-test('while only background work runs the send button is the menu, ending in Send anyway', () => {
+test('while only background work runs the send button has a menu ending in Send anyway', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND })} /></UiPreferencesProvider>);
 
   const trigger = screen.queryByRole('button', { name: 'Send options' });
-  assert.ok(trigger !== null, 'the menu replaces the send button');
+  assert.ok(trigger !== null, 'the menu accompanies the direct send button');
   fireEvent.click(trigger);
 
   const labels = Array.from(screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^="menuitem"]'))

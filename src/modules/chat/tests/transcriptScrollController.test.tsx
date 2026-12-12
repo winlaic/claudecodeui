@@ -16,13 +16,13 @@ afterEach(() => { resizeCallbacks.length = 0; observedElements.length = 0; vi.un
 
 function transcript() {
   const container = document.createElement('div');
-  let top = 0; let height = 2500;
+  let top = 0; let height = 2500; let viewportHeight = 500;
   const writes: number[] = [];
   Object.defineProperties(container, {
-    scrollTop: { get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, height - 500)); writes.push(top); } },
-    scrollHeight: { get: () => height }, clientHeight: { value: 500 },
+    scrollTop: { get: () => top, set: (value: number) => { top = Math.max(0, Math.min(value, height - viewportHeight)); writes.push(top); } },
+    scrollHeight: { get: () => height }, clientHeight: { get: () => viewportHeight },
   });
-  container.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500, left: 0, right: 300, width: 300 } as DOMRect);
+  container.getBoundingClientRect = () => ({ top: 0, bottom: viewportHeight, height: viewportHeight, left: 0, right: 300, width: 300 } as DOMRect);
   const addRow = (id: string, y: number, h = 200) => {
     const row = document.createElement('div'); row.dataset.messageIds = JSON.stringify([id]); row.dataset.scrollKey = id;
     let offset = y;
@@ -35,7 +35,8 @@ function transcript() {
   controller.connect(container, 'project:session-a', true, true); controller.afterCommit(null);
   const read = (nextTop = 220) => { container.scrollTop = nextTop; controller.userScroll(); writes.length = 0; };
   const resize = () => resizeCallbacks.at(-1)!([], {} as ResizeObserver);
-  return { container, controller, a, b, read, resize, writes, addRow, grow: (delta: number) => { height += delta; } };
+  const resizeViewport = (nextHeight: number) => { viewportHeight = nextHeight; top = Math.min(top, Math.max(0, height - viewportHeight)); };
+  return { container, controller, a, b, read, resize, resizeViewport, writes, addRow, grow: (delta: number) => { height += delta; } };
 }
 
 it('preserves a negative anchor offset through prepend before painting, and through later async growth', () => {
@@ -192,6 +193,28 @@ it('keeps following when collapsed content clamps the viewport to its new bottom
   tail.move(-1000); view.grow(-1000); view.container.scrollTop = 1000; // Browser clamps an out-of-range offset after layout shrinks.
   view.resize(); view.grow(100); view.resize();
   expect(view.container.scrollTop).toBe(1100); view.controller.disconnect();
+});
+
+it('keeps following when a taller viewport clamps scrollTop without changing content height', () => {
+  const view = transcript(); view.addRow('tail', 1800, 600); view.controller.afterCommit(null);
+  view.resizeViewport(600); view.resize();
+  expect(view.container.scrollTop).toBe(1900);
+  view.grow(320); view.resize();
+  expect(view.container.scrollTop).toBe(2220);
+  view.controller.disconnect();
+});
+
+it('viewport clamping preserves history reading and still respects explicit upward input', () => {
+  const view = transcript(); view.addRow('tail', 1800, 600); view.controller.afterCommit(null);
+  view.read(1920); view.resizeViewport(600); view.resize();
+  expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+  view.grow(320); view.resize();
+  expect(view.container.scrollTop).toBe(1900);
+  view.controller.followBottom(); view.resizeViewport(700); view.controller.userScroll(true); view.resize();
+  expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+  view.grow(100); view.resize();
+  expect(view.container.scrollTop).toBe(2120);
+  view.controller.disconnect();
 });
 
 it('keeps grabbed text when scroll precedes touchmove and an older-page request starts before the input catches up', () => {
