@@ -1,5 +1,7 @@
 # 持续触摸与超长 prompt 的阅读锚点修复
 
+松手后的惯性到顶、提示过期与分页回弹见 [后续惯性滚动报告](transcript-fling-scroll-2026-12.md)。本文保留上一轮的实现和验收记录。
+
 工作目录：`claudecodeui-codex-adapter`；分支：`refactor/codex-session-adapter`；本轮回退点：`890889b`。用户设备为 Android Chrome。原工程和正在运行的后端未修改。
 
 ## 架构与范围

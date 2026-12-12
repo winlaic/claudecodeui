@@ -100,13 +100,16 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     observedTop = container.scrollTop;
   }
 
-  function restore(anchor: TranscriptReadingPosition, touch?: TranscriptScrollSnapshot['touch']): boolean {
-    if (!container) return false;
+  function restore(anchor: TranscriptReadingPosition, touch?: TranscriptScrollSnapshot['touch']): number | null {
+    if (!container) return null;
     const row = (anchor.messageId ? byId.get(anchor.messageId) : null) ?? (anchor.rowKey ? byKey.get(anchor.rowKey) : null);
-    if (!row) return false;
+    if (!row) return null;
     const currentOffset = readTranscriptAnchorRect(row, anchor, BLOCK_SELECTOR).top - container.getBoundingClientRect().top - container.clientTop;
-    writeTop(container.scrollTop + currentOffset - expectedOffset(anchor.offset, touch));
-    return true;
+    const offset = expectedOffset(anchor.offset, touch);
+    const targetTop = container.scrollTop + currentOffset - offset;
+    writeTop(targetTop);
+    // At either scroll boundary, retain the achieved offset so later history cannot replay an unreachable position.
+    return offset + targetTop - container.scrollTop;
   }
 
   function syncRows() {
@@ -128,23 +131,28 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     if (!container || !active || !ready || !rows.length) return;
     if (restoring) {
       following = restoring.isAtBottom;
-      if (!following && !restore(restoring)) return;
-      snapshot = { ...restoring, top: container.scrollTop, height: container.scrollHeight };
+      const offset = following ? restoring.offset : restore(restoring);
+      if (offset === null) return;
+      snapshot = { ...restoring, offset, top: container.scrollTop, height: container.scrollHeight };
       restoring = null;
       initialized = true;
       onReadingChange(!following);
     }
     if (!initialized) { following = true; initialized = true; onReadingChange(false); }
+    let offset = snapshot ? expectedOffset(snapshot.offset, snapshot.touch) : 0;
     if (following) writeTop(Math.max(0, container.scrollHeight - container.clientHeight));
-    else if (snapshot && !restore(snapshot, snapshot.touch)) {
-      // A deleted/regrouped anchor has no stable node. Preserve geometry for this commit, then choose a new visible anchor.
-      writeTop(snapshot.top + container.scrollHeight - snapshot.height);
-      snapshot = null;
+    else if (snapshot) {
+      const restoredOffset = restore(snapshot, snapshot.touch);
+      if (restoredOffset === null) {
+        // A deleted/regrouped anchor has no stable node. Preserve geometry for this commit, then choose a new visible anchor.
+        writeTop(snapshot.top + container.scrollHeight - snapshot.height);
+        snapshot = null;
+      } else offset = restoredOffset;
     }
     // Keep the same reader-selected anchor through later lazy mounts and image loads.
     // Recapturing here would select a newly prepended partial row above it and let that row grow beneath the anchor.
     const point = liveTouchPoint();
-    position = !following && snapshot ? { ...snapshot, offset: expectedOffset(snapshot.offset, snapshot.touch),
+    position = !following && snapshot ? { ...snapshot, offset,
       touch: point ? { ...point, viewportTop: container.getBoundingClientRect().top + container.clientTop } : undefined,
       top: container.scrollTop, height: container.scrollHeight } : capture();
     observedTop = container.scrollTop;

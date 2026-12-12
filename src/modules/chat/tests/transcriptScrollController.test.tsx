@@ -205,3 +205,33 @@ it('persists the current bottom-follow policy while retaining a held touch ancho
     expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
   } finally { view.controller.disconnect(); }
 });
+
+it('keeps the achieved reading offset after top-boundary clamping when history later extends the scroll range', () => {
+  const view = transcript(); view.a.row.remove(); view.controller.afterCommit(null); view.read(15);
+  try {
+    const before = view.controller.beforeCommit();
+    expect(before?.messageId).toBe('b'); expect(before?.offset).toBe(185);
+    // A temporary header above the reader disappears after native panning has stopped near the top.
+    view.b.move(-40); view.grow(-40); view.resize();
+    expect(view.container.scrollTop).toBe(0);
+    expect(view.controller.beforeCommit()?.offset).toBe(160);
+    view.b.move(1000); view.grow(1000); view.resize();
+    expect(view.container.scrollTop).toBe(1000);
+    expect(view.controller.beforeCommit()?.offset).toBe(160);
+  } finally { view.controller.disconnect(); }
+});
+
+it('keeps the achieved offset when restoring a reading anchor is clamped at the bottom', () => {
+  const view = transcript(); const tail = view.addRow('tail', 1800, 600);
+  view.controller.afterCommit(null); view.read(1850);
+  try {
+    expect(view.controller.beforeCommit()?.offset).toBe(-50);
+    // Layout moves the anchor down while contracting content below it, leaving insufficient room to compensate.
+    tail.move(100); view.grow(-100); view.resize();
+    expect(view.container.scrollTop).toBe(1900);
+    expect(view.controller.beforeCommit()?.offset).toBe(0);
+    view.grow(200); view.resize();
+    expect(view.container.scrollTop).toBe(1900);
+    expect(view.controller.beforeCommit()?.offset).toBe(0);
+  } finally { view.controller.disconnect(); }
+});

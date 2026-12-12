@@ -22,8 +22,8 @@ type LoadAllMessagesOverlayProps = {
 };
 
 /**
- * Rendered by chat's ChatMessagesPane to offer loading a long session's full
- * history when only the most recent page has been fetched.
+ * ChatMessagesPane's sticky header offers loading a full session without adding
+ * transient height to the message list.
  */
 export default function LoadAllMessagesOverlay({
   showLoadAllOverlay,
@@ -40,27 +40,27 @@ export default function LoadAllMessagesOverlay({
 
   return (
     <div
-      className={`pointer-events-none sticky top-2 z-20 flex justify-center ${!isLoadingAllMessages ? 'load-all-overlay-auto-fade' : ''}`}
+      className={`pointer-events-none z-20 flex min-w-0 flex-1 justify-center ${!isLoadingAllMessages ? 'load-all-overlay-auto-fade' : ''}`}
       style={!isLoadingAllMessages ? { animation: 'loadAllOverlayAutoFade 2500ms ease forwards' } : undefined}
     >
       <style>{loadAllOverlayAnimationStyle}</style>
       {loadAllJustFinished ? (
-        <div className="flex items-center space-x-2 rounded-full bg-green-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-green-500">
-          <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="flex min-w-0 max-w-full items-center space-x-2 rounded-full bg-green-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg dark:bg-green-500">
+          <svg className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
           </svg>
-          <span>{t('session.messages.allLoaded')}</span>
+          <span className="truncate">{t('session.messages.allLoaded')}</span>
         </div>
       ) : (
         <button
-          className="pointer-events-auto flex items-center space-x-2 rounded-full bg-blue-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg transition-all duration-200 hover:scale-105 hover:bg-blue-700 disabled:cursor-wait disabled:opacity-75 dark:bg-blue-500 dark:hover:bg-blue-600"
+          className="pointer-events-auto flex min-w-0 max-w-full items-center space-x-2 rounded-full bg-blue-600 px-4 py-1.5 text-xs font-medium text-white shadow-lg transition-all duration-200 hover:scale-105 hover:bg-blue-700 disabled:cursor-wait disabled:opacity-75 dark:bg-blue-500 dark:hover:bg-blue-600"
           onClick={onLoadAllMessages}
           disabled={isLoadingAllMessages}
         >
           {isLoadingAllMessages && (
-            <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            <div className="h-3 w-3 shrink-0 animate-spin rounded-full border-2 border-white/30 border-t-white" />
           )}
-          <span>
+          <span className="truncate">
             {isLoadingAllMessages
               ? t('session.messages.loadingAll')
               : <>{t('session.messages.loadAll')} {totalMessages > 0 && `(${totalMessages})`}</>}
