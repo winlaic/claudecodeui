@@ -561,7 +561,7 @@ export function useChatSessionState({
 
   const handleUserScrollUp = useCallback(() => handleScroll('upward-gesture'), [handleScroll]);
 
-  // The transcript and scroll capture share the same loading-row visibility, including its surrounding layout.
+  // Paging feedback is an overlay; keep it hidden when the full-history action owns loading feedback.
   const showOlderMessagesLoading = isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded;
   // Keep the request lock until the enlarged transcript has committed and its boundary has restored the viewport.
   useLayoutEffect(() => {

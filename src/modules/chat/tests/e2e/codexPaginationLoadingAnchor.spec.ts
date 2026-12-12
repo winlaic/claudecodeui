@@ -14,7 +14,7 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
 
 for (const { width, expireAffordance } of [
   { width: 390, expireAffordance: false }, { width: 1280, expireAffordance: false }, { width: 390, expireAffordance: true },
-]) test(`the loading row can disappear without moving the content being read at ${width}px${expireAffordance ? ' after the load-all affordance expires' : ''}`, async ({ page, context, request }) => {
+]) test(`the floating history status never enters message flow at ${width}px${expireAffordance ? ' after the load-all affordance expires' : ''}`, async ({ page, context, request }) => {
   await signIn(request, context);
   await page.setViewportSize({ width, height: 900 });
   let releaseOlder!: () => void;
@@ -35,16 +35,36 @@ for (const { width, expireAffordance } of [
   const pane = page.locator('.chat-messages-pane');
   await expect(page.getByText('Loading anchor row 39', { exact: true })).toBeVisible();
   await page.waitForTimeout(300);
-  await pane.evaluate(element => { element.scrollTop = 0; });
+  const idleGeometry = await pane.evaluate(element => {
+    element.scrollTop = 0;
+    return { scrollHeight: element.scrollHeight, contentHeight: element.querySelector('.chat-content-width')!.getBoundingClientRect().height };
+  });
   await expect.poll(() => olderStarted).toBe(true);
   const loading = page.getByText('Loading older messages...', { exact: true });
   await expect(loading).toBeVisible();
+  const loadingGeometry = await loading.evaluate(element => {
+    const pane = document.querySelector('.chat-messages-pane')!;
+    return { scrollHeight: pane.scrollHeight, contentHeight: pane.querySelector('.chat-content-width')!.getBoundingClientRect().height,
+      insideScrollContainer: Boolean(element.closest('.chat-messages-pane')) };
+  });
+  console.log(JSON.stringify({ phase: 'history-status-layout', width, idleGeometry, loadingGeometry,
+    addedScrollHeight: loadingGeometry.scrollHeight - idleGeometry.scrollHeight }));
+  expect(loadingGeometry.scrollHeight).toBe(idleGeometry.scrollHeight);
+  expect(loadingGeometry.contentHeight).toBe(idleGeometry.contentHeight);
+  expect(loadingGeometry.insideScrollContainer).toBe(false);
+  const status = page.getByRole('status').filter({ has: loading });
+  await expect(status).toBeVisible();
+  const statusBounds = (await status.boundingBox())!;
+  const paneBounds = (await pane.boundingBox())!;
+  expect(statusBounds.y).toBeGreaterThan(paneBounds.y);
+  expect(statusBounds.y + statusBounds.height).toBeLessThan(paneBounds.y + paneBounds.height);
+  expect(await status.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none');
   if (expireAffordance) {
     const affordance = pane.getByRole('button', { name: /^Load all/ });
     await expect(affordance).toBeVisible();
     await expect(affordance).toHaveCount(0);
   }
-  // No further scroll input: the viewport remains at B while C is displaced by its temporary loading space.
+  // The status floats above the viewport while the same content remains anchored beneath it.
   const originalRow = pane.locator('[data-message-timestamp="2026-12-11T00:00:20.000Z"]').first();
   const before = await originalRow.evaluate(element => {
     const container = element.closest('.chat-messages-pane')!;
@@ -65,7 +85,7 @@ for (const { width, expireAffordance } of [
     observer.disconnect(); element.removeAttribute('data-recording'); return offsets;
   });
   await expect(originalRow).toHaveAttribute('data-recording', 'true');
-  const loadingHeight = await loading.evaluate(element => element.parentElement!.parentElement!.getBoundingClientRect().height);
+  const loadingHeight = statusBounds.height;
   releaseOlder();
   await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
   await expect(loading).toHaveCount(0);
@@ -78,7 +98,7 @@ for (const { width, expireAffordance } of [
     return { offset: element.getBoundingClientRect().top - container.getBoundingClientRect().top, scrollTop: container.scrollTop };
   });
   console.log(JSON.stringify({ width, expireAffordance, loadingHeight, maxFrameDrift, sampledFrames: paintOffsets.length, before, after, contentShift: after.offset - before.offset }));
-  // The loading UI itself is compensated too: preserve C when B first mounts.
+  // Status removal and the history commit preserve the same reading content in every sampled frame.
   expect(before.scrollTop).toBeGreaterThanOrEqual(0);
   expect(loadingHeight).toBeGreaterThan(0);
   expect(Math.abs(after.offset - before.offset)).toBeLessThan(3);

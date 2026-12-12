@@ -35,7 +35,7 @@ for (const width of [280, 320, 390, 430]) for (const height of [640, 740, 900]) 
     await page.goto('/session/e2e-main');
     const pane = page.locator('.chat-messages-pane');
     await expect(page.getByText('Geometry row 39', { exact: true })).toBeVisible();
-    await page.addStyleTag({ content: '.chat-content-width > .text-center p { font-size: 48px; line-height: 56px; }' });
+    await page.addStyleTag({ content: '.chat-messages-pane + [role="status"] span { font-size: 48px; line-height: 56px; }' });
     await pane.evaluate(element => { element.scrollTop = 600; });
     await pane.evaluate(element => {
       let released = false;

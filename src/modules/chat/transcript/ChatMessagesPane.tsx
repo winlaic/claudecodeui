@@ -13,6 +13,7 @@ import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import ToolGroupContainer from '@/modules/chat/transcript/ToolGroupContainer';
 import LoadAllMessagesOverlay from '@/modules/chat/transcript/LoadAllMessagesOverlay';
+import HistoryLoadingStatus from '@/modules/chat/transcript/HistoryLoadingStatus';
 import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
 import { BackgroundTasksStrip } from '@/modules/chat/transcript/BackgroundTasksStrip';
 
@@ -199,6 +200,7 @@ function ChatMessagesPane({
     <TranscriptScrollBoundary controller={scrollController} containerRef={scrollContainerRef}
       viewKey={`${selectedProject.projectId}:${selectedSession?.id ?? currentSessionId ?? "new"}`}
       active={isActive} ready={!isLoadingSessionMessages && chatMessages.length > 0}>
+    <div className="relative flex min-h-0 flex-1 flex-col">
     <div
       ref={scrollContainerRef}
       // The application owns both prepend and dynamic-size compensation in this container.
@@ -273,16 +275,6 @@ function ChatMessagesPane({
         />
       ) : (
         <>
-          {/* Loading indicator for older messages (hide when load-all is active) */}
-          {showOlderMessagesLoading && (
-            <div className="py-3 text-center text-gray-500 dark:text-gray-400">
-              <div className="flex items-center justify-center space-x-2">
-                <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-gray-400" />
-                <p className="text-sm">{t('session.loading.olderMessages')}</p>
-              </div>
-            </div>
-          )}
-
           {/* Legacy message count indicator (for non-paginated view) */}
           {!hasMoreMessages && chatMessages.length > visibleMessageCount && (
             <div className="border-b border-gray-200 py-2 text-center text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
@@ -380,6 +372,8 @@ function ChatMessagesPane({
         </>
       )}
       </div>
+    </div>
+    {chatMessages.length > 0 && showOlderMessagesLoading && <HistoryLoadingStatus />}
     </div>
     </TranscriptScrollBoundary>
   );
