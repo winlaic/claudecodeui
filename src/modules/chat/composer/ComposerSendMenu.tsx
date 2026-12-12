@@ -137,11 +137,8 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
           )}
           <ComposerMenuSeparator />
           <ComposerMenuItem
-            // Background state keeps its own input-only rule: "Send anyway"
-            // does not stop anything. Only Stop (`responding`) depends on
-            // whether the session can actually be interrupted — matching the
-            // activity indicator's own Stop button, which hides for the same
-            // `canInterrupt: false` case.
+            // Background "Send anyway" depends on input; it does not interrupt a turn.
+            // Stop shares the primary button's interruption capability.
             disabled={state === 'background' ? !hasInput : !canAbortSession}
             isSelected={false}
             role="menuitem"

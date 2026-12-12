@@ -30,6 +30,7 @@ it('the primary steering button submits directly while the right half only opens
   const view = controls({ state: 'responding', supportsSteering: true, canSteer: true });
   const primary = screen.getByRole('button', { name: 'Steer' });
   expect(primary.querySelector('.lucide-corner-up-right')).not.toBeNull();
+  expect(primary.className).toContain('bg-primary');
   fireEvent.click(primary);
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('menu')).toBeNull();
@@ -49,7 +50,9 @@ it('a slash command keeps the normal submission path while explicit steering rem
 
 it('an empty running composer retains one-tap Stop and offers the options menu', () => {
   const view = controls({ state: 'responding', hasInput: false, hasText: false });
-  fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+  const stop = screen.getByRole('button', { name: 'Stop' });
+  expect(stop.className).toContain('bg-destructive');
+  fireEvent.click(stop);
   expect(view.onAbortSession).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Send options' }));
   expect((screen.getByRole('menuitem', { name: /^Queue/ }) as HTMLButtonElement).disabled).toBe(true);

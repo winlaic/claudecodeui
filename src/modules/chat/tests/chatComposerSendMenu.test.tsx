@@ -109,9 +109,9 @@ test('idle: the plain send button, and no send menu', () => {
   assert.ok(!hasMenuTrigger(), 'no menu while nothing runs');
 });
 
-test('turn running, composer empty: the green submit button is Stop, one tap aborts, and no menu opens', () => {
+test('turn running, composer empty: the primary Stop button aborts once without opening the menu', () => {
   const onAbortSession = vi.fn();
-  render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession, input: '', hasInput: false, attachedFiles: [] })} /></UiPreferencesProvider>);
+  render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, activity: { statusText: 'Thinking', canInterrupt: true, startedAt: Date.now() }, onAbortSession, input: '', hasInput: false, attachedFiles: [] })} /></UiPreferencesProvider>);
 
   assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
   const stop = screen.getByRole('button', { name: 'Stop' });

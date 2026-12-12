@@ -191,11 +191,11 @@ PromptInputButton.displayName = 'PromptInputButton';
 
 /* ─── PromptInputSubmit ──────────────────────────────────────────── */
 
-export type PromptInputSubmitProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
+export type PromptInputSubmitProps = React.ComponentProps<typeof Button>;
 
-/** Send/stop button of the composer, used by ChatComposer. */
+/** Send/stop button used by chat's ComposerSendControls. */
 export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInputSubmitProps>(
-  ({ className, children, ...props }, ref) => {
+  ({ className, children, variant = 'default', ...props }, ref) => {
     // The status comes from the PromptInput root, which is the only place it is set.
     const { status } = usePromptInput();
     const isActive = status === 'submitted' || status === 'streaming';
@@ -204,7 +204,7 @@ export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInput
       <Button
         ref={ref}
         type={isActive ? 'button' : 'submit'}
-        variant="default"
+        variant={variant}
         size="icon"
         className={cn('h-8 w-8 shrink-0 rounded-lg', className)}
         {...props}

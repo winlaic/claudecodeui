@@ -8,7 +8,6 @@ import { describeBackgroundTask, ownBackgroundTasks } from '@/modules/chat/utils
 
 type ActivityIndicatorProps = {
   activity: SessionActivity | null;
-  onAbort?: () => void;
   isInputFocused?: boolean;
 };
 
@@ -32,20 +31,12 @@ function describeBackgroundTasks(allTasks: BackgroundTaskSummary[], t: TFunction
 }
 
 /**
- * Minimal response-in-progress indicator, in the spirit of the inline status
- * lines in Claude Code / Codex / OpenCode: a shimmering activity label, the
- * elapsed time, and an interrupt affordance. Rendered only while the viewed
- * session has an entry in the processing map; it disappears the instant that
- * entry is removed.
- *
- * A session whose turn has ended while the tasks it launched still run is
- * drawn in the workflow and agent cards' purple, naming the work, and with no
- * Stop: nothing is responding, and the composer can send.
- *
- * Rendered by chat's ChatComposer above the input so the user can see and
- * interrupt the in-flight turn without leaving the composer.
+ * ChatComposer displays status and elapsed time above the input, retaining
+ * the latest activity during its exit animation. Background-only activity
+ * names tasks in the workflow and agent cards' purple. ComposerSendControls
+ * owns submission and interruption; this component is informational.
  */
-export default function ActivityIndicator({ activity, onAbort, isInputFocused = false }: ActivityIndicatorProps) {
+export default function ActivityIndicator({ activity, isInputFocused = false }: ActivityIndicatorProps) {
   const { t } = useTranslation('chat');
   const [renderedActivity, setRenderedActivity] = useState<SessionActivity | null>(activity);
   const [isExiting, setIsExiting] = useState(false);
@@ -106,7 +97,7 @@ export default function ActivityIndicator({ activity, onAbort, isInputFocused = 
         isExiting ? 'chat-activity-exit' : 'chat-activity-enter'
       }`}
     >
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex items-end">
         <div className={`${tabSurfaceClassName} min-w-0 max-w-full gap-2`}>
           <span
             className={`h-1.5 w-1.5 shrink-0 animate-pulse rounded-full ${
@@ -120,23 +111,6 @@ export default function ActivityIndicator({ activity, onAbort, isInputFocused = 
           )}
           <span className="shrink-0 tabular-nums text-muted-foreground/60">{elapsedLabel}</span>
         </div>
-
-        {renderedActivity.canInterrupt && onAbort && (
-          <button
-            type="button"
-            onClick={onAbort}
-            className={`${tabSurfaceClassName} pointer-events-auto gap-1.5 text-muted-foreground hover:bg-card hover:text-destructive`}
-            aria-label={t('claudeStatus.stop', { defaultValue: 'Stop' })}
-          >
-            <svg className="h-2.5 w-2.5 fill-current" viewBox="0 0 24 24" aria-hidden>
-              <rect x="5" y="5" width="14" height="14" rx="2" />
-            </svg>
-            <span>{t('claudeStatus.stop', { defaultValue: 'Stop' })}</span>
-            <kbd className="hidden rounded border border-border/60 px-1 text-[10px] text-muted-foreground/70 sm:inline-block">
-              esc
-            </kbd>
-          </button>
-        )}
       </div>
     </div>
   );

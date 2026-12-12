@@ -32,8 +32,29 @@ async function checkToolbarGeometry(button: Locator, state: string, width: numbe
   }
 }
 
-test('wide send, split steering menu and stop match native toolbar heights on desktop and mobile', async ({ page, context, request }) => {
+async function sampleActionColors(button: Locator, frameCount = 1) {
+  return button.evaluate(async (element, count) => {
+    const samples = [];
+    for (let frame = 0; frame < count; frame++) {
+      const style = getComputedStyle(element);
+      samples.push({ color: style.color, background: style.backgroundColor,
+        textColor: getComputedStyle(element.querySelector('span')!).color,
+        iconColor: getComputedStyle(element.querySelector('svg')!).color,
+        dark: document.documentElement.classList.contains('dark'), focused: document.activeElement === element });
+      if (frame < count - 1) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    }
+    return samples;
+  }, frameCount);
+}
+
+function assertLightForeground(color: string) {
+  const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  expect(channels.every(channel => channel >= 230)).toBe(true);
+}
+
+for (const theme of ['light', 'dark'] as const) test(`wide send, split steering and red stop retain light labels in ${theme} mode`, async ({ page, context, request }) => {
   await signIn(request, context);
+  await page.emulateMedia({ colorScheme: theme });
   let running = false;
   const startedAt = Date.now();
   const sent: Record<string, unknown>[] = [];
@@ -65,34 +86,59 @@ test('wide send, split steering menu and stop match native toolbar heights on de
   await page.goto('/session/e2e-main');
   const composer = page.locator('textarea').last();
   await expect(composer).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
   await composer.fill('Original long task');
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await checkToolbarGeometry(page.getByRole('button', { name: 'Send', exact: true }), 'send', width);
     expect((await page.getByRole('button', { name: 'Send', exact: true }).boundingBox())!.width).toBeGreaterThanOrEqual(80);
   }
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => sent.filter(frame => frame.type === 'chat.send').length).toBe(1);
-  await expect(page.getByRole('button', { name: 'Stop', exact: true }).last()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(1);
   await composer.fill('A follow-up draft');
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await checkToolbarGeometry(page.getByRole('button', { name: 'Send options', exact: true }), 'steering menu', width);
     const primary = page.getByRole('button', { name: 'Steer', exact: true });
     await expect(primary).toBeVisible();
     expect((await primary.boundingBox())!.width).toBeGreaterThanOrEqual(80);
   }
+  const steerColors = (await sampleActionColors(page.getByRole('button', { name: 'Steer', exact: true })))[0];
+  assertLightForeground(steerColors.textColor);
+  assertLightForeground(steerColors.iconColor);
+  const steerBackground = steerColors.background.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  expect(steerBackground[2]).toBeGreaterThan(steerBackground[0]);
   await page.getByRole('button', { name: 'Steer', exact: true }).click();
   await expect.poll(() => sent.filter(frame => frame.type === 'chat.steer').length).toBe(1);
   expect(sent.find(frame => frame.type === 'chat.steer')).toMatchObject({ content: 'A follow-up draft', sessionId: 'e2e-main' });
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(composer).toHaveValue('');
-  await composer.clear();
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await checkToolbarGeometry(page.getByRole('button', { name: 'Stop', exact: true }).last(), 'stop', width);
+  const stoppedAfterSteer = page.getByRole('button', { name: 'Stop', exact: true });
+  await expect(stoppedAfterSteer).toHaveCount(1);
+  // Sample the label replacement and ensuing paint frames, not only a settled final color.
+  const stopFrames = await sampleActionColors(stoppedAfterSteer, 16);
+  for (const frame of stopFrames) {
+    assertLightForeground(frame.textColor); assertLightForeground(frame.iconColor);
+    expect(frame.dark).toBe(theme === 'dark');
   }
-  await page.getByRole('button', { name: 'Stop', exact: true }).last().click();
+  for (const width of [768, 390]) {
+    await composer.focus();
+    // Desktop CDP cannot open Android IME; resizing exercises its layout/focus interaction.
+    await page.setViewportSize({ width, height: 540 });
+    const focusedFrames = await sampleActionColors(stoppedAfterSteer, 16);
+    for (const frame of focusedFrames) { assertLightForeground(frame.textColor); assertLightForeground(frame.iconColor); }
+    console.log(JSON.stringify({ event: 'composer-action-colors', theme, width, steerColors, stopFrames, focusedFrames }));
+  }
+  const stopBackground = (await sampleActionColors(stoppedAfterSteer))[0].background.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  expect(stopBackground[0]).toBeGreaterThan(stopBackground[1]);
+  expect(stopBackground[0]).toBeGreaterThan(stopBackground[2]);
+  await composer.clear();
+  for (const width of [1280, 768, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await checkToolbarGeometry(stoppedAfterSteer, 'stop', width);
+  }
+  await stoppedAfterSteer.click();
   await expect.poll(() => sent.filter(frame => frame.type === 'chat.abort').length).toBe(1);
   await expect(page.getByRole('button', { name: 'Send options', exact: true })).toHaveCount(0);
 });

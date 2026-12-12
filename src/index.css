@@ -72,7 +72,8 @@
     --popover: 0 0% 12%;
     --popover-foreground: 40 8% 93%;
     --primary: 217.2 91.2% 59.8%;
-    --primary-foreground: 0 0% 8%;
+    /* Filled primary controls keep a light foreground against blue in both themes. */
+    --primary-foreground: 210 40% 98%;
     --secondary: 0 0% 17%;
     --secondary-foreground: 40 8% 93%;
     --muted: 0 0% 17%;

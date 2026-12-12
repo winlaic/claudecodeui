@@ -326,7 +326,7 @@ export default function ChatComposer({
         // content box, so the tabs line up with the input's edges at every pane width.
         <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 translate-y-px bg-transparent sm:inset-x-4">
           <div className="chat-content-width mx-auto">
-            <ActivityIndicator activity={activity} onAbort={onAbortSession} isInputFocused={isInputFocused} />
+            <ActivityIndicator activity={activity} isInputFocused={isInputFocused} />
           </div>
         </div>
       )}

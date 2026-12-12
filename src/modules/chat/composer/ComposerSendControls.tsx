@@ -38,9 +38,10 @@ export default function ComposerSendControls({
       : undefined;
 
   return (
-    <div role="group" aria-label={t('input.send')} className={`inline-flex h-8 shrink-0 rounded-lg ${hasMenu ? 'bg-primary shadow' : ''}`}>
+    <div role="group" aria-label={t('input.send')} className={`inline-flex h-8 shrink-0 rounded-lg ${hasMenu ? 'shadow' : ''}`}>
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
+        variant={stopsTurn ? 'destructive' : 'default'}
         className={`min-w-20 w-auto px-3 ${hasMenu ? 'rounded-r-none shadow-none' : ''}`}
         onClick={onClick}
         disabled={disabled}
