@@ -1,18 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { ComposerMenuAnchor } from '@/shared/types';
-
 
 const VIEWPORT_MARGIN = 8;
 const MENU_GAP = 8;
 
 /**
- * Positions a composer popover above its trigger and right-aligned to it.
- *
- * Anchoring with `right`/`bottom` rather than `left`/`top` lets the menu grow
- * upward and leftward without measuring itself first, so it never paints in the
- * wrong spot for a frame. The same anchor works on phones because `maxWidth`
- * shrinks the menu instead of letting it run off the left edge.
+ * Keeps composer popovers above their triggers, aligned to the trigger where
+ * possible and constrained to the visible viewport. The width budget belongs
+ * to the viewport; a small trigger near its left edge cannot determine it.
  */
 export function useComposerMenuAnchor(
   isOpen: boolean,
@@ -21,7 +17,9 @@ export function useComposerMenuAnchor(
 ) {
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
+  // Placement must reach the rendered surface; use the width cap until its real layout is available.
   const [anchor, setAnchor] = useState<ComposerMenuAnchor | null>(null);
+  const hasAnchor = anchor !== null;
 
   const updateAnchor = useCallback(() => {
     const rect = triggerRef.current?.getBoundingClientRect();
@@ -29,14 +27,41 @@ export function useComposerMenuAnchor(
       return;
     }
 
-    const right = Math.max(VIEWPORT_MARGIN, window.innerWidth - rect.right);
-    setAnchor({
+    const viewport = window.visualViewport;
+    const viewportLeft = viewport?.offsetLeft ?? 0;
+    const viewportWidth = viewport?.width ?? window.innerWidth;
+    const viewportTop = viewport?.offsetTop ?? 0;
+    const viewportHeight = viewport?.height ?? window.innerHeight;
+    const margin = Math.min(VIEWPORT_MARGIN, viewportWidth / 2);
+    const maxWidth = Math.max(0, Math.min(preferredWidth, viewportWidth - margin * 2));
+    const measuredWidth = menuRef.current?.getBoundingClientRect().width ?? 0;
+    const menuWidth = measuredWidth > 0 ? Math.min(measuredWidth, maxWidth) : maxWidth;
+    const minRight = window.innerWidth - viewportLeft - viewportWidth + margin;
+    const maxRight = window.innerWidth - viewportLeft - menuWidth - margin;
+    const right = Math.max(minRight, Math.min(window.innerWidth - rect.right, maxRight));
+    const menuBottom = Math.min(rect.top - MENU_GAP, viewportTop + viewportHeight - VIEWPORT_MARGIN);
+    const next = {
       right,
-      bottom: window.innerHeight - rect.top + MENU_GAP,
-      maxHeight: Math.max(160, rect.top - MENU_GAP - VIEWPORT_MARGIN),
-      maxWidth: Math.max(200, Math.min(preferredWidth, window.innerWidth - right - VIEWPORT_MARGIN)),
-    });
+      bottom: window.innerHeight - menuBottom,
+      maxHeight: Math.max(0, menuBottom - viewportTop - VIEWPORT_MARGIN),
+      maxWidth,
+    };
+    setAnchor(current => current && current.right === next.right && current.bottom === next.bottom
+      && current.maxHeight === next.maxHeight && current.maxWidth === next.maxWidth ? current : next);
   }, [preferredWidth]);
+
+  // Content expansion commits before this pass, so any horizontal correction happens before paint.
+  useLayoutEffect(() => {
+    if (isOpen) updateAnchor();
+  });
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!isOpen || !menu || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(updateAnchor);
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, [isOpen, hasAnchor, updateAnchor]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -64,6 +89,9 @@ export function useComposerMenuAnchor(
     window.addEventListener('resize', updateAnchor);
     window.addEventListener('scroll', updateAnchor, true);
     window.addEventListener('keydown', handleKeyDown, { capture: true });
+    const viewport = window.visualViewport;
+    viewport?.addEventListener('resize', updateAnchor);
+    viewport?.addEventListener('scroll', updateAnchor);
     updateAnchor();
 
     return () => {
@@ -71,6 +99,8 @@ export function useComposerMenuAnchor(
       window.removeEventListener('resize', updateAnchor);
       window.removeEventListener('scroll', updateAnchor, true);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });
+      viewport?.removeEventListener('resize', updateAnchor);
+      viewport?.removeEventListener('scroll', updateAnchor);
     };
   }, [isOpen, onClose, updateAnchor]);
 

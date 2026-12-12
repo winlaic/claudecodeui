@@ -192,7 +192,33 @@ test.describe('phone composer layout', () => {
       await composer.fill('A steering draft');
       await checkRows('steer');
       await model.tap();
-      await expect(page.getByRole('menu', { name: /^Select model/ })).toBeVisible();
+      const menu = page.getByRole('menu', { name: /^Select model/ });
+      await expect(menu).toBeVisible();
+      const checkMenuBounds = async (phase: string) => {
+        const bounds = await menu.evaluate(element => ({
+          menu: element.getBoundingClientRect().toJSON(),
+          viewport: { left: visualViewport?.offsetLeft ?? 0, top: visualViewport?.offsetTop ?? 0,
+            width: visualViewport?.width ?? innerWidth, height: visualViewport?.height ?? innerHeight },
+          minWidth: getComputedStyle(element).minWidth, maxWidth: getComputedStyle(element).maxWidth,
+        }));
+        console.log(JSON.stringify({ event: 'model-menu-bounds', width, height, phase, bounds }));
+        expect(bounds.menu.left).toBeGreaterThanOrEqual(bounds.viewport.left + 7.5);
+        expect(bounds.menu.right).toBeLessThanOrEqual(bounds.viewport.left + bounds.viewport.width - 7.5);
+        expect(bounds.menu.top).toBeGreaterThanOrEqual(bounds.viewport.top + 7.5);
+        expect(bounds.menu.bottom).toBeLessThanOrEqual(bounds.viewport.top + bounds.viewport.height - 7.5);
+      };
+      await checkMenuBounds('opened');
+      const collapsedOptions = await menu.getByRole('menuitemradio').count();
+      await menu.getByRole('menuitem', { name: 'test-model', exact: true }).tap();
+      await expect(menu.getByText('Model', { exact: true })).toBeVisible();
+      await expect.poll(() => menu.getByRole('menuitemradio').count()).toBeGreaterThan(collapsedOptions);
+      await checkMenuBounds('models-expanded');
+      await page.setViewportSize({ width: width === 320 ? 360 : 320, height });
+      await expect.poll(() => menu.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.left >= 7.5 && rect.right <= innerWidth - 7.5;
+      })).toBe(true);
+      await checkMenuBounds('viewport-resized');
       await page.keyboard.press('Escape');
       await expect(composer).toHaveValue('A steering draft');
     });

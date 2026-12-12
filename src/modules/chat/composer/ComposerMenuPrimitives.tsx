@@ -5,10 +5,9 @@ import { cn } from '@/shared/utils';
 import type { ComposerMenuAnchor } from '@/shared/types';
 
 /**
- * Shared shell for the composer popovers (model/effort and permissions) so both
- * menus share one surface, one heading style and one row style.
- *
- * Used by chat's ComposerModelMenu and ComposerPermissionMenu.
+ * Chat's model, permission, conversation mode, send, schedule and background
+ * activity menus share this surface. Intrinsic width is independent of its
+ * anchor, with both width constraints bounded by the viewport budget.
  */
 export function ComposerMenuSurface({
   anchor,
@@ -28,12 +27,13 @@ export function ComposerMenuSurface({
       ref={menuRef}
       role={role}
       aria-label={ariaLabel}
-      className="fixed z-[100] min-w-48 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
+      className="fixed z-[100] w-max overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl"
       style={{
         right: anchor.right,
         bottom: anchor.bottom,
         maxHeight: anchor.maxHeight,
         maxWidth: anchor.maxWidth,
+        minWidth: `min(12rem, ${anchor.maxWidth}px)`,
       }}
     >
       {children}
