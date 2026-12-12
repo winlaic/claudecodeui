@@ -34,7 +34,9 @@ it('the primary steering button submits directly while the right half only opens
   fireEvent.click(primary);
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('menu')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Send options' }));
+  const options = screen.getByRole('button', { name: 'Send options' });
+  expect(options.className).toContain('bg-primary');
+  fireEvent.click(options);
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('menuitem', { name: /^Queue/ }));
   expect(view.onSelect).toHaveBeenCalledTimes(1);
@@ -54,7 +56,9 @@ it('an empty running composer retains one-tap Stop and offers the options menu',
   expect(stop.className).toContain('bg-destructive');
   fireEvent.click(stop);
   expect(view.onAbortSession).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Send options' }));
+  const options = screen.getByRole('button', { name: 'Send options' });
+  expect(options.className).toContain('bg-destructive');
+  fireEvent.click(options);
   expect((screen.getByRole('menuitem', { name: /^Queue/ }) as HTMLButtonElement).disabled).toBe(true);
 });
 

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { BrainCircuit, ChevronDown, ChevronRight } from 'lucide-react';
 
 import type { NativeComposerControls, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
@@ -89,13 +89,14 @@ function ComposerModelMenu({
           updateAnchor();
           setIsOpen((current) => !current);
         }}
-        className="flex h-8 max-w-20 shrink-0 items-center gap-1 rounded-lg border border-border/60 bg-muted/40 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:max-w-56"
+        className="flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:w-auto sm:max-w-56 sm:justify-start sm:px-2"
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={ariaLabel}
-        title={ariaLabel}
+        title={`${ariaLabel}: ${triggerLabel}`}
       >
-        <span className="truncate">{triggerLabel}</span>
+        <BrainCircuit className="h-4 w-4 shrink-0 sm:hidden" aria-hidden />
+        <span className="hidden truncate sm:inline">{triggerLabel}</span>
         {hasModelSection && hasEffortSection && effort !== DEFAULT_EFFORT_VALUE && (
           <span className="hidden shrink-0 capitalize text-muted-foreground sm:inline">· {effortLabel}</span>
         )}

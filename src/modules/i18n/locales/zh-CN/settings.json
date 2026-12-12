@@ -7,6 +7,12 @@
     "skills": "技能",
     "appearance": "外观"
   },
+  "sessionSettings": {
+    "title": "会话设置",
+    "description": "管理标题生成等会话行为。",
+    "autoTitles": "自动生成 Codex 会话标题",
+    "autoTitlesDescription": "使用独立后台模型请求生成标题；失败时保留首句标题。"
+  },
   "account": {
     "title": "账户",
     "language": "语言",
@@ -124,6 +130,7 @@
     "paste": "粘贴"
   },
   "mainTabs": {
+    "sessions": "会话",
     "label": "设置",
     "agents": "智能体",
     "appearance": "外观",

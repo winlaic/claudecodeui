@@ -604,10 +604,6 @@
     "unconfirmed": "The result could not be confirmed. Check it before retrying.",
     "unknown": "The operation could not be completed. Check the conversation status."
   },
-  "sessionTools": {
-    "autoTitles": "Generate Codex conversation titles",
-    "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title."
-  },
   "nativeQueue": {
     "readyToStart": "Ready to start this queued message",
     "copyToInput": "Copy to input",

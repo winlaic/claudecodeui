@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronUpIcon } from 'lucide-react';
@@ -21,6 +22,8 @@ export type ComposerSendMenuState = 'responding' | 'background';
 export type ComposerSendMenuChoice = 'queue' | 'steer' | 'sideQuestion' | 'stop' | 'send';
 
 type ComposerSendMenuProps = {
+  /** Matches the direct-submit half's native button appearance. */
+  variant?: ComponentProps<typeof Button>['variant'];
   /** Whether a turn is still being written, or only background work runs. */
   state: ComposerSendMenuState;
   /** Queue and Send anyway need text or an attachment; Stop never does. */
@@ -57,7 +60,7 @@ function ShortcutHint({ children }: { children: string }) {
  * background-send dialog, so a tap on the first row can never stop or
  * override anything.
  */
-export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
+export default function ComposerSendMenu({ state, variant = 'default', hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
@@ -93,7 +96,7 @@ export default function ComposerSendMenu({ state, hasInput, hasText = hasInput, 
       <Button
         ref={triggerRef}
         type="button"
-        variant="default"
+        variant={variant}
         size="icon"
         onClick={() => {
           updateAnchor();

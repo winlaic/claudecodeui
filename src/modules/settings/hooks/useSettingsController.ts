@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTheme } from '@/shared/context/ThemeContext';
 import { api } from '@/shared/api';
+import { SETTINGS_MAIN_TABS } from '@/shared/constants';
 import { setNotificationSoundEnabled } from '@/shared/utils';
 import {
   readCodeEditorSettings,
@@ -54,15 +55,13 @@ type NotificationPreferencesResponse = {
 
 type ActiveLoginProvider = AgentProvider | '';
 
-const KNOWN_MAIN_TABS: SettingsMainTab[] = ['agents', 'appearance', 'git', 'api', 'tasks', 'browser', 'notifications', 'plugins', 'about'];
-
 const normalizeMainTab = (tab: string): SettingsMainTab => {
   // Keep backwards compatibility with older callers that still pass "tools".
   if (tab === 'tools') {
     return 'agents';
   }
 
-  return KNOWN_MAIN_TABS.includes(tab as SettingsMainTab) ? (tab as SettingsMainTab) : 'agents';
+  return SETTINGS_MAIN_TABS.find(entry => entry.id === tab)?.id ?? 'agents';
 };
 
 const toCodexPermissionMode = (value: unknown): CodexPermissionMode => {

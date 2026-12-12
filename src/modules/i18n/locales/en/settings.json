@@ -7,6 +7,12 @@
     "skills": "Skills",
     "appearance": "Appearance"
   },
+  "sessionSettings": {
+    "title": "Conversation settings",
+    "description": "Manage conversation behavior, including title generation.",
+    "autoTitles": "Generate Codex conversation titles",
+    "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title."
+  },
   "account": {
     "title": "Account",
     "language": "Language",
@@ -124,6 +130,7 @@
     "paste": "Paste"
   },
   "mainTabs": {
+    "sessions": "Conversations",
     "label": "Settings",
     "agents": "Agents",
     "appearance": "Appearance",

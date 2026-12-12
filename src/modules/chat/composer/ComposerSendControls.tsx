@@ -28,6 +28,7 @@ export default function ComposerSendControls({
   const { t } = useTranslation('chat');
   const hasMenu = state === 'responding' || state === 'background';
   const stopsTurn = state === 'responding' && !hasInput;
+  const variant = stopsTurn ? 'destructive' : 'default';
   const steers = state === 'responding' && canSteer;
   const label = stopsTurn ? t('input.stop') : steers ? t('sendMenu.steer.label') : t('input.send');
   const disabled = state === 'transcribing' || (stopsTurn ? !canAbortSession : state !== 'recording' && !hasInput);
@@ -41,7 +42,7 @@ export default function ComposerSendControls({
     <div role="group" aria-label={t('input.send')} className={`inline-flex h-8 shrink-0 rounded-lg ${hasMenu ? 'shadow' : ''}`}>
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
-        variant={stopsTurn ? 'destructive' : 'default'}
+        variant={variant}
         className={`min-w-20 w-auto px-3 ${hasMenu ? 'rounded-r-none shadow-none' : ''}`}
         onClick={onClick}
         disabled={disabled}
@@ -54,6 +55,7 @@ export default function ComposerSendControls({
         <span>{label}</span>
       </PromptInputSubmit>
       {hasMenu && <ComposerSendMenu
+        variant={variant}
         state={state === 'responding' ? 'responding' : 'background'}
         hasInput={hasInput}
         hasText={hasText}

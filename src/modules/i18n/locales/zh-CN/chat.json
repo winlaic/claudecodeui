@@ -604,10 +604,6 @@
     "unconfirmed": "暂时无法确认实际结果，请先核实再重试。",
     "unknown": "操作未完成，请检查会话状态。"
   },
-  "sessionTools": {
-    "autoTitles": "自动生成 Codex 会话标题",
-    "autoTitlesDescription": "使用独立后台模型请求生成标题；失败时保留首句标题。"
-  },
   "nativeQueue": {
     "readyToStart": "可启动这条待发消息",
     "copyToInput": "复制到输入框",

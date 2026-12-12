@@ -87,11 +87,11 @@ const storedCodeEditorSettings = (): Record<string, unknown> | undefined => {
  */
 const loadPreferenceStore = () => import('@/shared/userSettings');
 
-const renderSettings = async () => {
+const renderSettings = async (initialTab = 'appearance') => {
   const { useSettingsController } = await import(
     '@/modules/settings/hooks/useSettingsController'
   );
-  return renderHook(() => useSettingsController({ isOpen: true, initialTab: 'appearance' }));
+  return renderHook(() => useSettingsController({ isOpen: true, initialTab }));
 };
 
 beforeEach(() => {
@@ -103,6 +103,15 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.resetModules();
+});
+
+test('opening the conversation tab preserves the stored title preference without writing editor defaults', async () => {
+  seedPreferences({ codexAutoTitles: false });
+  const { result } = await renderSettings('sessions');
+  assert.equal(result.current.activeTab, 'sessions');
+  const { readUserPreference } = await loadPreferenceStore();
+  assert.equal(readUserPreference('codexAutoTitles', true), false);
+  assert.equal(storedCodeEditorSettings(), undefined);
 });
 
 test('opening settings writes no code-editor preference for a user who never set one', async () => {

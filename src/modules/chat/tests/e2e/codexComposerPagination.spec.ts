@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { APIRequestContext, BrowserContext, Locator } from '@playwright/test';
+import type { APIRequestContext, BrowserContext, Locator, Page } from '@playwright/test';
 
 async function signIn(request: APIRequestContext, context: BrowserContext) {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
@@ -52,9 +52,7 @@ function assertLightForeground(color: string) {
   expect(channels.every(channel => channel >= 230)).toBe(true);
 }
 
-for (const theme of ['light', 'dark'] as const) test(`wide send, split steering and red stop retain light labels in ${theme} mode`, async ({ page, context, request }) => {
-  await signIn(request, context);
-  await page.emulateMedia({ colorScheme: theme });
+async function mockComposerTurn(page: Page) {
   let running = false;
   const startedAt = Date.now();
   const sent: Record<string, unknown>[] = [];
@@ -83,6 +81,13 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
     });
     server.onMessage(message => socket.send(message));
   });
+  return { sent };
+}
+
+for (const theme of ['light', 'dark'] as const) test(`wide send, split steering and red stop retain light labels in ${theme} mode`, async ({ page, context, request }) => {
+  await signIn(request, context);
+  await page.emulateMedia({ colorScheme: theme });
+  const { sent } = await mockComposerTurn(page);
   await page.goto('/session/e2e-main');
   const composer = page.locator('textarea').last();
   await expect(composer).toBeVisible();
@@ -133,6 +138,14 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   const stopBackground = (await sampleActionColors(stoppedAfterSteer))[0].background.match(/[\d.]+/g)!.slice(0, 3).map(Number);
   expect(stopBackground[0]).toBeGreaterThan(stopBackground[1]);
   expect(stopBackground[0]).toBeGreaterThan(stopBackground[2]);
+  const optionsColors = await page.getByRole('button', { name: 'Send options', exact: true }).evaluate(element => ({
+    background: getComputedStyle(element).backgroundColor,
+    iconColor: getComputedStyle(element.querySelector('svg')!).color,
+  }));
+  const optionsBackground = optionsColors.background.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+  expect(optionsBackground[0]).toBeGreaterThan(optionsBackground[1]);
+  expect(optionsBackground[0]).toBeGreaterThan(optionsBackground[2]);
+  assertLightForeground(optionsColors.iconColor);
   await composer.clear();
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -141,6 +154,49 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   await stoppedAfterSteer.click();
   await expect.poll(() => sent.filter(frame => frame.type === 'chat.abort').length).toBe(1);
   await expect(page.getByRole('button', { name: 'Send options', exact: true })).toHaveCount(0);
+});
+
+test.describe('phone composer layout', () => {
+  test.use({ hasTouch: true, isMobile: true });
+
+  for (const width of [320, 360, 390]) for (const height of [900, 520]) {
+    test(`phone toolbar stays within two rows at ${width}x${height}`, async ({ page, context, request }) => {
+      await signIn(request, context);
+      await mockComposerTurn(page);
+      await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+      await page.setViewportSize({ width, height });
+      await page.goto('/session/e2e-main');
+      const composer = page.locator('textarea').last();
+      const model = page.getByRole('button', { name: /^Select model/ });
+      await expect(model).toHaveText(/test-model/);
+      const checkRows = async (state: string) => {
+        const geometry = await page.locator('[data-slot="prompt-input-footer"]').evaluate(footer => {
+          const buttons = Array.from(footer.querySelectorAll('button')).map(button => ({
+            label: button.getAttribute('aria-label') ?? button.textContent,
+            top: button.getBoundingClientRect().top, width: button.getBoundingClientRect().width,
+            height: button.getBoundingClientRect().height,
+          })).filter(button => button.width > 0 && button.height > 0);
+          const rowTops = [...new Set(buttons.map(button => Math.round(button.top)))];
+          return { rows: rowTops.length, rowTops, buttons,
+            paneHeight: document.querySelector('.chat-messages-pane')!.clientHeight };
+        });
+        console.log(JSON.stringify({ width, height, state, geometry }));
+        expect(geometry.rows).toBeLessThanOrEqual(2);
+        expect(geometry.paneHeight).toBeGreaterThan(0);
+      };
+      await composer.fill('A task');
+      await checkRows('send');
+      await page.getByRole('button', { name: 'Send', exact: true }).tap();
+      await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+      await checkRows('stop');
+      await composer.fill('A steering draft');
+      await checkRows('steer');
+      await model.tap();
+      await expect(page.getByRole('menu', { name: /^Select model/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(composer).toHaveValue('A steering draft');
+    });
+  }
 });
 
 test('upward gestures keep paging a short switched conversation without the loaded-count banner', async ({ page, context, request }) => {
