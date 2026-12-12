@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true });
 
-// The released wide-layout cases intentionally reproduce the current defect; this stage leaves product code unchanged.
+// Measure visible characters as well as row origins: grouping must not rewrap an already visible prompt.
 for (const { width, height, held } of [
   { width: 390, height: 740, held: false }, { width: 640, height: 480, held: false },
   { width: 768, height: 640, held: false }, { width: 1024, height: 740, held: false },
