@@ -57,6 +57,7 @@ const getClientY = (event: EventWithClientY): number | null => {
     : null;
 };
 
+/** QuickSettingsPanelView uses this hook to keep a draggable handle within its positioned workspace. */
 export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
   const [handlePosition, setHandlePosition] = useState<number>(readHandlePosition);
   const [isPointerDown, setIsPointerDown] = useState(false);
@@ -64,6 +65,8 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
 
   const dragStartYRef = useRef<number | null>(null);
   const dragStartPositionRef = useRef(DEFAULT_HANDLE_POSITION);
+  // Drag percentages must use the same containing block as the handle, including when the keyboard reduces its height.
+  const dragContainerRef = useRef<HTMLElement | null>(null);
   const didDragRef = useRef(false);
   const suppressNextClickRef = useRef(false);
   const bodyStylesAppliedRef = useRef(false);
@@ -99,14 +102,16 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
     bodyStylesAppliedRef.current = true;
   }, []);
 
-  const endDrag = useCallback(() => {
+  const endDrag = useCallback((cancelled = false) => {
     if (!isPointerDown && dragStartYRef.current === null) {
       return;
     }
 
-    suppressNextClickRef.current = didDragRef.current;
+    // Cancelled touches produce no click, so the next activation must remain available.
+    suppressNextClickRef.current = !cancelled && didDragRef.current;
     didDragRef.current = false;
     dragStartYRef.current = null;
+    dragContainerRef.current = null;
     setIsPointerDown(false);
     setIsDragging(false);
     clearBodyDragStyles();
@@ -140,7 +145,7 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
         event.preventDefault();
       }
 
-      const viewportHeight = Math.max(window.innerHeight, 1);
+      const viewportHeight = Math.max(dragContainerRef.current?.clientHeight ?? window.innerHeight, 1);
       const normalizedDelta = (rawDelta / viewportHeight) * 100;
       const positionDelta = isMobile ? -normalizedDelta : normalizedDelta;
       setHandlePosition(clampPosition(dragStartPositionRef.current + positionDelta));
@@ -158,6 +163,7 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
 
     dragStartYRef.current = clientY;
     dragStartPositionRef.current = handlePosition;
+    dragContainerRef.current = event.currentTarget.offsetParent as HTMLElement | null;
     didDragRef.current = false;
     setIsDragging(false);
     setIsPointerDown(true);
@@ -188,17 +194,22 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
     const handleTouchEnd = () => {
       endDrag();
     };
+    const handleTouchCancel = () => {
+      endDrag(true);
+    };
 
     document.addEventListener('mousemove', handleMouseMove);
     document.addEventListener('mouseup', handleMouseUp);
     document.addEventListener('touchmove', handleTouchMove, { passive: false });
     document.addEventListener('touchend', handleTouchEnd);
+    document.addEventListener('touchcancel', handleTouchCancel);
 
     return () => {
       document.removeEventListener('mousemove', handleMouseMove);
       document.removeEventListener('mouseup', handleMouseUp);
       document.removeEventListener('touchmove', handleTouchMove);
       document.removeEventListener('touchend', handleTouchEnd);
+      document.removeEventListener('touchcancel', handleTouchCancel);
     };
   }, [endDrag, handleMove, isPointerDown]);
 
@@ -218,7 +229,7 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
   }, []);
 
   const handleStyle = useMemo<QuickSettingsHandleStyle>(() => {
-    if (!isMobile || typeof window === 'undefined') {
+    if (!isMobile) {
       return {
         top: `${handlePosition}%`,
         transform: 'translateY(-50%)',
@@ -226,7 +237,7 @@ export function useQuickSettingsDrag({ isMobile }: UseQuickSettingsDragProps) {
     }
 
     return {
-      bottom: `${(window.innerHeight * handlePosition) / 100}px`,
+      bottom: `${handlePosition}%`,
     };
   }, [handlePosition, isMobile]);
 

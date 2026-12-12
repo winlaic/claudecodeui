@@ -48,13 +48,14 @@ export default function QuickSettingsHandle({
     ? t('quickSettings.dragHandle.draggingStatus')
     : t('quickSettings.dragHandle.toggleAndMove');
 
+  // Dragging swaps icons. Keep touch targeted at the persistent button, matching the shared Button's icon convention.
   return (
     <button
       type="button"
       onClick={onClick}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
-      className={`fixed ${placementClass} z-50 ${transitionClass} border bg-white dark:bg-gray-800 ${borderClass} rounded-l-md p-2 shadow-lg transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 ${cursorClass} touch-none`}
+      className={`absolute ${placementClass} z-50 ${transitionClass} border bg-white dark:bg-gray-800 ${borderClass} rounded-l-md p-2 shadow-lg transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 ${cursorClass} touch-none [&_svg]:pointer-events-none`}
       style={{
         ...style,
         touchAction: 'none',

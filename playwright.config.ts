@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test';
 import path from 'node:path';
 
 export default defineConfig({
-  testDir: './src/modules/chat/tests/e2e',
+  testDir: './src/modules',
+  testMatch: '**/tests/e2e/*.spec.ts',
   workers: 1,
   timeout: 60_000,
   outputDir: './tmp/playwright-results',
