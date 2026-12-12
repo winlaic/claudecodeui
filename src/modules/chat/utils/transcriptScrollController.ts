@@ -1,7 +1,7 @@
 import { captureTranscriptTextAnchor, readTranscriptAnchorRect } from '@/modules/chat/utils/transcriptTextAnchor';
 import type { TranscriptReadingPosition, TranscriptScrollController, TranscriptScrollSnapshot } from '@/shared/types';
 
-// Block anchors keep long Markdown messages stable when content above the visible paragraph changes.
+// Content blocks delimit character anchors and provide a fallback when text cannot be resolved.
 const BLOCK_SELECTOR = '[data-transcript-block],p,pre,li,table,blockquote,h1,h2,h3,h4,h5,h6,img';
 const STORAGE_PREFIX = 'cloudcli:transcript-reading:';
 

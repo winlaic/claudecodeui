@@ -53,7 +53,7 @@ type ChatMessagesPaneProps = {
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
   setInput: Dispatch<SetStateAction<string>>;
-  /** Shared with the scroll coordinator so loading-layout capture and its visible row have the same lifecycle. */
+  /** Shows paging feedback outside message flow; full-history loading uses its own feedback. */
   showOlderMessagesLoading: boolean;
   hasMoreMessages: boolean;
   totalMessages: number;

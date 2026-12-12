@@ -47,7 +47,7 @@ one of those two paths disagreeing with the other.
 | 2 | [The realtime stream](./02-realtime-stream.md) | One run's full journey, from provider output to a rendered reply. The heart of the system. |
 | 3 | [Conversation handoff](./03-conversation-handoff.md) | Which ids exist, and the four points where a conversation changes hands. Answers "why does this conversation have two ids". |
 | 4 | [The message store and lazy loading](./04-message-store-and-lazy-loading.md) | Where messages live in the client, and how a huge transcript loads without freezing the tab. |
-| 5 | [Scrolling](./05-scrolling.md) | Where the view sits, and why five different pieces of code move it. |
+| 5 | [Scrolling](./05-scrolling.md) | The transcript's single scroll owner, reading anchors, and native touch/momentum handoff. |
 | 6 | [Tool views](./06-tool-view.md) | How a tool call becomes UI. Last, because it needs the message model from 2 and 4. |
 
 **In a hurry?** Read 1 and 2.

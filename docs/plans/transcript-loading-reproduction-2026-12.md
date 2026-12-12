@@ -73,7 +73,7 @@ f/t 均只有一个非零字形矩形，排除了软换行边界 Range 的跨行
 - `src/modules/chat/transcript/MessageComponent.tsx:247`：保留头像占位，分组只影响可见性。
 - `src/modules/chat/tests/e2e/codexLongPromptPagination.spec.ts`：新增 12 个平板竖屏、300／600 行、开头／中段／末段字形回归，其中 4 个在第二／第三次分页才到达目标长 Prompt；验证所有采样帧漂移 ≤2px、无 marker 丢失、文字宽度不变、采样包含分页提交、请求顺序正确和消息无重复。
 - `src/modules/chat/tests/e2e/codexLoadingTextGeometry.spec.ts`：将此前明确失败的宽屏字形复现保留为正式回归。
-- 本报告：记录架构、失败证据、修复及验证边界。已提交的手动诊断脚本 `scripts/debug/collect-transcript-scroll.js` 保留供真实设备诊断，本轮没有在用户设备运行它。
+- 本报告：记录架构、失败证据、修复及验证边界。当时保留的手动诊断脚本 `scripts/debug/collect-transcript-scroll.js` 没有在用户设备运行；最终复盘已移除该脚本，因为它只识别旧的正文内加载行，不能识别新的悬浮提示。当前诊断依据为控制器和原生触控回归测试。
 
 ## 5. 最终测试结果
 

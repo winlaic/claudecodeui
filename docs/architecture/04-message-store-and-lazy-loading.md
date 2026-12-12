@@ -36,16 +36,17 @@ on a 29k-row session costs ~112 MB instead of ~1 GB.
    `prepareTranscriptMessages` runs on REST reads only, so the transcript mid-run does not
    match the transcript after a refresh. Reconciliation, not equality, is the contract — see
    [the realtime stream](./02-realtime-stream.md).
-6. **The render list is narrowed three times, and none of them is virtualization.**
+6. **The render list is narrowed by a tail window and lazy content mounting.**
    `visibleMessages` is a tail slice of `chatMessages` (100 rows by default); each surviving
-   row mounts its content only near the viewport; and each *mounted* row still skips layout
-   and paint off-screen via `content-visibility: auto`. Every row keeps a DOM node throughout.
+   row mounts expensive content only near the viewport. Every row keeps a wrapper DOM node.
+   `content-visibility: auto` is disabled so native placeholder resizing cannot compete with
+   the application's reading-anchor compensation.
 7. **A row's wrapper element never unmounts.** It carries `data-message-timestamp` whenever
    the row has a timestamp, so a search jump can find and scroll to a row whose content is
-   still a placeholder. Scroll *anchor restore* is different — it selects `.chat-message`,
-   which lives inside the mounted content, so it can only ever anchor on a mounted row. That
-   is safe: `captureScrollRestoreState` takes the first such row at or below the container's
-   top edge, and rows at the viewport edge are inside the mounted band by definition.
+   still a placeholder. Reading restoration also resolves that wrapper by stable message ID;
+   it prefers mounted readable text and restores a character/block within it. Missing text
+   retains a block/row fallback, while restored target rows are kept mounted until the
+   viewport observer has taken over.
 8. **No message is persisted client-side.** No localStorage, no IndexedDB for transcripts
    (composer drafts, in `chatStorage.ts`, are the only chat state that touches localStorage).
    The provider's transcript file is the source of truth and a reload re-fetches the tail page.
@@ -58,7 +59,7 @@ on a 29k-row session costs ~112 MB instead of ~1 GB.
 | `src/modules/chat/utils/sessionMessagePagination.ts` | Pure page-stitching helpers: overlap detection, bridge planning, prepend merge. |
 | `src/modules/chat/utils/sessionMessageReconciliation.ts` | `removeOptimisticUserEchoes` — retires a locally-appended user row once its persisted copy arrives. |
 | `src/modules/chat/hooks/useChatMessages.ts` | `normalizedToChatMessages` — `NormalizedMessage[]` to `ChatMessage[]`, with a `WeakMap` projection cache. |
-| `src/modules/chat/hooks/useChatSessionState.ts` | The view layer: decides when to fetch, owns the render window, scroll restore and "load all". |
+| `src/modules/chat/hooks/useChatSessionState.ts` | The view layer: decides when to fetch, owns the render window and "load all", and forwards scrolling to the controller. |
 | `src/modules/chat/utils/messageHistoryRefreshCoordinator.ts` | Coalesces automatic tail refreshes; keeps hidden sessions dirty instead of fetching. |
 | `src/modules/chat/utils/searchTargetLocator.ts` | `findSearchTargetIndex` and `resolveSearchWindowSize` — resolves a sidebar hit against the loaded list, then says how wide the window must be. |
 | `src/modules/chat/transcript/ChatMessagesPane.tsx` | Renders `visibleMessages`, wraps each row in `LazyMessageRow`. |
@@ -224,7 +225,7 @@ and a hidden tab fails it — except export, which is allowed to finish.**
 | `complete` frame for the viewed session | `requestLatestMessages` | In `useChatRealtimeHandlers`. |
 | `websocket_reconnected` | `requestLatestMessages`, awaited, then `chat.subscribe` | `ChatInterface.tsx` `handleWebSocketReconnect`. |
 | `externalMessageUpdate` bumped by the sidebar | `requestLatestMessages` | Skipped while the session is processing. |
-| Scroll within 100 px of the top | `fetchMore` | Locked by `topLoadLockRef` until `scrollTop > 20`. |
+| User input within 100 px of the top | `fetchMore` | Request lock and top latch prevent layout-driven repeats; a new explicit upward gesture may request another page. |
 | "Load all" clicked | `fetchFromServer(limit: null)` | Also sets `visibleMessageCount = Infinity`. |
 | Search jump, unless the transcript is already fully loaded | `fetchFromServer(limit: null)` | Fetches everything; widens the window only as far as the hit needs. |
 | Export | `loadFullTranscript` → `fetchFromServer(limit: null)` | Does not touch the render window. |
@@ -270,22 +271,22 @@ flowchart TD
   B --> C["GET sessions id messages"]
   C --> D["sliceTailPage returns the newest 20 rows and hasMore"]
   D --> E["slot.serverMessages set, offset set to rows held"]
-  E --> F["merged recomputed, transcript renders and scrolls to bottom"]
-  F --> G{"scrollTop under 100px and the top-load lock is open"}
+  E --> F["merged recomputed, transcript restores reading or initializes at bottom"]
+  F --> G{"user input reaches the top zone and permits another page"}
   G -->|"no"| Z["nothing is fetched"]
   G -->|"yes"| H{"slot.hasMore"}
   H -->|"false"| K["allMessagesLoaded, pager stops"]
   H -->|"true"| I["fetchMore at offset equals rows already held"]
   I --> J["mergeOlderServerPage prepends, offset grows, window grows by 20"]
-  J --> L["layout effect re-pins the anchor row, no scroll to bottom"]
-  L --> M["top-load lock closes until scrollTop passes 20"]
+  J --> L["TranscriptScrollBoundary restores the current reading anchor before paint"]
+  L --> M["top latch blocks layout-driven repeats, new upward gestures may request another page"]
   M --> G
 ```
 
 ### Prepending an older page
 
-**RULE: the store hands back a count, and the view restores scroll from a node it captured
-before the fetch. Neither side measures the other.**
+**RULE: the store owns history merging; the scroll controller owns reading geometry. Capture
+the current reading position before the DOM commit, rather than freezing it when the request starts.**
 
 ```mermaid
 sequenceDiagram
@@ -294,23 +295,34 @@ sequenceDiagram
   participant VS as useChatSessionState
   participant ST as useSessionStore
   participant API as REST history
+  participant BC as TranscriptScrollBoundary
+  participant C as transcriptScrollController
 
   U->>SC: scrolls to within 100px of the top
   SC->>VS: loadOlderMessages
-  VS->>VS: captureScrollRestoreState picks a visible anchor row
+  VS->>C: preserveReading
   VS->>ST: fetchMore limit 20
   ST->>API: GET messages with limit 20 and the tail offset
   API-->>ST: page plus total plus hasMore
   ST->>ST: mergeOlderServerPage then recomputeMergedIfNeeded
   ST-->>VS: slot and prependedCount
-  VS->>VS: sets pendingScrollRestore and widens the window by 20
-  VS-->>U: useLayoutEffect re-pins the anchor to its old offset
+  VS->>VS: updates pagination state and widens the render window
+  BC->>C: beforeCommit snapshots the current reading anchor
+  BC->>BC: React commits the message DOM
+  BC->>C: afterCommit restores the reading anchor before paint
+  C-->>U: keeps the same content at its viewport offset
 ```
 
-`captureScrollRestoreState` records the first `.chat-message` whose bottom is at or below the
-container top, plus its offset from the top. After the commit, the layout effect either
-re-pins that anchor (`anchor.isConnected`) or falls back to a `scrollHeight` delta. See
-[scrolling](./05-scrolling.md) for the full arbitration.
+Cache publication can trigger a DOM commit before the fetch promise resolves. The boundary
+protects each commit independently of pagination bookkeeping and promise completion.
+
+The controller tracks a stable message ID, content block and character offset. Native input
+continues to update that anchor during the request, including momentum after touch release.
+`TranscriptScrollBoundary` captures the current state before DOM mutation; the controller
+resolves it against the committed rows and compensates before paint. A `ResizeObserver`
+keeps the same content stable through later lazy mounts and image/layout changes. Missing
+text falls back to a content block or row, and a deleted row falls back to height geometry.
+See [scrolling](./05-scrolling.md) for the complete policy.
 
 ### When the tail moves under you
 
@@ -445,12 +457,12 @@ non-intersections a hidden tab reports"*, and *"keeps every row mounted where
 IntersectionObserver does not exist"*. Three more cover the band edge: an empty row leaves
 as a 0px placeholder, and neither an empty row nor a fractional-height row flickers there.
 
-This layers on top of CSS containment, not instead of it: `.chat-message` in `src/index.css`
-carries `contain: layout style paint` and `content-visibility: auto` with
-`contain-intrinsic-size: auto 180px` — 240px for assistant rows, 96px for user, tool and error
-rows — which lets a *mounted* off-screen row skip layout, paint and style. Note that
-`.chat-message` is on the row's content, not on `LazyMessageRow`'s wrapper: an unmounted row
-is a bare sized `div`, so it costs nothing to skip either way.
+`.chat-message` retains CSS layout/style/paint containment, but does not use
+`content-visibility: auto` or intrinsic-height placeholders. `LazyMessageRow` already
+unmounts off-screen expensive content while keeping a measured wrapper. The scroll
+controller owns any later size compensation; native placeholder changes must not provide
+a second position policy. Restored target rows stay mounted until the viewport observer
+has taken over.
 
 ---
 
@@ -488,45 +500,20 @@ fetch, because by then the store already holds everything.
 
 ## Why the transcript is not virtualized
 
-**RULE: the transcript is bounded by cheaper mechanisms than windowing, and the scroll code
-depends on rows staying in the DOM. Do not reach for a virtualizer without redoing both.**
+The current list bounds expensive work with the render window and `LazyMessageRow`, while
+stable wrappers remain available for identity lookup and reading restoration. It does not
+use a third-party virtualizer or CSS automatic-height placeholders.
 
-This was assessed in full in `docs/architecture/virtualized-lists-assessment.md`, last
-revised in `8622d228` (`git show 8622d228:docs/architecture/virtualized-lists-assessment.md`)
-and superseded by this document. Its verdict was *no for the sidebar, not yet for the chat*.
-The reasoning worth keeping:
+A virtualizer would change row lifetime, scroll-height ownership and dynamic measurement.
+It therefore needs explicit integration with the controller's prepend, character-anchor,
+native-momentum and restoration policies. It is a possible future performance change,
+not a prerequisite for the current scrolling fix.
 
-1. **The list is already bounded twice** — a 100-row tail window plus
-   `content-visibility: auto`, which is the browser's native version of what windowing buys.
-   Now three times, with `LazyMessageRow`.
-2. **The scroll machinery reads the DOM.** Anchor restore does
-   `querySelectorAll('.chat-message')` + `getBoundingClientRect`, then checks
-   `anchor.isConnected` and falls back to a `scrollHeight` delta. A virtualizer unmounts that
-   node by design and turns `scrollHeight` into a synthetic spacer. Search jumps do the same
-   through `[data-message-timestamp]`.
-3. **Ctrl+F and cross-message selection would narrow to the viewport.** `content-visibility`
-   subtrees are reachable by find-in-page in Chromium, Firefox and Safari; unmounted DOM is
-   not. The assessment was careful about the size of this loss: the reachable range would go
-   from the ~100-message window to roughly the viewport, not from "the whole transcript".
-   `LazyMessageRow` pays a smaller version of the same price, and only for rows more than
-   `LAZY_ROW_VIEWPORT_MARGIN_PX` away.
-4. **The keys are not ready.** `getIntrinsicMessageKey` falls back to a
-   `type-timestamp-toolName-content` hash for most rows, and the collision disambiguator
-   counts occurrences over *this render's window* — so a prepend can change a row's key. A
-   virtualizer's `getItemKey` needs keys that survive that.
-5. **The one unbounded path was measured and did not justify it.** On the largest real
-   transcript available (942 renderable messages, 13 MB of JSONL), "Load all" cost ≈1.3 s
-   above idle baseline with no freeze. A 2000-row cap would never engage; a cap low enough to
-   fire would truncate real conversations. And the search jump widens the same window without
-   any cap, which it cannot be given, because the target must be inside the window for the
-   jump to resolve.
-6. **No virtualization library is installed**, even transitively — every candidate is a new
-   dependency, and the assessment's capability claims about them were explicitly unverified.
-
-The recorded conclusion was to attack per-row cost instead. `f537a3a9`
-(*"perf(chat): mount transcript rows lazily so huge sessions stay light"*) is that work: with
-a 29k-row fixture loaded in full, the tab holds ~112 MB with a few dozen mounted rows instead
-of ~1 GB with seven thousand.
+Find-in-page and cross-message selection currently reach mounted content within the
+render window and the lazy band. A smaller virtualized range would change that behavior.
+Any migration should be justified by measured performance and tested against the current
+scrolling regressions; old key/height assumptions should not be copied from historical
+architecture notes.
 
 ---
 
@@ -568,8 +555,9 @@ of ~1 GB with seven thousand.
   reach back to or past the cached tail's newest timestamp (a rewritten transcript would
   otherwise be walked to its start). The test *"tool-result totals walk bounded bridge chunks
   until a contiguous anchor"* is that whole sequence.
-- **The top-load lock releases at `scrollTop > 20`, not on a full scroll cycle.** Requiring a
-  down-and-up cycle made repeated upward pagination lock up (`fadbcc82`).
+- **The top latch suppresses layout-driven repeats, not new upward intent.** A new explicit
+  upward gesture may load another page without a down-and-up cycle. Moving away from the top
+  also releases the latch; passive scroll events inside the top zone retain its guard.
 - **Hidden tabs never fetch.** `canRequest` returns false, the coordinator marks the session
   dirty, and activation flushes exactly one request (`6e8d4087`). An initial page load
   supersedes a pending refresh for an unhydrated slot via `discardPending`.
@@ -599,7 +587,7 @@ of ~1 GB with seven thousand.
 | `computeMerged` / `dedupeAdjacentAssistantEchoes` | `sessionStoreTruncate.test.tsx` and `sessionMessageReconciliation.test.ts`; the edit/replacement ordering is asserted there. |
 | Any mutator | It must assign a **new** `serverMessages`/`realtimeMessages` array rather than mutating one in place, or `recomputeMergedIfNeeded` sees unchanged references and skips the recompute. |
 | `normalizedToChatMessages` | The `WeakMap` projection cache invalidation keys, and `useChatMessages.test.ts` which pins object reuse across prepends and streaming. |
-| `LazyMessageRow` / `useLazyRowObserver` | Search jumps, which address rows by `data-message-timestamp` on the permanent wrapper, and scroll anchor restore, which selects `.chat-message` inside the *mounted* content ([scrolling](./05-scrolling.md)). |
+| `LazyMessageRow` / `useLazyRowObserver` | Search jumps use stable IDs/timestamps on the permanent wrapper; the scroll controller resolves mounted content by message ID and character/block anchor ([scrolling](./05-scrolling.md)). |
 | `INITIAL_MOUNTED_TAIL_ROWS` | The initial scroll-to-bottom, which relies on the newest rows having real measured heights. |
 | The history cache's key or validity check | `sessions.service.test.ts` and the Cursor/OpenCode bypass — their history does not live in `jsonl_path`. |
 | `prepareTranscriptMessages` | The live-vs-history divergence documented in [the realtime stream](./02-realtime-stream.md) and the tool grouping in [the tool view](./06-tool-view.md). |
