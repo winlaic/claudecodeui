@@ -59,6 +59,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   function capture(): TranscriptScrollSnapshot | null {
     if (!container) return null;
     const viewportTop = container.getBoundingClientRect().top + container.clientTop;
+    const viewportBottom = viewportTop + container.clientHeight;
     const point = liveTouchPoint();
     const readingY = point?.y ?? viewportTop;
     // Rows are ordered in flow; avoid measuring every historical row on each streaming commit or scroll.
@@ -69,17 +70,24 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       else high = mid;
     }
     let row = rows[low];
-    // A partially visible unmeasured placeholder is not content the user is reading.
-    // Prefer an already mounted row in the viewport, so its neighbour's lazy mount cannot move that reading anchor.
+    // Prefer mounted message content: prepending can merge a tool row into a shorter group.
+    // An active touch keeps its own row; without a visible content row, retain the first mounted fallback.
+    let mountedRow: HTMLElement | undefined;
     for (let index = low; index < rows.length; index++) {
       const candidate = rows[index];
-      if (candidate.getBoundingClientRect().top >= viewportTop + container.clientHeight) break;
-      if (candidate.dataset.rowMounted !== 'false') { row = candidate; break; }
+      if (candidate.getBoundingClientRect().top >= viewportBottom) break;
+      if (candidate.dataset.rowMounted === 'false') continue;
+      mountedRow ??= candidate;
+      if (point || candidate.dataset.readingContent === 'true') { mountedRow = candidate; break; }
     }
+    row = mountedRow ?? row;
     const textAnchor = row && point ? captureTranscriptTextAnchor(row, point.x, point.y, BLOCK_SELECTOR) : null;
     const blocks = row ? Array.from(row.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)) : [];
-    const blockIndex = row && row.getBoundingClientRect().height > container.clientHeight
-      ? blocks.findIndex(block => block.getBoundingClientRect().bottom > readingY) : -1;
+    // Grouped headers can disappear even in a short message. Preserve its visible body rather than the row origin.
+    const blockIndex = blocks.findIndex(block => {
+      const rect = block.getBoundingClientRect();
+      return rect.bottom > rect.top && rect.bottom > readingY && rect.top < viewportBottom;
+    });
     const anchor = blockIndex >= 0 ? blocks[blockIndex] : row;
     return {
       messageId: row ? (JSON.parse(row.dataset.messageIds ?? '[]') as string[])[0] ?? null : null,

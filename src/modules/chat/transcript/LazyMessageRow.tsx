@@ -31,6 +31,8 @@ type LazyMessageRowProps = {
   messageIds?: string[];
   /** Deterministic row identity used when a provider row has no native item ID. */
   scrollKey?: string;
+  /** Stable message content is preferred over tool rows that can merge when history is prepended. */
+  readingContent?: boolean;
   timestamp: ChatMessage['timestamp'] | undefined;
   /**
    * Rows near the tail render their content on first commit so the initial
@@ -50,6 +52,7 @@ export default function LazyMessageRow({
   timestamp,
   messageIds,
   scrollKey,
+  readingContent,
   initiallyNearViewport,
   restoringReadingPosition = false,
   className,
@@ -96,6 +99,7 @@ export default function LazyMessageRow({
       ref={elementRef}
       data-row-mounted={isMounted}
       data-scroll-key={scrollKey}
+      data-reading-content={readingContent ? 'true' : undefined}
       data-message-ids={messageIds ? JSON.stringify(messageIds) : undefined}
       data-message-timestamp={timestamp || undefined}
       className={className}

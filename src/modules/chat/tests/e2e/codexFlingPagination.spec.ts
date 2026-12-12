@@ -52,15 +52,16 @@ for (const { longNewestPrompt, expireAffordance } of [
       element.scrollTop = 290;
     });
     await expect(pane.locator('[data-message-ids*="fling-20"]')).toHaveAttribute('data-row-mounted', 'true');
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 220, y: 260, id: 1 }] });
-    // Timed native samples establish release velocity, including motion after the finger has left.
-    for (const y of [300, 340, 380, 420]) {
-      await page.waitForTimeout(16);
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 220, y, id: 1 }] });
+    const timestamp = Date.now() / 1000;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [{ x: 220, y: 260, id: 1 }] });
+    // Explicit sample times establish release velocity independently of host scheduling and CDP round-trip delays.
+    for (const [index, y] of [300, 340, 380, 420].entries()) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', timestamp: timestamp + (index + 1) * 0.016,
+        touchPoints: [{ x: 220, y, id: 1 }] });
     }
     const atRelease = await pane.evaluate(element => element.scrollTop);
     expect(atRelease).toBeGreaterThan(100);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.08, touchPoints: [] });
     await expect.poll(() => pane.evaluate(element => element.scrollTop)).toBeLessThan(atRelease - 10);
     await expect.poll(() => olderStarted).toBe(true);
     await expect.poll(() => pane.evaluate(element => element.scrollTop)).toBe(0);

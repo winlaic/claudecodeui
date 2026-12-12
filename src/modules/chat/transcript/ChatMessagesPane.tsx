@@ -349,6 +349,7 @@ function ChatMessagesPane({
                   key={getMessageKey(item)}
                   scrollKey={getMessageKey(item)}
                   messageIds={[item.renderId, item.id, item.nativeItemId].filter((id): id is string => Boolean(id))}
+                  readingContent={!item.isToolUse}
                   lazyRows={lazyRows}
                   timestamp={item.timestamp}
                   initiallyNearViewport={initiallyNearViewport}

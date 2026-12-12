@@ -124,6 +124,41 @@ it('anchors a visible paragraph inside a message taller than the viewport', () =
   view.grow(100); view.resize(); expect(view.container.scrollTop).toBe(750); view.controller.disconnect();
 });
 
+it('keeps readable text in place when the preceding tool row merges into a shorter group', () => {
+  const view = transcript(); view.a.row.remove(); view.b.row.remove();
+  const tool = view.addRow('tool', 0, 92.5);
+  const reply = view.addRow('reply', 108.5, 151); reply.row.dataset.readingContent = 'true';
+  const paragraph = document.createElement('p'); let paragraphTop = 112.5;
+  paragraph.getBoundingClientRect = () => ({ top: paragraphTop - view.container.scrollTop,
+    bottom: paragraphTop - view.container.scrollTop + 100, height: 100 } as DOMRect);
+  reply.row.appendChild(paragraph);
+  view.controller.afterCommit(null); view.read(0);
+  const snapshot = view.controller.beforeCommit();
+  tool.row.remove();
+  const group = view.addRow('group', 1000, 32); group.row.dataset.messageIds = JSON.stringify(['older-tool', 'tool']);
+  view.container.prepend(group.row);
+  reply.move(939.5); paragraphTop += 939.5; view.grow(939.5);
+  view.controller.afterCommit(snapshot);
+  expect(paragraph.getBoundingClientRect().top).toBe(112.5);
+  expect(view.container.scrollTop).toBe(939.5);
+  view.controller.disconnect();
+});
+
+it('preserves the visible paragraph when a short message loses its grouped header', () => {
+  const view = transcript(); view.a.row.remove(); view.b.row.remove();
+  const reply = view.addRow('reply', 200, 200); reply.row.dataset.readingContent = 'true';
+  const paragraph = document.createElement('p'); let paragraphTop = 240;
+  paragraph.getBoundingClientRect = () => ({ top: paragraphTop - view.container.scrollTop,
+    bottom: paragraphTop - view.container.scrollTop + 100, height: 100 } as DOMRect);
+  reply.row.appendChild(paragraph);
+  view.controller.afterCommit(null); view.read(250);
+  const snapshot = view.controller.beforeCommit();
+  paragraphTop -= 40; view.grow(-40); view.controller.afterCommit(snapshot);
+  expect(paragraph.getBoundingClientRect().top).toBe(-10);
+  expect(view.container.scrollTop).toBe(210);
+  view.controller.disconnect();
+});
+
 it('lets user movement cancel pending deep-history restoration', () => {
   sessionStorage.setItem('cloudcli:transcript-reading:project:session-a', JSON.stringify({ messageId: 'older', rowKey: 'older', blockIndex: null, offset: -15, isAtBottom: false }));
   const view = transcript(); expect(view.controller.isRestoring()).toBe(true);
