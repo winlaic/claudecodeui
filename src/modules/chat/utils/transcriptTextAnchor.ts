@@ -29,7 +29,7 @@ function visibleRect(range: Range | null): DOMRect | null {
   return rect.height > 0 ? rect : null;
 }
 
-/** The transcript controller captures a character under an active touch, rather than the distant origin of a long paragraph. */
+/** The transcript controller resolves a character at the touch or visible reading point, instead of the distant paragraph origin. */
 export function captureTranscriptTextAnchor(row: HTMLElement, x: number, y: number, selector: string) {
   const document = row.ownerDocument;
   const caret = document.caretPositionFromPoint?.(x, y);

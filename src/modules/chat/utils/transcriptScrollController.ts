@@ -81,7 +81,6 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       if (point || candidate.dataset.readingContent === 'true') { mountedRow = candidate; break; }
     }
     row = mountedRow ?? row;
-    const textAnchor = row && point ? captureTranscriptTextAnchor(row, point.x, point.y, BLOCK_SELECTOR) : null;
     const blocks = row ? Array.from(row.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)) : [];
     // Grouped headers can disappear even in a short message. Preserve its visible body rather than the row origin.
     const blockIndex = blocks.findIndex(block => {
@@ -89,6 +88,21 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       return rect.bottom > rect.top && rect.bottom > readingY && rect.top < viewportBottom;
     });
     const anchor = blockIndex >= 0 ? blocks[blockIndex] : row;
+    let textAnchor = row && point ? captureTranscriptTextAnchor(row, point.x, point.y, BLOCK_SELECTOR) : null;
+    if (row && anchor && !point && !following) {
+      // Wheel input and long momentum runs select visible text too, after the previously grabbed character leaves the viewport.
+      const rect = anchor.getBoundingClientRect();
+      const viewport = container.getBoundingClientRect();
+      const left = Math.max(rect.left, viewport.left + container.clientLeft);
+      const right = Math.min(rect.right, viewport.right);
+      const top = Math.max(rect.top, viewportTop); const bottom = Math.min(rect.bottom, viewportBottom);
+      if (right > left && bottom > top) {
+        const style = getComputedStyle(anchor);
+        const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) || bottom - top;
+        textAnchor = captureTranscriptTextAnchor(row, (left + right) / 2, top + Math.min(lineHeight / 2, (bottom - top) / 2), BLOCK_SELECTOR);
+        if (textAnchor && (textAnchor.rect.bottom <= viewportTop || textAnchor.rect.top >= viewportBottom)) textAnchor = null;
+      }
+    }
     return {
       messageId: row ? (JSON.parse(row.dataset.messageIds ?? '[]') as string[])[0] ?? null : null,
       rowKey: row?.dataset.scrollKey ?? null,
@@ -108,9 +122,13 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     observedTop = container.scrollTop;
   }
 
+  function resolveRow(anchor: TranscriptReadingPosition) {
+    return (anchor.messageId ? byId.get(anchor.messageId) : null) ?? (anchor.rowKey ? byKey.get(anchor.rowKey) : null);
+  }
+
   function restore(anchor: TranscriptReadingPosition, touch?: TranscriptScrollSnapshot['touch']): number | null {
     if (!container) return null;
-    const row = (anchor.messageId ? byId.get(anchor.messageId) : null) ?? (anchor.rowKey ? byKey.get(anchor.rowKey) : null);
+    const row = resolveRow(anchor);
     if (!row) return null;
     const currentOffset = readTranscriptAnchorRect(row, anchor, BLOCK_SELECTOR).top - container.getBoundingClientRect().top - container.clientTop;
     const offset = expectedOffset(anchor.offset, touch);
@@ -184,12 +202,18 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     const movingUp = container.scrollTop < observedTop - 0.5;
     if (upwardGesture || (!clampedByLayout && movingUp)) following = false;
     else if (!clampedByLayout) following = maxTop - container.scrollTop < 50;
-    if (liveTouchPoint() && touchPanning && position && !clampedByLayout) {
-      // Preserve the grabbed text through native scroll/touchmove reordering. Re-reading an old pointer can select another line.
-      const viewportTop = container.getBoundingClientRect().top + container.clientTop;
-      position = { ...position, isAtBottom: following, offset: position.offset + observedTop - container.scrollTop
-        + (position.touch?.viewportTop ?? viewportTop) - viewportTop,
-        touch: { ...touchPoint!, viewportTop }, top: container.scrollTop, height: container.scrollHeight };
+    const viewportTop = container.getBoundingClientRect().top + container.clientTop;
+    const point = liveTouchPoint();
+    const nextOffset = position ? position.offset + observedTop - container.scrollTop
+      + (position.touch?.viewportTop ?? viewportTop) - viewportTop : 0;
+    const row = position?.textOffset !== undefined ? resolveRow(position) : null;
+    const glyphHeight = row && position && row.dataset.rowMounted !== 'false'
+      ? readTranscriptAnchorRect(row, position, BLOCK_SELECTOR).height : 0;
+    // Release ends touch ownership; native momentum carries the identity of still-visible reading text forward.
+    const keepsVisibleCharacter = glyphHeight > 0 && nextOffset + glyphHeight > 0 && nextOffset < container.clientHeight;
+    if (position && !clampedByLayout && ((point && touchPanning) || keepsVisibleCharacter)) {
+      position = { ...position, isAtBottom: following, offset: nextOffset,
+        touch: point ? { ...point, viewportTop } : undefined, top: container.scrollTop, height: container.scrollHeight };
     } else {
       position = capture();
     }

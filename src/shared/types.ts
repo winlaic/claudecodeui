@@ -2234,7 +2234,7 @@ export type NativeSubagentHistoryPage = { activity: SubagentActivity[]; cursor: 
 //----------------- TRANSCRIPT READING POSITION ------------
 /** A stable message/block and its viewport offset, independent of the loaded page count. */
 export type TranscriptReadingPosition = {
-  /** Character position within the content block, when the reader anchored an active touch. */
+  /** Character position within the content block, retained across touch release and native scrolling while it remains visible. */
   textOffset?: number;
   messageId: string | null;
   rowKey: string | null;

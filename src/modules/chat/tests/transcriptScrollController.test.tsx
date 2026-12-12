@@ -241,6 +241,42 @@ it('persists the current bottom-follow policy while retaining a held touch ancho
   } finally { view.controller.disconnect(); }
 });
 
+it('keeps a still-visible grabbed character through release, native momentum, and intra-block growth', () => {
+  const view = transcript(); view.read(220);
+  const block = document.createElement('p'); const text = document.createTextNode('A long prompt being read.');
+  block.appendChild(text); view.b.row.appendChild(block);
+  let glyphY = 340;
+  const caret = document.createRange(); caret.setStart(text, 5); caret.collapse(true);
+  const originalRange = Object.getOwnPropertyDescriptor(document, 'caretRangeFromPoint');
+  const originalPosition = Object.getOwnPropertyDescriptor(document, 'caretPositionFromPoint');
+  const originalRect = Object.getOwnPropertyDescriptor(Range.prototype, 'getBoundingClientRect');
+  Object.defineProperty(document, 'caretRangeFromPoint', { configurable: true, value: () => caret });
+  Object.defineProperty(document, 'caretPositionFromPoint', { configurable: true, value: undefined });
+  Object.defineProperty(Range.prototype, 'getBoundingClientRect', { configurable: true, value: () => ({
+    top: glyphY - view.container.scrollTop, bottom: glyphY - view.container.scrollTop + 20, height: 20,
+  } as DOMRect) });
+  try {
+    view.controller.touchInput({ phase: 'start', x: 20, y: 140 });
+    view.controller.touchInput({ phase: 'move', x: 20, y: 160 });
+    view.container.scrollTop = 200; view.controller.userScroll();
+    view.controller.touchInput({ phase: 'end' });
+    view.container.scrollTop = 180; view.controller.userScroll(); // Native momentum after the finger leaves.
+    const before = view.controller.beforeCommit();
+    expect(before?.textOffset).toBe(5);
+    glyphY += 60; view.grow(60); view.resize();
+    expect(view.container.scrollTop).toBe(240);
+    view.container.scrollTop = 410; view.controller.userScroll();
+    expect(view.controller.beforeCommit()?.textOffset).toBe(5); // A partially visible line remains a valid reader anchor.
+    view.container.scrollTop = 900; view.controller.userScroll();
+    expect(view.controller.beforeCommit()?.textOffset).toBeUndefined(); // Retire it once the reader moves past it.
+  } finally {
+    view.controller.disconnect();
+    for (const [target, key, descriptor] of [[document, 'caretRangeFromPoint', originalRange], [document, 'caretPositionFromPoint', originalPosition], [Range.prototype, 'getBoundingClientRect', originalRect]] as const) {
+      if (descriptor) Object.defineProperty(target, key, descriptor); else Reflect.deleteProperty(target, key);
+    }
+  }
+});
+
 it('keeps the achieved reading offset after top-boundary clamping when history later extends the scroll range', () => {
   const view = transcript(); view.a.row.remove(); view.controller.afterCommit(null); view.read(15);
   try {
