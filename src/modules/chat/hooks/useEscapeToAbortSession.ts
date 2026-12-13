@@ -47,7 +47,7 @@ type UseEscapeToAbortSessionArgs = {
   canAbortSession: boolean;
   onAbortSession: () => void;
   /** The chat composer, the one text field where Escape stops the turn. */
-  composerRef: RefObject<HTMLTextAreaElement>;
+  composerRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 /**

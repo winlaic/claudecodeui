@@ -25,7 +25,7 @@ function appendElement<K extends keyof HTMLElementTagNameMap>(
 
 function renderEscapeToAbort({ canAbortSession = true } = {}) {
   const composer = appendElement('textarea');
-  const composerRef: RefObject<HTMLTextAreaElement> = { current: composer };
+  const composerRef: RefObject<HTMLTextAreaElement | null> = { current: composer };
   const onAbortSession = vi.fn();
   renderHook(() => useEscapeToAbortSession({ canAbortSession, onAbortSession, composerRef }));
   return { composer, onAbortSession };

@@ -8,6 +8,7 @@ import {
   GripVertical,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { LiquidGlassAccent } from '@/shared/ui';
 
 import type { QuickSettingsHandleStyle } from '@/shared/types';
 
@@ -55,7 +56,7 @@ export default function QuickSettingsHandle({
       onClick={onClick}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
-      className={`absolute ${placementClass} z-50 ${transitionClass} border bg-white dark:bg-gray-800 ${borderClass} rounded-l-md p-2 shadow-lg transition-colors hover:bg-gray-100 dark:hover:bg-gray-700 ${cursorClass} touch-none [&_svg]:pointer-events-none`}
+      className={`liquid-control absolute ${placementClass} z-[10000] ${transitionClass} flex h-10 w-10 items-center justify-center border ${borderClass} rounded-l-2xl shadow-lg transition-colors hover:bg-accent ${cursorClass} touch-none [&_svg]:pointer-events-none`}
       style={{
         ...style,
         touchAction: 'none',
@@ -65,6 +66,7 @@ export default function QuickSettingsHandle({
       aria-label={ariaLabel}
       title={title}
     >
+      <LiquidGlassAccent width={40} height={40} radius={16} />
       {isDragging ? (
         <GripVertical className="h-5 w-5 text-blue-500 dark:text-blue-400" />
       ) : isOpen ? (

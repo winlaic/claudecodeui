@@ -1,0 +1,152 @@
+@layer base {
+  :root {
+    --glass-surface: 255 255 255 / 0.76;
+    --glass-surface-strong: 255 255 255 / 0.92;
+    --glass-stroke: 255 255 255 / 0.88;
+    --glass-line: 111 137 173 / 0.15;
+    --glass-shadow: 0 16px 48px rgb(53 80 123 / 0.08), 0 2px 8px rgb(53 80 123 / 0.04);
+    --glass-lift: 0 24px 72px rgb(35 61 104 / 0.15), 0 6px 20px rgb(35 61 104 / 0.06);
+    --glass-blur: 20px;
+  }
+
+  .dark {
+    --glass-surface: 23 31 48 / 0.78;
+    --glass-surface-strong: 26 35 53 / 0.94;
+    --glass-stroke: 191 214 255 / 0.15;
+    --glass-line: 151 177 221 / 0.14;
+    --glass-shadow: 0 16px 48px rgb(0 0 0 / 0.2), 0 2px 8px rgb(0 0 0 / 0.12);
+    --glass-lift: 0 24px 72px rgb(0 0 0 / 0.4), 0 6px 20px rgb(0 0 0 / 0.16);
+  }
+}
+
+@layer components {
+  .liquid-workspace {
+    background:
+      radial-gradient(ellipse at 6% 0%, rgb(136 192 255 / 0.24), transparent 46%),
+      radial-gradient(ellipse at 96% 8%, rgb(190 168 250 / 0.19), transparent 45%),
+      radial-gradient(ellipse at 70% 100%, rgb(136 223 220 / 0.14), transparent 40%),
+      hsl(var(--background));
+  }
+
+  .dark .liquid-workspace {
+    background:
+      radial-gradient(ellipse at 6% 0%, rgb(38 78 138 / 0.26), transparent 48%),
+      radial-gradient(ellipse at 96% 8%, rgb(77 53 122 / 0.22), transparent 48%),
+      hsl(var(--background));
+  }
+
+  .liquid-main {
+    margin: 12px 12px 12px 0;
+    overflow: hidden;
+    border: 1px solid rgb(var(--glass-stroke));
+    border-radius: 24px;
+    background: rgb(var(--glass-surface));
+    box-shadow: var(--glass-shadow);
+  }
+
+  .liquid-workspace .liquid-header,
+  .liquid-workspace .liquid-sidebar-frame,
+  .liquid-workspace .liquid-sidebar,
+  .liquid-workspace .liquid-drawer {
+    background: rgb(var(--glass-surface));
+    border-color: rgb(var(--glass-line));
+    backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  }
+
+  .liquid-workspace .liquid-sidebar {
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .liquid-workspace .liquid-drawer {
+    box-shadow: var(--glass-lift);
+  }
+
+  .liquid-menu[role],
+  .liquid-dialog[role="dialog"],
+  .liquid-settings {
+    background: rgb(var(--glass-surface-strong));
+    border-color: rgb(var(--glass-stroke));
+    box-shadow: var(--glass-lift), inset 0 1px 0 rgb(var(--glass-stroke));
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+  }
+
+  .liquid-workspace .liquid-input {
+    background: rgb(var(--glass-surface-strong));
+    border-color: rgb(var(--glass-stroke));
+    border-radius: 18px;
+    box-shadow: 0 8px 28px rgb(47 77 120 / 0.07), inset 0 1px 0 rgb(var(--glass-stroke));
+  }
+
+  .liquid-workspace .liquid-input:focus-within {
+    border-color: hsl(var(--primary) / 0.35);
+    box-shadow: 0 8px 28px rgb(47 77 120 / 0.08), 0 0 0 3px hsl(var(--primary) / 0.07);
+  }
+
+  .liquid-control {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-color: rgb(var(--glass-stroke));
+    background: rgb(var(--glass-surface));
+    box-shadow: inset 0 1px 0 rgb(var(--glass-stroke)), 0 3px 10px rgb(47 77 120 / 0.07);
+  }
+
+  .liquid-control > :not([data-liquid-accent]) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .liquid-accent {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .liquid-accent * {
+    pointer-events: none;
+  }
+
+  .liquid-tabs[role="tablist"] {
+    border-color: rgb(var(--glass-stroke));
+    background: rgb(var(--glass-surface));
+    box-shadow: inset 0 1px 0 rgb(var(--glass-stroke));
+  }
+
+  .liquid-tab[aria-selected="true"] {
+    color: hsl(var(--primary));
+    background: linear-gradient(180deg, rgb(var(--glass-surface-strong)), rgb(var(--glass-surface)));
+    box-shadow: 0 2px 8px rgb(47 77 120 / 0.08), inset 0 1px 0 rgb(var(--glass-stroke));
+  }
+
+  @media (max-width: 767px) {
+    .liquid-main {
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .liquid-header,
+    .liquid-drawer,
+    .liquid-menu[role],
+    .liquid-dialog[role="dialog"],
+    .liquid-settings {
+      background: hsl(var(--background));
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    .liquid-accent {
+      display: none;
+    }
+  }
+}

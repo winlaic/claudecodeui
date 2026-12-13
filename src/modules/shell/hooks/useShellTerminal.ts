@@ -158,7 +158,7 @@ const ClipboardAddonCtor = ClipboardAddon as unknown as new (
 ) => ClipboardAddon;
 
 type UseShellTerminalOptions = {
-  terminalContainerRef: RefObject<HTMLDivElement>;
+  terminalContainerRef: RefObject<HTMLDivElement | null>;
   terminalRef: MutableRefObject<Terminal | null>;
   fitAddonRef: MutableRefObject<FitAddon | null>;
   wsRef: MutableRefObject<WebSocket | null>;

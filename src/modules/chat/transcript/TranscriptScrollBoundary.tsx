@@ -5,7 +5,7 @@ import type { TranscriptScrollController, TranscriptScrollSnapshot } from '@/sha
 
 type Props = {
   controller: TranscriptScrollController;
-  containerRef: RefObject<HTMLDivElement>;
+  containerRef: RefObject<HTMLDivElement | null>;
   viewKey: string;
   active: boolean;
   ready: boolean;

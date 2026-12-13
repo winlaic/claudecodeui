@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 
 type ShellMinimalViewProps = {
-  terminalContainerRef: RefObject<HTMLDivElement>;
+  terminalContainerRef: RefObject<HTMLDivElement | null>;
 };
 
 /** Rendered by Shell in minimal mode to show the bare terminal container without the header or overlays. */

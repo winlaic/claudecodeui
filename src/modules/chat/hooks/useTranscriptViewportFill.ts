@@ -5,7 +5,7 @@ import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import type { ChatMessage } from '@/shared/types';
 
 type Options = {
-  containerRef: RefObject<HTMLDivElement>;
+  containerRef: RefObject<HTMLDivElement | null>;
   viewKey: string;
   messages: readonly ChatMessage[];
   enabled: boolean;

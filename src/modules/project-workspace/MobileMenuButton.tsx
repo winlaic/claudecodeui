@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { LiquidGlassAccent } from '@/shared/ui';
 import { useMobileMenuHandlers } from '@/modules/project-workspace/hooks/useMobileMenuHandlers';
 
 type MobileMenuButtonProps = {
@@ -12,8 +13,8 @@ export default function MobileMenuButton({ onMenuClick, compact = false }: Mobil
   const { handleMobileMenuClick, handleMobileMenuTouchEnd } = useMobileMenuHandlers(onMenuClick);
 
   const buttonClasses = compact
-    ? 'p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent/60 pwa-menu-button'
-    : 'p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent/60 touch-manipulation active:scale-95 pwa-menu-button flex-shrink-0';
+    ? 'liquid-control flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent/60 pwa-menu-button'
+    : 'liquid-control flex h-8 w-8 items-center justify-center text-muted-foreground hover:text-foreground rounded-lg hover:bg-accent/60 touch-manipulation active:scale-95 pwa-menu-button flex-shrink-0';
 
   return (
     <button
@@ -22,6 +23,7 @@ export default function MobileMenuButton({ onMenuClick, compact = false }: Mobil
       className={buttonClasses}
       aria-label={t('misc.openMenu')}
     >
+      <LiquidGlassAccent width={32} height={32} radius={8} />
       <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
       </svg>

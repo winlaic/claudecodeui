@@ -17,13 +17,13 @@ function ProjectWorkspaceShell({
   return (
     <div
       // Non-scrolling controls must not pan the visual viewport when the keyboard reduces its bounds; scroll containers opt into panning.
-      className="fixed inset-0 flex touch-none bg-background"
+      className="liquid-workspace fixed inset-0 flex touch-none bg-background"
       style={{ bottom: 'var(--keyboard-height, 0px)' }}
     >
       <ProjectEffects navigate={navigate} />
       <ProjectSidebarRegion isMobile={isMobile} />
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="liquid-main flex min-w-0 flex-1 flex-col">
         <ProjectMainRegion
           isMobile={isMobile}
           ws={ws}

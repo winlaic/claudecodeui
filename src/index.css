@@ -1,31 +1,33 @@
+@import '@/shared/ui/liquidGlass.css';
+
 @tailwind base;
 @tailwind components;
 
 @layer base {
   :root {
-    --background: 44 22% 96%;
-    --foreground: 36 25% 4%;
+    --background: 218 40% 97%;
+    --foreground: 222 34% 16%;
     --card: 0 0% 100%;
-    --card-foreground: 36 25% 4%;
+    --card-foreground: 222 34% 16%;
     --popover: 0 0% 100%;
-    --popover-foreground: 36 25% 4%;
+    --popover-foreground: 222 34% 16%;
     --primary: 221.2 83.2% 53.3%;
     --primary-foreground: 210 40% 98%;
-    --secondary: 44 15% 91%;
-    --secondary-foreground: 36 15% 18%;
-    --muted: 44 15% 91%;
-    --muted-foreground: 40 5% 44%;
-    --accent: 44 15% 91%;
-    --accent-foreground: 36 15% 18%;
+    --secondary: 218 28% 93%;
+    --secondary-foreground: 222 24% 22%;
+    --muted: 218 28% 93%;
+    --muted-foreground: 219 13% 43%;
+    --accent: 214 32% 92%;
+    --accent-foreground: 222 24% 22%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
-    --border: 44 14% 87%;
-    --input: 44 14% 87%;
+    --border: 216 22% 87%;
+    --input: 216 22% 87%;
     --ring: 221.2 83.2% 53.3%;
     --radius: 0.5rem;
 
     /* Nav design tokens */
-    --nav-glass-bg: 44 22% 96% / 0.7;
+    --nav-glass-bg: 218 35% 99% / 0.76;
     --nav-glass-blur: 20px;
     --nav-glass-saturate: 1.8;
     --nav-tab-glow: 221.2 83.2% 53.3% / 0.18;
@@ -65,29 +67,29 @@
   }
 
   .dark {
-    --background: 0 0% 8%;
-    --foreground: 40 8% 93%;
-    --card: 0 0% 12%;
-    --card-foreground: 40 8% 93%;
-    --popover: 0 0% 12%;
-    --popover-foreground: 40 8% 93%;
+    --background: 224 28% 9%;
+    --foreground: 218 24% 94%;
+    --card: 223 24% 13%;
+    --card-foreground: 218 24% 94%;
+    --popover: 223 24% 13%;
+    --popover-foreground: 218 24% 94%;
     --primary: 217.2 91.2% 59.8%;
     /* Filled primary controls keep a light foreground against blue in both themes. */
     --primary-foreground: 210 40% 98%;
-    --secondary: 0 0% 17%;
-    --secondary-foreground: 40 8% 93%;
-    --muted: 0 0% 17%;
-    --muted-foreground: 0 0% 60%;
-    --accent: 0 0% 17%;
-    --accent-foreground: 40 8% 93%;
+    --secondary: 222 22% 18%;
+    --secondary-foreground: 218 24% 94%;
+    --muted: 222 22% 18%;
+    --muted-foreground: 217 15% 66%;
+    --accent: 221 24% 21%;
+    --accent-foreground: 218 24% 94%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 40 8% 93%;
-    --border: 0 0% 17%;
-    --input: 0 0% 23%;
+    --border: 220 19% 23%;
+    --input: 220 19% 26%;
     --ring: 217.2 91.2% 59.8%;
 
     /* Nav design tokens — dark overrides */
-    --nav-glass-bg: 0 0% 12% / 0.55;
+    --nav-glass-bg: 224 24% 14% / 0.72;
     --nav-glass-blur: 24px;
     --nav-glass-saturate: 1.6;
     --nav-tab-glow: 217.2 91.2% 59.8% / 0.25;

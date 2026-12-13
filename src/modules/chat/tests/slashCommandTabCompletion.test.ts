@@ -56,7 +56,7 @@ const setUp = async (typedInput: string) => {
   const executedCommands: SlashCommand[] = [];
   const textarea = document.createElement('textarea');
   document.body.appendChild(textarea);
-  const textareaRef = { current: textarea } as RefObject<HTMLTextAreaElement>;
+  const textareaRef = { current: textarea } as RefObject<HTMLTextAreaElement | null>;
 
   const { result, rerender } = renderHook(
     ({ input }: { input: string }) =>

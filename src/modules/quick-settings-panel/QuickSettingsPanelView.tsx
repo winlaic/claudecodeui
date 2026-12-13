@@ -178,14 +178,14 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
       {/* Docked: a layout column while open, gone while collapsed via the handle (the pin is kept). */}
       {isPinned ? (
         isOpen && (
-          <div className="relative h-full w-64 flex-shrink-0 border-l border-border bg-background">
+          <div className="liquid-drawer relative h-full w-64 flex-shrink-0 border-l border-border">
             {panelBody}
           </div>
         )
       ) : (
         <div
           // The workspace shell already follows the keyboard; every overlay shares its visible bounds.
-          className={`absolute right-0 top-0 z-[9999] h-full w-64 transform border-l border-border bg-background shadow-xl transition-transform duration-150 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+          className={`liquid-drawer absolute right-0 top-0 z-[9999] h-full w-64 transform border-l border-border transition-transform duration-150 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
         >
           {panelBody}
         </div>
