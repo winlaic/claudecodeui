@@ -127,6 +127,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 0);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -247,6 +248,24 @@ it('a native scroll at the tail of a short first page does not load older histor
   expect(store.fetchMore).not.toHaveBeenCalled();
   await act(async () => { await result.current.handleUserScrollUp(); });
   expect(store.fetchMore).toHaveBeenCalledOnce();
+});
+
+it('an unscrollable first page requests older history without claiming upward user intent', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
+  const store = createStore(messages);
+  store.fetchFromServer.mockImplementation(async () => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 }));
+  const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  const container = createContainer(300, 500);
+  Object.defineProperty(container.element, 'clientWidth', { value: 768 });
+  await act(async () => {
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, true);
+    result.current.scrollController.afterCommit(null);
+    rerender({ session: { id: SESSION_A } as ProjectSession });
+  });
+  expect(store.fetchMore).toHaveBeenCalledOnce();
+  expect(result.current.isUserScrolledUp).toBe(false);
 });
 
 it('layout scroll events during the first history request do not become user scroll intent', async () => {

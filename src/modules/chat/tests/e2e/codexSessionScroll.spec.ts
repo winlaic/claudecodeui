@@ -100,8 +100,8 @@ test('an unseen conversation opens its first page at the tail without requesting
   await expect(page.getByText('e2e-main row 39', { exact: true })).toBeVisible();
   const geometry = await pane.evaluate((element) => ({ height: element.scrollHeight, viewport: element.clientHeight }));
   const viewport = page.viewportSize()!;
-  // A folded/short latest page can put the tail within the 100px top threshold.
-  await page.setViewportSize({ width: viewport.width, height: viewport.height + geometry.height - geometry.viewport });
+  // Keep a positive scroll range inside the 100px threshold. A page with no scroll range now deliberately fills its viewport.
+  await page.setViewportSize({ width: viewport.width, height: viewport.height + geometry.height - geometry.viewport - 48 });
   await page.locator('a[href="/session/e2e-reverted"]').click();
   await expect(page.getByText('Loading session messages...', { exact: true })).toBeVisible();
   releaseFirst();
@@ -109,6 +109,8 @@ test('an unseen conversation opens its first page at the tail without requesting
   await page.waitForTimeout(300);
   const metrics = await pane.evaluate((element) => ({ top: element.scrollTop, bottom: element.scrollHeight - element.clientHeight - element.scrollTop }));
   expect(olderReads).toBe(0);
+  expect(metrics.top).toBeGreaterThan(0);
+  expect(metrics.top).toBeLessThan(100);
   expect(metrics.bottom).toBeLessThan(2);
   await pane.hover();
   await page.mouse.wheel(0, -80);

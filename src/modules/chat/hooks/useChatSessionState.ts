@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSessionHistoryLoader } from '@/modules/chat/hooks/useSessionHistoryLoader';
 import { useTranscriptViewScope } from '@/modules/chat/hooks/useTranscriptViewScope';
+import { useTranscriptViewportFill } from '@/modules/chat/hooks/useTranscriptViewportFill';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
 import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
@@ -457,7 +458,7 @@ export function useChatSessionState({
   }, []);
 
   const loadOlderMessages = useCallback(
-    async (container: HTMLDivElement) => {
+    async (container: HTMLDivElement, reason: 'reading' | 'fill-viewport' = 'reading') => {
       if (!isActive || isLoadingSessionMessages) return false;
       if (!container || isLoadingMoreRef.current || isLoadingMoreMessages) return false;
       if (allMessagesLoadedRef.current) return false;
@@ -466,7 +467,8 @@ export function useChatSessionState({
       isLoadingMoreRef.current = true;
       setIsLoadingMoreMessages(true);
       const ownsView = captureScrollView();
-      scrollController.preserveReading();
+      // Automatic filling retains the existing follow/reading policy; explicit history navigation owns a reading anchor.
+      if (reason === 'reading') scrollController.preserveReading();
 
       try {
         const result = await sessionStore.fetchMore(selectedSession.id, {
@@ -928,6 +930,21 @@ export function useChatSessionState({
     if (chatMessages.length <= visibleMessageCount) return chatMessages;
     return chatMessages.slice(-visibleMessageCount);
   }, [chatMessages, visibleMessageCount]);
+
+  const fillTranscriptViewport = useCallback((container: HTMLDivElement) => {
+    // Search and persisted-position restoration already own sequential history loading.
+    if (searchScrollActiveRef.current || scrollController.isRestoring()) return Promise.resolve(false);
+    return loadOlderMessages(container, 'fill-viewport');
+  }, [loadOlderMessages, scrollController]);
+
+  useTranscriptViewportFill({
+    containerRef: scrollContainerRef,
+    viewKey: `${selectedProject?.projectId}:${activeSessionId}`,
+    messages: visibleMessages,
+    enabled: isActive && !isLoadingSessionMessages && !sessionLoadError && hasMoreMessages && !allMessagesLoaded,
+    busy: isLoadingMoreMessages || isLoadingAllMessages,
+    loadPage: fillTranscriptViewport,
+  });
 
   useEffect(() => {
     const container = scrollContainerRef.current;
