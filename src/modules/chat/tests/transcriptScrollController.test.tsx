@@ -61,6 +61,23 @@ it('captures scrolling performed during a slow request, instead of restoring req
   view.controller.disconnect();
 });
 
+it('reveals navigation targets above a bottom overlay without changing tail-following distance', () => {
+  const view = transcript();
+  view.container.style.scrollPaddingBottom = '250px';
+  // CSS geometry is read from a mounted viewport; jsdom caches computed styles of detached nodes.
+  document.body.append(view.container);
+  const target = view.addRow('navigation-target', 1000, 100);
+  try {
+    view.controller.afterCommit(null);
+    expect(view.container.scrollTop).toBe(2000);
+    view.controller.navigateTo(target.row);
+    expect(target.row.getBoundingClientRect().bottom).toBeLessThanOrEqual(250);
+    expect(target.row.getBoundingClientRect().top).toBe(75);
+    view.controller.followBottom();
+    expect(view.container.scrollTop).toBe(2000);
+  } finally { view.controller.disconnect(); view.container.remove(); }
+});
+
 it('follows streaming dimensions only at the bottom and respects input before the native scroll event', () => {
   const view = transcript();
   view.grow(150); view.resize(); expect(view.container.scrollTop).toBe(2150);

@@ -1,5 +1,6 @@
 import { captureTranscriptTextAnchor, readTranscriptAnchorRect } from '@/modules/chat/utils/transcriptTextAnchor';
 import type { TranscriptReadingPosition, TranscriptScrollController, TranscriptScrollSnapshot } from '@/shared/types';
+import { getScrollReadingHeight } from '@/shared/utils';
 
 // Content blocks delimit character anchors and provide a fallback when text cannot be resolved.
 const BLOCK_SELECTOR = '[data-transcript-block],p,pre,li,table,blockquote,h1,h2,h3,h4,h5,h6,img';
@@ -47,7 +48,8 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     if (!touchPoint || !container) return null;
     const rect = container.getBoundingClientRect();
     return touchPoint.x >= rect.left && touchPoint.x < rect.right
-      && touchPoint.y >= rect.top && touchPoint.y < rect.bottom ? touchPoint : null;
+      && touchPoint.y >= rect.top + container.clientTop
+      && touchPoint.y < rect.top + container.clientTop + getScrollReadingHeight(container) ? touchPoint : null;
   }
 
   function expectedOffset(offset: number, touch?: TranscriptScrollSnapshot['touch']) {
@@ -59,7 +61,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   function capture(): TranscriptScrollSnapshot | null {
     if (!container) return null;
     const viewportTop = container.getBoundingClientRect().top + container.clientTop;
-    const viewportBottom = viewportTop + container.clientHeight;
+    const viewportBottom = viewportTop + getScrollReadingHeight(container);
     const point = liveTouchPoint();
     const readingY = point?.y ?? viewportTop;
     // Rows are ordered in flow; avoid measuring every historical row on each streaming commit or scroll.
@@ -209,7 +211,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     const glyphHeight = row && position && row.dataset.rowMounted !== 'false'
       ? readTranscriptAnchorRect(row, position, BLOCK_SELECTOR).height : 0;
     // Release ends touch ownership; native momentum carries the identity of still-visible reading text forward.
-    const keepsVisibleCharacter = glyphHeight > 0 && nextOffset + glyphHeight > 0 && nextOffset < container.clientHeight;
+    const keepsVisibleCharacter = glyphHeight > 0 && nextOffset + glyphHeight > 0 && nextOffset < getScrollReadingHeight(container);
     if (position && !clampedByLayout && ((point && touchPanning) || keepsVisibleCharacter)) {
       position = { ...position, isAtBottom: following, offset: nextOffset,
         touch: point ? { ...point, viewportTop } : undefined, top: container.scrollTop, height: container.scrollHeight };
@@ -283,8 +285,9 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       if (!container || !container.contains(element)) return;
       restoring = null; following = false; initialized = true;
       // Instant positioning avoids a smooth-scroll animation competing with subsequent image/Markdown layout.
+      const readingHeight = getScrollReadingHeight(container);
       writeTop(container.scrollTop + element.getBoundingClientRect().top - container.getBoundingClientRect().top
-        - (container.clientHeight - Math.min(element.getBoundingClientRect().height, container.clientHeight)) / 2);
+        - (readingHeight - Math.min(element.getBoundingClientRect().height, readingHeight)) / 2);
       position = capture(); onReadingChange(true); save();
     },
     preserveReading() {

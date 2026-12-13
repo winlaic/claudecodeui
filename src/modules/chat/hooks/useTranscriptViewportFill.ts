@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import type { ChatMessage } from '@/shared/types';
+import { getScrollReadingHeight } from '@/shared/utils';
 
 type Options = {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -24,9 +25,10 @@ export function useTranscriptViewportFill({ containerRef, viewKey, messages, ena
     const container = containerRef.current;
     if (!enabled || busy || !container) return;
     const check = () => {
-      const { clientWidth: width, clientHeight: height } = container;
+      const width = container.clientWidth;
+      const height = getScrollReadingHeight(container);
       // scrollHeight is at least clientHeight even when content occupies only a fraction of the viewport.
-      if (width <= 0 || height <= 0 || container.scrollHeight > height) return;
+      if (width <= 0 || height <= 0 || container.scrollHeight > container.clientHeight) return;
       const previous = lastAttempt.current;
       if (previous?.viewKey === viewKey && previous.firstKey === firstKey && previous.count === count
         && previous.width === width && previous.height === height) return;

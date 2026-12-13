@@ -206,7 +206,7 @@ function ChatMessagesPane({
       // The application owns both prepend and dynamic-size compensation in this container.
       style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
       {...scrollGestures}
-      className={`chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 ${
+      className={`scroll-overlay-viewport chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 ${
         hasActivityIndicator ? 'pb-12 sm:pb-14' : 'pb-3 sm:pb-4'
       }`}
     >
@@ -372,6 +372,7 @@ function ChatMessagesPane({
         </>
       )}
       </div>
+      <div className="scroll-overlay-reserve" aria-hidden />
     </div>
     {chatMessages.length > 0 && showOlderMessagesLoading && <HistoryLoadingStatus />}
     </div>

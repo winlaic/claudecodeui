@@ -46,15 +46,23 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         const material = getComputedStyle(form);
         const textarea = form.querySelector('textarea')!;
         const footer = form.querySelector('[data-slot="prompt-input-footer"]')!;
+        const sidebar = document.querySelector('.liquid-sidebar')!;
+        const sidebarScroller = sidebar.querySelector('.overflow-auto')!;
         return { button: rect.toJSON(), accent: layer.getBoundingClientRect().toJSON(),
           events: getComputedStyle(layer).pointerEvents, filter: getComputedStyle(warp).filter,
           workspace: workspace.getBoundingClientRect().toJSON(), radius: getComputedStyle(workspace).borderRadius,
           background: getComputedStyle(document.querySelector('.liquid-workspace')!).backgroundImage,
           input: { background: material.backgroundColor, blur: material.backdropFilter, opacity: material.opacity,
             textareaBackground: getComputedStyle(textarea).backgroundColor,
-            footerBackground: getComputedStyle(footer).backgroundColor } };
+            footerBackground: getComputedStyle(footer).backgroundColor },
+          overlap: { inputBottom: form.getBoundingClientRect().bottom,
+            transcriptBottom: document.querySelector('.chat-messages-pane')!.getBoundingClientRect().bottom,
+            sidebarBottom: sidebar.getBoundingClientRect().bottom,
+            sidebarScrollBottom: sidebarScroller.getBoundingClientRect().bottom } };
       });
       console.log(JSON.stringify({ theme, viewport, geometry }));
+      expect(geometry.overlap.transcriptBottom).toBeGreaterThanOrEqual(geometry.overlap.inputBottom);
+      expect(Math.abs(geometry.overlap.sidebarBottom - geometry.overlap.sidebarScrollBottom)).toBeLessThanOrEqual(1);
       expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.6);
       expect(geometry.input.blur).toContain('blur(24px)');
       expect(geometry.input.opacity).toBe('1');

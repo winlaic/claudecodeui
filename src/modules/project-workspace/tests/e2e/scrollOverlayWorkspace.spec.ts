@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+import type { APIRequestContext, BrowserContext } from '@playwright/test';
+
+test.use({ hasTouch: true, isMobile: true });
+
+async function signIn(request: APIRequestContext, context: BrowserContext) {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  expect(account.success).toBe(true);
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+}
+
+for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+  test(`scrolling extends behind overlays and preserves reading at ${viewport.width}px`, async ({ page, request, context }) => {
+    await signIn(request, context);
+    await page.setViewportSize(viewport);
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: { success: true, data: {
+      messages: Array.from({ length: 20 }, (_, index) => ({ id: `overlay-${index}`, sessionId: 'e2e-main', provider: 'codex', kind: 'text',
+        role: index % 2 ? 'assistant' : 'user', content: `Overlay message ${index}\n\n${'A long paragraph for reading while the translucent composer floats above the transcript.\n\n'.repeat(8)}`,
+        timestamp: new Date(Date.UTC(2026, 11, 13, 0, 0, index)).toISOString() })), total: 20, hasMore: false, historyVersion: 0,
+    } } }));
+    await page.route('**/api/providers/sessions/recent*', route => route.fulfill({ json: { success: true, data: {
+      conversations: Array.from({ length: 40 }, (_, index) => ({ sessionId: `overlay-list-${index}`, provider: 'codex', projectId: null,
+        projectDisplayName: 'Overlay project', sessionTitle: `Overlay conversation ${index}`, lastActivity: new Date().toISOString() })),
+      total: 40, hasMore: false,
+    } } }));
+    await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
+    const pane = page.locator('.chat-messages-pane');
+    const input = page.locator('textarea').last();
+    await expect(input).toBeVisible();
+    await expect(pane.locator('[data-message-ids]')).toHaveCount(20);
+    await pane.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    const metrics = () => pane.evaluate(element => ({ top: element.scrollTop,
+      gap: element.scrollHeight - element.clientHeight - element.scrollTop,
+      reserve: getComputedStyle(element.closest('.scroll-overlay-layout')!).getPropertyValue('--scroll-overlay-height') }));
+    await expect.poll(async () => (await metrics()).gap).toBeLessThanOrEqual(2);
+    const frames = pane.evaluate(async element => {
+      const samples: number[] = [];
+      element.setAttribute('data-overlay-recording', 'true');
+      for (let frame = 0; frame < 24; frame++) {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        samples.push(element.scrollHeight - element.clientHeight - element.scrollTop);
+      }
+      element.removeAttribute('data-overlay-recording');
+      return samples;
+    });
+    await expect(pane).toHaveAttribute('data-overlay-recording', 'true');
+    await page.locator('.scroll-overlay-footer').filter({ has: input }).evaluate(footer => { footer.style.paddingTop = '40px'; });
+    const gaps = await frames;
+    console.log(JSON.stringify({ event: 'overlay-resize-follow', viewport, gaps, after: await metrics() }));
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(2);
+    const tail = pane.locator('[data-message-ids*="overlay-19"]');
+    expect((await tail.boundingBox())!.y + (await tail.boundingBox())!.height).toBeLessThanOrEqual((await page.locator('.liquid-input').boundingBox())!.y);
+
+    await pane.evaluate(element => { element.scrollTop -= 700; });
+    await expect.poll(async () => (await metrics()).gap).toBeGreaterThan(600);
+    const anchor = await pane.evaluate(element => {
+      const top = element.getBoundingClientRect().top;
+      const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getBoundingClientRect().bottom > top + 30)!;
+      return { key: row.dataset.scrollKey, offset: row.getBoundingClientRect().top - top };
+    });
+    await input.fill(Array.from({ length: 200 }, (_, index) => `Expanded prompt line ${index}`).join('\n'));
+    await expect.poll(() => pane.evaluate((element, saved) => {
+      const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.dataset.scrollKey === saved.key)!;
+      return Math.abs(row.getBoundingClientRect().top - element.getBoundingClientRect().top - saved.offset);
+    }, anchor)).toBeLessThanOrEqual(2);
+    const inputBounds = (await page.locator('.liquid-input').boundingBox())!;
+    const behindInput = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).some(element => element.classList.contains('chat-messages-pane')),
+      { x: inputBounds.x + inputBounds.width / 2, y: inputBounds.y + 12 });
+    expect(behindInput).toBe(true);
+
+    if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+    const sidebarScroller = page.locator('.liquid-sidebar .overflow-auto');
+    const sidebarFooter = page.locator('.liquid-sidebar-footer');
+    const rows = page.getByTestId('recent-conversation-row');
+    await expect(rows).toHaveCount(40);
+    await sidebarScroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
+    expect((await rows.last().boundingBox())!.y + (await rows.last().boundingBox())!.height).toBeLessThanOrEqual((await sidebarFooter.boundingBox())!.y + 1);
+    await sidebarScroller.evaluate(element => { element.scrollTop = 400; });
+    const before = (await rows.first().boundingBox())!.y;
+    await sidebarFooter.evaluate(element => { element.style.paddingBottom = '40px'; });
+    await expect.poll(async () => Math.abs((await rows.first().boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+    const footerBounds = (await sidebarFooter.boundingBox())!;
+    expect(await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).some(element => element.classList.contains('overflow-auto')),
+      { x: footerBounds.x + footerBounds.width / 2, y: footerBounds.y + 12 })).toBe(true);
+    expect((await sidebarScroller.boundingBox())!.y + (await sidebarScroller.boundingBox())!.height).toBeLessThanOrEqual(viewport.height);
+  });
+}

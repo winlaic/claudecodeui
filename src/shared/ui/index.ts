@@ -30,5 +30,6 @@ export { LiquidGlassAccent } from '@/shared/ui/LiquidGlassAccent';
 export { LLMProviderLogo } from '@/shared/ui/LLMProviderLogo';
 export { PillBar, Pill } from '@/shared/ui/PillBar';
 export { ScrollArea } from '@/shared/ui/ScrollArea';
+export { ScrollOverlayLayout } from '@/shared/ui/ScrollOverlayLayout';
 export { Shimmer } from '@/shared/ui/Shimmer';
 export { Tooltip } from '@/shared/ui/Tooltip';

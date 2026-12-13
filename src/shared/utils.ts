@@ -35,6 +35,16 @@ export function cn(...inputs: ClassValue[]) {
 
 // ---------------------------
 
+//----------------- SCROLL VIEWPORT GEOMETRY ------------
+
+/** Reading and reveal operations exclude bottom overlays declared through scroll-padding. Physical scroll limits must still use clientHeight. */
+export function getScrollReadingHeight(container: HTMLElement): number {
+  const bottomInset = Number.parseFloat(getComputedStyle(container).scrollPaddingBottom) || 0;
+  return Math.max(0, container.clientHeight - bottomInset);
+}
+
+// ---------------------------
+
 //----------------- CLIPBOARD ------------
 
 /**

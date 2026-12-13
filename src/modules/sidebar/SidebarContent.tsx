@@ -2,7 +2,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { Activity, Archive, ChevronDown, ChevronRight, Folder, MessageSquare, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { LLMProviderLogo, ScrollArea } from '@/shared/ui';
+import { LLMProviderLogo, ScrollArea, ScrollOverlayLayout } from '@/shared/ui';
 import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, ReleaseInfo, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SidebarFooter from '@/modules/sidebar/SidebarFooter';
@@ -249,7 +249,9 @@ export default function SidebarContent({
         t={t}
       />
 
-      <ScrollArea className="flex-1 overflow-y-auto overscroll-contain md:px-1.5 md:py-2">
+      <ScrollOverlayLayout className="flex-1">
+      <ScrollArea className="min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-viewport">
+      <div className="md:px-1.5 md:pt-2">
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions
             showSessions={showPinsAboveLists && searchMode === 'conversations'}
@@ -758,6 +760,8 @@ export default function SidebarContent({
         ) : (
           <SidebarProjectList {...projectListProps} includeOffPagePins />
         )}
+      </div>
+      <div className="scroll-overlay-reserve" aria-hidden />
       </ScrollArea>
 
       {!isRenamingOnMobile && (
@@ -772,6 +776,7 @@ export default function SidebarContent({
           t={t}
         />
       )}
+      </ScrollOverlayLayout>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 @import '@/shared/ui/liquidGlass.css';
+@import '@/shared/ui/scrollOverlay.css';
 
 @tailwind base;
 @tailwind components;

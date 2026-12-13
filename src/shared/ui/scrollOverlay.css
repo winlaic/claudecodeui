@@ -1,0 +1,41 @@
+@layer components {
+  .scroll-overlay-layout {
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .scroll-overlay-content {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .scroll-overlay-footer {
+    grid-area: 1 / 1;
+    align-self: end;
+    position: relative;
+    z-index: 20;
+  }
+
+  /* Reserve lives inside the original scroll port: extending viewport and content by the same amount preserves its scroll range. */
+  .scroll-overlay-reserve {
+    height: var(--scroll-overlay-height, 0px);
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
+  .scroll-overlay-viewport {
+    scroll-padding-bottom: var(--scroll-overlay-height, 0px);
+  }
+
+  @media (min-width: 768px) {
+    .liquid-sidebar .scroll-overlay-reserve {
+      height: calc(var(--scroll-overlay-height, 0px) + 8px);
+    }
+  }
+}

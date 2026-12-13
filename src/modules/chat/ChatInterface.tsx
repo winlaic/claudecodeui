@@ -39,6 +39,7 @@ import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
+import { ScrollOverlayLayout } from '@/shared/ui';
 
 type ChatInterfaceProps = {
   isActive: boolean;
@@ -588,7 +589,7 @@ function ChatInterface({
 
   return (
     <PermissionContext.Provider value={permissionContextValue}>
-      <div className="flex h-full min-h-0 flex-col">
+      <ScrollOverlayLayout className="h-full">
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
             <ChatMessagesPane
@@ -765,7 +766,7 @@ function ChatInterface({
           supportsSideQuestions={supportsSideQuestions}
         />
         </div>
-      </div>
+      </ScrollOverlayLayout>
 
       <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} onMigrationStarted={refreshSessionMetadata} />
       <CommandResultModal
