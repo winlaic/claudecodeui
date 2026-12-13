@@ -42,11 +42,24 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         const layer = button.querySelector('[data-liquid-accent]')!;
         const warp = layer.querySelector('.glass__warp')!;
         const workspace = document.querySelector('.liquid-main')!;
+        const form = document.querySelector('.liquid-input')!;
+        const material = getComputedStyle(form);
+        const textarea = form.querySelector('textarea')!;
+        const footer = form.querySelector('[data-slot="prompt-input-footer"]')!;
         return { button: rect.toJSON(), accent: layer.getBoundingClientRect().toJSON(),
           events: getComputedStyle(layer).pointerEvents, filter: getComputedStyle(warp).filter,
           workspace: workspace.getBoundingClientRect().toJSON(), radius: getComputedStyle(workspace).borderRadius,
-          background: getComputedStyle(document.querySelector('.liquid-workspace')!).backgroundImage };
+          background: getComputedStyle(document.querySelector('.liquid-workspace')!).backgroundImage,
+          input: { background: material.backgroundColor, blur: material.backdropFilter, opacity: material.opacity,
+            textareaBackground: getComputedStyle(textarea).backgroundColor,
+            footerBackground: getComputedStyle(footer).backgroundColor } };
       });
+      console.log(JSON.stringify({ theme, viewport, geometry }));
+      expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.6);
+      expect(geometry.input.blur).toContain('blur(24px)');
+      expect(geometry.input.opacity).toBe('1');
+      expect(geometry.input.textareaBackground).toBe('rgba(0, 0, 0, 0)');
+      expect(geometry.input.footerBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.button.width).toBe(40); expect(geometry.button.height).toBe(40);
       expect(geometry.events).toBe('none'); expect(geometry.filter).not.toBe('none');
       expect(geometry.accent.left).toBeGreaterThanOrEqual(geometry.button.left);
@@ -55,7 +68,6 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(geometry.workspace.right).toBeLessThanOrEqual(viewport.width);
       expect(geometry.background).toContain('radial-gradient');
       expect(Number.parseFloat(geometry.radius)).toBe(viewport.width < 768 ? 0 : 24);
-      console.log(JSON.stringify({ theme, viewport, geometry }));
       await handle.click();
       const drawer = page.locator('.liquid-drawer');
       await expect.poll(async () => Math.abs((await drawer.boundingBox())!.x - (viewport.width - 256))).toBeLessThanOrEqual(1);
