@@ -71,6 +71,14 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     const behindInput = await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).some(element => element.classList.contains('chat-messages-pane')),
       { x: inputBounds.x + inputBounds.width / 2, y: inputBounds.y + 12 });
     expect(behindInput).toBe(true);
+    const edgeHit = await pane.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      // Stay above the workspace's rounded corner while probing the vertical scrollbar region.
+      const hit = document.elementFromPoint(rect.right - 2, rect.bottom - 48);
+      return { reachesViewport: hit === element || element.contains(hit), hitClass: hit?.getAttribute('class') };
+    });
+    console.log(JSON.stringify({ event: 'overlay-edge-scroll-hit', viewport, edgeHit }));
+    expect(edgeHit.reachesViewport).toBe(true);
 
     if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     await page.getByRole('button', { name: 'Conversations', exact: true }).click();
@@ -88,5 +96,15 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     expect(await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).some(element => element.classList.contains('overflow-auto')),
       { x: footerBounds.x + footerBounds.width / 2, y: footerBounds.y + 12 })).toBe(true);
     expect((await sidebarScroller.boundingBox())!.y + (await sidebarScroller.boundingBox())!.height).toBeLessThanOrEqual(viewport.height);
+    const sidebarEdge = await sidebarScroller.evaluate(element => {
+      const rect = element.getBoundingClientRect();
+      // Desktop's native sidebar resize handle owns its own edge; probe the scroll margin just inside it.
+      const resizeHandle = element.closest('.liquid-sidebar-frame')?.querySelector('[role="separator"]');
+      const x = Math.min(rect.right - 2, resizeHandle ? resizeHandle.getBoundingClientRect().left - 2 : rect.right - 2);
+      const hit = document.elementFromPoint(x, rect.bottom - 48);
+      return { reachesViewport: hit === element || element.contains(hit), hitClass: hit?.getAttribute('class') };
+    });
+    console.log(JSON.stringify({ event: 'sidebar-overlay-edge-scroll-hit', viewport, sidebarEdge }));
+    expect(sidebarEdge.reachesViewport).toBe(true);
   });
 }

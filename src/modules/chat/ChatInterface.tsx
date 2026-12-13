@@ -40,6 +40,7 @@ import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
 import { ScrollOverlayLayout } from '@/shared/ui';
+import '@/modules/chat/composer/composerOverlay.css';
 
 type ChatInterfaceProps = {
   isActive: boolean;

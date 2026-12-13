@@ -20,6 +20,7 @@
     align-self: end;
     position: relative;
     z-index: 20;
+    pointer-events: none;
   }
 
   /* Reserve lives inside the original scroll port: extending viewport and content by the same amount preserves its scroll range. */

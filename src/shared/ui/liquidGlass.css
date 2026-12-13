@@ -83,6 +83,10 @@
     -webkit-backdrop-filter: blur(24px) saturate(150%);
   }
 
+  .liquid-sidebar-footer :is(button, a) {
+    pointer-events: auto;
+  }
+
   .liquid-workspace .liquid-input {
     background: linear-gradient(135deg, rgb(255 255 255 / 0.12), transparent 65%), rgb(var(--glass-overlay-surface));
     border-color: rgb(var(--glass-stroke));
