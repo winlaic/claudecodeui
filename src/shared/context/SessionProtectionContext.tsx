@@ -86,7 +86,7 @@ const parseStartedAt = (value: unknown): number | undefined => {
   return Number.isFinite(parsed) ? parsed : undefined;
 };
 
-/** The poll's task list, kept only when every entry has the shape the indicator reads. */
+/** The poll's task summaries used by background send decisions and session activity tracking. */
 const parseBackgroundTasks = (value: unknown): BackgroundTaskSummary[] | undefined => {
   if (!Array.isArray(value)) {
     return undefined;

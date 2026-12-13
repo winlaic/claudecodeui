@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { test } from 'vitest';
 
@@ -9,11 +9,8 @@ import ActivityIndicator from '@/modules/chat/composer/ActivityIndicator';
 import type { BackgroundTaskSummary, SessionActivity } from '@/shared/types';
 
 /**
- * The pill above the composer used to vanish at the turn's `complete` even
- * when the CLI stayed open for the agents, workflows or commands the turn
- * launched. A background-only entry now keeps it up, named for the work and
- * in the purple of the workflow and agent cards — with no Stop, because
- * nothing is responding and the composer can send.
+ * Background work is presented by the composer icon. The informational
+ * status tab is reserved for a foreground response, including its exit animation.
  */
 
 const task = (overrides: Partial<BackgroundTaskSummary> = {}): BackgroundTaskSummary => ({
@@ -34,33 +31,31 @@ const backgroundActivity = (tasks: BackgroundTaskSummary[]): SessionActivity => 
   tasks,
 });
 
-test('a background-only session names its workflow, counts from its start and offers no Stop', () => {
+test('a background-only workflow does not create another status tab', () => {
   const { container } = render(<ActivityIndicator activity={backgroundActivity([task()])} />);
 
-  assert.match(container.textContent ?? '', /Background work…/);
-  assert.match(container.textContent ?? '', /Workflow frontend-architecture-audit/);
-  assert.match(container.textContent ?? '', /1m 5s/, 'elapsed since the task started, not since the pill mounted');
-  assert.equal(screen.queryByRole('button', { name: 'Stop' }), null);
-  assert.ok(container.querySelector('.bg-purple-500'), 'the dot is the cards\' purple, not the primary colour');
+  assert.equal(container.textContent, '');
+  assert.equal(screen.queryByRole('button', { name: 'Stop' }) === null, true);
+  assert.equal(container.querySelector('.chat-activity-tab') === null, true);
 });
 
-test('an agent and a command are named by what they were asked to do; several tasks by their count', () => {
+test('agents, commands and nested background work do not create status tabs', () => {
   const agent = render(
     <ActivityIndicator activity={backgroundActivity([task({ taskType: 'local_agent', description: 'Survey the repo', workflowName: undefined })])} />,
   );
-  assert.match(agent.container.textContent ?? '', /Agent Survey the repo/);
+  assert.equal(agent.container.textContent, '');
   agent.unmount();
 
   const command = render(
     <ActivityIndicator activity={backgroundActivity([task({ taskType: 'local_bash', description: 'npm test', workflowName: undefined })])} />,
   );
-  assert.match(command.container.textContent ?? '', /Command npm test/);
+  assert.equal(command.container.textContent, '');
   command.unmount();
 
   const several = render(
     <ActivityIndicator activity={backgroundActivity([task(), task({ taskId: 'b5xsbzu5k', toolUseId: 'toolu_bash_1', taskType: 'local_bash' })])} />,
   );
-  assert.match(several.container.textContent ?? '', /2 tasks/);
+  assert.equal(several.container.textContent, '');
   several.unmount();
 
   // A workflow agent's own backgrounded command is listed (it can be stopped)
@@ -68,8 +63,7 @@ test('an agent and a command are named by what they were asked to do; several ta
   const nested = render(
     <ActivityIndicator activity={backgroundActivity([task(), task({ taskId: 'b5xsbzu5k', toolUseId: 'toolu_bash_1', taskType: 'local_bash', nested: true })])} />,
   );
-  assert.match(nested.container.textContent ?? '', /Workflow frontend-architecture-audit/);
-  assert.doesNotMatch(nested.container.textContent ?? '', /2 tasks/);
+  assert.equal(nested.container.textContent, '');
 });
 
 test('a response in flight shows status and the primary dot without a duplicate Stop button', () => {
@@ -79,8 +73,17 @@ test('a response in flight shows status and the primary dot without a duplicate 
     />,
   );
 
-  assert.equal(screen.queryByRole('button', { name: 'Stop' }), null);
+  assert.equal(screen.queryByRole('button', { name: 'Stop' }) === null, true);
   assert.match(container.textContent ?? '', /Thinking…/);
   assert.ok(container.querySelector('.bg-primary'));
-  assert.equal(container.querySelector('.bg-purple-500'), null);
+  assert.equal(container.querySelector('.bg-purple-500') === null, true);
+});
+
+test('finishing a foreground response into background work dismisses the status tab', async () => {
+  const foreground: SessionActivity = { statusText: 'Thinking', canInterrupt: true, startedAt: Date.now() };
+  const { container, rerender } = render(<ActivityIndicator activity={foreground} />);
+  rerender(<ActivityIndicator activity={{ ...foreground, background: true, canInterrupt: false }} />);
+  assert.equal(container.querySelector('.bg-purple-500') === null, true);
+  // Poll a boolean so an expected intermediate failure never inspects React's DOM/fiber graph.
+  await waitFor(() => assert.equal(container.querySelector('.chat-activity-tab') === null, true));
 });

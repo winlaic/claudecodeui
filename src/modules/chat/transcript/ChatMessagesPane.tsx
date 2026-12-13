@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { memo, useCallback, useMemo } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { BackgroundTaskSummary, ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptScrollController } from '@/shared/types';
+import type { ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptScrollController } from '@/shared/types';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
@@ -15,7 +15,6 @@ import ToolGroupContainer from '@/modules/chat/transcript/ToolGroupContainer';
 import LoadAllMessagesOverlay from '@/modules/chat/transcript/LoadAllMessagesOverlay';
 import HistoryLoadingStatus from '@/modules/chat/transcript/HistoryLoadingStatus';
 import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
-import { BackgroundTasksStrip } from '@/modules/chat/transcript/BackgroundTasksStrip';
 
 /**
  * How many of the newest rows mount with real content on the first commit,
@@ -36,7 +35,7 @@ type ChatMessagesPaneProps = {
   onRetrySessionLoad?: () => void;
   /** True while the viewed session has an active provider run in flight. */
   isProcessing?: boolean;
-  /** True while ChatComposer's floating activity/stop tab is rendered above the input. */
+  /** True while ChatComposer's foreground status tab is rendered above the input. */
   hasActivityIndicator?: boolean;
   chatMessages: ChatMessage[];
   selectedSession: ProjectSession | null;
@@ -60,13 +59,6 @@ type ChatMessagesPaneProps = {
   visibleMessageCount: number;
   visibleMessages: ChatMessage[];
   loadEarlierMessages: () => void;
-  revealMessage: (message: ChatMessage) => void;
-  /** The session's running background tasks from the activity map, for the strip to list ones whose rows are not loaded. */
-  backgroundTasks?: BackgroundTaskSummary[];
-  /** Native activity owners expose their task list from the composer instead of this legacy transcript strip. */
-  hasNativeBackgroundActivities?: boolean;
-  /** The chat websocket's send, which the background-tasks strip stops a task over. */
-  sendMessage: (message: unknown) => void;
   loadAllMessages: () => void;
   allMessagesLoaded: boolean;
   isLoadingAllMessages: boolean;
@@ -134,10 +126,6 @@ function ChatMessagesPane({
   visibleMessageCount,
   visibleMessages,
   loadEarlierMessages,
-  revealMessage,
-  backgroundTasks,
-  hasNativeBackgroundActivities = false,
-  sendMessage,
   loadAllMessages,
   allMessagesLoaded,
   isLoadingAllMessages,
@@ -211,18 +199,7 @@ function ChatMessagesPane({
       }`}
     >
       {chatMessages.length > 0 && (
-        <div className="pointer-events-none sticky right-4 top-3 z-10 mb-2 flex min-h-8 items-center justify-between gap-2 sm:px-4">
-          {/* Running background work stays in view while the transcript scrolls under it. */}
-          <div className="pointer-events-auto min-w-0 pl-4 sm:pl-0">
-            {!hasNativeBackgroundActivities && <BackgroundTasksStrip
-              messages={chatMessages}
-              tasks={backgroundTasks}
-              sessionId={selectedSession?.id || currentSessionId}
-              sendMessage={sendMessage}
-              onReveal={revealMessage}
-              onLoadAll={loadAllMessages}
-            />}
-          </div>
+        <div className="pointer-events-none sticky right-4 top-3 z-10 mb-2 flex min-h-8 items-center justify-end gap-2 sm:px-4">
           {/* Transient paging actions share the header's height instead of displacing message content. */}
           <LoadAllMessagesOverlay
             showLoadAllOverlay={showLoadAllOverlay}

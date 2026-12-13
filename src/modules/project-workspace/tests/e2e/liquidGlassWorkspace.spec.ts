@@ -48,6 +48,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         const footer = form.querySelector('[data-slot="prompt-input-footer"]')!;
         const sidebar = document.querySelector('.liquid-sidebar')!;
         const sidebarScroller = sidebar.querySelector('.overflow-auto')!;
+        const sidebarFooterStyle = getComputedStyle(sidebar.querySelector('.liquid-sidebar-footer')!);
         return { button: rect.toJSON(), accent: layer.getBoundingClientRect().toJSON(),
           events: getComputedStyle(layer).pointerEvents, filter: getComputedStyle(warp).filter,
           workspace: workspace.getBoundingClientRect().toJSON(), radius: getComputedStyle(workspace).borderRadius,
@@ -55,6 +56,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
           input: { background: material.backgroundColor, blur: material.backdropFilter, opacity: material.opacity,
             textareaBackground: getComputedStyle(textarea).backgroundColor,
             footerBackground: getComputedStyle(footer).backgroundColor },
+          sidebarFooter: { background: sidebarFooterStyle.backgroundColor, blur: sidebarFooterStyle.backdropFilter },
           overlap: { inputBottom: form.getBoundingClientRect().bottom,
             transcriptBottom: document.querySelector('.chat-messages-pane')!.getBoundingClientRect().bottom,
             sidebarBottom: sidebar.getBoundingClientRect().bottom,
@@ -63,8 +65,10 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       console.log(JSON.stringify({ theme, viewport, geometry }));
       expect(geometry.overlap.transcriptBottom).toBeGreaterThanOrEqual(geometry.overlap.inputBottom);
       expect(Math.abs(geometry.overlap.sidebarBottom - geometry.overlap.sidebarScrollBottom)).toBeLessThanOrEqual(1);
-      expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.6);
-      expect(geometry.input.blur).toContain('blur(24px)');
+      expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
+      expect(geometry.input.blur).toContain('blur(12px)');
+      expect(Number(geometry.sidebarFooter.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
+      expect(geometry.sidebarFooter.blur).toContain('blur(12px)');
       expect(geometry.input.opacity).toBe('1');
       expect(geometry.input.textareaBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.input.footerBackground).toBe('rgba(0, 0, 0, 0)');

@@ -193,9 +193,9 @@ export type BackgroundTaskSummary = {
   nested?: boolean;
 };
 
-/** What a busy session is doing, as shown by the activity indicator: producing a response, or only running background tasks. */
+/** Per-session execution state used for chat submission, sidebar activity and foreground status; background work remains independently distinguishable. */
 export type SessionActivity = {
-  /** Provider-supplied status line; null renders the default activity label. */
+  /** Provider-supplied status line; null renders the default label while a foreground response is active. */
   statusText: string | null;
   canInterrupt: boolean;
   /**

@@ -2,7 +2,8 @@
   :root {
     --glass-surface: 255 255 255 / 0.76;
     --glass-surface-strong: 255 255 255 / 0.92;
-    --glass-overlay-surface: 255 255 255 / 0.42;
+    --glass-overlay-surface: 255 255 255 / 0.18;
+    --glass-overlay-blur: 12px;
     --glass-stroke: 255 255 255 / 0.88;
     --glass-line: 111 137 173 / 0.15;
     --glass-shadow: 0 16px 48px rgb(53 80 123 / 0.08), 0 2px 8px rgb(53 80 123 / 0.04);
@@ -13,7 +14,7 @@
   .dark {
     --glass-surface: 23 31 48 / 0.78;
     --glass-surface-strong: 26 35 53 / 0.94;
-    --glass-overlay-surface: 23 31 48 / 0.5;
+    --glass-overlay-surface: 23 31 48 / 0.24;
     --glass-stroke: 191 214 255 / 0.15;
     --glass-line: 151 177 221 / 0.14;
     --glass-shadow: 0 16px 48px rgb(0 0 0 / 0.2), 0 2px 8px rgb(0 0 0 / 0.12);
@@ -79,8 +80,8 @@
   .liquid-workspace .liquid-sidebar-footer {
     border-top: 1px solid rgb(var(--glass-stroke));
     background: rgb(var(--glass-overlay-surface));
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
   }
 
   .liquid-sidebar-footer :is(button, a) {
@@ -88,11 +89,11 @@
   }
 
   .liquid-workspace .liquid-input {
-    background: linear-gradient(135deg, rgb(255 255 255 / 0.12), transparent 65%), rgb(var(--glass-overlay-surface));
+    background: linear-gradient(135deg, rgb(255 255 255 / 0.06), transparent 65%), rgb(var(--glass-overlay-surface));
     border-color: rgb(var(--glass-stroke));
     box-shadow: 0 12px 36px rgb(47 77 120 / 0.1), inset 0 1px 0 rgb(var(--glass-stroke));
-    backdrop-filter: blur(24px) saturate(150%);
-    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
   }
 
   .liquid-workspace .liquid-input:focus-within {
