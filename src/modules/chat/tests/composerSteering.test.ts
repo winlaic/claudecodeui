@@ -60,12 +60,14 @@ type Props = {
   observedUserMessageIds?: string[];
   expectedTurnId?: string | null;
   routeSessionId?: string | null;
+  enqueueNative?: Parameters<typeof useChatComposerState>[0]['enqueueNative'];
 };
 
 const render = (initialProps: Partial<Props> = {}) => {
   const sent: Array<Record<string, unknown>> = [];
+  const followLatest = vi.fn();
   const view = renderHook(
-    ({ isLoading, supportsSteering, isConnected, observedUserMessageIds, expectedTurnId, routeSessionId }: Props) => useChatComposerState({
+    ({ isLoading, supportsSteering, isConnected, observedUserMessageIds, expectedTurnId, routeSessionId, enqueueNative }: Props) => useChatComposerState({
       selectedProject: PROJECT,
       selectedSession: SESSION,
       currentSessionId: SESSION.id ?? null,
@@ -84,14 +86,15 @@ const render = (initialProps: Partial<Props> = {}) => {
       tokenBudget: null,
       sendMessage: (message) => { sent.push(message as Record<string, unknown>); },
       supportsSteering,
-      scrollToBottom: () => undefined,
+      enqueueNative,
+      scrollToBottom: followLatest,
       addMessage: () => undefined,
       setIsUserScrolledUp: () => undefined,
       setPendingPermissionRequests: () => undefined,
     }),
     { initialProps: { isLoading: true, supportsSteering: true, ...initialProps } },
   );
-  return { view, sent };
+  return { view, sent, followLatest };
 };
 
 type View = ReturnType<typeof render>['view'];
@@ -118,6 +121,30 @@ const submit = async (view: View, text: string) => {
 };
 
 const steerFrames = (sent: Array<Record<string, unknown>>) => sent.filter((frame) => frame.type === 'chat.steer');
+
+test('a follow-up submitted with Enter resumes following the latest conversation content', async () => {
+  const { view, sent, followLatest } = render();
+  await submit(view, 'Continue with this detail');
+  assert.equal(steerFrames(sent).length, 1);
+  assert.equal(followLatest.mock.calls.length, 1);
+});
+
+test('an explicit native queue submission follows only after acceptance', async () => {
+  const enqueueNative = vi.fn(async () => undefined);
+  const { view, followLatest } = render({ enqueueNative });
+  await act(async () => { view.result.current.setInput('Queue this instruction'); });
+  await act(async () => { await view.result.current.handleSendMenuChoice('queue'); });
+  assert.equal(enqueueNative.mock.calls.length, 1);
+  assert.equal(followLatest.mock.calls.length, 1);
+});
+
+test('a rejected native queue submission keeps the reading position', async () => {
+  const enqueueNative = vi.fn(async () => { throw new Error('Queue unavailable'); });
+  const { view, followLatest } = render({ enqueueNative });
+  await act(async () => { view.result.current.setInput('Queue this instruction'); });
+  await act(async () => { await view.result.current.handleSendMenuChoice('queue'); });
+  assert.equal(followLatest.mock.calls.length, 0);
+});
 
 beforeEach(async () => {
   queued = new Map();

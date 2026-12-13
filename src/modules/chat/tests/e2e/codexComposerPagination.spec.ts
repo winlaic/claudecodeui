@@ -56,10 +56,12 @@ async function mockComposerTurn(page: Page) {
   let running = false;
   const startedAt = Date.now();
   const sent: Record<string, unknown>[] = [];
+  let emit!: (frame: Record<string, unknown>) => void;
   await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
     sessions: running ? [{ sessionId: 'e2e-main', startedAt, canInterrupt: true }] : [],
   } } }));
   await page.routeWebSocket(/\/ws\?/, socket => {
+    emit = frame => socket.send(JSON.stringify(frame));
     const server = socket.connectToServer();
     socket.onMessage(message => {
       const frame = JSON.parse(message.toString()) as Record<string, unknown>;
@@ -81,8 +83,55 @@ async function mockComposerTurn(page: Page) {
     });
     server.onMessage(message => socket.send(message));
   });
-  return { sent };
+  return { sent, emit: (frame: Record<string, unknown>) => emit(frame) };
 }
+
+test.describe('explicit submission follows the transcript tail', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 820, height: 1180 } });
+
+  for (const mode of ['send', 'long-send', 'steer'] as const) test(`sending from history resumes tail following: ${mode}`, async ({ page, context, request }) => {
+    await signIn(request, context);
+    const { sent, emit } = await mockComposerTurn(page);
+    await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: { success: true, data: {
+      messages: Array.from({ length: 40 }, (_, index) => ({ id: `following-${index}`, sessionId: 'e2e-main', provider: 'codex', kind: 'text', role: 'assistant',
+        content: `Following row ${index}\n\n${'Historical Markdown paragraph with enough content to occupy real space.\n\n'.repeat(6)}`,
+        timestamp: new Date(Date.UTC(2026, 11, 11, 0, 0, index)).toISOString() })), hasMore: false, total: 40,
+    } } }));
+    await page.goto('/session/e2e-main');
+    const pane = page.locator('.chat-messages-pane');
+    const composer = page.locator('textarea').last();
+    const metrics = () => pane.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, viewport: element.clientHeight,
+      bottom: element.scrollHeight - element.scrollTop - element.clientHeight }));
+    await expect(page.getByText('Following row 39', { exact: true })).toBeVisible();
+    await expect.poll(async () => (await metrics()).bottom).toBeLessThanOrEqual(2);
+    if (mode === 'steer') {
+      await composer.fill('Start a running turn');
+      await page.getByRole('button', { name: 'Send', exact: true }).tap();
+      await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+    }
+    await pane.evaluate(element => { element.scrollTop = element.scrollHeight - element.clientHeight - 1200; });
+    await expect.poll(async () => (await metrics()).bottom).toBeGreaterThan(1000);
+    const content = mode === 'long-send' ? Array.from({ length: 300 }, (_, index) => `Prompt line ${index}: a long user instruction.`).join('\n') : 'Follow this new instruction';
+    await composer.fill(content);
+    const before = await metrics();
+    await page.getByRole('button', { name: mode === 'steer' ? 'Steer' : 'Send', exact: true }).tap();
+    await expect.poll(() => sent.filter(frame => frame.type === (mode === 'steer' ? 'chat.steer' : 'chat.send')).length).toBe(1);
+    console.log(JSON.stringify({ event: 'explicit-submission-follow', mode, before, after: await metrics() }));
+    await expect.poll(async () => (await metrics()).bottom).toBeLessThanOrEqual(2);
+    for (let index = 0; index < 3; index++) {
+      emit({ kind: 'stream_delta', provider: 'codex', sessionId: 'e2e-main', content: `Following stream ${index}\n\n${'New paragraph.\n\n'.repeat(12)}` });
+      await expect(page.getByText(`Following stream ${index}`, { exact: true })).toBeAttached();
+      await expect.poll(async () => (await metrics()).bottom).toBeLessThanOrEqual(2);
+    }
+    // Following remains interruptible by normal reading gestures; a successful send is not a persistent lock.
+    await pane.evaluate(element => { element.scrollTop -= 700; });
+    await expect.poll(async () => (await metrics()).bottom).toBeGreaterThan(600);
+    const readingTop = (await metrics()).top;
+    emit({ kind: 'stream_delta', provider: 'codex', sessionId: 'e2e-main', content: 'Continue while the reader examines history.\n\n'.repeat(10) });
+    await expect(page.getByText('Continue while the reader examines history.', { exact: true }).first()).toBeAttached();
+    await expect.poll(async () => Math.abs((await metrics()).top - readingTop)).toBeLessThanOrEqual(2);
+  });
+});
 
 for (const theme of ['light', 'dark'] as const) test(`wide send, split steering and red stop retain light labels in ${theme} mode`, async ({ page, context, request }) => {
   await signIn(request, context);

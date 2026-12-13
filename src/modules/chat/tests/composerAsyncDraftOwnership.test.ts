@@ -16,6 +16,7 @@ const deferred = <T,>() => {
 let fetchMock: ReturnType<typeof vi.fn>;
 const renderComposer = (steering = false) => {
   const sent: { type: string; sessionId: string; messageId?: string }[] = [];
+  const followLatest = vi.fn();
   const args = {
     selectedProject: { projectId: 'project', displayName: 'Project', fullPath: '/test' },
     selectedSession: { id: 'A' }, currentSessionId: 'A',
@@ -24,12 +25,12 @@ const renderComposer = (steering = false) => {
     currentProviderModel: 'test', currentProviderEffort: 'medium', isLoading: true,
     canAbortSession: false, tokenBudget: null, supportsSteering: steering,
     sendMessage: (frame: unknown) => { sent.push(frame as typeof sent[number]); return true; },
-    scrollToBottom() {}, addMessage() {}, setIsUserScrolledUp() {}, setPendingPermissionRequests() {},
+    scrollToBottom: followLatest, addMessage() {}, setIsUserScrolledUp() {}, setPendingPermissionRequests() {},
   };
   const view = renderHook(({ route }: { route: string }) => useChatComposerState({
     ...args, routeSessionId: route,
   }), { initialProps: { route: 'A' } });
-  return { view, sent };
+  return { view, sent, followLatest };
 };
 
 beforeEach(() => {
@@ -45,7 +46,7 @@ for (const steering of [false, true]) {
     fetchMock.mockImplementation(async (url: RequestInfo | URL) => String(url) === '/api/assets/files'
       ? upload.promise : String(url).endsWith('/drafts/queued-message')
         ? json({ queuedMessage: { content: 'same text', attachments: [] } }) : json([]));
-    const { view, sent } = renderComposer(steering);
+    const { view, sent, followLatest } = renderComposer(steering);
     await act(async () => {
       view.result.current.setInput('same text');
       view.result.current.setAttachedFiles([new File(['a'], 'a.png', { type: 'image/png' })]);
@@ -61,6 +62,7 @@ for (const steering of [false, true]) {
     assert.equal(readDraftText('A'), '');
     if (steering) assert.equal(sent.find((frame) => frame.type === 'chat.steer')?.sessionId, 'A');
     else assert.ok(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/drafts/queued-message')));
+    assert.equal(followLatest.mock.calls.length, 0, 'the newly routed conversation keeps its reading position');
   });
 }
 

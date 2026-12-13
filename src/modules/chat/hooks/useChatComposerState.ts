@@ -333,6 +333,12 @@ export function useChatComposerState({
   const draftScope = routeSessionId ?? sessionKey ?? (selectedProjectId ? `project:${selectedProjectId}` : null);
   const draftScopeRef = useRef(draftScope);
   draftScopeRef.current = draftScope;
+  // Only an explicit submission for the open conversation may resume its existing bottom-follow policy.
+  const followSubmittedMessage = useCallback((submittedScope: string | null, targetSessionId: string | null) => {
+    if (draftScopeRef.current !== submittedScope && draftScopeRef.current !== targetSessionId) return;
+    setIsUserScrolledUp(false);
+    scrollToBottom();
+  }, [scrollToBottom, setIsUserScrolledUp]);
   // Edits made while a submit is in progress are counted per draft scope.
   const inputRevisionRef = useRef(new Map<string | null, number>());
   const readInputRevision = useCallback((scope = draftScopeRef.current) => inputRevisionRef.current.get(scope) ?? 0, []);
@@ -906,7 +912,7 @@ export function useChatComposerState({
   // here, means every caller gets the same `noSession` message instead of
   // each needing its own copy of the check.
   const askSideQuestionAndClear = useCallback(
-    (sessionId: string | null, text: string, scope?: string | null) => {
+    (sessionId: string | null, text: string, scope: string | null = draftScopeRef.current) => {
       if (refuseUnresolvedRouteSession()) {
         return;
       }
@@ -928,9 +934,10 @@ export function useChatComposerState({
       }
       if (askSideQuestion(sessionId, text, { model: currentProviderModel }, isConnected)) {
         clearComposerAfterSideQuestion(text, scope);
+        followSubmittedMessage(scope, sessionId);
       }
     },
-    [addMessage, askSideQuestion, clearComposerAfterSideQuestion, currentProviderModel, isConnected, refuseUnresolvedRouteSession, supportsSideQuestions, t],
+    [addMessage, askSideQuestion, clearComposerAfterSideQuestion, currentProviderModel, followSubmittedMessage, isConnected, refuseUnresolvedRouteSession, supportsSideQuestions, t],
   );
 
   // Persist a message to send "when this finishes" and show it as the queued
@@ -997,7 +1004,11 @@ export function useChatComposerState({
         writeDraftText(submittedScope, '');
       }
 
-      if (native) { recordSentMessage(durableDraft.content, queuedSessionKey); return; }
+      if (native) {
+        recordSentMessage(durableDraft.content, queuedSessionKey);
+        if (fromComposer) followSubmittedMessage(submittedScope, queuedSessionKey);
+        return;
+      }
       let queuedCard = durableDraft;
       let appendedToEarlierMessage = false;
       if (queuedSessionKey) {
@@ -1053,6 +1064,7 @@ export function useChatComposerState({
       // the session-switch return below — the queued text must be
       // recallable even when it dispatches without this composer.
       recordSentMessage(durableDraft.content, queuedSessionKey);
+      if (fromComposer) followSubmittedMessage(submittedScope, queuedSessionKey);
 
       // The server owns dispatch after persistence. If the user changed
       // sessions meanwhile, the durable record is already enough; do not
@@ -1072,7 +1084,7 @@ export function useChatComposerState({
           : queuedCard.attachments,
       }));
     },
-    [addMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t, enqueueNative],
+    [addMessage, followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t, enqueueNative],
   );
 
   // Sends a message into the session's running turn (`chat.steer`): the agent
@@ -1099,6 +1111,7 @@ export function useChatComposerState({
         options: { attachments: message.uploadedAttachments },
       });
       recordSentMessage(message.content, steerSessionKey);
+      followSubmittedMessage(submittedScope, steerSessionKey);
       // Attachments are not kept per chat: the steered ones leave even when another chat is open now.
       setAttachedFiles((files) => files.filter((file) => !message.attachments.includes(file)));
 
@@ -1120,7 +1133,7 @@ export function useChatComposerState({
         writeDraftText(submittedScope, '');
       }
     },
-    [readInputRevision, recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingSteers, expectedTurnId],
+    [followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingSteers, expectedTurnId],
   );
 
   /**
@@ -1508,9 +1521,6 @@ export function useChatComposerState({
         canInterrupt: true,
       });
 
-      setIsUserScrolledUp(false);
-      scrollToBottom();
-
       // One message shape for every provider. The backend resolves the
       // provider, project path, and provider-native resume id from the
       // session row; `options` only carries composer-level preferences.
@@ -1529,6 +1539,7 @@ export function useChatComposerState({
           attachments: uploadedAttachments,
         },
       });
+      if (!queuedSubmission) followSubmittedMessage(submittedScope, targetSessionId);
       // Only this send's edit: an edit begun in another chat during the upload stays.
       setEditingAnchorId((current) => (current === editingAnchorId ? null : current));
 
@@ -1573,6 +1584,7 @@ export function useChatComposerState({
       setInput,
       confirmHistoryEdit,
       executeCommand,
+      followSubmittedMessage,
       isConnected,
       isLoading,
       onSessionProcessing,
@@ -1582,12 +1594,10 @@ export function useChatComposerState({
       readInputRevision,
       recordSentMessage,
       resetCommandMenuState,
-      scrollToBottom,
       selectedProject,
       sendMessage,
       sessionKey,
       addMessage,
-      setIsUserScrolledUp,
       slashCommands,
       steerIntoRunningTurn,
       supportsSteering,

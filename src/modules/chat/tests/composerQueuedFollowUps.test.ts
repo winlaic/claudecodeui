@@ -148,6 +148,7 @@ type Props = {
 
 const render = (initialProps: Partial<Props> = {}) => {
   const errors: ChatMessage[] = [];
+  const followLatest = vi.fn();
   const view = renderHook(
     ({ session, isLoading, model, processingSessions }: Props) => useChatComposerState({
       selectedProject: PROJECT,
@@ -164,7 +165,7 @@ const render = (initialProps: Partial<Props> = {}) => {
       canAbortSession: false,
       tokenBudget: null,
       sendMessage: () => undefined,
-      scrollToBottom: () => undefined,
+      scrollToBottom: followLatest,
       addMessage: (message) => {
         if (message.type === 'error') errors.push(message);
       },
@@ -173,7 +174,7 @@ const render = (initialProps: Partial<Props> = {}) => {
     }),
     { initialProps: { session: SESSION_1, isLoading: true, model: 'model-1', ...initialProps } },
   );
-  return { view, errors };
+  return { view, errors, followLatest };
 };
 
 type View = ReturnType<typeof render>['view'];
@@ -225,7 +226,7 @@ afterEach(() => {
 });
 
 test('follow-ups A, B and C queued during one turn are all kept, in order, and the card shows them all', async () => {
-  const { view } = render();
+  const { view, followLatest } = render();
 
   await submit(view, 'follow-up A');
   await submit(view, 'follow-up B', [new File(['b'], 'b.txt', { type: 'text/plain' })]);
@@ -238,6 +239,7 @@ test('follow-ups A, B and C queued during one turn are all kept, in order, and t
   assert.equal(view.result.current.queuedDraft?.content, 'follow-up A\n\nfollow-up B\n\nfollow-up C');
   assert.equal(view.result.current.queuedDraft?.uploadedAttachments?.length, 1);
   assert.equal(view.result.current.input, '');
+  assert.equal(followLatest.mock.calls.length, 3, 'each explicit queued submission resumes tail following');
 });
 
 test('a follow-up queued after the server sent the waiting one is queued alone, so nothing is sent twice', async () => {
@@ -343,7 +345,7 @@ test('the card follows the server when another tab adds to the queued message', 
 }, 10_000);
 
 test('a follow-up the server does not accept stays in the composer, with an error, and no card', async () => {
-  const { view, errors } = render();
+  const { view, errors, followLatest } = render();
   refuseQueueing = true;
 
   await submit(view, 'follow-up A');
@@ -352,6 +354,7 @@ test('a follow-up the server does not accept stays in the composer, with an erro
   assert.equal(view.result.current.queuedDraft, null, 'no card for a message nothing will send');
   assert.equal(errors.length, 1);
   assert.equal(errors[0]?.content, 'Failed to queue message: Internal server error', 'what the server said');
+  assert.equal(followLatest.mock.calls.length, 0, 'a rejected submission leaves the reading position alone');
 });
 
 test('a slash command is not merged with a queued message: it stays in the composer, with an error', async () => {

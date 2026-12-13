@@ -51,6 +51,7 @@ const renderComposer = (
   { isLoading = false, supportsSteering = false } = {},
 ) => {
   const sent: Array<{ type: string; sessionId?: string; content?: string; anchorId?: string }> = [];
+  const followLatest = vi.fn();
   let rerender: ((props: Props) => void) | undefined;
   const view = renderHook(({ session }: Props) =>
     useChatComposerState({
@@ -72,7 +73,7 @@ const renderComposer = (
       sendMessage: (message) => { sent.push(message as { type: string }); },
       // The workspace selects the new session as soon as it exists.
       onSessionEstablished: (sessionId) => { rerender?.({ session: { id: sessionId } }); },
-      scrollToBottom: () => undefined,
+      scrollToBottom: followLatest,
       addMessage: () => undefined,
       setIsUserScrolledUp: () => undefined,
       setPendingPermissionRequests: () => undefined,
@@ -81,6 +82,7 @@ const renderComposer = (
   rerender = view.rerender;
   return {
     view,
+    followLatest,
     chatSends: () => sent.filter((message) => message.type === 'chat.send'),
     editSends: () => sent.filter((message) => message.type === 'chat.edit-send'),
   };
@@ -114,7 +116,7 @@ afterEach(() => {
 });
 
 test('a send finishing after a chat switch leaves the open chat alone', async () => {
-  const { view, chatSends } = renderComposer(SESSION_A);
+  const { view, chatSends, followLatest } = renderComposer(SESSION_A);
   const fileA = new File(['a'], 'a.txt');
   const fileB = new File(['b'], 'b.txt');
   await act(async () => {
@@ -136,10 +138,11 @@ test('a send finishing after a chat switch leaves the open chat alone', async ()
   assert.equal(view.result.current.input, 'typed in b', 'the open chat keeps its text');
   assert.equal(readDraftText('session-b'), 'typed in b', 'and its draft');
   assert.deepEqual(view.result.current.attachedFiles, [fileB], 'only the sent file is gone');
+  assert.equal(followLatest.mock.calls.length, 0, 'the newly opened conversation keeps its reading position');
 });
 
 test('a new chat is still cleaned up once it has its session id', async () => {
-  const { view, chatSends } = renderComposer(null);
+  const { view, chatSends, followLatest } = renderComposer(null);
   await act(async () => {
     view.result.current.setInput('first message');
     view.result.current.setAttachedFiles([new File(['a'], 'a.txt')]);
@@ -153,6 +156,7 @@ test('a new chat is still cleaned up once it has its session id', async () => {
   assert.deepEqual(view.result.current.attachedFiles, []);
   assert.equal(readDraftText('project:project-1'), '');
   assert.equal(readDraftText('session-new'), '');
+  assert.equal(followLatest.mock.calls.length, 1);
 });
 
 test('a side question asked for the sending chat after a chat switch leaves the open chat alone', async () => {
@@ -199,7 +203,7 @@ for (const [name, submitOptions] of [
   ['steered', { steerIntoTurn: true }],
 ] as const) {
   test(`files ${name} from a chat leave the composer after a chat switch, the open chat's text stays`, async () => {
-    const { view } = renderComposer(SESSION_A, undefined, { isLoading: true, supportsSteering: true });
+    const { view, followLatest } = renderComposer(SESSION_A, undefined, { isLoading: true, supportsSteering: true });
     const fileA = new File(['a'], 'a.txt');
     const fileB = new File(['b'], 'b.txt');
     await act(async () => {
@@ -218,6 +222,7 @@ for (const [name, submitOptions] of [
 
     assert.deepEqual(view.result.current.attachedFiles, [fileB], 'only the open chat\'s file stays');
     assert.equal(view.result.current.input, 'typed in b');
+    assert.equal(followLatest.mock.calls.length, 0, 'a delayed submission must not scroll the replacement conversation');
   });
 }
 

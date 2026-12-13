@@ -22,6 +22,7 @@ type Frame = { type: string; sessionId?: string; sideQuestionId?: string; questi
 
 const render = (isConnected: boolean) => {
   const sent: Frame[] = [];
+  const followLatest = vi.fn();
   const view = renderHook(() =>
     useChatComposerState({
       selectedProject: PROJECT,
@@ -43,14 +44,14 @@ const render = (isConnected: boolean) => {
       supportsSideQuestions: true,
       sendMessage: (message) => { sent.push(message as Frame); },
       isConnected,
-      scrollToBottom: () => undefined,
+      scrollToBottom: followLatest,
       addMessage: () => undefined,
       setIsUserScrolledUp: () => undefined,
       setPendingPermissionRequests: () => undefined,
     }),
   );
   const of = (type: string) => sent.filter((message) => message.type === type);
-  return { view, of };
+  return { view, of, followLatest };
 };
 
 beforeEach(() => {
@@ -65,17 +66,18 @@ afterEach(() => {
 });
 
 test('A side question while disconnected keeps the typed text and sends no frame', async () => {
-  const { view, of } = render(false);
+  const { view, of, followLatest } = render(false);
 
   await act(async () => { view.result.current.setInput('are we there yet?'); });
   await act(async () => { await view.result.current.handleSendMenuChoice('sideQuestion'); });
 
   assert.equal(of('chat.side_question').length, 0, 'no chat.side_question frame is sent');
   assert.equal(view.result.current.input, 'are we there yet?', 'the typed text stays in the composer');
+  assert.equal(followLatest.mock.calls.length, 0);
 });
 
 test('A side question while connected clears the text but keeps an attached file', async () => {
-  const { view, of } = render(true);
+  const { view, of, followLatest } = render(true);
   const file = new File(['content'], 'note.txt', { type: 'text/plain' });
 
   await act(async () => { view.result.current.setInput('what does this flag do?'); });
@@ -87,4 +89,5 @@ test('A side question while connected clears the text but keeps an attached file
   assert.equal(view.result.current.input, '', 'the text is cleared');
   assert.equal(view.result.current.attachedFiles.length, 1, 'the attached file is kept');
   assert.equal(view.result.current.attachedFiles[0]?.name, 'note.txt');
+  assert.equal(followLatest.mock.calls.length, 1);
 });
