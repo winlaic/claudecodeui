@@ -66,7 +66,8 @@ export default function QuickSettingsHandle({
       aria-label={ariaLabel}
       title={title}
     >
-      <LiquidGlassAccent width={40} height={40} radius={16} />
+      {/* The native button clips the material to its left-only rounded silhouette. */}
+      <LiquidGlassAccent width={40} height={40} radius={0} />
       {isDragging ? (
         <GripVertical className="h-5 w-5 text-blue-500 dark:text-blue-400" />
       ) : isOpen ? (

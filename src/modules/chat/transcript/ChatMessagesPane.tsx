@@ -198,8 +198,9 @@ function ChatMessagesPane({
         hasActivityIndicator ? 'pb-12 sm:pb-14' : 'pb-3 sm:pb-4'
       }`}
     >
+      <div className="scroll-overlay-top-reserve" aria-hidden />
       {chatMessages.length > 0 && (
-        <div className="pointer-events-none sticky right-4 top-3 z-10 mb-2 flex min-h-8 items-center justify-end gap-2 sm:px-4">
+        <div className="pointer-events-none sticky right-4 top-[calc(var(--scroll-overlay-top-height,0px)+0.75rem)] z-10 mb-2 flex min-h-8 items-center justify-end gap-2 sm:px-4">
           {/* Transient paging actions share the header's height instead of displacing message content. */}
           <LoadAllMessagesOverlay
             showLoadAllOverlay={showLoadAllOverlay}

@@ -1,41 +1,56 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { cn } from '@/shared/utils';
 
 type ScrollOverlayLayoutProps = {
-  children: [ReactNode, ReactNode];
+  children: ReactElement | [ReactNode, ReactNode];
   className?: string;
+  header?: ReactNode;
+  /** Other workspace tabs reserve the header's height outside their content. */
+  overlayHeader?: boolean;
 };
 
-/** Chat and sidebar use two slots: the full-height scroll region and its bottom overlay. Existing scroll containers retain position ownership. */
-export function ScrollOverlayLayout({ children, className }: ScrollOverlayLayoutProps) {
+/** Workspace, chat and sidebar share measured edge overlays. Existing scroll containers retain position ownership and reserve space inside their content. */
+export function ScrollOverlayLayout({ children, className, header, overlayHeader = true }: ScrollOverlayLayoutProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [content, footer] = Array.isArray(children) ? children : [children, null];
+  const hasHeader = header != null;
+  const hasFooter = footer != null;
 
   useLayoutEffect(() => {
     const frame = frameRef.current;
-    const footer = footerRef.current;
-    if (!frame || !footer) return;
-    let previousHeight = -1;
+    if (!frame) return;
+    const edges = [
+      { element: headerRef.current, property: '--scroll-overlay-top-height', previousHeight: -1 },
+      { element: footerRef.current, property: '--scroll-overlay-height', previousHeight: -1 },
+    ];
+    // Nested composer frames inherit the workspace's header inset rather than resetting it.
+    for (const edge of edges) if (!edge.element) frame.style.removeProperty(edge.property);
     const measure = () => {
-      const height = footer.getBoundingClientRect().height;
-      if (height === previousHeight) return;
-      previousHeight = height;
-      // The measured footer never consumes this variable, so reserved content height cannot feed back into its measurement.
-      frame.style.setProperty('--scroll-overlay-height', `${height}px`);
+      for (const edge of edges) {
+        if (!edge.element) continue;
+        const height = edge.element.getBoundingClientRect().height;
+        if (height === edge.previousHeight) continue;
+        edge.previousHeight = height;
+        // Overlays never consume their own measured height, preventing measurement feedback.
+        frame.style.setProperty(edge.property, `${height}px`);
+      }
     };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(footer, { box: 'border-box' });
+    for (const edge of edges) if (edge.element) observer.observe(edge.element, { box: 'border-box' });
     return () => observer.disconnect();
-  }, []);
+  }, [hasHeader, hasFooter]);
 
   return (
-    <div ref={frameRef} className={cn('scroll-overlay-layout', className)}>
-      <div className="scroll-overlay-content">{children[0]}</div>
-      <div ref={footerRef} className="scroll-overlay-footer" data-scroll-overlay-footer>{children[1]}</div>
+    <div ref={frameRef} className={cn('scroll-overlay-layout', className)} data-overlay-header={overlayHeader}>
+      <div className="scroll-overlay-content">{content}</div>
+      {hasHeader && <div ref={headerRef} className="scroll-overlay-header" data-scroll-overlay-header>{header}</div>}
+      {hasFooter && <div ref={footerRef} className="scroll-overlay-footer" data-scroll-overlay-footer>{footer}</div>}
     </div>
   );
 }

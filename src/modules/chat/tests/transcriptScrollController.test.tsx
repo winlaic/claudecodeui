@@ -78,6 +78,30 @@ it('reveals navigation targets above a bottom overlay without changing tail-foll
   } finally { view.controller.disconnect(); view.container.remove(); }
 });
 
+it('excludes header-obscured rows from anchors and reveals targets between both overlays', () => {
+  const view = transcript();
+  view.container.style.scrollPaddingTop = '100px';
+  view.container.style.scrollPaddingBottom = '250px';
+  document.body.append(view.container);
+  try {
+    view.read(120);
+    const snapshot = view.controller.beforeCommit();
+    // Row a ends at 80px, entirely behind the header; row b remains visible below it.
+    expect(snapshot?.messageId).toBe('b');
+    expect(snapshot?.offset).toBe(80);
+    view.a.move(300); view.b.move(300); view.grow(300);
+    view.controller.afterCommit(snapshot);
+    expect(view.container.scrollTop).toBe(420);
+    const target = view.addRow('navigation-target', 1000, 100);
+    view.controller.afterCommit(null);
+    view.controller.navigateTo(target.row);
+    expect(target.row.getBoundingClientRect().top).toBe(125);
+    expect(target.row.getBoundingClientRect().bottom).toBe(225);
+    view.controller.followBottom();
+    expect(view.container.scrollTop).toBe(2300);
+  } finally { view.controller.disconnect(); view.container.remove(); }
+});
+
 it('follows streaming dimensions only at the bottom and respects input before the native scroll event', () => {
   const view = transcript();
   view.grow(150); view.resize(); expect(view.container.scrollTop).toBe(2150);

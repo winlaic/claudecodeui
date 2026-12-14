@@ -10,6 +10,7 @@ import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
 import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
+import { ScrollOverlayLayout } from '@/shared/ui';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
 import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
@@ -145,8 +146,7 @@ function WorkspaceMain({
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <WorkspaceHeader
+    <ScrollOverlayLayout className="h-full" overlayHeader={activeTab === 'chat'} header={<WorkspaceHeader
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         selectedProject={selectedProject}
@@ -156,7 +156,7 @@ function WorkspaceMain({
         isMobile={isMobile}
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
-      />
+      />}>
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
@@ -236,6 +236,7 @@ function WorkspaceMain({
         </div>
 
         <EditorSidebar
+          className={activeTab === 'chat' ? 'pt-[var(--scroll-overlay-top-height,0px)]' : undefined}
           editingFile={editingFile}
           isMobile={isMobile}
           editorExpanded={editorExpanded}
@@ -250,7 +251,7 @@ function WorkspaceMain({
           fillSpace={activeTab === 'files'}
         />
       </div>
-    </div>
+    </ScrollOverlayLayout>
   );
 }
 

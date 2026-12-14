@@ -2,6 +2,7 @@ import { useCallback, useState, useEffect, useRef } from 'react';
 import type { MouseEvent, MutableRefObject } from 'react';
 
 import type { CodeEditorFile } from '@/shared/types';
+import { cn } from '@/shared/utils';
 import CodeEditor from '@/modules/code-editor/CodeEditor';
 
 type EditorSidebarProps = {
@@ -19,6 +20,8 @@ type EditorSidebarProps = {
   onUnsavedChangesChange?: (hasUnsavedChanges: boolean) => void;
   projectPath?: string;
   fillSpace?: boolean;
+  /** Workspace layout uses this to keep docked editor controls clear of its header overlay. */
+  className?: string;
 };
 
 // Minimum width for the left content (file tree, chat, etc.)
@@ -40,6 +43,7 @@ export default function EditorSidebar({
   onUnsavedChangesChange,
   projectPath,
   fillSpace,
+  className,
 }: EditorSidebarProps) {
   const [poppedOut, setPoppedOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -117,7 +121,7 @@ export default function EditorSidebar({
   return (
     <div
       ref={containerRef}
-      className={isFloating ? 'contents' : `flex h-full min-w-0 ${editorExpanded ? 'flex-1' : ''}`}
+      className={cn(isFloating ? 'contents' : `flex h-full min-w-0 ${editorExpanded ? 'flex-1' : ''}`, !isFloating && className)}
     >
       {!isFloating && !editorExpanded && (
         <div

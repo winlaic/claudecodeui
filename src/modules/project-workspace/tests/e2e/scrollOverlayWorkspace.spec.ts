@@ -32,6 +32,16 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     const input = page.locator('textarea').last();
     await expect(input).toBeVisible();
     await expect(pane.locator('[data-message-ids]')).toHaveCount(20);
+    const header = page.locator('.liquid-header');
+    const headerBounds = (await header.boundingBox())!;
+    const mainBounds = (await page.locator('.liquid-main').boundingBox())!;
+    const paneBounds = (await pane.boundingBox())!;
+    console.log(JSON.stringify({ event: 'header-overlay-geometry', viewport, headerBounds, mainBounds, paneBounds }));
+    expect(paneBounds.y - mainBounds.y).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).some(element => element.classList.contains('chat-messages-pane')),
+      { x: headerBounds.x + headerBounds.width / 2, y: headerBounds.y + headerBounds.height / 2 })).toBe(true);
+    await pane.evaluate(element => { element.scrollTop = 0; });
+    await expect.poll(async () => (await pane.locator('[data-message-ids]').first().boundingBox())!.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height);
     await pane.evaluate(element => { element.scrollTop = element.scrollHeight; });
     const metrics = () => pane.evaluate(element => ({ top: element.scrollTop,
       gap: element.scrollHeight - element.clientHeight - element.scrollTop,
@@ -59,10 +69,18 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     await expect.poll(async () => (await metrics()).gap).toBeGreaterThan(600);
     const anchor = await pane.evaluate(element => {
       const top = element.getBoundingClientRect().top;
-      const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getBoundingClientRect().bottom > top + 30)!;
+      const readingTop = top + Number.parseFloat(getComputedStyle(element).scrollPaddingTop);
+      const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getBoundingClientRect().bottom > readingTop + 30)!;
       return { key: row.dataset.scrollKey, offset: row.getBoundingClientRect().top - top };
     });
     await input.fill(Array.from({ length: 200 }, (_, index) => `Expanded prompt line ${index}`).join('\n'));
+    await expect.poll(() => pane.evaluate((element, saved) => {
+      const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.dataset.scrollKey === saved.key)!;
+      return Math.abs(row.getBoundingClientRect().top - element.getBoundingClientRect().top - saved.offset);
+    }, anchor)).toBeLessThanOrEqual(2);
+    await header.evaluate(element => { element.style.paddingBottom = '40px'; });
+    await expect.poll(async () => Number.parseFloat(await pane.evaluate(element => getComputedStyle(element).scrollPaddingTop)))
+      .toBeGreaterThan(headerBounds.height);
     await expect.poll(() => pane.evaluate((element, saved) => {
       const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.dataset.scrollKey === saved.key)!;
       return Math.abs(row.getBoundingClientRect().top - element.getBoundingClientRect().top - saved.offset);

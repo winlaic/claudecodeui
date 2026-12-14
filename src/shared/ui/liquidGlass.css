@@ -45,7 +45,6 @@
     box-shadow: var(--glass-shadow);
   }
 
-  .liquid-workspace .liquid-header,
   .liquid-workspace .liquid-sidebar-frame,
   .liquid-workspace .liquid-sidebar,
   .liquid-workspace .liquid-drawer {
@@ -53,6 +52,13 @@
     border-color: rgb(var(--glass-line));
     backdrop-filter: blur(var(--glass-blur)) saturate(145%);
     -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(145%);
+  }
+
+  .liquid-workspace .liquid-header {
+    background: rgb(var(--glass-overlay-surface));
+    border-color: rgb(var(--glass-line));
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
   }
 
   .liquid-workspace .liquid-sidebar {

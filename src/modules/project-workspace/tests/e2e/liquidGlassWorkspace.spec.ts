@@ -49,7 +49,14 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         const sidebar = document.querySelector('.liquid-sidebar')!;
         const sidebarScroller = sidebar.querySelector('.overflow-auto')!;
         const sidebarFooterStyle = getComputedStyle(sidebar.querySelector('.liquid-sidebar-footer')!);
+        const header = document.querySelector('.liquid-header')!;
+        const headerStyle = getComputedStyle(header);
+        const buttonStyle = getComputedStyle(button);
+        const glassStyle = getComputedStyle(button.querySelector('.glass')!);
         return { button: rect.toJSON(), accent: layer.getBoundingClientRect().toJSON(),
+          handleCorners: { left: buttonStyle.borderTopLeftRadius, right: buttonStyle.borderTopRightRadius,
+            bottomRight: buttonStyle.borderBottomRightRadius, glassRight: glassStyle.borderTopRightRadius },
+          header: { bounds: header.getBoundingClientRect().toJSON(), background: headerStyle.backgroundColor, blur: headerStyle.backdropFilter },
           events: getComputedStyle(layer).pointerEvents, filter: getComputedStyle(warp).filter,
           workspace: workspace.getBoundingClientRect().toJSON(), radius: getComputedStyle(workspace).borderRadius,
           workspaceMargin: getComputedStyle(workspace).margin,
@@ -65,6 +72,12 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
             sidebarScrollBottom: sidebarScroller.getBoundingClientRect().bottom } };
       });
       console.log(JSON.stringify({ theme, viewport, geometry }));
+      expect(Number(geometry.header.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
+      expect(geometry.header.blur).toContain('blur(12px)');
+      expect(geometry.handleCorners.left).toBe('16px');
+      expect(geometry.handleCorners.right).toBe('0px');
+      expect(geometry.handleCorners.bottomRight).toBe('0px');
+      expect(geometry.handleCorners.glassRight).toBe('0px');
       expect(geometry.overlap.transcriptBottom).toBeGreaterThanOrEqual(geometry.overlap.inputBottom);
       expect(Math.abs(geometry.overlap.sidebarBottom - geometry.overlap.sidebarScrollBottom)).toBeLessThanOrEqual(1);
       expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
@@ -106,6 +119,18 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width - 7.5);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
+      await expect(composer).toHaveValue('让视觉更轻盈，文字更清晰。');
+      await page.getByRole('tab', { name: 'Files', exact: true }).click();
+      const workspaceFrame = page.locator('.liquid-main > .scroll-overlay-layout');
+      await expect(workspaceFrame).toHaveAttribute('data-overlay-header', 'false');
+      const fileContent = workspaceFrame.locator(':scope > .scroll-overlay-content > div');
+      await expect.poll(async () => {
+        const contentBounds = (await fileContent.boundingBox())!;
+        const titleBounds = (await page.locator('.liquid-header').boundingBox())!;
+        return Math.abs(contentBounds.y - titleBounds.y - titleBounds.height);
+      }).toBeLessThanOrEqual(1);
+      await page.getByRole('tab', { name: 'Chat', exact: true }).click();
+      await expect(workspaceFrame).toHaveAttribute('data-overlay-header', 'true');
       await expect(composer).toHaveValue('让视觉更轻盈，文字更清晰。');
       expect(pageErrors).toEqual([]);
       fs.mkdirSync(path.resolve('tmp/liquid-glass-screenshots'), { recursive: true });

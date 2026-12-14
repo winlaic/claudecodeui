@@ -23,6 +23,23 @@
     pointer-events: none;
   }
 
+  .scroll-overlay-header {
+    grid-area: 1 / 1;
+    align-self: start;
+    position: relative;
+    z-index: 30;
+  }
+
+  .scroll-overlay-layout[data-overlay-header="false"] > .scroll-overlay-content {
+    padding-top: var(--scroll-overlay-top-height, 0px);
+  }
+
+  .scroll-overlay-top-reserve {
+    height: var(--scroll-overlay-top-height, 0px);
+    flex-shrink: 0;
+    pointer-events: none;
+  }
+
   /* Reserve lives inside the original scroll port: extending viewport and content by the same amount preserves its scroll range. */
   .scroll-overlay-reserve {
     height: var(--scroll-overlay-height, 0px);
@@ -31,6 +48,7 @@
   }
 
   .scroll-overlay-viewport {
+    scroll-padding-top: var(--scroll-overlay-top-height, 0px);
     scroll-padding-bottom: var(--scroll-overlay-height, 0px);
   }
 

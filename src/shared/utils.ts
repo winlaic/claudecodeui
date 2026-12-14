@@ -37,10 +37,17 @@ export function cn(...inputs: ClassValue[]) {
 
 //----------------- SCROLL VIEWPORT GEOMETRY ------------
 
-/** Reading and reveal operations exclude bottom overlays declared through scroll-padding. Physical scroll limits must still use clientHeight. */
+/** Reading and reveal operations use the unobstructed interval declared through scroll-padding. Insets are relative to the physical scroll viewport. */
+export function getScrollReadingBounds(container: HTMLElement) {
+  const style = getComputedStyle(container);
+  const topInset = Number.parseFloat(style.scrollPaddingTop) || 0;
+  const bottomInset = Number.parseFloat(style.scrollPaddingBottom) || 0;
+  return { topInset, height: Math.max(0, container.clientHeight - topInset - bottomInset) };
+}
+
+/** Viewport-fill checks exclude edge overlays. Physical scroll limits must still use clientHeight. */
 export function getScrollReadingHeight(container: HTMLElement): number {
-  const bottomInset = Number.parseFloat(getComputedStyle(container).scrollPaddingBottom) || 0;
-  return Math.max(0, container.clientHeight - bottomInset);
+  return getScrollReadingBounds(container).height;
 }
 
 // ---------------------------
