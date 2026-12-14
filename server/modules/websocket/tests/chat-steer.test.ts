@@ -34,7 +34,7 @@ type SteerCall = { provider: string; sessionId: string; command: string; options
  */
 async function withGateway(
   { accepts, running }: { accepts: boolean; running: boolean },
-  runTest: (context: { socket: ReturnType<typeof createFakeSocket>; steers: SteerCall[] }) => Promise<void>,
+  runTest: (context: { socket: ReturnType<typeof createFakeSocket>; steers: SteerCall[]; sends: Array<{ content: string; options: AnyRecord }> }) => Promise<void>,
 ): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), 'chat-steer-'));
@@ -44,6 +44,7 @@ async function withGateway(
   await initializeDatabase();
 
   const steers: SteerCall[] = [];
+  const sends: Array<{ content: string; options: AnyRecord }> = [];
   const socket = createFakeSocket();
 
   try {
@@ -64,6 +65,8 @@ async function withGateway(
       {
         runtime: {
           hasRuntime: () => true,
+          hasInput: async () => false,
+          run: async (_provider: string, content: string, options: AnyRecord) => { sends.push({ content, options }); },
           steer: async (provider: string, sessionId: string, command: string, options: AnyRecord) => {
             steers.push({ provider, sessionId, command, options });
             return accepts;
@@ -72,7 +75,7 @@ async function withGateway(
       },
     );
 
-    await runTest({ socket, steers });
+    await runTest({ socket, steers, sends });
   } finally {
     connectedClients.clear();
     chatRunRegistry.clearAll();
@@ -115,25 +118,36 @@ test('chat.steer hands the message to the session\'s provider runtime', async ()
   });
 });
 
-test('a steer with no running turn is refused with STEER_UNAVAILABLE, naming the message', async () => {
-  await withGateway({ accepts: true, running: false }, async ({ socket, steers }) => {
+test('a steer with no running turn starts an ordinary send using the same message identity', async () => {
+  await withGateway({ accepts: true, running: false }, async ({ socket, steers, sends }) => {
     socket.emit('message', JSON.stringify({ type: 'chat.steer', sessionId: SESSION_ID, messageId: MESSAGE_ID, content: 'hi' }));
     await settle();
 
     assert.equal(steers.length, 0, 'never reaches the runtime');
-    assert.equal(socket.frames.at(-1)?.code, 'STEER_UNAVAILABLE');
+    assert.equal(sends.length, 1);
+    assert.equal(sends[0].content, 'hi');
+    assert.equal(sends[0].options.messageId, MESSAGE_ID);
+    assert.equal(socket.frames.at(-1)?.kind, 'chat_steer_accepted');
+    assert.equal(socket.frames.at(-1)?.delivered, true);
     assert.equal(socket.frames.at(-1)?.messageId, MESSAGE_ID);
     assert.equal(socket.frames.at(-1)?.sessionId, SESSION_ID);
   });
 });
 
-test('a steer the runtime refuses (the turn just ended) is reported the same way', async () => {
-  await withGateway({ accepts: false, running: true }, async ({ socket, steers }) => {
+test('a rejected steer waits for completion and starts an ordinary send without a race error', async () => {
+  await withGateway({ accepts: false, running: true }, async ({ socket, steers, sends }) => {
     socket.emit('message', JSON.stringify({ type: 'chat.steer', sessionId: SESSION_ID, messageId: MESSAGE_ID, content: 'hi' }));
     await settle();
 
     assert.equal(steers.length, 1);
-    assert.equal(socket.frames.at(-1)?.code, 'STEER_UNAVAILABLE');
+    assert.equal(sends.length, 0);
+    assert.equal(socket.frames.length, 0);
+    chatRunRegistry.completeRun(SESSION_ID, { exitCode: 0 });
+    await settle();
+    assert.equal(sends.length, 1);
+    assert.equal(sends[0].options.messageId, MESSAGE_ID);
+    assert.equal(socket.frames.at(-1)?.kind, 'chat_steer_accepted');
+    assert.ok(socket.frames.every(frame => !frame.code));
     assert.equal(socket.frames.at(-1)?.messageId, MESSAGE_ID);
   });
 });

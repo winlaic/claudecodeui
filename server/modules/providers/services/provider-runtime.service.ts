@@ -146,6 +146,11 @@ export function createProviderRuntimeService(
       return dependencies.resolveProvider(providerName).runtime.getActiveTurnId?.(sessionId) ?? null;
     },
 
+    async hasInput(providerName: LLMProvider, sessionId: string, messageId: string, expectedThreadId: string | null): Promise<boolean | null> {
+      const { runtime } = dependencies.resolveProvider(providerName);
+      return runtime.hasInput ? runtime.hasInput(sessionId, messageId, expectedThreadId) : null;
+    },
+
     hasBackgroundWork(sessionId: string): boolean {
       return dependencies.listProviders().some((provider) =>
         (provider.runtime.listBackgroundWork?.() ?? []).some((entry) => entry.sessionId === sessionId));

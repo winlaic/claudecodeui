@@ -5,6 +5,7 @@ import { readCodexComposerSettings } from '@/modules/providers/list/codex/codex-
 import { CodexInputCodec } from '@/modules/providers/list/codex/codex-input.codec.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { submitCodexNativeTurn } from '@/modules/providers/list/codex/codex-turn-submission.provider.js';
+import { submitCodexSteer } from '@/modules/providers/list/codex/codex-steer-delivery.service.js';
 import { CodexInputReceiptsReader } from '@/modules/providers/list/codex/codex-input-receipts.reader.js';
 import { notifyRunFailed, notifyRunStopped } from '@/modules/notifications/index.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
@@ -177,45 +178,15 @@ async function steerCodex(sessionId: string, command: string, options: AnyRecord
   const observed = codexThreadObserver.active(sessionId);
   const foreground = activeRuns.get(sessionId);
   const run = observed && observed.turnId !== foreground?.turnId ? observed : foreground ?? observed;
-  if (!run) return false;
+  if (!run?.turnId) return false;
   if (options.expectedThreadId && options.expectedThreadId !== run.threadId) return false;
   const messageId = options.messageId;
   if (typeof messageId !== 'string' || !messageId) throw new Error('A stable message ID is required.');
-  const existing = run.submissions.get(messageId);
-  if (existing) return existing;
-  if (!run.turnId || options.expectedTurnId !== run.turnId) return false;
-  const expectedTurnId = run.turnId;
-  // The first RPC await yields before native receipt notifications can run.
-  let submitted!: Promise<boolean>;
-  submitted = (async () => {
-    try {
-      const result = await run.connection.call('turn/steer', { threadId: run.threadId, expectedTurnId,
-        clientUserMessageId: messageId, input: inputs.encode(command, options, options.cwd || process.cwd()),
-      }) as AnyRecord;
-      return result.turnId === expectedTurnId;
-    } catch (error) {
-      const confirmed = run.submissions.get(messageId);
-      if (confirmed && confirmed !== submitted) return confirmed;
-      if (error instanceof AppError && error.code === 'CODEX_APP_SERVER_ERROR') {
-        // Verify the receipt before deciding that a native rejection permits an idle send.
-        try {
-          const rpc = new CodexProtocolClient(run.connection);
-          if (await new CodexInputReceiptsReader(rpc).hasInput(run.threadId, messageId, expectedTurnId)) return true;
-          const result = await rpc.call('thread/read', { threadId: run.threadId });
-          const activeTurn = (await rpc.call('thread/turns/list', { threadId: run.threadId, sortDirection: 'desc', limit: 1, itemsView: 'notLoaded' })).data.find((turn) => turn.status === 'inProgress');
-          if (result.thread?.status?.type === 'idle') { run.turnId = null; return false; }
-          if (activeTurn && activeTurn.id !== expectedTurnId) { run.turnId = activeTurn.id; return false; }
-        } catch { /* Preserve the definitive RPC failure if state cannot be read. */ }
-        throw error;
-      }
-      try {
-        if (await new CodexInputReceiptsReader(new CodexProtocolClient(run.connection)).hasInput(run.threadId, messageId, expectedTurnId)) return true;
-      } catch { /* Failure to read is uncertainty, never permission to resend. */ }
-      throw new AppError('Submission status is unknown. Reconnect to reconcile before sending again.', { code: 'STEER_UNKNOWN', statusCode: 409 });
-    }
-  })();
-  run.submissions.set(messageId, submitted);
-  return submitted;
+  const confirmed = run.submissions.get(messageId);
+  if (confirmed) return confirmed;
+  // The browser's cached turn is advisory; the runtime owns the current native target.
+  return submitCodexSteer(run.connection, run.threadId, run.turnId, messageId,
+    inputs.encode(command, options, options.cwd || process.cwd()), turnId => { run.turnId = turnId; });
 }
 
 async function askCodexSideQuestion(request: SideQuestionRequest, sink: SideQuestionSink, _context: ProviderRuntimeContext): Promise<SideQuestionOutcome> {
@@ -236,6 +207,12 @@ export const codexRuntime = {
     if (threadId) await codexAppServer.withConnection(async (connection) => { codexThreadObserver.bind(connection, options.sessionId, threadId, writer, context); });
   },
   steer: steerCodex,
+  async hasInput(sessionId: string, messageId: string, expectedThreadId: string | null): Promise<boolean> {
+    if (!expectedThreadId) return false;
+    const reference = codexThreadObserver.reference(sessionId);
+    if (reference && reference.nativeSessionId !== expectedThreadId) throw new AppError('The conversation thread changed.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
+    return codexAppServer.withConnection(connection => new CodexInputReceiptsReader(new CodexProtocolClient(connection)).hasInput(expectedThreadId, messageId));
+  },
   getActiveTurnId(sessionId: string): string | null { return codexThreadObserver.active(sessionId)?.turnId ?? activeRuns.get(sessionId)?.turnId ?? null; },
   listBackgroundWork: () => codexThreadObserver.backgroundWork(),
   async stopBackgroundTask(sessionId: string, taskId: string): Promise<boolean> {

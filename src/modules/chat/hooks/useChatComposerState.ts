@@ -4,7 +4,7 @@ import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
-import type { SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, SteerOutcome, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
+import type { SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, SteerOutcome, PendingSteer, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
 import { api, ApiRequestError } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
@@ -30,6 +30,7 @@ import { useInputHistory } from '@/modules/chat/hooks/useInputHistory';
 import { useSlashCommands } from '@/modules/chat/hooks/useSlashCommands';
 import { useAskSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 import { createClientMessageId as createSteerMessageId } from '@/shared/utils';
+import { useSteerRecovery } from '@/modules/chat/hooks/useSteerRecovery';
 import { usePendingSteers } from '@/modules/chat/hooks/usePendingSteers';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
 import type { ProviderSessionSettings } from '@/shared/types';
@@ -1049,7 +1050,7 @@ export function useChatComposerState({
   // composer at once, as a sent message does, and waits as a card until the
   // agent reads it. Attachments must already be uploaded.
   const steerIntoRunningTurn = useCallback(
-    (message: { content: string; attachments: File[]; uploadedAttachments: unknown[] }, steerSessionKey: string, submittedScope: string | null, submittedRevision: number) => {
+    (message: { content: string; attachments: File[]; uploadedAttachments: unknown[]; options?: QueuedSendOptions }, steerSessionKey: string, submittedScope: string | null, submittedRevision: number) => {
       const messageId = createSteerMessageId();
       updatePendingSteers((current) => [...current, {
         messageId,
@@ -1057,6 +1058,7 @@ export function useChatComposerState({
         content: message.content,
         attachments: message.attachments,
         uploadedAttachments: message.uploadedAttachments,
+        options: message.options,
         status: 'sending',
       }]);
       sendMessage({
@@ -1065,7 +1067,7 @@ export function useChatComposerState({
         sessionId: steerSessionKey,
         messageId,
         content: message.content,
-        options: { attachments: message.uploadedAttachments },
+        options: { ...message.options, attachments: message.uploadedAttachments },
       });
       recordSentMessage(message.content, steerSessionKey);
       followSubmittedMessage(submittedScope, steerSessionKey);
@@ -1098,7 +1100,7 @@ export function useChatComposerState({
    * ChatInterface, which hands it to the realtime handler.
    */
   const handleSteerOutcome = useCallback(
-    (outcomeSessionId: string, messageId: string, outcome: SteerOutcome) => {
+    (outcomeSessionId: string, messageId: string, outcome: SteerOutcome, error?: string) => {
       if (outcome === 'delivered') {
         if (pendingSteersRef.current.some((steer) => isEchoOfSteer(messageId, steer.messageId))) {
           updatePendingSteers((current) => current.filter((steer) => !isEchoOfSteer(messageId, steer.messageId)));
@@ -1121,8 +1123,8 @@ export function useChatComposerState({
         return;
       }
 
-      // A stale turn never authorizes a new turn. Preserve the original draft
-      // for review; the ordinary queue remains an explicit send-menu choice.
+      // Only an unrecoverable delivery error restores the submitted draft.
+      // Native turn changes are coordinated by the server without a failure card.
       updatePendingSteers((current) => current.filter((candidate) => candidate.messageId !== messageId));
       // The route's draft can already belong to B while the view remains bound to A.
       const ownsOpenDraft = draftScopeRef.current === steer.sessionKey;
@@ -1133,7 +1135,7 @@ export function useChatComposerState({
         setInput(restored);
         inputValueRef.current = restored;
         setAttachedFiles((current) => [...steer.attachments, ...current]);
-        addMessage({ type: 'error', content: t('input.steer.refused', { defaultValue: 'The running turn changed or submission could not be confirmed. Your draft has been preserved; check the conversation before sending again.' }), timestamp: new Date() });
+        addMessage({ type: 'error', content: error || t('input.steer.failed', { defaultValue: 'The message could not be submitted. Your draft has been preserved.' }), timestamp: new Date() });
       }
     },
     [addMessage, setInput, t, updatePendingSteers],
@@ -1145,28 +1147,12 @@ export function useChatComposerState({
     }
   }, [observedUserMessageIds, sessionKey, handleSteerOutcome]);
 
-  // The run ended with a steered message the server took but the agent never
-  // read — the user stopped the run, or it failed. Nothing will send it now,
-  // so it goes back into the composer (ahead of anything typed since) rather
-  // than vanishing or being sent behind the user's back after a stop.
-  const wasLoadingRef = useRef(isLoading);
-  useEffect(() => {
-    const wasLoading = wasLoadingRef.current;
-    wasLoadingRef.current = isLoading;
-    if (!wasLoading || isLoading || !sessionKey) {
-      return;
-    }
-    const unread = pendingSteersRef.current.filter(
-      (steer) => steer.sessionKey === sessionKey && steer.status === 'accepted',
-    );
-    if (unread.length === 0) {
-      return;
-    }
-    // Restoration prepends each supplement; reverse iteration preserves their send order.
-    for (const steer of [...unread].reverse()) {
-      handleSteerOutcome(steer.sessionKey, steer.messageId, 'refused');
-    }
-  }, [handleSteerOutcome, isLoading, sessionKey]);
+  const recoverSteer = useCallback((steer: PendingSteer) => {
+    updatePendingSteers(current => current.map(candidate => candidate.messageId === steer.messageId ? { ...candidate, status: 'sending' } : candidate));
+    sendMessage({ type: 'chat.steer', sessionId: steer.sessionKey, messageId: steer.messageId, expectedTurnId, reconcile: true,
+      content: steer.content, options: { ...steer.options, attachments: steer.uploadedAttachments } });
+  }, [expectedTurnId, sendMessage, updatePendingSteers]);
+  useSteerRecovery({ pending: pendingSteers, sessionKey, isLoading, isConnected, expectedTurnId, retry: recoverSteer });
 
   // Pending cards retain their owning session while another session is open.
 
@@ -1208,10 +1194,6 @@ export function useChatComposerState({
       }
       if (!queuedSubmission && submitOptions?.steerIntoTurn && !isConnected) {
         addMessage({ type: 'error', content: t('input.steer.disconnected', { defaultValue: 'Disconnected. Your draft is preserved; reconnect before steering.' }), timestamp: new Date() });
-        return;
-      }
-      if (!queuedSubmission && submitOptions?.steerIntoTurn && !isLoading) {
-        addMessage({ type: 'error', content: t('input.steer.refused', { defaultValue: 'The running turn has ended. Your draft is preserved; choose how to send it after reviewing the conversation.' }), timestamp: new Date() });
         return;
       }
 
@@ -1273,6 +1255,7 @@ export function useChatComposerState({
             content: currentInput,
             attachments: currentAttachments,
             uploadedAttachments,
+            options: queuedOptions,
           }, queuedSessionKey, submittedScope, submittedRevision);
           return;
         }

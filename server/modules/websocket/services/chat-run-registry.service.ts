@@ -59,6 +59,17 @@ const MAX_BUFFERED_EVENTS_PER_RUN = 5000;
  * path all consult it instead of asking each provider runtime individually.
  */
 const runs = new Map<string, ChatRun>();
+const changedListeners = new Set<(appSessionId: string) => void>();
+
+/** Input delivery waits for native readiness/completion without polling or racing execution admission. */
+export function onRunChanged(listener: (appSessionId: string) => void): () => void {
+  changedListeners.add(listener);
+  return () => { changedListeners.delete(listener); };
+}
+
+function notifyRunChanged(appSessionId: string): void {
+  for (const listener of changedListeners) listener(appSessionId);
+}
 
 /**
  * Answers whether a completed run must stay registered a while longer. Set by
@@ -112,6 +123,7 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
 
   if (message.kind === 'status' && message.text === 'Working' && typeof message.turnId === 'string') {
     run.nativeTurnId = message.turnId;
+    notifyRunChanged(run.appSessionId);
   }
   if (message.kind === 'complete' && run.nativeTurnId && message.turnId !== run.nativeTurnId) return null;
 
@@ -129,6 +141,7 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
     // the app id, so the "actual" id is by definition the app id as well.
     outbound.actualSessionId = run.appSessionId;
     run.status = 'completed';
+    notifyRunChanged(run.appSessionId);
     run.completedAt = Date.now();
     evictRunLater(run);
     notifyRunSettled(run.appSessionId);
@@ -277,6 +290,7 @@ export const chatRunRegistry = {
 
     if (existing) run.writer.inheritSubscribers(existing.writer);
     runs.set(input.appSessionId, run);
+    notifyRunChanged(input.appSessionId);
     return run;
   },
 

@@ -26,6 +26,9 @@ import {
 import type { AnyRecord, AuthenticatedWebSocketRequest, LLMProvider, ProviderPermissionDecision, ProviderRuntimeWriter, SideQuestion, SideQuestionEvent, ProviderRuntimeGateway, SessionExecutionLease, ChatTurnDispatchResult, ProviderSubmissionReceipt } from '@/shared/index.js';
 import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN,AppError } from '@/shared/index.js';
 import { answerAsyncQuestions } from '@/modules/websocket/services/async-question-answer.service.js';
+import { createChatInputDeliveryCoordinator, submitChatInputTurn } from '@/modules/websocket/services/chat-input-delivery.service.js';
+
+const inputCoordinators = new WeakMap<ProviderRuntimeGateway, ReturnType<typeof createChatInputDeliveryCoordinator>>();
 
 /**
  * Trust boundary for client-supplied image attachments: chat.send options come
@@ -235,7 +238,7 @@ async function dispatchRun(
   catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'SESSION_BUSY', message, sessionId, { operationId: data.operationId });
-    return { started: false, error: message, deferred: true };
+    return { started: false, error: message, deferred: true, errorCode: error instanceof AppError ? error.code : 'RUN_FAILED' };
   }
 
   const run = chatRunRegistry.startRun({
@@ -550,13 +553,12 @@ async function handleChatEditSend(
  * moment, which is how every attached tab learns it was read. The sender gets
  * `chat_steer_accepted` once the provider has taken it.
  *
- * Refused with `STEER_UNAVAILABLE` (naming the `messageId`) when no turn can
- * take it: the run has ended, its turn has already been reported complete, or
- * the provider cannot write into a running turn. The client then sends the
- * message the ordinary way, so nothing typed is lost to the race.
+ * Native transitions are retried against the current turn; an idle session
+ * admits the same input as a new turn through the ordinary execution lease.
  */
 async function handleChatSteer(
   ws: WebSocket,
+  userId: string | number | null,
   data: AnyRecord,
   dependencies: ChatWebSocketDependencies
 ): Promise<void> {
@@ -565,7 +567,7 @@ async function handleChatSteer(
     return;
   }
 
-  const { sessionId, provider } = resolved;
+  const { sessionId, session, provider } = resolved;
   const requestedId = typeof data.messageId === 'string' ? data.messageId.trim() : '';
   if (!isClientMessageId(requestedId)) {
     sendProtocolError(ws, 'INVALID_MESSAGE_ID', 'chat.steer requires a stable UUID messageId.', sessionId, { messageId: requestedId });
@@ -581,31 +583,32 @@ async function handleChatSteer(
     return;
   }
 
-  const run = chatRunRegistry.getRun(sessionId);
-  let steered = false;
+  let coordinator = inputCoordinators.get(dependencies.runtime);
+  if (!coordinator) { coordinator = createChatInputDeliveryCoordinator(); inputCoordinators.set(dependencies.runtime, coordinator); }
+  let delivered = false;
   try {
-    steered = run?.status === 'running'
-      ? await dependencies.runtime.steer(provider, sessionId, content, {
+    const outcome = await coordinator.deliver({ sessionId, messageId, reconcile: data.reconcile === true,
+      hasInput: () => dependencies.runtime.hasInput?.(provider, sessionId, messageId, session.provider_session_id) ?? Promise.resolve(null),
+      steer: () => dependencies.runtime.steer(provider, sessionId, content, {
+        ...clientOptions,
         images: attachments.filter(isImageAttachmentDescriptor),
         files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
         messageId,
         expectedThreadId: resolved.session.provider_session_id,
-        ...(typeof data.expectedTurnId === 'string' ? { expectedTurnId: data.expectedTurnId } : {}),
-      })
-      : false;
+        expectedTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? data.expectedTurnId,
+      }),
+      start: () => submitChatInputTurn(callbacks => {
+        const current = sessionsDb.getSessionById(sessionId);
+        if (!current || current.provider_session_id !== session.provider_session_id) throw new AppError('The conversation thread changed.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
+        // Internal admission races are retried by the coordinator; the sender
+        // attaches only after this ordinary run has acquired its execution lease.
+        return dispatchRun(null, userId, sessionId, current, { content, options: { ...clientOptions, messageId, attachments } }, dependencies, callbacks,
+          () => { chatRunRegistry.attachConnection(sessionId, ws); });
+      }),
+    });
+    delivered = outcome === 'delivered';
   } catch (error) {
     sendProtocolError(ws, error instanceof AppError && error.code === 'STEER_UNKNOWN' ? 'STEER_UNKNOWN' : 'STEER_FAILED', error instanceof Error ? error.message : String(error), sessionId, { messageId });
-    return;
-  }
-
-  if (!steered) {
-    sendProtocolError(
-      ws,
-      'STEER_UNAVAILABLE',
-      `Session "${sessionId}" has no running turn to send the message into.`,
-      sessionId,
-      { messageId },
-    );
     return;
   }
 
@@ -615,6 +618,9 @@ async function handleChatSteer(
     kind: 'chat_steer_accepted',
     sessionId,
     messageId,
+    delivered,
+    isProcessing: chatRunRegistry.isProcessing(sessionId),
+    activeTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? null,
     timestamp: new Date().toISOString(),
   });
 }
@@ -918,7 +924,7 @@ export function handleChatConnection(
           handleChatSideQuestion(ws, data, dependencies);
           return;
         case 'chat.steer':
-          await handleChatSteer(ws, data, dependencies);
+          await handleChatSteer(ws, userId, data, dependencies);
           return;
         case 'chat.answer-question':
           await answerAsyncQuestions(data, dependencies.runtime, (sessionId, command, extraOptions) => {

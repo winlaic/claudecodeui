@@ -882,13 +882,15 @@ export type PendingSteer = {
   attachments: File[];
   /** Descriptors uploaded before submission, retained with the stable ID across reloads. */
   uploadedAttachments: unknown[];
+  /** Delivery preferences captured before upload, reused if the submitted input needs another turn. */
+  options?: QueuedSendOptions;
   status: 'sending' | 'accepted' | 'unknown';
 };
 
 /**
  * What became of a steered message, as the realtime handler reports it to the
- * composer: `accepted` (the server put it into the turn), `refused` (the turn
- * had already ended, so its draft is restored), `unknown` (receipt must be
+ * composer: `accepted` (the server put it into the turn), `refused` (an actual
+ * delivery error restores its draft), `unknown` (receipt must be
  * reconciled), or `delivered` (its echo entered the transcript). `delivered` is reported for
  * every live user message, so the composer matches it against its own ids.
  */

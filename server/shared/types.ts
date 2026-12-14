@@ -1978,7 +1978,7 @@ export type SandboxCommandService = {
 
 //----------------- CHAT RUNTIME GATEWAY ------------
 /** Run dispatch outcome; a deferred admission retains queued drafts for later rather than losing them. */
-export type ChatTurnDispatchResult = { started: boolean; error: string | null; deferred?: boolean };
+export type ChatTurnDispatchResult = { started: boolean; error: string | null; deferred?: boolean; errorCode?: string; delivered?: boolean };
 
 /** Application boundary for dispatching provider runs and approvals. */
 export type ProviderRuntimeGateway = SideQuestionRuntime & {
@@ -1994,6 +1994,8 @@ export type ProviderRuntimeGateway = SideQuestionRuntime & {
   stopBackgroundTask(provider: LLMProvider, sessionId: string, taskId: string): Promise<boolean>;
   /** Delivers a message into the session's running turn; false when no turn can take it. */
   steer(provider: LLMProvider, sessionId: string, command: string, options: AnyRecord): Promise<boolean>;
+  /** Checks authoritative input receipts before an automatic replay; null means this runtime cannot confirm receipt safely. */
+  hasInput?(provider: LLMProvider, sessionId: string, messageId: string, expectedThreadId: string | null): Promise<boolean | null>;
   /** Native turn precondition returned on subscribe; optional for other provider gateways. */
   getActiveTurnId?(provider: LLMProvider, sessionId: string): string | null;
   /** Whether a provider runtime still holds background work for the session after its turn ended. */

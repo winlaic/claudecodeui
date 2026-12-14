@@ -51,7 +51,7 @@ type UseChatRealtimeHandlersArgs = {
    * composer can settle its card: the server's acceptance or refusal, and —
    * for every live user message, steered or not — `delivered` with its id.
    */
-  onSteerOutcome?: (sessionId: string, messageId: string, outcome: SteerOutcome) => void;
+  onSteerOutcome?: (sessionId: string, messageId: string, outcome: SteerOutcome, error?: string) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -196,7 +196,9 @@ export function useChatRealtimeHandlers({
           // Only the tab that sent the message gets this; it is not a
           // transcript row.
           if (sid && typeof msg.messageId === 'string') {
-            onSteerOutcome?.(sid, msg.messageId, 'accepted');
+            if (typeof msg.activeTurnId === 'string') codexInteractionsStore.setTurn(sid, msg.activeTurnId);
+            if (msg.isProcessing === true) onSessionProcessing?.(sid);
+            onSteerOutcome?.(sid, msg.messageId, msg.delivered === true ? 'delivered' : 'accepted');
           }
           return;
         }
@@ -215,7 +217,7 @@ export function useChatRealtimeHandlers({
           // Rejected steering restores its draft for review; uncertain
           // receipt retains the submission instead of starting another turn.
           if (sid && typeof msg.messageId === 'string') {
-            onSteerOutcome?.(sid, msg.messageId, msg.code === 'STEER_UNKNOWN' ? 'unknown' : 'refused');
+            onSteerOutcome?.(sid, msg.messageId, msg.code === 'STEER_UNKNOWN' ? 'unknown' : 'refused', typeof msg.error === 'string' ? msg.error : undefined);
             return;
           }
           console.error('[Chat] Protocol error:', msg.code, msg.error);

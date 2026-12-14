@@ -54,6 +54,69 @@ async function waitFor(condition: () => boolean): Promise<void> {
   throw new Error('Timed out waiting for runtime');
 }
 
+test('a stale browser turn id still delivers to the currently active native turn', async (t) => {
+  const harness = connectionHarness();
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('original task', { sessionId: 'stale-steer-regression' }, { send() {} }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('stale-steer-regression') === 'turn-1');
+  try {
+    const accepted = await codexRuntime.steer('stale-steer-regression', 'continue this instruction', { messageId: 'stale-steer-input', expectedTurnId: 'previous-turn' });
+    console.log(JSON.stringify({ event: 'stale-steer-baseline', suppliedTurn: 'previous-turn', activeTurn: codexRuntime.getActiveTurnId('stale-steer-regression'), accepted,
+      attempts: harness.calls.filter(call => call.method === 'turn/steer').map(call => call.params.expectedTurnId) }));
+    assert.equal(accepted, true);
+    assert.equal(harness.calls.find(call => call.method === 'turn/steer')?.params.expectedTurnId, 'turn-1');
+  } finally { harness.complete(); await run; }
+});
+
+test('a native turn transition during steering retries the next available turn with the same input id', async (t) => {
+  const harness = connectionHarness();
+  const original = harness.connection.call;
+  harness.connection.call = async (method, raw) => {
+    const params = raw as AnyRecord;
+    if (method === 'turn/steer') {
+      harness.calls.push({ method, params });
+      if (params.expectedTurnId === 'turn-1') {
+        harness.notify('turn/started', { turn: { id: 'turn-2' } });
+        throw new AppError('Turn precondition failed', { code: 'CODEX_APP_SERVER_ERROR' });
+      }
+      return { turnId: 'turn-2' };
+    }
+    if (method === 'thread/items/list') return { data: [], nextCursor: null };
+    if (method === 'thread/read') return { thread: { id: 'native-thread', status: { type: 'active' } } };
+    if (method === 'thread/turns/list') return { data: [{ id: 'turn-2', status: 'inProgress' }], nextCursor: null };
+    return original(method, raw);
+  };
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('original task', { sessionId: 'transition-steer-regression' }, { send() {} }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('transition-steer-regression') === 'turn-1');
+  try {
+    const accepted = await codexRuntime.steer('transition-steer-regression', 'continue across the transition', { messageId: 'transition-steer-input', expectedTurnId: 'turn-1' });
+    const attempts = harness.calls.filter(call => call.method === 'turn/steer');
+    console.log(JSON.stringify({ event: 'transition-steer-baseline', accepted, turns: attempts.map(call => call.params.expectedTurnId) }));
+    assert.equal(accepted, true);
+    assert.deepEqual(attempts.map(call => call.params.expectedTurnId), ['turn-1', 'turn-2']);
+    assert.ok(attempts.every(call => call.params.clientUserMessageId === 'transition-steer-input'));
+  } finally { harness.complete(); harness.notify('turn/completed', { turn: { id: 'turn-2', status: 'completed' } }); await run; }
+});
+
+test('a definitive native rejection waits for readiness instead of reporting a turn race as failure', async (t) => {
+  const harness = connectionHarness();
+  const original = harness.connection.call;
+  harness.connection.call = async (method, raw) => {
+    if (method === 'turn/steer') throw new AppError('Turn precondition failed', { code: 'CODEX_APP_SERVER_ERROR' });
+    if (method === 'thread/items/list') return { data: [], nextCursor: null };
+    if (method === 'thread/read') return { thread: { status: { type: 'active' } } };
+    if (method === 'thread/turns/list') return { data: [{ id: 'turn-1', status: 'inProgress' }], nextCursor: null };
+    return original(method, raw);
+  };
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const run = codexRuntime.run('original task', { sessionId: 'readiness-session' }, { send() {} }, context);
+  await waitFor(() => codexRuntime.getActiveTurnId('readiness-session') === 'turn-1');
+  try {
+    assert.equal(await codexRuntime.steer('readiness-session', 'continue when ready', { messageId: 'readiness-input' }), false);
+  } finally { harness.complete(); await run; }
+});
+
 for (const permissionMode of ['default', 'acceptEdits', 'bypassPermissions']) {
   for (const resumed of [false, true]) {
     test(`Codex app-server preserves ${permissionMode}, resume=${resumed}, images and streamed item identity`, async (t) => {
@@ -126,7 +189,7 @@ test('steering uses the same connection and expected turn, deduplicates IDs and 
   await waitFor(() => codexRuntime.getActiveTurnId('steer-session') === 'turn-1');
   const options = { messageId: 'stable-message', expectedTurnId: 'turn-1' };
   assert.equal(await codexRuntime.steer('steer-session', 'supplement', { ...options, expectedThreadId: 'another-thread' }), false);
-  assert.equal(await codexRuntime.steer('steer-session', 'supplement', { ...options, expectedTurnId: 'old-turn' }), false);
+  assert.equal(await codexRuntime.steer('steer-session', 'supplement', { ...options, expectedTurnId: 'old-turn' }), true);
   assert.deepEqual(await Promise.all([codexRuntime.steer('steer-session', 'supplement', options), codexRuntime.steer('steer-session', 'supplement', options)]), [true, true]);
   const steers = harness.calls.filter((call) => call.method === 'turn/steer');
   assert.equal(steers.length, 1);

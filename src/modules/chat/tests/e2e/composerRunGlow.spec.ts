@@ -30,9 +30,9 @@ test('running glow diffuses outside while leaving the rounded input clear', asyn
   let interiorSamples = 0;
   // Include the rounded corners while excluding their antialiased one-pixel boundary.
   for (let y = 42; y < 218; y++) for (let x = 52; x < 248; x++) {
-    const dx = x + 0.5 - Math.max(74, Math.min(226, x + 0.5));
-    const dy = y + 0.5 - Math.max(64, Math.min(196, y + 0.5));
-    if (Math.hypot(dx, dy) <= 22) {
+    const dx = x + 0.5 - Math.max(70, Math.min(230, x + 0.5));
+    const dy = y + 0.5 - Math.max(60, Math.min(200, y + 0.5));
+    if (Math.hypot(dx, dy) <= 18) {
       interiorMaximum = Math.max(interiorMaximum, drift(x, y));
       interiorSamples++;
     }
@@ -55,12 +55,13 @@ test('running glow diffuses outside while leaving the rounded input clear', asyn
   console.log(JSON.stringify({ event: 'composer-glow-rendered-pixels', interiorSamples, interiorMaximum, edgeMean, nearMean, farMean, edgeChromaMean }));
   expect(interiorSamples).toBeGreaterThan(30_000);
   expect(interiorMaximum).toBe(0);
-  expect(edgeMean).toBeGreaterThan(150);
+  expect(edgeMean).toBeGreaterThan(50);
+  expect(edgeMean).toBeLessThan(200);
   expect(edgeChromaMean).toBeLessThan(70);
-  expect(nearMean).toBeGreaterThan(10);
-  expect(nearMean).toBeLessThan(60);
-  expect(farMean).toBeGreaterThan(1);
-  expect(farMean).toBeLessThan(15);
+  expect(nearMean).toBeGreaterThan(35);
+  expect(nearMean).toBeLessThan(100);
+  expect(farMean).toBeGreaterThan(3.5);
+  expect(farMean).toBeLessThan(20);
   expect(edgeMean).toBeGreaterThan(nearMean);
   expect(nearMean).toBeGreaterThan(farMean);
   const hit = await page.evaluate(() => document.elementFromPoint(150, 25)?.id);

@@ -371,7 +371,7 @@ export default function ChatComposer({
         </div>
       )}
 
-      {!hasQuestionPanel && <div className="relative isolate mx-auto chat-content-width">
+      {!hasQuestionPanel && <div className="composer-input-frame relative isolate mx-auto chat-content-width">
         <ComposerRunGlow active={isAgentWorking} />
         {showFileDropdown && filteredFiles.length > 0 && (
           <div
