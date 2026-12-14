@@ -26,7 +26,7 @@
   mask-composite: exclude;
   opacity: 0;
   transition: opacity 350ms ease;
-  animation: composer-glow-orbit 10s linear infinite;
+  animation: composer-glow-orbit 6s linear infinite;
   animation-play-state: paused;
 }
 
