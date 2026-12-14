@@ -99,14 +99,15 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect.poll(async () => (await metrics(page)).bottom).toBeLessThanOrEqual(2);
     const initial = await metrics(page);
     expect(initial.buffer).toBeGreaterThan(initial.readingHeight);
-    await pane.evaluate((element, top) => { element.scrollTop = top; }, Math.round(initial.readingHeight * 0.8));
+    await pane.evaluate((element, top) => { element.scrollTop = top; }, Math.round(initial.readingHeight * 1.8));
     try {
       await expect.poll(() => reads.filter(read => read.index === 1).length).toBe(1);
     } finally {
       console.log(JSON.stringify({ event: 'history-buffer-trigger', viewport, longPrompt, initial, current: await metrics(page), reads }));
     }
     expect(reads[1].geometry!.top).toBeGreaterThan(100);
-    expect(reads[1].geometry!.buffer).toBeLessThan(reads[1].geometry!.readingHeight);
+    expect(reads[1].geometry!.buffer).toBeGreaterThan(reads[1].geometry!.readingHeight);
+    expect(reads[1].geometry!.buffer).toBeLessThan(reads[1].geometry!.readingHeight * 2);
     // Continue moving while the response is in flight; the eventual prepend must preserve this newer reading position.
     await pane.evaluate((element, top) => { element.scrollTop = top; }, Math.round(initial.readingHeight * 0.4));
     await expect.poll(async () => (await metrics(page)).top).toBeCloseTo(Math.round(initial.readingHeight * 0.4), 0);
@@ -145,9 +146,9 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(glyphDrifts).toHaveLength(24);
     expect(Math.max(...glyphDrifts)).toBeLessThanOrEqual(2);
     if (!longPrompt && anchor.grouped === false) expect(grouped.some(Boolean)).toBe(true);
-    expect((await metrics(page)).buffer).toBeGreaterThanOrEqual(initial.readingHeight);
+    expect((await metrics(page)).buffer).toBeGreaterThanOrEqual(initial.readingHeight * 2);
     expect(reads.map(read => read.index)).toEqual([0, 1]);
-    await pane.evaluate((element, top) => { element.scrollTop = top; }, Math.round(initial.readingHeight * 0.8));
+    await pane.evaluate((element, top) => { element.scrollTop = top; }, Math.round(initial.readingHeight * 1.8));
     await expect(pane.locator('[data-message-ids]')).toHaveCount(60);
     expect(reads.map(read => read.index)).toEqual([0, 1, 2]);
   });
@@ -192,6 +193,6 @@ test('a scrollable short buffer advances an empty cursor page without another ge
   await expect.poll(async () => (await metrics(page)).bottom).toBeLessThanOrEqual(2);
   const after = await metrics(page);
   console.log(JSON.stringify({ event: 'history-buffer-empty-page', initial, after, reads }));
-  expect(after.buffer).toBeGreaterThanOrEqual(after.readingHeight);
+  expect(after.buffer).toBeGreaterThanOrEqual(after.readingHeight * 2);
   expect(reads).toEqual([0, 1, 2]);
 });

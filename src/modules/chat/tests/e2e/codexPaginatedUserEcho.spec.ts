@@ -65,12 +65,14 @@ test('a confirmed original prompt does not reappear outside the loaded window af
 
   await transcript.hover();
   await page.mouse.wheel(0, -10_000);
-  await page.getByRole('button', { name: /Load all messages/i }).click();
-  await expect(page.getByText('All messages loaded', { exact: true })).toBeVisible();
-  await transcript.hover();
+  await expect(page.getByRole('button', { name: /Load all messages/i })).toHaveCount(0);
+  await expect(transcript.locator('[data-message-ids]')).toHaveCount(61);
   await page.mouse.wheel(0, -10_000);
   await expect(transcript.getByText(prompt, { exact: true })).toHaveCount(1);
   await expect(composer).toHaveValue(draft);
+  // Refresh restores reading position, so explicitly return to the tail first.
+  await page.getByRole('button', { name: 'Scroll to bottom', exact: true }).click();
+  await expect(page.getByText('Indexed progress 60', { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText('Indexed progress 60', { exact: true })).toBeVisible();
   await expect(transcript.getByText(prompt, { exact: true })).toHaveCount(0);

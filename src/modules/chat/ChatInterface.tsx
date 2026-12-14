@@ -130,9 +130,8 @@ function ChatInterface({
     isLoadingSessionMessages,
     sessionLoadError,
     retrySessionLoad,
-    showOlderMessagesLoading,
+    isLoadingMoreMessages,
     hasMoreMessages,
-    totalMessages,
     isUserScrolledUp,
     setIsUserScrolledUp,
     tokenBudget,
@@ -140,12 +139,7 @@ function ChatInterface({
     visibleMessageCount,
     visibleMessages,
     loadEarlierMessages,
-    loadAllMessages,
     loadFullTranscript,
-    allMessagesLoaded,
-    isLoadingAllMessages,
-    loadAllJustFinished,
-    showLoadAllOverlay,
     createDiff,
     scrollContainerRef,
     scrollController,
@@ -607,17 +601,11 @@ function ChatInterface({
               isTaskMasterInstalled={isTaskMasterInstalled}
               onShowAllTasks={onShowAllTasks}
               setInput={setInput}
-              showOlderMessagesLoading={showOlderMessagesLoading}
+              isLoadingMoreMessages={isLoadingMoreMessages}
               hasMoreMessages={hasMoreMessages}
-              totalMessages={totalMessages}
               visibleMessageCount={visibleMessageCount}
               visibleMessages={visibleMessages}
               loadEarlierMessages={loadEarlierMessages}
-              loadAllMessages={loadAllMessages}
-              allMessagesLoaded={allMessagesLoaded}
-              isLoadingAllMessages={isLoadingAllMessages}
-              loadAllJustFinished={loadAllJustFinished}
-              showLoadAllOverlay={showLoadAllOverlay}
               createDiff={createDiff}
               onFileOpen={onFileOpen}
               onShowSettings={onShowSettings}

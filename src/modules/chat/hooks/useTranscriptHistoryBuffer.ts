@@ -17,7 +17,9 @@ type Options = {
   loadPage: (container: HTMLDivElement) => Promise<boolean>;
 };
 
-/** Session state keeps one reading viewport of history above the reader; its loader and scroll controller retain request/position ownership. */
+const HISTORY_BUFFER_VIEWPORTS = 2;
+
+/** Session state keeps two reading viewports of history above the reader; its loader and scroll controller retain request/position ownership. */
 export function useTranscriptHistoryBuffer({ containerRef, viewKey, messages, historyKey, enabled, busy, canLoadPage, loadPage }: Options) {
   // A failed/no-progress page must not loop on layout, streaming or duplicate scroll notifications.
   const lastAttempt = useRef<{ viewKey: string; historyKey: string; firstKey: string | null; width: number; height: number } | null>(null);
@@ -36,7 +38,7 @@ export function useTranscriptHistoryBuffer({ containerRef, viewKey, messages, hi
     const readingTop = container.getBoundingClientRect().top + container.clientTop + topInset;
     // Measure actual messages above the reading viewport, excluding header and loading-affordance space.
     const bufferHeight = firstRow ? Math.max(0, readingTop - firstRow.getBoundingClientRect().top) : 0;
-    if (bufferHeight >= height) {
+    if (bufferHeight >= height * HISTORY_BUFFER_VIEWPORTS) {
       lastAttempt.current = null;
       return Promise.resolve(false);
     }

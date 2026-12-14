@@ -204,17 +204,12 @@ export function useChatSessionState({
   );
   const [isLoadingMoreMessages, setIsLoadingMoreMessages] = useState(false);
   const [hasMoreMessages, setHasMoreMessages] = useState(false);
-  const [totalMessages, setTotalMessages] = useState(0);
   const [isUserScrolledUp, setIsUserScrolledUp] = useState(false);
   const [tokenBudget, setTokenBudget] = useState<Record<string, unknown> | null>(null);
   const [visibleMessageCount, setVisibleMessageCount] = useState(INITIAL_VISIBLE_MESSAGES);
   const [allMessagesLoaded, setAllMessagesLoaded] = useState(false);
-  const [isLoadingAllMessages, setIsLoadingAllMessages] = useState(false);
-  const [loadAllJustFinished, setLoadAllJustFinished] = useState(false);
-  const [showLoadAllOverlay, setShowLoadAllOverlay] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const wasNearTopRef = useRef(false);
   // The sidebar-search hit this transcript still owes the user a scroll to.
   // State rather than a ref because resolving it widens the render window,
   // and it is cleared once the row is on screen or the retries run out.
@@ -232,8 +227,6 @@ export function useChatSessionState({
     setIsUserScrolledUp(reading);
   }), []);
   const messagesOffsetRef = useRef(0);
-  const loadAllFinishedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const loadAllOverlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastLoadedSessionKeyRef = useRef<string | null>(null);
   /**
    * Tracks the last processed value from `useProjectsState.newSessionTrigger`.
@@ -275,29 +268,15 @@ export function useChatSessionState({
     setPendingUserMessage(null);
     messagesOffsetRef.current = 0;
     setHasMoreMessages(false);
-    setTotalMessages(0);
     
     setTokenBudget(null);
     setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
     setAllMessagesLoaded(false);
     allMessagesLoadedRef.current = false;
-    setIsLoadingAllMessages(false);
-    setLoadAllJustFinished(false);
-    setShowLoadAllOverlay(false);
     setSearchTarget(null);
-    wasNearTopRef.current = false;
     searchScrollActiveRef.current = false;
     scrollController.followBottom();
     lastLoadedSessionKeyRef.current = null;
-
-    if (loadAllOverlayTimerRef.current) {
-      clearTimeout(loadAllOverlayTimerRef.current);
-      loadAllOverlayTimerRef.current = null;
-    }
-    if (loadAllFinishedTimerRef.current) {
-      clearTimeout(loadAllFinishedTimerRef.current);
-      loadAllFinishedTimerRef.current = null;
-    }
   }, [newSessionTrigger, onSessionIdle, resetStreamingState, scrollController]);
 
   /* ---------------------------------------------------------------- */
@@ -342,7 +321,6 @@ export function useChatSessionState({
     const slot = result.slot;
     if (slot && activeSessionIdRef.current === sessionId) {
       setHasMoreMessages(slot.hasMore);
-      setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
       messagesOffsetRef.current = slot.offset;
       if (slot.tokenUsage !== undefined) {
         setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
@@ -448,13 +426,6 @@ export function useChatSessionState({
     }
   }, [allMessagesLoaded, scrollToBottom]);
 
-  const isNearBottom = useCallback(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return false;
-    const { scrollTop, scrollHeight, clientHeight } = container;
-    return scrollHeight - scrollTop - clientHeight < 50;
-  }, []);
-
   const loadOlderMessages = useCallback(
     async (container: HTMLDivElement, reason: 'reading' | 'buffer' = 'reading') => {
       if (!isActive || isLoadingSessionMessages) return false;
@@ -487,7 +458,6 @@ export function useChatSessionState({
         if (!ownsView()) return false;
         const { slot, prependedCount } = result;
         setHasMoreMessages(slot.hasMore);
-        setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
         messagesOffsetRef.current = slot.offset;
         if (slot.tokenUsage !== undefined) {
           setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
@@ -498,11 +468,6 @@ export function useChatSessionState({
           if (!slot.hasMore) {
             allMessagesLoadedRef.current = true;
             setAllMessagesLoaded(true);
-            if (loadAllOverlayTimerRef.current) {
-              clearTimeout(loadAllOverlayTimerRef.current);
-              loadAllOverlayTimerRef.current = null;
-            }
-            setShowLoadAllOverlay(false);
           }
           return false;
         }
@@ -511,11 +476,6 @@ export function useChatSessionState({
         if (!slot.hasMore) {
           allMessagesLoadedRef.current = true;
           setAllMessagesLoaded(true);
-          if (loadAllOverlayTimerRef.current) {
-            clearTimeout(loadAllOverlayTimerRef.current);
-            loadAllOverlayTimerRef.current = null;
-          }
-          setShowLoadAllOverlay(false);
         }
         return true;
       } finally {
@@ -529,7 +489,7 @@ export function useChatSessionState({
 
   // Release only after the enlarged transcript has committed and its boundary has restored the viewport, before buffer rechecks.
   useLayoutEffect(() => {
-    if (!isLoadingMoreMessages && !isLoadingAllMessages) isLoadingMoreRef.current = false;
+    if (!isLoadingMoreMessages) isLoadingMoreRef.current = false;
   });
 
   const visibleMessages = useMemo(() => {
@@ -547,7 +507,7 @@ export function useChatSessionState({
     historyKey: `${historySlot?.historyVersion ?? ''}:${historySlot?.cursor ?? historySlot?.offset ?? 0}`,
     enabled: isActive && !isLoadingSessionMessages && !sessionLoadError && !searchTarget
       && (chatMessages.length > visibleMessageCount || (hasMoreMessages && !allMessagesLoaded)),
-    busy: isLoadingMoreMessages || isLoadingAllMessages,
+    busy: isLoadingMoreMessages,
     canLoadPage: canRefillHistory,
     loadPage: refillHistory,
   });
@@ -559,39 +519,15 @@ export function useChatSessionState({
     if (!container) return;
 
     if (!scrollController.userScroll(source === 'upward-gesture')) return;
-    const nearBottom = isNearBottom();
-
-    // A short page can be at both ends. Its programmatic tail positioning is not a request for older history.
-    const scrolledNearTop = container.scrollTop < 100 && (!nearBottom || source === 'upward-gesture');
-
-    // "Load all" prompt: appear (with fade-in) when the user reaches the top
-    if (scrolledNearTop && hasMoreMessages && !allMessagesLoadedRef.current) {
-      if (!wasNearTopRef.current) {
-        wasNearTopRef.current = true;
-        if (loadAllOverlayTimerRef.current) clearTimeout(loadAllOverlayTimerRef.current);
-
-        setShowLoadAllOverlay(true);
-        loadAllOverlayTimerRef.current = setTimeout(() => {
-          setShowLoadAllOverlay(false);
-          loadAllOverlayTimerRef.current = null;
-        }, 2500);
-      }
-    } else if (!scrolledNearTop) {
-      wasNearTopRef.current = false;
-    }
-
     // Buffer decisions are shared with layout/resize checks; an explicit upward input can retry a failed page.
     await requestHistoryBuffer(source === 'upward-gesture');
-  }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, requestHistoryBuffer, scrollController]);
+  }, [isActive, isLoadingSessionMessages, requestHistoryBuffer, scrollController]);
 
   const handleUserScrollUp = useCallback(() => handleScroll('upward-gesture'), [handleScroll]);
 
-  // Paging feedback is an overlay; keep it hidden when the full-history action owns loading feedback.
-  const showOlderMessagesLoading = isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded;
-
   // A restored message may be outside the cached/rendered tail. Use the existing sequential history API to reach it.
   useLayoutEffect(() => {
-    if (!isActive || isLoadingSessionMessages || isLoadingMoreMessages || isLoadingAllMessages) return;
+    if (!isActive || isLoadingSessionMessages || isLoadingMoreMessages) return;
     const target = scrollController.restorationTarget();
     if (!target || target.isAtBottom || searchScrollActiveRef.current) return;
     const index = chatMessages.findIndex(message => message.id === target.messageId || message.renderId === target.messageId
@@ -607,7 +543,7 @@ export function useChatSessionState({
     } else {
       scrollController.finishUnavailableRestoration();
     }
-  }, [captureScrollView, chatMessages, hasMoreMessages, isActive, isLoadingAllMessages, isLoadingMoreMessages, isLoadingSessionMessages, loadOlderMessages, scrollController]);
+  }, [captureScrollView, chatMessages, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, loadOlderMessages, scrollController]);
 
   // Reset scroll/pagination state on session change
   useLayoutEffect(() => {
@@ -631,7 +567,6 @@ export function useChatSessionState({
     setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
     isLoadingMoreRef.current = false;
     setIsLoadingMoreMessages(false);
-    wasNearTopRef.current = false;
   }, [selectedProject?.projectId, selectedSession?.id]);
 
   // Session replay/subscription remains active regardless of which main tab is
@@ -675,7 +610,6 @@ export function useChatSessionState({
       setCurrentSessionId(null);
       messagesOffsetRef.current = 0;
       setHasMoreMessages(false);
-      setTotalMessages(0);
       setTokenBudget(null);
       lastLoadedSessionKeyRef.current = null;
       return;
@@ -710,16 +644,9 @@ export function useChatSessionState({
     // Reset pagination/scroll state
     messagesOffsetRef.current = 0;
     setHasMoreMessages(false);
-    setTotalMessages(0);
     setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
     setAllMessagesLoaded(false);
     allMessagesLoadedRef.current = false;
-    setIsLoadingAllMessages(false);
-    setLoadAllJustFinished(false);
-    setShowLoadAllOverlay(false);
-    wasNearTopRef.current = false;
-    if (loadAllOverlayTimerRef.current) clearTimeout(loadAllOverlayTimerRef.current);
-    if (loadAllFinishedTimerRef.current) clearTimeout(loadAllFinishedTimerRef.current);
 
     if (sessionChanged) {
       setTokenBudget(null);
@@ -731,7 +658,6 @@ export function useChatSessionState({
     void loadInitialHistory(selectedSessionId, (slot) => {
       lastLoadedSessionKeyRef.current = sessionKey;
       setHasMoreMessages(slot.hasMore);
-      setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
       messagesOffsetRef.current = slot.offset;
       if (slot.tokenUsage !== undefined) {
         setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
@@ -752,7 +678,7 @@ export function useChatSessionState({
     if (!id || !isActiveRef.current || !selectedProject) return;
     void reloadInitialHistory(id, (slot) => {
       lastLoadedSessionKeyRef.current = `${id}:${selectedProject.projectId}`;
-      setHasMoreMessages(slot.hasMore); setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
+      setHasMoreMessages(slot.hasMore);
       messagesOffsetRef.current = slot.offset;
       if (slot.tokenUsage !== undefined) setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
     }, () => isActiveRef.current && activeSessionIdRef.current === id);
@@ -838,7 +764,6 @@ export function useChatSessionState({
               // not render all of it — the window below is widened to exactly
               // what the resolved target needs.
               setHasMoreMessages(false);
-              setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
               messagesOffsetRef.current = slot.offset;
               setAllMessagesLoaded(true);
               allMessagesLoadedRef.current = true;
@@ -952,70 +877,6 @@ export function useChatSessionState({
     return () => container.removeEventListener('scroll', onScroll);
   }, [handleScroll]);
 
-  // "Load all" overlay visibility is driven by scroll-to-top in handleScroll;
-  // timers are cleared on session change via the reset effect above.
-
-  const loadAllMessages = useCallback(async () => {
-    if (!isActive) return;
-    if (!selectedSession || !selectedProject) return;
-    if (isLoadingAllMessages) return;
-    const requestSessionId = selectedSession.id;
-    const ownsView = captureScrollView();
-    allMessagesLoadedRef.current = true;
-    isLoadingMoreRef.current = true;
-    setIsLoadingAllMessages(true);
-    setShowLoadAllOverlay(true);
-    if (loadAllOverlayTimerRef.current) {
-      clearTimeout(loadAllOverlayTimerRef.current);
-      loadAllOverlayTimerRef.current = null;
-    }
-
-    const container = scrollContainerRef.current;
-    if (container) scrollController.preserveReading();
-
-    try {
-      const slot = await sessionStore.fetchFromServer(requestSessionId, {
-        limit: null,
-        offset: 0,
-        canRequest: () => (
-          isActiveRef.current
-          && activeSessionIdRef.current === requestSessionId
-        ),
-      });
-
-      if (!ownsView()) return;
-
-      if (slot) {
-        setHasMoreMessages(false);
-        setTotalMessages(slot.totalKnown !== false ? slot.total : 0);
-        messagesOffsetRef.current = slot.offset;
-        setVisibleMessageCount(Infinity);
-        setAllMessagesLoaded(true);
-
-        setLoadAllJustFinished(true);
-        if (loadAllFinishedTimerRef.current) clearTimeout(loadAllFinishedTimerRef.current);
-        loadAllFinishedTimerRef.current = setTimeout(() => {
-          setLoadAllJustFinished(false);
-          setShowLoadAllOverlay(false);
-          loadAllFinishedTimerRef.current = null;
-        }, 2500);
-      } else {
-        allMessagesLoadedRef.current = false;
-        setShowLoadAllOverlay(false);
-      }
-    } catch (error) {
-      console.error('Error loading all messages:', error);
-      if (ownsView()) {
-        allMessagesLoadedRef.current = false;
-        setShowLoadAllOverlay(false);
-      }
-    } finally {
-      if (ownsView()) {
-        setIsLoadingAllMessages(false);
-      }
-    }
-  }, [captureScrollView, isActive, selectedSession, selectedProject, isLoadingAllMessages, scrollController, sessionStore]);
-
   /**
    * Fetches the whole transcript into the store and returns it, without
    * touching the render window.
@@ -1089,9 +950,8 @@ export function useChatSessionState({
     isLoadingSessionMessages,
     sessionLoadError,
     retrySessionLoad,
-    showOlderMessagesLoading,
+    isLoadingMoreMessages,
     hasMoreMessages,
-    totalMessages,
     isUserScrolledUp,
     setIsUserScrolledUp,
     tokenBudget,
@@ -1100,12 +960,7 @@ export function useChatSessionState({
     visibleMessages,
     loadEarlierMessages,
     revealMessage,
-    loadAllMessages,
     loadFullTranscript,
-    allMessagesLoaded,
-    isLoadingAllMessages,
-    loadAllJustFinished,
-    showLoadAllOverlay,
     createDiff,
     scrollContainerRef,
     scrollController,

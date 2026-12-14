@@ -46,7 +46,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await pane.evaluate((element, height) => {
       element.setAttribute('data-fling-released', 'false');
       element.addEventListener('touchend', () => element.setAttribute('data-fling-released', 'true'));
-      element.scrollTop = height + 280;
+      element.scrollTop = height * 2 + 280;
     }, readingHeight);
     const bounds = (await pane.boundingBox())!;
     const cdp = await context.newCDPSession(page);

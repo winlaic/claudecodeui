@@ -12,7 +12,6 @@ import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import ToolGroupContainer from '@/modules/chat/transcript/ToolGroupContainer';
-import LoadAllMessagesOverlay from '@/modules/chat/transcript/LoadAllMessagesOverlay';
 import HistoryLoadingStatus from '@/modules/chat/transcript/HistoryLoadingStatus';
 import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
 
@@ -50,18 +49,12 @@ type ChatMessagesPaneProps = {
   isTaskMasterInstalled: boolean | null;
   onShowAllTasks?: (() => void) | null;
   setInput: Dispatch<SetStateAction<string>>;
-  /** Shows paging feedback outside message flow; full-history loading uses its own feedback. */
-  showOlderMessagesLoading: boolean;
+  /** The overlay displays pending history only when the physical scroll boundary is reached. */
+  isLoadingMoreMessages: boolean;
   hasMoreMessages: boolean;
-  totalMessages: number;
   visibleMessageCount: number;
   visibleMessages: ChatMessage[];
   loadEarlierMessages: () => void;
-  loadAllMessages: () => void;
-  allMessagesLoaded: boolean;
-  isLoadingAllMessages: boolean;
-  loadAllJustFinished: boolean;
-  showLoadAllOverlay: boolean;
   createDiff: any;
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -117,17 +110,11 @@ function ChatMessagesPane({
   isTaskMasterInstalled,
   onShowAllTasks,
   setInput,
-  showOlderMessagesLoading,
+  isLoadingMoreMessages,
   hasMoreMessages,
-  totalMessages,
   visibleMessageCount,
   visibleMessages,
   loadEarlierMessages,
-  loadAllMessages,
-  allMessagesLoaded,
-  isLoadingAllMessages,
-  loadAllJustFinished,
-  showLoadAllOverlay,
   createDiff,
   onEditMessage,
   onRevertFromMessage,
@@ -196,14 +183,6 @@ function ChatMessagesPane({
       <div className="scroll-overlay-top-reserve" aria-hidden />
       {chatMessages.length > 0 && (
         <div className="pointer-events-none sticky right-4 top-[calc(var(--scroll-overlay-top-height,0px)+0.75rem)] z-10 mb-2 flex min-h-8 items-center justify-end gap-2 sm:px-4">
-          {/* Transient paging actions share the header's height instead of displacing message content. */}
-          <LoadAllMessagesOverlay
-            showLoadAllOverlay={showLoadAllOverlay}
-            isLoadingAllMessages={isLoadingAllMessages}
-            loadAllJustFinished={loadAllJustFinished}
-            totalMessages={totalMessages}
-            onLoadAllMessages={loadAllMessages}
-          />
           <div className="pointer-events-auto">
             <ChatExportMenu
               messages={chatMessages}
@@ -254,13 +233,6 @@ function ChatMessagesPane({
               {t('session.messages.showingLast', { count: visibleMessageCount, total: chatMessages.length })} |
               <button className="ml-1 text-blue-600 underline hover:text-blue-700" onClick={loadEarlierMessages}>
                 {t('session.messages.loadEarlier')}
-              </button>
-              {' | '}
-              <button
-                className="text-blue-600 underline hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
-                onClick={loadAllMessages}
-              >
-                {t('session.messages.loadAll')}
               </button>
             </div>
           )}
@@ -347,7 +319,7 @@ function ChatMessagesPane({
       </div>
       <div className="scroll-overlay-reserve" aria-hidden />
     </div>
-    {chatMessages.length > 0 && showOlderMessagesLoading && <HistoryLoadingStatus />}
+    {chatMessages.length > 0 && <HistoryLoadingStatus containerRef={scrollContainerRef} isLoading={isLoadingMoreMessages} />}
     </div>
     </TranscriptScrollBoundary>
   );

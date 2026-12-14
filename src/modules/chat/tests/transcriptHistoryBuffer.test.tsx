@@ -48,34 +48,34 @@ it('fills a short first page without requiring upward input', () => {
   expect(loadPage).toHaveBeenCalledOnce();
 });
 
-it('preloads a scrollable page when less than one unobstructed viewport remains above it', () => {
-  const { options, loadPage } = fixture(2000, 500);
+it('preloads a scrollable page with more than one but less than two reading viewports buffered', () => {
+  const { options, loadPage } = fixture(3000, 900);
   renderHook(() => useTranscriptHistoryBuffer(options));
   expect(options.containerRef.current.scrollTop).toBeGreaterThan(100);
   expect(loadPage).toHaveBeenCalledOnce();
 });
 
-it('does not load when a full reading viewport is already buffered', () => {
-  const { options, loadPage, notify } = fixture(2000, 592);
+it('does not load when two full reading viewports are already buffered', () => {
+  const { options, loadPage, notify } = fixture(3000, 1184);
   renderHook(() => useTranscriptHistoryBuffer(options));
   notify();
   expect(loadPage).not.toHaveBeenCalled();
 });
 
 it('checks scroll input, and permits re-entry into the buffer after leaving it', async () => {
-  const { options, loadPage } = fixture(2000, 800);
+  const { options, loadPage } = fixture(3000, 1600);
   const { result } = renderHook(() => useTranscriptHistoryBuffer(options));
   options.containerRef.current.scrollTop = 500;
   await act(async () => { await result.current(); await result.current(); });
   expect(loadPage).toHaveBeenCalledOnce();
-  options.containerRef.current.scrollTop = 800;
+  options.containerRef.current.scrollTop = 1600;
   await act(async () => { await result.current(); });
   options.containerRef.current.scrollTop = 500;
   await act(async () => { await result.current(); });
   expect(loadPage).toHaveBeenCalledTimes(2);
 });
 
-it('continues after an older page commits until the buffer reaches one reading viewport', () => {
+it('continues after an older page commits until the buffer reaches two reading viewports', () => {
   const { options, loadPage } = fixture(2000, 100);
   const { rerender } = renderHook(props => useTranscriptHistoryBuffer(props), { initialProps: options });
   rerender({ ...options, busy: true });
@@ -83,7 +83,7 @@ it('continues after an older page commits until the buffer reaches one reading v
   const next = { ...options, historyKey: 'page-2', messages: [message('older'), ...options.messages] };
   rerender(next);
   expect(loadPage).toHaveBeenCalledTimes(2);
-  options.containerRef.current.scrollTop = 800;
+  options.containerRef.current.scrollTop = 1600;
   rerender({ ...next, historyKey: 'page-3', messages: [message('oldest'), ...next.messages] });
   expect(loadPage).toHaveBeenCalledTimes(2);
 });
@@ -128,7 +128,7 @@ it('does not record a page attempt while search, restoration or a commit owns lo
 });
 
 it('rechecks after viewport growth, width changes and asynchronous layout changes', () => {
-  const { options, size, loadPage, notify } = fixture(2000, 800);
+  const { options, size, loadPage, notify } = fixture(3000, 1600);
   renderHook(() => useTranscriptHistoryBuffer(options));
   expect(loadPage).not.toHaveBeenCalled();
   size.height = 1100; notify();

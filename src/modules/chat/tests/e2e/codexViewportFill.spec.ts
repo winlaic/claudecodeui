@@ -10,6 +10,7 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
   expect(account.success).toBe(true);
   await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript((token) => localStorage.setItem('auth-token', token), account.token);
+  await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 }
 
 async function shortHistory(page: Page, finalPage: number, finalPageIsLong = true, longPage = finalPage) {
@@ -32,12 +33,20 @@ async function shortHistory(page: Page, finalPage: number, finalPageIsLong = tru
 }
 
 async function geometry(page: Page) {
-  return page.locator('.chat-messages-pane').evaluate(element => ({
-    scrollTop: element.scrollTop, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
-    contentHeight: element.querySelector('.chat-content-width')!.getBoundingClientRect().height,
-    distanceFromBottom: element.scrollHeight - element.clientHeight - element.scrollTop,
-    messageCount: element.querySelectorAll('[data-message-ids]').length,
-  }));
+  return page.locator('.chat-messages-pane').evaluate(element => {
+    const style = getComputedStyle(element);
+    const topInset = Number.parseFloat(style.scrollPaddingTop) || 0;
+    const bottomInset = Number.parseFloat(style.scrollPaddingBottom) || 0;
+    const first = element.querySelector('[data-message-ids]');
+    return {
+      scrollTop: element.scrollTop, scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
+      contentHeight: element.querySelector('.chat-content-width')!.getBoundingClientRect().height,
+      distanceFromBottom: element.scrollHeight - element.clientHeight - element.scrollTop,
+      messageCount: element.querySelectorAll('[data-message-ids]').length,
+      readingHeight: element.clientHeight - topInset - bottomInset,
+      buffer: first ? Math.max(0, element.getBoundingClientRect().top + element.clientTop + topInset - first.getBoundingClientRect().top) : 0,
+    };
+  });
 }
 
 for (const viewport of [{ width: 768, height: 1024 }, { width: 820, height: 1180 }, { width: 1024, height: 1366 }]) {
@@ -49,16 +58,19 @@ for (const viewport of [{ width: 768, height: 1024 }, { width: 820, height: 1180
     await page.goto('/session/e2e-main');
     await expect(page.getByText('Viewport page 0 row 0', { exact: true })).toBeVisible();
     console.log(JSON.stringify({ event: 'first-short-page', viewport, reads, geometry: await geometry(page) }));
-    await expect.poll(() => reads.length).toBe(4);
+    await expect.poll(async () => { const size = await geometry(page); return size.buffer - size.readingHeight * 2; }).toBeGreaterThanOrEqual(0);
     await expect.poll(async () => (await geometry(page)).scrollHeight - (await geometry(page)).clientHeight).toBeGreaterThan(0);
     await expect.poll(async () => (await geometry(page)).distanceFromBottom).toBeLessThan(2);
-    expect(reads).toEqual([0, 1, 2, 3]);
+    expect(reads.slice(0, 4)).toEqual([0, 1, 2, 3]);
+    expect(new Set(reads).size).toBe(reads.length);
+    expect(Math.max(...reads)).toBeLessThan(5);
+    const loadedPages = [...reads];
     console.log(JSON.stringify({ event: 'viewport-filled', viewport, reads, geometry: await geometry(page) }));
     reads.length = 0;
     await page.reload();
-    await expect.poll(() => reads.length).toBe(4);
+    await expect.poll(() => reads.length).toBe(loadedPages.length);
     await expect.poll(async () => (await geometry(page)).distanceFromBottom).toBeLessThan(2);
-    expect(reads).toEqual([0, 1, 2, 3]);
+    expect(reads).toEqual(loadedPages);
   });
 }
 
