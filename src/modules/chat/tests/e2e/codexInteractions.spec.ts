@@ -21,7 +21,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   const browserErrors: string[] = [];
   page.on('pageerror', (error) => browserErrors.push(error.message));
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible({ timeout: 30_000 });
   await composer.fill('Original long task');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -56,7 +56,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(group).toBeVisible();
   if (!(await group.getByRole('textbox').isVisible())) await group.getByRole('button', { name: 'Expand', exact: true }).click();
   await expect(group.getByRole('textbox', { name: 'Which approach?' })).toHaveValue('Suggested A with a custom revision');
-  await expect(composer).toHaveValue('ordinary composer draft must survive answers');
+  await expect(composer).toHaveText('ordinary composer draft must survive answers');
   const secondTab = await context.newPage();
   await secondTab.goto('/session/e2e-main');
   const secondGroup = secondTab.locator(`[data-question-id="question-${originalTurnId}"]`);
@@ -73,7 +73,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(group).toHaveCount(0);
   await expect(secondGroup).toHaveCount(0);
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/steer' && call.params.input[0].text.includes('<send_user_message_question_reply>')).length).toBe(1);
-  await expect(composer).toHaveValue('ordinary composer draft must survive answers');
+  await expect(composer).toHaveText('ordinary composer draft must survive answers');
   const pureText = page.locator(`[data-question-id="text-question-${originalTurnId}"]`);
   await pureText.getByRole('textbox', { name: 'Output label?' }).fill('custom output label');
   await pureText.getByRole('button', { name: 'Collapse', exact: true }).click();

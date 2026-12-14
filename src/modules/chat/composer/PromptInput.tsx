@@ -85,44 +85,6 @@ export const PromptInputBody = React.forwardRef<
 ));
 PromptInputBody.displayName = 'PromptInputBody';
 
-/* ─── PromptInputTextarea ────────────────────────────────────────── */
-
-type PromptInputTextareaProps = Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'defaultValue'> & {
-  value: string;
-};
-
-/** Controlled message textarea inside ChatComposer's relative PromptInputBody; only user text drives its height. */
-export const PromptInputTextarea = React.forwardRef<
-  HTMLTextAreaElement,
-  PromptInputTextareaProps
->(({ className, placeholder, value, ...props }, ref) => (
-  <>
-    <textarea
-      ref={ref}
-      data-slot="prompt-input-textarea"
-      aria-placeholder={placeholder}
-      value={value}
-      className={cn(
-        'chat-input-placeholder block max-h-[40vh] w-full resize-none overflow-y-auto bg-transparent px-4 py-2 text-sm leading-6 text-foreground focus:outline-none sm:max-h-[300px]',
-        className
-      )}
-      {...props}
-    />
-    {/* Native multiline placeholders affect scrollHeight and do not reliably render an ellipsis. */}
-    {value === '' && placeholder && (
-      <div
-        aria-hidden="true"
-        data-slot="prompt-input-placeholder"
-        dir={props.dir}
-        className="pointer-events-none absolute inset-x-4 top-2 truncate text-sm leading-6 text-gray-400 dark:text-gray-600"
-      >
-        {placeholder}
-      </div>
-    )}
-  </>
-));
-PromptInputTextarea.displayName = 'PromptInputTextarea';
-
 /* ─── PromptInputFooter ──────────────────────────────────────────── */
 
 /** Row below the composer textarea, used by ChatComposer. */

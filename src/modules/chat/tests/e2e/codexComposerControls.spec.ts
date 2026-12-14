@@ -25,7 +25,7 @@ for (const theme of ['light', 'dark'] as const) test(`queued input cards use tra
     return route.fulfill({ json: { success: true, data: { ...operation, sessionId: 'e2e-main', status: 'applied' } } });
   });
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await composer.fill('Keep this draft while inspecting the queued input');
   const card = page.getByText('Queued glass message', { exact: true }).locator('xpath=ancestor::div[contains(@class,"composer-pending-card")][1]');
@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark'] as const) test(`queued input cards use tra
   }
   await card.getByRole('button', { name: 'Delete queued message', exact: true }).click();
   await expect(card).toHaveCount(0);
-  await expect(composer).toHaveValue('Keep this draft while inspecting the queued input');
+  await expect(composer).toHaveText('Keep this draft while inspecting the queued input');
 });
 
 test('native settings and compaction integrate with existing composer controls at desktop and phone widths', async ({ page, context, request }) => {
@@ -61,7 +61,7 @@ test('native settings and compaction integrate with existing composer controls a
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   const model = page.getByRole('button', { name: 'Select model, approval policy and reasoning effort', exact: true });
   const mode = page.getByRole('button', { name: /^Conversation mode:/ });
@@ -92,7 +92,7 @@ test('native settings and compaction integrate with existing composer controls a
   await model.click();
   await expect(page.getByRole('menuitemradio', { name: /^Untrusted actions/ })).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Escape');
-  await expect(composer).toHaveValue('Unsent draft stays intact');
+  await expect(composer).toHaveText('Unsent draft stays intact');
   await page.reload();
   // Resume-backed metadata restores the selected native mode after a browser refresh.
   await model.click();
@@ -122,7 +122,7 @@ test('native settings and compaction integrate with existing composer controls a
   }).toBe('completed');
   await expect(page.getByRole('status').filter({ hasText: 'Compact context: Completed' })).toHaveCount(0);
   expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(priorTurnCount);
-  await expect(composer).toHaveValue('Unsent draft stays intact');
+  await expect(composer).toHaveText('Unsent draft stays intact');
   expect(errors).toEqual([]);
 });
 
@@ -142,7 +142,7 @@ test('many native background tasks stay inside one popover and its badge follows
   });
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await composer.fill('Draft retained while inspecting background tasks');
   const height = (await composer.boundingBox())!.height;
@@ -164,6 +164,6 @@ test('many native background tasks stay inside one popover and its badge follows
   await expect(popover).toHaveCount(0);
   await trigger.click(); await page.keyboard.press('Escape');
   await expect(popover).toHaveCount(0);
-  await expect(composer).toHaveValue('Draft retained while inspecting background tasks');
+  await expect(composer).toHaveText('Draft retained while inspecting background tasks');
   fs.writeFileSync(path.resolve('tmp/background-popover-geometry.json'), JSON.stringify(dimensions, null, 2));
 });

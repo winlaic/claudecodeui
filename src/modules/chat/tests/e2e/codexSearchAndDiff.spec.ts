@@ -43,7 +43,7 @@ test('live update, add and delete diffs display before the turn finishes and sur
   const initialHistory = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/providers/sessions/e2e-main/messages');
   await page.goto('/session/e2e-main');
   await (await initialHistory).finished();
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await composer.fill('Verify live file diffs');
   await composer.press('Enter');

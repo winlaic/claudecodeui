@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import { api } from '@/shared/api';
-import { escapeRegExp } from '@/modules/chat/utils/chatFormatting';
-import type { Project } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, Project } from '@/shared/types';
 
 type ProjectFileNode = {
   name: string;
@@ -22,7 +21,7 @@ type UseFileMentionsOptions = {
   selectedProject: Project | null;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  editorRef: RefObject<ComposerEditorHandle | null>;
 };
 
 const flattenFileTree = (files: ProjectFileNode[], basePath = ''): MentionableFile[] => {
@@ -54,7 +53,7 @@ const haveSameFiles = (left: MentionableFile[], right: MentionableFile[]) =>
     (file, index) => file.path === right[index].path && file.relativePath === right[index].relativePath,
   );
 
-export function useFileMentions({ selectedProject, input, setInput, textareaRef }: UseFileMentionsOptions) {
+export function useFileMentions({ selectedProject, input, setInput, editorRef }: UseFileMentionsOptions) {
   const projectId = selectedProject?.projectId;
   const [fileList, setFileList] = useState<MentionableFile[]>([]);
   const [fileMentions, setFileMentions] = useState<string[]>([]);
@@ -136,8 +135,10 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
   }, [showFileDropdown, projectId, loadProjectFiles]);
 
   useEffect(() => {
-    const textBeforeCursor = input.slice(0, cursorPosition);
-    const lastAtIndex = textBeforeCursor.lastIndexOf('@');
+    const boundary = editorRef.current?.getCompletionBoundary(cursorPosition) ?? 0;
+    const textBeforeCursor = input.slice(boundary, cursorPosition);
+    const relativeAt = textBeforeCursor.lastIndexOf('@');
+    const lastAtIndex = relativeAt < 0 ? -1 : relativeAt + boundary;
 
     if (lastAtIndex === -1) {
       setShowFileDropdown(false);
@@ -145,7 +146,7 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
       return;
     }
 
-    const textAfterAt = textBeforeCursor.slice(lastAtIndex + 1);
+    const textAfterAt = textBeforeCursor.slice(relativeAt + 1);
     if (textAfterAt.includes(' ')) {
       setShowFileDropdown(false);
       setAtSymbolPosition(-1);
@@ -165,58 +166,7 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
       .slice(0, 10);
 
     setFilteredFiles(matchingFiles);
-  }, [input, cursorPosition, fileList]);
-
-  const activeFileMentions = useMemo(() => {
-    if (!input || fileMentions.length === 0) {
-      return [];
-    }
-    return fileMentions.filter((path) => input.includes(path));
-  }, [fileMentions, input]);
-
-  const sortedFileMentions = useMemo(() => {
-    if (activeFileMentions.length === 0) {
-      return [];
-    }
-    const uniqueMentions = Array.from(new Set(activeFileMentions));
-    return uniqueMentions.sort((mentionA, mentionB) => mentionB.length - mentionA.length);
-  }, [activeFileMentions]);
-
-  const fileMentionRegex = useMemo(() => {
-    if (sortedFileMentions.length === 0) {
-      return null;
-    }
-    const pattern = sortedFileMentions.map(escapeRegExp).join('|');
-    return new RegExp(`(${pattern})`, 'g');
-  }, [sortedFileMentions]);
-
-  const fileMentionSet = useMemo(() => new Set(sortedFileMentions), [sortedFileMentions]);
-
-  const renderInputWithMentions = useCallback(
-    (text: string) => {
-      if (!text) {
-        return '';
-      }
-      if (!fileMentionRegex) {
-        return text;
-      }
-
-      const parts = text.split(fileMentionRegex);
-      return parts.map((part, index) =>
-        fileMentionSet.has(part) ? (
-          <span
-            key={`mention-${index}`}
-            className="-ml-0.5 rounded-md bg-blue-200/70 box-decoration-clone px-0.5 text-transparent dark:bg-blue-300/40"
-          >
-            {part}
-          </span>
-        ) : (
-          <span key={`text-${index}`}>{part}</span>
-        ),
-      );
-    },
-    [fileMentionRegex, fileMentionSet],
-  );
+  }, [input, cursorPosition, fileList, editorRef]);
 
   const selectFile = useCallback(
     (file: MentionableFile) => {
@@ -228,8 +178,8 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
       const newInput = `${textBeforeAt}${file.path} ${textAfterQuery}`;
       const newCursorPosition = textBeforeAt.length + file.path.length + 1;
 
-      if (textareaRef.current && !textareaRef.current.matches(':focus')) {
-        textareaRef.current.focus();
+      if (editorRef.current && !editorRef.current.isFocused()) {
+        editorRef.current.focus();
       }
 
       setInput(newInput);
@@ -241,25 +191,25 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
       setShowFileDropdown(false);
       setAtSymbolPosition(-1);
 
-      if (!textareaRef.current) {
+      if (!editorRef.current) {
         return;
       }
 
       requestAnimationFrame(() => {
-        if (!textareaRef.current) {
+        if (!editorRef.current) {
           return;
         }
-        textareaRef.current.setSelectionRange(newCursorPosition, newCursorPosition);
-        if (!textareaRef.current.matches(':focus')) {
-          textareaRef.current.focus();
+        editorRef.current.setSelection(newCursorPosition, newCursorPosition);
+        if (!editorRef.current.isFocused()) {
+          editorRef.current.focus();
         }
       });
     },
-    [input, atSymbolPosition, textareaRef, setInput],
+    [input, atSymbolPosition, editorRef, setInput],
   );
 
   const handleFileMentionsKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    (event: ComposerEditorKeyEvent): boolean => {
       if (!showFileDropdown) {
         return false;
       }
@@ -314,7 +264,7 @@ export function useFileMentions({ selectedProject, input, setInput, textareaRef 
     showFileDropdown,
     filteredFiles,
     selectedFileIndex,
-    renderInputWithMentions,
+    mentionPaths: fileMentions,
     selectFile,
     setCursorPosition,
     handleFileMentionsKeyDown,

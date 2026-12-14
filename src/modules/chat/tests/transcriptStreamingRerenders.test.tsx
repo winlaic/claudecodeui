@@ -7,7 +7,7 @@ import { test, vi } from 'vitest';
 import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
-import type { ChatMessage } from '@/shared/types';
+import type { ChatMessage, ComposerEditorHandle } from '@/shared/types';
 
 /**
  * A provider run flushes roughly ten times a second, and every flush re-renders
@@ -65,7 +65,7 @@ const stable = {
   scrollContainerRef: createRef<HTMLDivElement>(),
   scrollController: createTranscriptScrollController(() => undefined),
   isActive: true,
-  textareaRef: createRef<HTMLTextAreaElement>(),
+  editorRef: createRef<Pick<ComposerEditorHandle, 'focus'>>(),
   selectedSession: { id: 'session-1' },
   selectedProject: { projectId: 'project-1', name: 'repo', path: '/repo' },
   providerModels: {},

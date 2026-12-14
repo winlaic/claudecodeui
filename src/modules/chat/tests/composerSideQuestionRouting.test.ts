@@ -279,9 +279,7 @@ test('Option/Alt+Enter asks the side question even when the command menu has a m
 
   const text = 'What does /help';
   await act(async () => {
-    view.result.current.handleInputChange(
-      { target: { value: text, selectionStart: text.length } } as unknown as Parameters<View['result']['current']['handleInputChange']>[0],
-    );
+    view.result.current.handleEditorChange(text, text.length);
   });
   await waitFor(() => assert.equal(view.result.current.showCommandMenu, true, 'the command menu opened on the /help match'));
   await waitFor(() => assert.ok(view.result.current.filteredCommands.length > 0, 'the menu has a match'));
@@ -321,9 +319,7 @@ test('plain Enter in the command menu still runs the matched command, not a side
 
   const text = 'What does /help';
   await act(async () => {
-    view.result.current.handleInputChange(
-      { target: { value: text, selectionStart: text.length } } as unknown as Parameters<View['result']['current']['handleInputChange']>[0],
-    );
+    view.result.current.handleEditorChange(text, text.length);
   });
   await waitFor(() => assert.equal(view.result.current.showCommandMenu, true, 'the command menu opened on the /help match'));
   await waitFor(() => assert.ok(view.result.current.filteredCommands.length > 0, 'the menu has a match'));

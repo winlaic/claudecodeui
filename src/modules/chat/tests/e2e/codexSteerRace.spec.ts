@@ -49,7 +49,7 @@ for (const race of ['stale-turn', 'ended-turn'] as const) test(`real composer an
   });
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await expect(page.locator('[data-slot="prompt-input"]')).toHaveCSS('border-radius', '20px');
   // This existing fixture ends on an explicit marker, so renderer speed cannot end the target early.
@@ -76,7 +76,7 @@ for (const race of ['stale-turn', 'ended-turn'] as const) test(`real composer an
   const id = frames[0]?.messageId;
   expect(id).toBeTruthy();
   await expect.poll(() => state().turns.flatMap((turn: any) => turn.items).filter((item: any) => item.clientId === id).length).toBe(1);
-  await expect(composer).toHaveValue('New draft stays intact');
+  await expect(composer).toHaveText('New draft stays intact');
   const delivered = calls().slice(before).filter(call => ['turn/steer', 'turn/start'].includes(call.method) && call.params.clientUserMessageId === id);
   expect(delivered).toHaveLength(1);
   expect(delivered[0].method).toBe(race === 'stale-turn' ? 'turn/steer' : 'turn/start');

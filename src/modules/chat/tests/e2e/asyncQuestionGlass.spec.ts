@@ -41,7 +41,7 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
     server.onMessage(message => socket.send(message));
   });
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await composer.fill('Keep my composer draft');
   const latest = page.locator('[data-question-id="latest"]');
@@ -90,7 +90,7 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
   expect(submissions[0]).toMatchObject({ sessionId: 'e2e-main', questionMessageId: 'latest', answers: ['My answer'] });
   await expect(latest).toHaveCount(0);
   await expect(older.getByRole('textbox')).toBeVisible();
-  await expect(composer).toHaveValue('Keep my composer draft');
+  await expect(composer).toHaveText('Keep my composer draft');
   await expect(older.locator('header button')).toHaveCount(1);
   const client = await context.newCDPSession(page);
   await client.send('Emulation.setEmulatedMedia', { features: [

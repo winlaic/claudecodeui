@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { api } from '@/shared/api';
+import type { ComposerEditorHandle } from '@/shared/types';
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
 
 const originalFile = new File(['original'], 'draft.txt');
@@ -14,8 +15,8 @@ function useEditing(reportError: ReturnType<typeof vi.fn>) {
   const inputRef = useRef(input); inputRef.current = input;
   // Retain this unsent form or view choice independently of conversation history.
   const [attachments, setAttachments] = useState([originalFile]);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const editing = useSentMessageEditing({ sessionId: 'session-a', inputRef, attachments, setInput, setAttachments, textareaRef, reportError });
+  const editorRef = useRef<Pick<ComposerEditorHandle, 'focus'> | null>(null);
+  const editing = useSentMessageEditing({ sessionId: 'session-a', inputRef, attachments, setInput, setAttachments, editorRef, reportError });
   return { ...editing, input, attachments };
 }
 it('restores native-owned attachments before edit mode and restores the prior draft on cancel', async () => {

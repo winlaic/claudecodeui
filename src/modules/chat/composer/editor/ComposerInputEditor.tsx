@@ -1,0 +1,144 @@
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import type { ClipboardEvent, RefObject } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Annotation, Compartment, EditorState, Transaction } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import { defaultKeymap, history, historyKeymap, invertedEffects, redo, undo } from '@codemirror/commands';
+
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, ComposerPasteFragment } from '@/shared/types';
+import { createPasteField, replacePasteFragment, restorePasteFragments } from '@/modules/chat/composer/editor/pasteField';
+import { readPasteDraft, writePasteDraft } from '@/modules/chat/composer/editor/pasteDrafts';
+import { fileMentionDecorations, synchronizeEditorText } from '@/modules/chat/composer/editor/editorText';
+import { PasteEditorPopover } from '@/modules/chat/composer/editor/PasteEditorPopover';
+import '@/modules/chat/composer/editor/composerEditor.css';
+
+// Controlled prop reconciliation must not be reported as another user edit.
+const externalSync = Annotation.define<boolean>();
+
+type Props = {
+  value: string;
+  scope: string;
+  placeholder: string;
+  autoFocus: boolean;
+  mentionPaths: readonly string[];
+  elementRef: RefObject<HTMLElement | null>;
+  onChange(value: string, cursor: number): void;
+  onCursorChange(cursor: number): void;
+  onKeyDown(event: ComposerEditorKeyEvent): void;
+  onPaste(event: ClipboardEvent<HTMLElement>): void;
+  onExpandedChange(expanded: boolean): void;
+};
+
+/** ChatComposer delegates text, folded paste layout and fragment editing to this document editor. */
+export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((props, ref) => {
+  const { t } = useTranslation('chat');
+  const host = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const latest = useRef({ ...props, t });
+  const tags = useRef(new Map<string, HTMLButtonElement>());
+  const mentions = useRef(new Compartment());
+  // React needs the field's ranges to project the selected fragment into its floating editor.
+  const [fragments, setFragments] = useState<ComposerPasteFragment[]>(() => readPasteDraft(props.scope, props.value));
+  // At most one pasted fragment owns the floating editing surface.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const fieldRef = useRef<ReturnType<typeof createPasteField> | null>(null);
+  useLayoutEffect(() => { latest.current = { ...props, t }; });
+  useLayoutEffect(() => {
+    if (!host.current) return;
+    const field = createPasteField({
+      labels: count => ({
+        title: latest.current.t('input.paste.title'),
+        count: latest.current.t('input.paste.count', { count }),
+        edit: latest.current.t('input.paste.editLabel', { count }),
+      }),
+      open: id => {
+        setActiveId(previous => previous === id ? null : id);
+        viewRef.current?.focus();
+      },
+      mount: (id, button) => { tags.current.set(id, button); },
+      unmount: (id, button) => {
+        // CodeMirror may mount a replacement widget before destroying the old one.
+        if (tags.current.get(id) === button) tags.current.delete(id);
+      },
+    });
+    fieldRef.current = field;
+    const scope = latest.current.scope;
+    const inputElement = latest.current.elementRef;
+    const tagElements = tags.current;
+    let state = EditorState.create({ doc: latest.current.value, extensions: [field,
+      EditorView.decorations.from(field, value => value.decorations), EditorView.atomicRanges.of(view => view.state.field(field).decorations),
+      history(), invertedEffects.of(transaction => transaction.docChanged ? [restorePasteFragments.of(transaction.startState.field(field).fragments)] : []),
+      keymap.of([...defaultKeymap, ...historyKeymap]), EditorView.lineWrapping,
+      mentions.current.of(fileMentionDecorations(latest.current.mentionPaths)),
+      EditorView.contentAttributes.of({ 'aria-placeholder': latest.current.placeholder, 'data-slot': 'composer-text-input' }),
+      EditorView.updateListener.of(update => {
+        const next = update.state.field(field).fragments;
+        if (update.docChanged || next !== update.startState.field(field).fragments) {
+          setFragments(next);
+          writePasteDraft(latest.current.scope, update.state.doc.toString(), next);
+          if (update.docChanged && !update.transactions.some(transaction => transaction.annotation(externalSync))) {
+            latest.current.onChange(update.state.doc.toString(), update.state.selection.main.head);
+          }
+        } else if (update.selectionSet) latest.current.onCursorChange(update.state.selection.main.head);
+      }),
+    ] });
+    state = state.update({ effects: restorePasteFragments.of(readPasteDraft(latest.current.scope, latest.current.value)) }).state;
+    const view = new EditorView({ parent: host.current, state });
+    viewRef.current = view;
+    inputElement.current = view.contentDOM;
+    if (latest.current.autoFocus) view.focus();
+    const resize = () => latest.current.onExpandedChange(view.state.doc.length > 0 && view.dom.getBoundingClientRect().height > 48);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    observer?.observe(view.dom);
+    resize();
+    return () => {
+      writePasteDraft(scope, view.state.doc.toString(), view.state.field(field).fragments);
+      observer?.disconnect();
+      if (inputElement.current === view.contentDOM) inputElement.current = null;
+      viewRef.current = null;
+      fieldRef.current = null;
+      view.destroy();
+      tagElements.clear();
+    };
+  }, []);
+  useLayoutEffect(() => { const view = viewRef.current; if (view) synchronizeEditorText(view, props.value, externalSync.of(true)); }, [props.value]);
+  useLayoutEffect(() => { const view = viewRef.current; if (view) view.dispatch({ effects: mentions.current.reconfigure(fileMentionDecorations(props.mentionPaths)) }); }, [props.mentionPaths]);
+  useLayoutEffect(() => { viewRef.current?.contentDOM.setAttribute('aria-placeholder', props.placeholder); }, [props.placeholder]);
+  useLayoutEffect(() => { const view = viewRef.current, field = fieldRef.current; if (view && field) view.dispatch({ effects: restorePasteFragments.of(view.state.field(field).fragments) }); }, [t]);
+  useLayoutEffect(() => { for (const [id, tag] of tags.current) tag.setAttribute('aria-expanded', String(id === activeId)); });
+  useImperativeHandle(ref, () => ({
+    focus: () => viewRef.current?.focus(), isFocused: () => viewRef.current?.hasFocus ?? false,
+    getText: () => viewRef.current?.state.doc.toString() ?? '',
+    getSelection: () => { const selection = viewRef.current?.state.selection.main; return { from: selection?.from ?? 0, to: selection?.to ?? 0, head: selection?.head ?? 0 }; },
+    setSelection: (from, to = from) => { const view = viewRef.current; if (view) view.dispatch({ selection: { anchor: Math.max(0, Math.min(from, view.state.doc.length)), head: Math.max(0, Math.min(to, view.state.doc.length)) } }); },
+    getBounds: () => viewRef.current?.dom.getBoundingClientRect() ?? new DOMRect(),
+    getCompletionBoundary: position => { const view = viewRef.current, field = fieldRef.current; return view && field ? view.state.field(field).fragments.reduce((boundary, fragment) => fragment.from < position ? Math.max(boundary, Math.min(fragment.to, position)) : boundary, 0) : 0; },
+  }), []);
+  const closePopover = useCallback(() => { setActiveId(null); }, []);
+  const restoreFocus = useCallback(() => { viewRef.current?.focus(); }, []);
+  const getTrigger = useCallback(() => activeId ? tags.current.get(activeId) ?? null : null, [activeId]);
+  const replaceText = useCallback((text: string) => {
+    const view = viewRef.current, field = fieldRef.current;
+    const fragment = view && field ? view.state.field(field).fragments.find(fragment => fragment.id === activeId) : null;
+    if (!view || !fragment) return;
+    view.dispatch({ changes: { from: fragment.from, to: fragment.to, insert: text }, effects: replacePasteFragment.of({ id: fragment.id, from: fragment.from, to: fragment.from + text.length }), annotations: Transaction.userEvent.of('input.type') });
+  }, [activeId]);
+  const active = fragments.find(fragment => fragment.id === activeId);
+  return <>
+    <div data-slot="prompt-input-editor" data-empty={props.value === ''} className="composer-editor"
+      onKeyDownCapture={event => {
+        props.onKeyDown(event);
+        if (event.defaultPrevented) event.stopPropagation();
+      }}
+      onPasteCapture={event => {
+        props.onPaste(event);
+        if (event.defaultPrevented) event.stopPropagation();
+      }}>
+      <div ref={host} />
+      {props.value === '' && <div data-slot="prompt-input-placeholder" aria-hidden="true" className="composer-editor__placeholder">{props.placeholder}</div>}
+    </div>
+    {active && <PasteEditorPopover text={props.value.slice(active.from, active.to)} getTrigger={getTrigger} onChange={replaceText} onClose={closePopover} onRestoreFocus={restoreFocus}
+      onUndo={() => viewRef.current ? undo(viewRef.current) : false} onRedo={() => viewRef.current ? redo(viewRef.current) : false} />}
+  </>;
+});
+ComposerInputEditor.displayName = 'ComposerInputEditor';

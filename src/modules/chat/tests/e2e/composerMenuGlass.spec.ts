@@ -46,7 +46,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
       server.onMessage(message => socket.send(message));
     });
     await page.goto('/session/e2e-main');
-    const composer = page.locator('textarea').last();
+    const composer = page.locator('[data-slot="composer-text-input"]');
     await expect(composer).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
     await composer.fill('Keep this draft while inspecting the glass menus');
@@ -64,7 +64,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
       materials.push({ name: String(control.menu), ...await readMaterial(menu) });
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
-      await expect(composer).toHaveValue('Keep this draft while inspecting the glass menus');
+      await expect(composer).toHaveText('Keep this draft while inspecting the glass menus');
     }
     await page.locator('.liquid-input button.relative:has(svg.lucide-message-square)').click();
     const commands = page.locator('.command-menu');
@@ -72,7 +72,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
     materials.push({ name: 'Commands', ...await readMaterial(commands) });
     await page.keyboard.press('Escape');
     await expect(commands).toHaveCount(0);
-    await expect(composer).toHaveValue('Keep this draft while inspecting the glass menus');
+    await expect(composer).toHaveText('Keep this draft while inspecting the glass menus');
 
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
@@ -83,7 +83,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
     materials.push({ name: 'Send options', ...await readMaterial(sendMenu) });
     await page.keyboard.press('Escape');
     await expect(sendMenu).toHaveCount(0);
-    await expect(composer).toHaveValue('Keep this running draft');
+    await expect(composer).toHaveText('Keep this running draft');
 
     console.log(JSON.stringify({ event: 'composer-menu-materials', width, theme, materials }));
     expect(materials).toHaveLength(7);

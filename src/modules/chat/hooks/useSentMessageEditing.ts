@@ -2,14 +2,14 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 
 import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
-import type { ChatMessage, SessionRestoredInput } from '@/shared/types';
+import type { ComposerEditorHandle, ChatMessage, SessionRestoredInput } from '@/shared/types';
 
 type EditingArgs = { sessionId: string | null; inputRef: MutableRefObject<string>; attachments: File[];
   setInput: Dispatch<SetStateAction<string>>; setAttachments: Dispatch<SetStateAction<File[]>>;
-  textareaRef: RefObject<HTMLTextAreaElement | null>; reportError: (message: ChatMessage) => void };
+  editorRef: RefObject<Pick<ComposerEditorHandle, 'focus'> | null>; reportError: (message: ChatMessage) => void };
 
 /** Composer delegates sent-input restoration and edit cancellation to this hook, keeping attachment loading outside send orchestration. */
-export function useSentMessageEditing({ sessionId, inputRef, attachments, setInput, setAttachments, textareaRef, reportError }: EditingArgs) {
+export function useSentMessageEditing({ sessionId, inputRef, attachments, setInput, setAttachments, editorRef, reportError }: EditingArgs) {
   // The edit anchor is scoped to its session so navigation cannot turn another chat's next send into an edit.
   const [editing, setEditing] = useState<{ sessionId: string | null; anchorId: string | null }>({ sessionId, anchorId: null });
   if (editing.sessionId !== sessionId) setEditing({ sessionId, anchorId: null });
@@ -37,9 +37,9 @@ export function useSentMessageEditing({ sessionId, inputRef, attachments, setInp
       if (inputRef.current !== draft.text || latest.current.attachments !== draft.attachments) throw new Error('The draft changed while loading attachments. Start editing again.');
       priorDraft.current = draft;
       setAttachments(files); setInput(input.content); inputRef.current = input.content;
-      setEditingAnchorId(message.transcriptAnchorId!); textareaRef.current?.focus();
+      setEditingAnchorId(message.transcriptAnchorId!); editorRef.current?.focus();
     }).catch((error) => reportError({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: new Date() }));
-  }, [sessionId, inputRef, setInput, setAttachments, setEditingAnchorId, textareaRef, reportError]);
+  }, [sessionId, inputRef, setInput, setAttachments, setEditingAnchorId, editorRef, reportError]);
   const cancelEditMessage = useCallback(() => {
     loadRevision.current++; setEditingAnchorId(null);
     const previous = priorDraft.current; priorDraft.current = null;

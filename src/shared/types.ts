@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 
 //----------------- LLM PROVIDER MODEL CATALOG ------------
@@ -2260,3 +2260,25 @@ export type TranscriptScrollController = {
   restorationTarget: () => TranscriptReadingPosition | null;
   finishUnavailableRestoration: () => void;
 };
+
+// ---------------------------
+//----------------- COMPOSER EDITING ------------
+
+/** DOM-independent input operations used by chat menus, history recall and the message editor. */
+export type ComposerEditorHandle = {
+  focus(): void;
+  isFocused(): boolean;
+  getText(): string;
+  getSelection(): { from: number; to: number; head: number };
+  setSelection(from: number, to?: number): void;
+  getBounds(): DOMRect;
+  /** Completion must start after the last folded fragment, so hidden pasted text is never treated as a command. */
+  getCompletionBoundary(position: number): number;
+};
+
+/** Keyboard commands shared by the composer and its menus without depending on a textarea DOM target. */
+export type ComposerEditorKeyEvent = Pick<ReactKeyboardEvent<HTMLElement>,
+  'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'nativeEvent' | 'preventDefault'>;
+
+/** A pasted fragment's stable identity and UTF-16 document range; the full text stays in the document. */
+export type ComposerPasteFragment = { id: string; from: number; to: number };

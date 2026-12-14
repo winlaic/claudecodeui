@@ -40,7 +40,7 @@ test('sending into an older conversation moves its existing sidebar row first wi
   await expect(rows.first()).toHaveAttribute('href', '/session/e2e-reverted');
   const originalRow = await page.locator('[data-testid="recent-conversation-row"][href="/session/e2e-main"]').elementHandle();
   await page.locator('[data-testid="recent-conversation-row"][href="/session/e2e-main"]').click();
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await composer.fill('Promote this conversation after sending');
   upserts.length = 0;
   await page.getByRole('button', { name: 'Send', exact: true }).click();

@@ -1,3 +1,4 @@
+import type { ComposerEditorHandle } from '@/shared/types';
 import assert from 'node:assert/strict';
 
 import { createRef } from 'react';
@@ -90,18 +91,18 @@ const props = (overrides: Partial<Props>): Props => ({
   getRootProps: () => ({}),
   getInputProps: () => ({}),
   openAttachmentPicker: () => undefined,
-  inputHighlightRef: createRef<HTMLDivElement>() as Props['inputHighlightRef'],
-  renderInputWithMentions: (text) => text,
-  textareaRef: createRef<HTMLTextAreaElement>() as Props['textareaRef'],
+  inputElementRef: createRef<HTMLElement>(),
+  editorScope: 'test-composer',
+  mentionPaths: [],
+  editorRef: createRef<ComposerEditorHandle>(),
   input: '',
-  onInputChange: () => undefined,
-  onTextareaClick: () => undefined,
-  onTextareaKeyDown: () => undefined,
-  onTextareaPaste: () => undefined,
-  onTextareaScrollSync: () => undefined,
-  onTextareaInput: () => undefined,
+  onEditorChange: () => undefined,
+  onEditorCursorChange: () => undefined,
+  onEditorKeyDown: () => undefined,
+  onEditorPaste: () => undefined,
+  onInputExpandedChange: () => undefined,
   placeholder: 'Message',
-  isTextareaExpanded: false,
+  isInputExpanded: false,
   ...overrides,
 });
 
@@ -118,7 +119,7 @@ afterEach(() => {
 test('no question pending: the token usage sits in the input box, once', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({})} /></UiPreferencesProvider>);
 
-  assert.ok(document.querySelector('[data-slot="prompt-input-textarea"]') !== null, 'the input is there');
+  assert.ok(document.querySelector('[data-slot="prompt-input-editor"]') !== null, 'the input is there');
   assert.equal(tokenUsageButtons().length, 1);
 });
 

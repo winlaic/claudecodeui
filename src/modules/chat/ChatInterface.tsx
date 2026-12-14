@@ -282,9 +282,10 @@ function ChatInterface({
     input,
     setInput,
     submitDraftAction,
-    textareaRef,
-    inputHighlightRef,
-    isTextareaExpanded,
+    editorRef,
+    inputElementRef,
+    editorScope,
+    isInputExpanded,
     slashCommandsCount,
     filteredCommands,
     frequentCommands,
@@ -297,7 +298,7 @@ function ChatInterface({
     showFileDropdown,
     filteredFiles,
     selectedFileIndex,
-    renderInputWithMentions,
+    mentionPaths,
     selectFile,
     attachedFiles,
     setAttachedFiles,
@@ -315,12 +316,11 @@ function ChatInterface({
     pendingSteers,
     handleSteerOutcome,
     handleVoiceTranscript,
-    handleInputChange,
+    handleEditorChange,
     handleKeyDown,
     handlePaste,
-    handleTextareaClick,
-    handleTextareaInput,
-    syncInputOverlayScroll,
+    handleEditorCursorChange,
+    handleInputExpandedChange,
     handleClearInput,
     handleAbortSession,
     handlePermissionDecision,
@@ -376,8 +376,8 @@ function ChatInterface({
     if (historyDraftSessionRef.current !== targetSessionId) return;
     setInput((current) => [current, draft.content].filter(Boolean).join('\n\n'));
     setAttachedFiles((current) => [...current, ...files]);
-    textareaRef.current?.focus();
-  }, [selectedSession?.id, setInput, setAttachedFiles, textareaRef]);
+    editorRef.current?.focus();
+  }, [selectedSession?.id, setInput, setAttachedFiles, editorRef]);
 
   const handleRevertFromMessage = useCallback(async (message: ChatMessage) => {
     const sessionId = selectedSession?.id;
@@ -445,22 +445,22 @@ function ChatInterface({
       return `${previous}${separator}${text}`;
     });
     window.requestAnimationFrame(() => {
-      const textarea = textareaRef.current;
-      if (!textarea) {
+      const editor = editorRef.current;
+      if (!editor) {
         return;
       }
-      textarea.focus();
-      const caretPosition = textarea.value.length;
-      textarea.setSelectionRange(caretPosition, caretPosition);
+      editor.focus();
+      const caretPosition = editor.getText().length;
+      editor.setSelection(caretPosition, caretPosition);
     });
-  }, [setInput, textareaRef]);
+  }, [setInput, editorRef]);
 
   usePaletteOpsRegister({ insertComposerText });
 
   useEscapeToAbortSession({
     canAbortSession,
     onAbortSession: handleAbortSession,
-    composerRef: textareaRef,
+    composerRef: inputElementRef,
   });
 
   useEffect(() => {
@@ -591,7 +591,7 @@ function ChatInterface({
               currentSessionId={currentSessionId}
               provider={provider}
               setProvider={setProvider}
-              textareaRef={textareaRef}
+              editorRef={editorRef}
               providerModels={providerModels}
               setProviderModel={pickProviderModel}
               providerModelCatalog={providerModelCatalog}
@@ -718,19 +718,19 @@ function ChatInterface({
           getRootProps={getRootProps as (...args: unknown[]) => Record<string, unknown>}
           getInputProps={getInputProps as (...args: unknown[]) => Record<string, unknown>}
           openAttachmentPicker={openAttachmentPicker}
-          inputHighlightRef={inputHighlightRef}
-          renderInputWithMentions={renderInputWithMentions}
-          textareaRef={textareaRef}
+          inputElementRef={inputElementRef}
+          editorScope={editorScope}
+          mentionPaths={mentionPaths}
+          editorRef={editorRef}
           input={input}
           onVoiceTranscript={handleVoiceTranscript}
-          onInputChange={handleInputChange}
-          onTextareaClick={handleTextareaClick}
-          onTextareaKeyDown={handleKeyDown}
-          onTextareaPaste={handlePaste}
-          onTextareaScrollSync={syncInputOverlayScroll}
-          onTextareaInput={handleTextareaInput}
+          onEditorChange={handleEditorChange}
+          onEditorCursorChange={handleEditorCursorChange}
+          onInputExpandedChange={handleInputExpandedChange}
+          onEditorKeyDown={handleKeyDown}
+          onEditorPaste={handlePaste}
           placeholder={t('input.placeholder', { provider: selectedProviderLabel })}
-          isTextareaExpanded={isTextareaExpanded}
+          isInputExpanded={isInputExpanded}
           sendByCtrlEnter={sendByCtrlEnter}
           supportsSideQuestions={supportsSideQuestions}
         />

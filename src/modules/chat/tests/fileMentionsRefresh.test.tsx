@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { KeyboardEvent, RefObject } from 'react';
 import { test, vi } from 'vitest';
 
-import type { Project } from '@/shared/types';
+import type { ComposerEditorHandle, Project } from '@/shared/types';
 
 /**
  * Regression guard for #1367: a file added after the composer loaded the
@@ -40,10 +40,10 @@ const keyEvent = (key: string) =>
   ({ key, preventDefault: () => {} }) as unknown as KeyboardEvent<HTMLTextAreaElement>;
 
 const renderMentions = () => {
-  const textareaRef: RefObject<HTMLTextAreaElement | null> = { current: null };
+  const editorRef: RefObject<ComposerEditorHandle | null> = { current: null };
   const hook = renderHook(
     ({ input }: { input: string }) =>
-      useFileMentions({ selectedProject: project, input, setInput: vi.fn(), textareaRef }),
+      useFileMentions({ selectedProject: project, input, setInput: vi.fn(), editorRef }),
     { initialProps: { input: '' } },
   );
 

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { KeyboardEvent, RefObject } from 'react';
+import type { RefObject } from 'react';
+
+import type { ComposerEditorHandle, ComposerEditorKeyEvent } from '@/shared/types';
 
 import { safeLocalStorage } from '@/modules/chat/utils/chatStorage';
 
@@ -73,7 +75,7 @@ function appendInputHistory(scope: string, text: string): void {
 type UseInputHistoryOptions = {
   /** Must also sync any send-time mirror (inputValueRef) with the new value. */
   setInput: (value: string) => void;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  editorRef: RefObject<Pick<ComposerEditorHandle, 'setSelection'> | null>;
   /** The chat being composed into: a session id, or `project:<id>` before one exists. */
   scope: string | null;
 };
@@ -93,7 +95,7 @@ type HistoryNav = {
   recalled: string;
 };
 
-export function useInputHistory({ setInput, textareaRef, scope }: UseInputHistoryOptions) {
+export function useInputHistory({ setInput, editorRef, scope }: UseInputHistoryOptions) {
   // A ref, not state: it only changes inside key handlers and must not
   // re-render the composer.
   const navRef = useRef<HistoryNav | null>(null);
@@ -127,16 +129,17 @@ export function useInputHistory({ setInput, textareaRef, scope }: UseInputHistor
       setInput(recalled);
       // The controlled update can leave the caret at its old offset; a
       // recalled message should be ready to extend at its end.
+      const editor = editorRef.current;
       requestAnimationFrame(() => {
-        textareaRef.current?.setSelectionRange(recalled.length, recalled.length);
+        if (editorRef.current === editor) editor?.setSelection(recalled.length, recalled.length);
       });
     },
-    [setInput, textareaRef],
+    [setInput, editorRef],
   );
 
   /** Returns true when the event drove history recall and needs no further handling. */
   const handleHistoryKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    (event: ComposerEditorKeyEvent, value: string): boolean => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
         return false;
       }
@@ -144,7 +147,6 @@ export function useInputHistory({ setInput, textareaRef, scope }: UseInputHistor
         return false;
       }
 
-      const value = event.currentTarget.value;
       const nav = navRef.current;
       const untouched = nav !== null && value === nav.recalled;
 

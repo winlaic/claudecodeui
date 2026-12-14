@@ -41,7 +41,7 @@ test('a late response from the previous conversation cannot clear the next conve
   });
   await page.route('**/api/providers/sessions/e2e-reverted/messages*', async (route) => { secondStarted = true; await second; await route.continue(); });
   await page.goto('/session/e2e-main');
-  await expect(page.locator('textarea').last()).toBeVisible();
+  await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
   await page.locator('a[href="/session/e2e-reverted"]').click();
   await expect.poll(() => secondStarted).toBe(true);
   releaseFirst();

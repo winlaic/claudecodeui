@@ -1,3 +1,4 @@
+import type { ComposerEditorHandle } from '@/shared/types';
 import assert from 'node:assert/strict';
 
 import { createRef } from 'react';
@@ -75,18 +76,18 @@ const props = (overrides: Partial<Props>): Props => ({
   getRootProps: () => ({}),
   getInputProps: () => ({}),
   openAttachmentPicker: () => undefined,
-  inputHighlightRef: createRef<HTMLDivElement>() as Props['inputHighlightRef'],
-  renderInputWithMentions: (text) => text,
-  textareaRef: createRef<HTMLTextAreaElement>() as Props['textareaRef'],
+  inputElementRef: createRef<HTMLElement>(),
+  editorScope: 'test-composer',
+  mentionPaths: [],
+  editorRef: createRef<ComposerEditorHandle>(),
   input: 'hello',
-  onInputChange: () => undefined,
-  onTextareaClick: () => undefined,
-  onTextareaKeyDown: () => undefined,
-  onTextareaPaste: () => undefined,
-  onTextareaScrollSync: () => undefined,
-  onTextareaInput: () => undefined,
+  onEditorChange: () => undefined,
+  onEditorCursorChange: () => undefined,
+  onEditorKeyDown: () => undefined,
+  onEditorPaste: () => undefined,
+  onInputExpandedChange: () => undefined,
   placeholder: 'Message',
-  isTextareaExpanded: false,
+  isInputExpanded: false,
   ...overrides,
 });
 

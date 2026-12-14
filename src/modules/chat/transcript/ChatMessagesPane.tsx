@@ -39,7 +39,7 @@ type ChatMessagesPaneProps = {
   currentSessionId: string | null;
   provider: LLMProvider;
   setProvider: (provider: LLMProvider) => void;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  editorRef: RefObject<{ focus(): void } | null>;
   providerModels: Record<LLMProvider, string>;
   setProviderModel: (provider: LLMProvider, model: string) => void;
   providerModelCatalog: Partial<Record<LLMProvider, ProviderModelsDefinition>>;
@@ -100,7 +100,7 @@ function ChatMessagesPane({
   currentSessionId,
   provider,
   setProvider,
-  textareaRef,
+  editorRef,
   providerModels,
   setProviderModel,
   providerModelCatalog,
@@ -214,7 +214,7 @@ function ChatMessagesPane({
           currentSessionId={currentSessionId}
           provider={provider}
           setProvider={setProvider}
-          textareaRef={textareaRef}
+          editorRef={editorRef}
           providerModels={providerModels}
           setProviderModel={setProviderModel}
           providerModelCatalog={providerModelCatalog}

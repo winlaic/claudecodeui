@@ -1,0 +1,38 @@
+.composer-editor{position:relative;color:hsl(var(--foreground));}
+.composer-editor .cm-editor,.composer-editor .cm-scroller{font-family:inherit;font-size:14px;line-height:24px;}
+.composer-editor .cm-editor{font-family:inherit;font-size:14px;line-height:24px;}
+.composer-editor .cm-focused{outline:none;}
+.composer-editor .cm-content{padding:8px 0;line-height:24px;}
+.composer-editor .cm-line{padding:0 16px;line-height:24px;}
+.composer-editor .cm-scroller{min-height:40px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;scrollbar-width:thin;scrollbar-color:hsl(var(--muted-foreground)/.3) transparent;}
+.composer-editor[data-empty='true'] .cm-scroller{min-height:64px;}
+.composer-editor .cm-cursor{border-left-color:hsl(var(--foreground));}
+.composer-editor__placeholder{pointer-events:none;position:absolute;top:8px;left:16px;right:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;line-height:24px;color:#9ca3af;}
+.dark .composer-editor__placeholder{color:#4b5563;}
+.composer-file-mention{border-radius:4px;background:hsl(var(--primary)/.16);}
+.composer-paste-tag{display:inline-flex;align-items:center;gap:5px;vertical-align:top;height:24px;margin:0 2px;padding:0 7px;border:1px solid hsl(var(--primary)/.2);border-radius:7px;color:hsl(var(--foreground));background:hsl(var(--primary)/.08);font-family:inherit;font-size:12px;font-weight:500;line-height:20px;white-space:nowrap;cursor:pointer;}
+.composer-paste-tag svg{width:14px;height:14px;color:hsl(var(--primary));}
+.composer-paste-tag__count{padding-left:5px;border-left:1px solid hsl(var(--primary)/.2);font-weight:400;color:hsl(var(--muted-foreground));}
+.composer-paste-tag:hover,.composer-paste-tag[aria-expanded='true']{background:hsl(var(--primary)/.16);border-color:hsl(var(--primary)/.35);}
+.composer-paste-popover{position:fixed;z-index:10050;display:flex;flex-direction:column;border:1px solid rgb(var(--glass-stroke));border-radius:18px;background:rgb(var(--glass-overlay-surface));color:hsl(var(--foreground));box-shadow:0 18px 60px rgb(20 35 60/.18),0 4px 14px rgb(20 35 60/.06);backdrop-filter:blur(28px) saturate(1.45);-webkit-backdrop-filter:blur(28px) saturate(1.45);}
+.composer-paste-popover__header{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid hsl(var(--border)/.6);flex-shrink:0;}
+.composer-paste-popover__icon{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;background:hsl(var(--primary)/.08);color:hsl(var(--primary));}
+.composer-paste-popover__icon svg{width:17px;height:17px;}
+.composer-paste-popover__header>div{display:flex;flex-direction:column;gap:1px;}
+.composer-paste-popover__header strong{font-size:13px;line-height:18px;font-weight:600;}
+.composer-paste-popover__header div>span{font-size:11px;line-height:15px;color:hsl(var(--muted-foreground));}
+.composer-paste-popover__header button{display:flex;align-items:center;justify-content:center;margin-left:auto;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:hsl(var(--muted-foreground));}
+.composer-paste-popover__header button:hover{background:hsl(var(--primary)/.1);color:hsl(var(--foreground));}
+.composer-paste-popover__header button svg{width:16px;height:16px;}
+.composer-paste-popover__editor{min-height:0;overflow:hidden;background:hsl(var(--muted)/.2);}
+.composer-paste-popover__editor .cm-editor{height:var(--paste-editor-height);font:13px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
+.composer-paste-popover__editor .cm-content{padding:8px 0;line-height:22px;}
+.composer-paste-popover__editor .cm-line{padding:0 12px;line-height:22px;}
+.composer-paste-popover__editor .cm-scroller{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;font:inherit;}
+.composer-paste-popover__editor .cm-focused{outline:none;}
+.composer-paste-popover__editor .cm-cursor{border-left-color:hsl(var(--foreground));}
+.composer-paste-popover__editor .cm-gutters{background:transparent;border:0;color:hsl(var(--muted-foreground));font-size:11px;}
+.composer-paste-popover__editor .cm-gutterElement{padding:0 6px 0 10px;}
+.composer-paste-popover footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0;padding:6px 12px;font-size:11px;line-height:18px;color:hsl(var(--muted-foreground));}
+.composer-paste-popover footer kbd{font:10px/1.2 ui-monospace,monospace;opacity:.8;}
+@media(min-width:640px){.composer-editor .cm-scroller{max-height:300px;}}

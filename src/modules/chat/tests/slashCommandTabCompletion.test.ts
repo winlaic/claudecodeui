@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import type { KeyboardEvent, RefObject } from 'react';
 
-import type { Project, SlashCommand } from '@/shared/types';
+import type { ComposerEditorHandle, Project, SlashCommand } from '@/shared/types';
 
 /**
  * Regression guard for #1185: Tab on a highlighted slash-command suggestion
@@ -56,7 +56,12 @@ const setUp = async (typedInput: string) => {
   const executedCommands: SlashCommand[] = [];
   const textarea = document.createElement('textarea');
   document.body.appendChild(textarea);
-  const textareaRef = { current: textarea } as RefObject<HTMLTextAreaElement | null>;
+  const editorRef = { current: {
+    focus: () => textarea.focus(), isFocused: () => document.activeElement === textarea, getText: () => textarea.value,
+    getSelection: () => ({ from: textarea.selectionStart, to: textarea.selectionEnd, head: textarea.selectionEnd }),
+    setSelection: (from: number, to = from) => textarea.setSelectionRange(from, to),
+    getBounds: () => textarea.getBoundingClientRect(), getCompletionBoundary: () => 0,
+  } } as RefObject<ComposerEditorHandle | null>;
 
   const { result, rerender } = renderHook(
     ({ input }: { input: string }) =>
@@ -67,7 +72,7 @@ const setUp = async (typedInput: string) => {
         setInput: (value) => {
           setInputCalls.push(value as string);
         },
-        textareaRef,
+        editorRef,
         onExecuteCommand: (command) => {
           executedCommands.push(command);
         },

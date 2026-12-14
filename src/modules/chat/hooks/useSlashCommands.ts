@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Dispatch, KeyboardEvent, RefObject, SetStateAction } from 'react';
+import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import { safeLocalStorage } from '@/modules/chat/utils/chatStorage';
 import { useProjectSlashCommands } from '@/shared/hooks/useProjectSlashCommands';
-import type { LLMProvider, Project, SlashCommand } from '@/shared/types';
+import type { LLMProvider, ComposerEditorHandle, ComposerEditorKeyEvent, Project, SlashCommand } from '@/shared/types';
 import { isSkillCommand } from '@/shared/utils';
 
 const COMMAND_QUERY_DEBOUNCE_MS = 150;
@@ -14,7 +14,7 @@ type UseSlashCommandsOptions = {
   provider: LLMProvider;
   input: string;
   setInput: Dispatch<SetStateAction<string>>;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  editorRef: RefObject<ComposerEditorHandle | null>;
   onExecuteCommand: (command: SlashCommand, rawInput?: string) => void | Promise<void>;
 };
 
@@ -80,7 +80,7 @@ export function useSlashCommands({
   provider,
   input,
   setInput,
-  textareaRef,
+  editorRef,
   onExecuteCommand,
 }: UseSlashCommandsOptions) {
   const { commands: projectCommands } = useProjectSlashCommands(selectedProject, provider);
@@ -164,16 +164,16 @@ export function useSlashCommands({
 
   const insertCommandIntoInput = useCallback(
     (command: SlashCommand) => {
-      const currentTextarea = textareaRef.current;
+      const currentTextarea = editorRef.current;
       const insertionStart = slashPosition >= 0
         ? slashPosition
-        : currentTextarea?.selectionStart ?? input.length;
+        : currentTextarea?.getSelection().from ?? input.length;
       const textBeforeCommand = input.slice(0, insertionStart);
       const textAfterCommandStart = input.slice(insertionStart);
       const spaceIndex = textAfterCommandStart.indexOf(' ');
       const textAfterCommand = slashPosition >= 0 && spaceIndex !== -1
         ? textAfterCommandStart.slice(spaceIndex).trimStart()
-        : input.slice(currentTextarea?.selectionEnd ?? insertionStart);
+        : input.slice(currentTextarea?.getSelection().to ?? insertionStart);
       const separator = textBeforeCommand && !/\s$/.test(textBeforeCommand) ? ' ' : '';
       const newInput = `${textBeforeCommand}${separator}${command.name}${textAfterCommand ? ` ${textAfterCommand}` : ' '}`;
 
@@ -183,10 +183,10 @@ export function useSlashCommands({
       window.requestAnimationFrame(() => {
         currentTextarea?.focus();
         const nextCursorPosition = `${textBeforeCommand}${separator}${command.name} `.length;
-        currentTextarea?.setSelectionRange(nextCursorPosition, nextCursorPosition);
+        currentTextarea?.setSelection(nextCursorPosition, nextCursorPosition);
       });
     },
-    [input, resetCommandMenuState, setInput, slashPosition, textareaRef],
+    [input, resetCommandMenuState, setInput, slashPosition, editorRef],
   );
 
   const executeNonSkillCommand = useCallback(
@@ -253,8 +253,8 @@ export function useSlashCommands({
       setFilteredCommands(slashCommands);
     }
 
-    textareaRef.current?.focus();
-  }, [showCommandMenu, slashCommands, textareaRef]);
+    editorRef.current?.focus();
+  }, [showCommandMenu, slashCommands, editorRef]);
 
   const handleCommandInputChange = useCallback(
     (newValue: string, cursorPos: number) => {
@@ -263,7 +263,8 @@ export function useSlashCommands({
         return;
       }
 
-      const textBeforeCursor = newValue.slice(0, cursorPos);
+      const boundary = editorRef.current?.getCompletionBoundary(cursorPos) ?? 0;
+      const textBeforeCursor = newValue.slice(boundary, cursorPos);
       const backticksBefore = (textBeforeCursor.match(/```/g) || []).length;
       const inCodeBlock = backticksBefore % 2 === 1;
 
@@ -282,7 +283,7 @@ export function useSlashCommands({
       }
 
       // Compute actual position of / in the full input string.
-      const slashPos = match.index! + (match[0].length - match[1].length);
+      const slashPos = boundary + match.index! + (match[0].length - match[1].length);
       const query = match[1].slice(1); // strip leading /
 
       setSlashPosition(slashPos);
@@ -294,11 +295,11 @@ export function useSlashCommands({
         setCommandQuery(query);
       }, COMMAND_QUERY_DEBOUNCE_MS);
     },
-    [resetCommandMenuState, clearCommandQueryTimer],
+    [resetCommandMenuState, clearCommandQueryTimer, editorRef],
   );
 
   const handleCommandMenuKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    (event: ComposerEditorKeyEvent): boolean => {
       if (!showCommandMenu) {
         return false;
       }

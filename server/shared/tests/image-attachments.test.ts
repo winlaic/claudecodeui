@@ -120,6 +120,16 @@ test('parseFilesInputTag handles Windows-flattened provider prompts', () => {
   ]);
 });
 
+test('file carriers preserve prompt whitespace and remove only their own separator', () => {
+  const files = [{ path: '/workspace/data.csv' }];
+  for (const prompt of ['    indented\n\tvalue  \n\n', '  ', '', 'Earlier <files_input>example</files_input>\n\n  tail  ']) {
+    assert.equal(parseFilesInputTag(appendFilesInputTag(prompt, files)).text, prompt);
+  }
+  assert.equal(parseFilesInputTag('    plain text\n\n').text, '    plain text\n\n');
+  const tagged = appendFilesInputTag('    prompt  \n', files);
+  assert.equal(parseFilesInputTag(`${tagged}\n\n  suffix  `).text, '    prompt  \n\n\n  suffix  ');
+});
+
 test('appendImagesInputTag and parseImagesInputTag round-trip', () => {
   const prompt = 'Describe these screenshots.\n\nFocus on the header.';
   const tagged = appendImagesInputTag(prompt, [

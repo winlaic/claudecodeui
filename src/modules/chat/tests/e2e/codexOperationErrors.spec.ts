@@ -49,7 +49,7 @@ test('a failed replacement uses the native error notice and restores input witho
   await expect(error).toContainText('History was reverted, but the new message was not sent');
   await expect(page.getByRole('status').filter({ hasText: /Revert:|Send:/ })).toHaveCount(0);
   await error.getByRole('button', { name: 'Restore draft', exact: true }).click();
-  await expect(page.locator('textarea').last()).toHaveValue('Recovered replacement input');
+  await expect(page.locator('[data-slot="composer-text-input"]')).toHaveValue('Recovered replacement input');
   await error.getByRole('button', { name: 'Dismiss error', exact: true }).click();
   await expect(error).toHaveCount(0);
 });
@@ -80,14 +80,14 @@ test('a failed revert HTTP request without a durable receipt uses the same nativ
     json: { success: false, error: { message: 'Revert service is unavailable' } } }));
   await page.goto('/session/e2e-reverted');
   await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await composer.fill('Keep my current draft');
   await page.getByRole('button', { name: 'Revert before this turn', exact: true }).first().click();
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click();
   const error = page.getByRole('alert').filter({ hasText: 'Revert service is unavailable' });
   await expect(error).toBeVisible();
   await expect(page.getByText('Revert service is unavailable', { exact: true })).toHaveCount(1);
-  await expect(composer).toHaveValue('Keep my current draft');
+  await expect(composer).toHaveText('Keep my current draft');
   await error.getByRole('button', { name: 'Dismiss error', exact: true }).click();
   await expect(error).toHaveCount(0);
 });
@@ -103,7 +103,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 740 
     await page.goto('/session/e2e-reverted');
     await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit and resend', exact: true }).first().click();
-    const composer = page.locator('textarea').last();
+    const composer = page.locator('[data-slot="composer-text-input"]');
     await composer.fill('Keep my edited draft');
     await composer.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Edit and send', exact: true });
@@ -127,7 +127,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 740 
     expect(geometry.overflowsHorizontally).toBe(false);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
-    await expect(composer).toHaveValue('Keep my edited draft');
+    await expect(composer).toHaveText('Keep my edited draft');
     await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
   });
 }

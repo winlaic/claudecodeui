@@ -32,7 +32,7 @@ test('a persistent preview task does not block ordinary message submission', asy
   });
   await page.goto('/session/e2e-main');
   await expect(page.getByRole('button', { name: 'Send options', exact: true })).toBeVisible();
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await composer.fill('Continue working while the preview is running');
   await composer.press('Enter');
   try {
@@ -43,7 +43,7 @@ test('a persistent preview task does not block ordinary message submission', asy
   expect(frames.map(frame => frame.type)).toEqual(['chat.send']);
   expect(frames[0].content).toBe('Continue working while the preview is running');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(composer).toHaveValue('');
+  await expect(composer).toHaveText('');
 });
 
 test('native background tasks use only the composer icon before and after metadata loads', async ({ page, request, context }) => {

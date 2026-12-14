@@ -218,7 +218,7 @@ export function appendImagesInputTag(prompt: string, images: unknown): string {
   ].join('\n');
 }
 
-const FILES_INPUT_TAG_PATTERN = /\s*<files_input>([\s\S]*?)<\/files_input>\s*/g;
+const FILES_INPUT_TAG_PATTERN = /<files_input>([\s\S]*?)<\/files_input>/g;
 
 /**
  * Appends a provider-neutral file reference block to a prompt. Provider agents
@@ -298,9 +298,13 @@ export function parseFilesInputTag(text: string): {
   }
 
   const attachments = parseNumberedImageEntries(lastMatch[1]);
-  const stripped = (
-    text.slice(0, lastMatch.index) + '\n' + text.slice(lastMatch.index + lastMatch[0].length)
-  ).trim();
+  const prefix = text.slice(0, lastMatch.index);
+  // Remove only the carrier separator emitted by appendFilesInputTag. Older
+  // Windows CLI shims flatten that separator into one space. Prompt indentation,
+  // blank lines and any text after the carrier belong to the user.
+  const separatorLength = prefix.endsWith('\n\n') ? 2 : prefix.endsWith(' ') ? 1 : 0;
+  const stripped = prefix.slice(0, prefix.length - separatorLength)
+    + text.slice(lastMatch.index + lastMatch[0].length);
 
   return {
     text: stripped,

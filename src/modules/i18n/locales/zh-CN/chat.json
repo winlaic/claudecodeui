@@ -180,6 +180,15 @@
       "unknown": "正在核对是否送达，原文已保留，请先不要重复发送。",
       "failed": "消息未能提交，草稿已保留。",
       "disconnected": "连接已断开，草稿已保留，请重连后再插话。"
+    },
+    "paste": {
+      "title": "粘贴文本",
+      "count": "{{count}} 字",
+      "editLabel": "编辑 {{count}} 字粘贴文本",
+      "editTitle": "编辑粘贴文本",
+      "editorLabel": "粘贴文本内容",
+      "close": "收起编辑气泡",
+      "saved": "修改自动保留"
     }
   },
   "providerSelection": {

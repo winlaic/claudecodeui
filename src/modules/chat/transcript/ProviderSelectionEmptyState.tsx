@@ -52,7 +52,7 @@ type ProviderSelectionEmptyStateProps = {
   currentSessionId: string | null;
   provider: LLMProvider;
   setProvider: (next: LLMProvider) => void;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
+  editorRef: React.RefObject<{ focus(): void } | null>;
   providerModels: Record<LLMProvider, string>;
   /** Records the pick as this provider's default and persists it. */
   setProviderModel: (provider: LLMProvider, model: string) => void;
@@ -90,7 +90,7 @@ export default function ProviderSelectionEmptyState({
   currentSessionId,
   provider,
   setProvider,
-  textareaRef,
+  editorRef,
   providerModels,
   setProviderModel,
   providerModelCatalog,
@@ -167,9 +167,9 @@ export default function ProviderSelectionEmptyState({
       writeSelectedProvider(providerId);
       setProviderModel(providerId, modelValue);
       setPickerOpen(false);
-      setTimeout(() => textareaRef.current?.focus(), 100);
+      setTimeout(() => editorRef.current?.focus(), 100);
     },
-    [setProvider, setProviderModel, setPickerOpen, textareaRef],
+    [setProvider, setProviderModel, setPickerOpen, editorRef],
   );
 
   const openModelLibrary = () => {

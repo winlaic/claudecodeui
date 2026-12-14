@@ -26,7 +26,7 @@ test('a confirmed original prompt does not reappear outside the loaded window af
     await route.fulfill({ json: { success: true, data: { messages: history.slice(start, end), total: history.length, hasMore: start > 0 } } });
   });
   await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   const transcript = page.locator('.chat-messages-pane');
   await expect(composer).toBeVisible({ timeout: 30_000 });
   await composer.fill(prompt);
@@ -61,7 +61,7 @@ test('a confirmed original prompt does not reappear outside the loaded window af
   await page.locator('a[href="/session/e2e-main"]').click();
   await expect(page.getByText('Indexed progress 60', { exact: true })).toBeVisible();
   await expect(transcript.getByText(prompt, { exact: true })).toHaveCount(0);
-  await expect(composer).toHaveValue(draft);
+  await expect(composer).toHaveText(draft);
 
   await transcript.hover();
   await page.mouse.wheel(0, -10_000);
@@ -69,7 +69,7 @@ test('a confirmed original prompt does not reappear outside the loaded window af
   await expect(transcript.locator('[data-message-ids]')).toHaveCount(61);
   await page.mouse.wheel(0, -10_000);
   await expect(transcript.getByText(prompt, { exact: true })).toHaveCount(1);
-  await expect(composer).toHaveValue(draft);
+  await expect(composer).toHaveText(draft);
   // Refresh restores reading position, so explicitly return to the tail first.
   await page.getByRole('button', { name: 'Scroll to bottom', exact: true }).click();
   await expect(page.getByText('Indexed progress 60', { exact: true })).toBeVisible();

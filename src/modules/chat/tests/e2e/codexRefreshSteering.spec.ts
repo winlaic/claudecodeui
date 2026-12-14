@@ -30,7 +30,7 @@ test('reload keeps steering when the running subscription arrives before initial
     });
   });
   await page.goto('/session/e2e-main', { waitUntil:'domcontentloaded' });
-  const input = page.locator('textarea').last();
+  const input = page.locator('[data-slot="composer-text-input"]');
   await expect(input).toBeVisible();
   await input.fill('Verify live file diffs');
   await input.press('Enter');

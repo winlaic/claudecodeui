@@ -382,3 +382,12 @@ export function retainHistoryRevisionMessages(messages: NormalizedMessage[], his
   if (historyVersion === undefined) return messages;
   return messages.filter((message) => message.historyVersion === undefined || message.historyVersion >= historyVersion);
 }
+
+// ---------------------------
+//----------------- TEXT CHARACTER COUNTS ------------
+/** Counts Unicode code points, including whitespace, without treating surrogate pairs as two characters. */
+export function countTextCharacters(text: string): number {
+  let count = 0;
+  for (const _character of text) count++;
+  return count;
+}

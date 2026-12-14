@@ -210,7 +210,18 @@
       "failed": "The message could not be submitted. Your draft has been preserved.",
       "disconnected": "Disconnected. Your draft is preserved; reconnect before steering."
     },
-    "routeSessionUnresolved": "This conversation is still loading. Please wait a moment, or reopen it from the sidebar, then send again."
+    "routeSessionUnresolved": "This conversation is still loading. Please wait a moment, or reopen it from the sidebar, then send again.",
+    "paste": {
+      "title": "Pasted text",
+      "count": "{{count}} characters",
+      "editLabel": "Edit pasted text, {{count}} characters",
+      "editTitle": "Edit pasted text",
+      "editorLabel": "Pasted text content",
+      "close": "Close paste editor",
+      "saved": "Changes are saved automatically",
+      "count_one": "{{count}} character",
+      "count_other": "{{count}} characters"
+    }
   },
   "composer": {
     "reasoning": "Reasoning",

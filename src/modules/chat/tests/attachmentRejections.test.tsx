@@ -135,6 +135,7 @@ test('an oversized pasted image is reported rather than ignored', async () => {
   const image = fileOfSize('screenshot.png', 11 * MB, 'image/png');
   act(() => {
     latest.handlePaste({
+      preventDefault: () => undefined,
       clipboardData: {
         items: [{ type: 'image/png', getAsFile: () => image }],
         files: [image],

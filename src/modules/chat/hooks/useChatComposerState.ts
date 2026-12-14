@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, ClipboardEvent, Dispatch, FormEvent, KeyboardEvent, MouseEvent, SetStateAction, TouchEvent } from 'react';
+import type { ClipboardEvent, Dispatch, FormEvent, MouseEvent, SetStateAction, TouchEvent } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
-import type { SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, SteerOutcome, PendingSteer, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, SteerOutcome, PendingSteer, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
 import { api, ApiRequestError } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
@@ -292,16 +292,15 @@ export function useChatComposerState({
   // the composer lists them in their own notice; without it a refused file just
   // vanishes from a multi-file pick.
   const [attachmentRejections, setAttachmentRejections] = useState<AttachmentRejection[]>([]);
-  const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
+  // The editor reports its rendered height so the composer can adapt its compact controls.
+  const [isInputExpanded, setIsInputExpanded] = useState(false);
   const [commandModalPayload, setCommandModalPayload] = useState<CommandModalPayload | null>(null);
 
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const inputHighlightRef = useRef<HTMLDivElement>(null);
-  const textareaLineHeightRef = useRef<number | null>(null);
-  const lastAutosizedInputRef = useRef<string | null>(null);
+  const editorRef = useRef<ComposerEditorHandle>(null);
+  const inputElementRef = useRef<HTMLElement>(null);
   const handleSubmitRef = useRef<
     ((
-      event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | KeyboardEvent<HTMLTextAreaElement>,
+      event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | ComposerEditorKeyEvent,
       queuedSubmission?: QueuedDraft,
       submitOptions?: SubmitOptions,
     ) => Promise<void>) | null
@@ -376,13 +375,13 @@ export function useChatComposerState({
     }));
   }, [readInputRevision]);
   const { editingAnchorId, setEditingAnchorId, beginEditMessage, cancelEditMessage } = useSentMessageEditing({
-    sessionId: sessionKey, inputRef: inputValueRef, attachments: attachedFiles, setInput, setAttachments: setAttachedFiles, textareaRef, reportError: addMessage,
+    sessionId: sessionKey, inputRef: inputValueRef, attachments: attachedFiles, setInput, setAttachments: setAttachedFiles, editorRef, reportError: addMessage,
   });
   const submitDraftAction = useCallback(async (action: (text: string) => Promise<boolean>) => {
     const scope = draftScopeRef.current;
     const revision = readInputRevision();
     const text = inputValueRef.current;
-    if (!text.trim() || !(await action(text.trim()))) return;
+    if (!text.trim() || !(await action(text))) return;
 
     if (draftScopeRef.current !== scope) {
       if (scope && readInputRevision(scope) === revision && readDraftText(scope) === text) writeDraftText(scope, '');
@@ -405,7 +404,7 @@ export function useChatComposerState({
   }, [setInput]);
   const { recordSentMessage, handleHistoryKeyDown } = useInputHistory({
     setInput: setInputFromHistory,
-    textareaRef,
+    editorRef,
     scope: draftScope,
   });
 
@@ -676,7 +675,7 @@ export function useChatComposerState({
     provider,
     input,
     setInput,
-    textareaRef,
+    editorRef,
     onExecuteCommand: executeCommand,
   });
 
@@ -684,7 +683,7 @@ export function useChatComposerState({
     showFileDropdown,
     filteredFiles,
     selectedFileIndex,
-    renderInputWithMentions,
+    mentionPaths,
     selectFile,
     setCursorPosition,
     handleFileMentionsKeyDown,
@@ -692,32 +691,8 @@ export function useChatComposerState({
     selectedProject,
     input,
     setInput,
-    textareaRef,
+    editorRef,
   });
-
-  const syncInputOverlayScroll = useCallback((target: HTMLTextAreaElement) => {
-    if (!inputHighlightRef.current || !target) {
-      return;
-    }
-    inputHighlightRef.current.scrollTop = target.scrollTop;
-    inputHighlightRef.current.scrollLeft = target.scrollLeft;
-  }, []);
-
-  const resizeTextarea = useCallback((target: HTMLTextAreaElement) => {
-    target.style.height = 'auto';
-    const nextHeight = Math.max(22, target.scrollHeight);
-    target.style.height = `${nextHeight}px`;
-
-    let lineHeight = textareaLineHeightRef.current;
-    if (!lineHeight) {
-      lineHeight = parseInt(window.getComputedStyle(target).lineHeight);
-      textareaLineHeightRef.current = Number.isFinite(lineHeight) ? lineHeight : 24;
-    }
-
-    const expanded = nextHeight > (textareaLineHeightRef.current || 24) * 2;
-    setIsTextareaExpanded((previous) => previous === expanded ? previous : expanded);
-    lastAutosizedInputRef.current = target.value;
-  }, []);
 
   // Picker, drag-and-drop and paste all come through here, so the size and count
   // limits are checked in one place and every refused file is reported. Each
@@ -756,7 +731,7 @@ export function useChatComposerState({
   }, []);
 
   const handlePaste = useCallback(
-    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    (event: ClipboardEvent<HTMLElement>) => {
       const items = Array.from(event.clipboardData.items);
 
       // One call for the whole paste: the free-slot count is read once per call,
@@ -766,6 +741,7 @@ export function useChatComposerState({
         .map((item) => item.getAsFile())
         .filter((file): file is File => file !== null);
       if (pastedImages.length > 0) {
+        event.preventDefault();
         handleAttachmentFiles(pastedImages);
         return;
       }
@@ -774,6 +750,7 @@ export function useChatComposerState({
         const files = Array.from(event.clipboardData.files);
         const imageFiles = files.filter((file) => file.type.startsWith('image/'));
         if (imageFiles.length > 0) {
+          event.preventDefault();
           handleAttachmentFiles(imageFiles);
         }
       }
@@ -854,10 +831,7 @@ export function useChatComposerState({
     inputValueRef.current = '';
     setEditingAnchorId(null);
     resetCommandMenuState();
-    setIsTextareaExpanded(false);
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-    }
+    setIsInputExpanded(false);
   }, [resetCommandMenuState, setInput, setEditingAnchorId]);
 
   // Shared by `/btw`, Option/Alt+Enter and the send menu: all three ask and
@@ -946,10 +920,7 @@ export function useChatComposerState({
         inputValueRef.current = '';
         setAttachmentRejections([]);
         resetCommandMenuState();
-        setIsTextareaExpanded(false);
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto';
-        }
+        setIsInputExpanded(false);
         if (draftScopeRef.current) {
           writeDraftText(draftScopeRef.current, '');
         }
@@ -1080,10 +1051,7 @@ export function useChatComposerState({
         inputValueRef.current = '';
         setAttachmentRejections([]);
         resetCommandMenuState();
-        setIsTextareaExpanded(false);
-        if (textareaRef.current) {
-          textareaRef.current.style.height = 'auto';
-        }
+        setIsInputExpanded(false);
         if (draftScopeRef.current) {
           writeDraftText(draftScopeRef.current, '');
         }
@@ -1164,7 +1132,7 @@ export function useChatComposerState({
 
   const submitMessage = useCallback(
     async (
-      event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | KeyboardEvent<HTMLTextAreaElement>,
+      event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | ComposerEditorKeyEvent,
       queuedSubmission?: QueuedDraft,
       submitOptions?: SubmitOptions,
     ) => {
@@ -1298,10 +1266,7 @@ export function useChatComposerState({
           setAttachedFiles([]);
           setAttachmentRejections([]);
           resetCommandMenuState();
-          setIsTextareaExpanded(false);
-          if (textareaRef.current) {
-            textareaRef.current.style.height = 'auto';
-          }
+          setIsInputExpanded(false);
           return;
         }
       }
@@ -1484,11 +1449,7 @@ export function useChatComposerState({
       inputValueRef.current = '';
       resetCommandMenuState();
       setAttachmentRejections([]);
-      setIsTextareaExpanded(false);
-
-      if (textareaRef.current) {
-        textareaRef.current.style.height = 'auto';
-      }
+      setIsInputExpanded(false);
     },
     [
       selectedSession,
@@ -1532,7 +1493,7 @@ export function useChatComposerState({
 
   const handleSubmit = useCallback(
     async (
-      event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | KeyboardEvent<HTMLTextAreaElement>,
+      event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | ComposerEditorKeyEvent,
       queuedSubmission?: QueuedDraft,
       submitOptions?: SubmitOptions,
     ) => {
@@ -1635,7 +1596,7 @@ export function useChatComposerState({
     setInput(queuedDraft.content);
     inputValueRef.current = queuedDraft.content;
     setAttachedFiles(queuedDraft.attachments);
-    textareaRef.current?.focus();
+    editorRef.current?.focus();
   }, [queuedDraft]);
 
   const deleteQueuedDraft = useCallback(() => {
@@ -1649,8 +1610,8 @@ export function useChatComposerState({
   // user tapped "stop and send", is submitted straight away. Mirror the value into
   // inputValueRef synchronously so handleSubmit reads the new text, not the stale state.
   const handleVoiceTranscript = useCallback((text: string, send?: boolean) => {
-    const base = inputValueRef.current.trim();
-    const next = base ? `${base} ${text}` : text;
+    const base = inputValueRef.current;
+    const next = base ? `${base}${/\s$/.test(base) ? '' : ' '}${text}` : text;
     setInput(next);
     inputValueRef.current = next;
     if (send) handleSubmitRef.current?.(createFakeSubmitEvent());
@@ -1708,49 +1669,20 @@ export function useChatComposerState({
     setQueuedDraft(restoreQueuedDraft(sessionKey));
   }, [sessionKey]);
 
-  useEffect(() => {
-    if (!textareaRef.current) {
+  const handleEditorChange = useCallback((newValue: string, cursor: number) => {
+    setInput(newValue);
+    inputValueRef.current = newValue;
+    setCursorPosition(cursor);
+    if (!newValue.trim()) {
+      setIsInputExpanded(false);
+      resetCommandMenuState();
       return;
     }
-    if (lastAutosizedInputRef.current === input) {
-      return;
-    }
-    // Re-run for restored drafts and programmatic input changes. User typing is
-    // already resized in onInput, so this avoids doing the same forced layout twice.
-    resizeTextarea(textareaRef.current);
-  }, [input, resizeTextarea]);
-
-  useEffect(() => {
-    if (!textareaRef.current || input.trim()) {
-      return;
-    }
-    textareaRef.current.style.height = 'auto';
-    setIsTextareaExpanded(false);
-  }, [input]);
-
-  const handleInputChange = useCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) => {
-      const newValue = event.target.value;
-      const cursorPos = event.target.selectionStart;
-
-      setInput(newValue);
-      inputValueRef.current = newValue;
-      setCursorPosition(cursorPos);
-
-      if (!newValue.trim()) {
-        event.target.style.height = 'auto';
-        setIsTextareaExpanded(false);
-        resetCommandMenuState();
-        return;
-      }
-
-      handleCommandInputChange(newValue, cursorPos);
-    },
-    [handleCommandInputChange, resetCommandMenuState, setCursorPosition],
-  );
+    handleCommandInputChange(newValue, cursor);
+  }, [handleCommandInputChange, resetCommandMenuState, setCursorPosition, setInput]);
 
   const handleKeyDown = useCallback(
-    (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    (event: ComposerEditorKeyEvent) => {
       if (event.key === 'Enter') {
         const endedJustNow =
           performance.now() - lastCompositionEndAtRef.current < SAFARI_IME_RACE_WINDOW_MS;
@@ -1780,7 +1712,7 @@ export function useChatComposerState({
         return;
       }
 
-      if (handleHistoryKeyDown(event)) {
+      if (handleHistoryKeyDown(event, inputValueRef.current)) {
         return;
       }
 
@@ -1823,32 +1755,14 @@ export function useChatComposerState({
     ],
   );
 
-  const handleTextareaClick = useCallback(
-    (event: MouseEvent<HTMLTextAreaElement>) => {
-      setCursorPosition(event.currentTarget.selectionStart);
-    },
-    [setCursorPosition],
-  );
-
-  const handleTextareaInput = useCallback(
-    (event: FormEvent<HTMLTextAreaElement>) => {
-      const target = event.currentTarget;
-      resizeTextarea(target);
-      setCursorPosition(target.selectionStart);
-      syncInputOverlayScroll(target);
-    },
-    [resizeTextarea, setCursorPosition, syncInputOverlayScroll],
-  );
-
   const handleClearInput = useCallback(() => {
     setInput('');
     inputValueRef.current = '';
     resetCommandMenuState();
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.focus();
+    if (editorRef.current) {
+      editorRef.current.focus();
     }
-    setIsTextareaExpanded(false);
+    setIsInputExpanded(false);
   }, [resetCommandMenuState]);
 
   const handleAbortSession = useCallback(() => {
@@ -1916,9 +1830,10 @@ export function useChatComposerState({
     editingAnchorId,
     beginEditMessage,
     cancelEditMessage,
-    textareaRef,
-    inputHighlightRef,
-    isTextareaExpanded,
+    editorRef,
+    inputElementRef,
+    editorScope: `${draftScope ?? 'new'}:${editingAnchorId ?? 'draft'}`,
+    isInputExpanded,
     slashCommandsCount,
     filteredCommands,
     frequentCommands,
@@ -1931,7 +1846,7 @@ export function useChatComposerState({
     showFileDropdown,
     filteredFiles: filteredFiles as MentionableFile[],
     selectedFileIndex,
-    renderInputWithMentions,
+    mentionPaths,
     selectFile,
     attachedFiles,
     setAttachedFiles,
@@ -1949,12 +1864,11 @@ export function useChatComposerState({
     pendingSteers: visiblePendingSteers,
     handleSteerOutcome,
     handleVoiceTranscript,
-    handleInputChange,
+    handleEditorChange,
     handleKeyDown,
     handlePaste,
-    handleTextareaClick,
-    handleTextareaInput,
-    syncInputOverlayScroll,
+    handleEditorCursorChange: setCursorPosition,
+    handleInputExpandedChange: setIsInputExpanded,
     handleClearInput,
     handleAbortSession,
     handlePermissionDecision,

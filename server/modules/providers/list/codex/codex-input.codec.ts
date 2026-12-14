@@ -26,7 +26,10 @@ export class CodexInputCodec {
     const images = normalizeImageDescriptors(options.images);
     const inline = Array.isArray(options.images) ? options.images.filter((entry) => !entry.path && typeof entry.data === 'string').map((entry): UserInput => ({ type: 'image', url: entry.data })) : [];
     const text = appendFilesInputTag(command, options.files);
-    return [{ type: 'text', text: text.trim() || (images.length ? 'Please analyze the attached image(s).' : text), text_elements: [] },
+    // Whitespace is meaningful in pasted code; trim is only a blank-input check.
+    const hasText = text.trim().length > 0;
+    const submittedText = hasText || images.length === 0 ? text : 'Please analyze the attached image(s).';
+    return [{ type: 'text', text: submittedText, text_elements: [] },
       ...images.map((image): UserInput => ({ type: 'localImage', path: path.resolve(cwd, image.path) })), ...inline];
   }
 

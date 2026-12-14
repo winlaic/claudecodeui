@@ -11,12 +11,13 @@ for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
-    const input = page.locator('[data-slot="prompt-input-textarea"]');
+    const input = page.locator('[data-slot="composer-text-input"]');
     const hint = page.locator('[data-slot="prompt-input-placeholder"]');
     const body = page.locator('[data-slot="prompt-input-body"]');
+    const editorFrame = page.locator('[data-slot="prompt-input-editor"]');
     await expect(input).toBeVisible();
     await expect(hint).toBeVisible();
-    const initialHeight = await input.evaluate(element => element.getBoundingClientRect().height);
+    const initialHeight = await editorFrame.evaluate(element => element.getBoundingClientRect().height);
     const initialBodyHeight = await body.evaluate(element => element.getBoundingClientRect().height);
     const text = await input.getAttribute('aria-placeholder');
     expect(text).toContain('Shift+Enter');
@@ -37,24 +38,24 @@ for (const width of [390, 820, 1440]) {
     expect(geometry.pointerEvents).toBe('none');
     expect(geometry.height).toBe(24);
     expect(geometry.scrollWidth).toBeGreaterThan(geometry.width);
-    expect(await input.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
     expect(await body.evaluate(element => element.getBoundingClientRect().height)).toBe(initialBodyHeight);
     const overflow = await input.evaluate(element => element.scrollHeight - element.clientHeight);
     expect(overflow).toBeLessThanOrEqual(1);
     const userText = Array.from({ length: 8 }, (_, index) => `第 ${index + 1} 行用户输入，应保留内容并撑高输入框。`).join('\n');
     await input.fill(userText);
     await expect(hint).toHaveCount(0);
-    await expect(input).toHaveValue(userText);
-    await expect.poll(() => input.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(initialHeight);
-    expect(await input.evaluate(element => getComputedStyle(element).whiteSpace)).toBe('pre-wrap');
-    console.log(JSON.stringify({ event: 'composer-placeholder-layout', width, initialHeight, initialBodyHeight, geometry, userHeight: await input.evaluate(element => element.getBoundingClientRect().height) }));
+    await expect(input).toHaveText(userText.split('\n').join(''));
+    await expect.poll(() => editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(initialHeight);
+    expect(await input.evaluate(element => getComputedStyle(element).whiteSpace)).toBe('break-spaces');
+    console.log(JSON.stringify({ event: 'composer-placeholder-layout', width, initialHeight, initialBodyHeight, geometry, userHeight: await editorFrame.evaluate(element => element.getBoundingClientRect().height) }));
     await input.fill('');
     await expect(hint).toBeVisible();
-    await expect.poll(() => input.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    await expect.poll(() => editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
     // The browser controls width changes; the hint must not contribute height as the viewport narrows.
     await page.setViewportSize({ width: 360, height: 1000 });
-    await expect(input).toHaveValue('');
-    expect(await input.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    await expect(input).toHaveText('');
+    expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
     expect(await hint.evaluate(element => element.getBoundingClientRect().height)).toBe(24);
   });
 }

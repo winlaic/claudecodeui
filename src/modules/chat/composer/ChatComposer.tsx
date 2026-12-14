@@ -1,10 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-  ChangeEvent,
   ClipboardEvent,
   FormEvent,
-  KeyboardEvent,
   MouseEvent,
   ReactNode,
   RefObject,
@@ -15,16 +13,16 @@ import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, PencilIcon, Minimi
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
   PromptInputBody,
-  PromptInputTextarea,
   PromptInputFooter,
   PromptInputTools,
   PromptInputButton,
 } from '@/modules/chat/composer/PromptInput';
+import { ComposerInputEditor } from '@/modules/chat/composer/editor/ComposerInputEditor';
 import CommandMenu from '@/modules/chat/composer/CommandMenu';
 import ComposerRunGlow from '@/modules/chat/composer/ComposerRunGlow';
 import ComposerAttachment from '@/modules/chat/composer/ComposerAttachment';
@@ -132,19 +130,19 @@ type ChatComposerProps = {
   getRootProps: (...args: unknown[]) => Record<string, unknown>;
   getInputProps: (...args: unknown[]) => Record<string, unknown>;
   openAttachmentPicker: () => void;
-  inputHighlightRef: RefObject<HTMLDivElement | null>;
-  renderInputWithMentions: (text: string) => ReactNode;
-  textareaRef: RefObject<HTMLTextAreaElement | null>;
+  inputElementRef: RefObject<HTMLElement | null>;
+  editorRef: RefObject<ComposerEditorHandle | null>;
+  editorScope: string;
+  mentionPaths: readonly string[];
   input: string;
   onVoiceTranscript?: (text: string, send?: boolean) => void;
-  onInputChange: (event: ChangeEvent<HTMLTextAreaElement>) => void;
-  onTextareaClick: (event: MouseEvent<HTMLTextAreaElement>) => void;
-  onTextareaKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  onTextareaPaste: (event: ClipboardEvent<HTMLTextAreaElement>) => void;
-  onTextareaScrollSync: (target: HTMLTextAreaElement) => void;
-  onTextareaInput: (event: FormEvent<HTMLTextAreaElement>) => void;
+  onEditorChange: (value: string, cursor: number) => void;
+  onEditorCursorChange: (cursor: number) => void;
+  onInputExpandedChange: (expanded: boolean) => void;
+  onEditorKeyDown: (event: ComposerEditorKeyEvent) => void;
+  onEditorPaste: (event: ClipboardEvent<HTMLElement>) => void;
   placeholder: string;
-  isTextareaExpanded: boolean;
+  isInputExpanded: boolean;
   sendByCtrlEnter?: boolean;
 };
 
@@ -216,19 +214,19 @@ export default function ChatComposer({
   getRootProps,
   getInputProps,
   openAttachmentPicker,
-  inputHighlightRef,
-  renderInputWithMentions,
-  textareaRef,
+  inputElementRef,
+  editorScope,
+  mentionPaths,
+  editorRef,
   input,
   onVoiceTranscript,
-  onInputChange,
-  onTextareaClick,
-  onTextareaKeyDown,
-  onTextareaPaste,
-  onTextareaScrollSync,
-  onTextareaInput,
+  onEditorChange,
+  onEditorCursorChange,
+  onInputExpandedChange,
+  onEditorKeyDown,
+  onEditorPaste,
   placeholder,
-  isTextareaExpanded,
+  isInputExpanded,
   sendByCtrlEnter,
 }: ChatComposerProps) {
   const { t } = useTranslation('chat');
@@ -238,13 +236,13 @@ export default function ChatComposer({
     if (!isCommandMenuOpen) {
       return { top: 0, left: 16, bottom: 90 };
     }
-    const textareaRect = textareaRef.current?.getBoundingClientRect();
+    const textareaRect = editorRef.current?.getBounds();
     return {
       top: textareaRect ? Math.max(16, textareaRect.top - 316) : 0,
       left: textareaRect ? textareaRect.left : 16,
       bottom: textareaRect ? window.innerHeight - textareaRect.top + 8 : 90,
     };
-  }, [isCommandMenuOpen, textareaRef]);
+  }, [isCommandMenuOpen, editorRef]);
 
   useEffect(() => {
     const dropdown = fileDropdownRef.current;
@@ -418,7 +416,7 @@ export default function ChatComposer({
         <PromptInput
           onSubmit={onSubmit as (event: FormEvent<HTMLFormElement>) => void}
           status={isLoading ? 'streaming' : 'ready'}
-          className={isTextareaExpanded ? 'chat-input-expanded' : ''}
+          className={isInputExpanded ? 'chat-input-expanded' : ''}
           {...getRootProps()}
         >
           {isDragActive && (
@@ -462,24 +460,11 @@ export default function ChatComposer({
           <input {...getInputProps()} />
 
           <PromptInputBody>
-            <div ref={inputHighlightRef} aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
-              <div className="chat-input-placeholder block w-full whitespace-pre-wrap break-words px-4 py-2 text-sm leading-6 text-transparent">
-                {renderInputWithMentions(input)}
-              </div>
-            </div>
-
-            <PromptInputTextarea
-              ref={textareaRef}
-              dir="auto"
-              value={input}
-              onChange={onInputChange}
-              onClick={onTextareaClick}
-              onKeyDown={onTextareaKeyDown}
-              onPaste={onTextareaPaste}
-              onScroll={(event) => onTextareaScrollSync(event.target as HTMLTextAreaElement)}
-              onInput={onTextareaInput}
-              placeholder={`${placeholder} ${submitHint}`}
-            />
+            <ComposerInputEditor key={editorScope} ref={editorRef} value={input} scope={editorScope} elementRef={inputElementRef}
+              autoFocus={isEditingSentMessage}
+              mentionPaths={mentionPaths} onChange={onEditorChange} onCursorChange={onEditorCursorChange}
+              onKeyDown={onEditorKeyDown} onPaste={onEditorPaste} onExpandedChange={onInputExpandedChange}
+              placeholder={`${placeholder} ${submitHint}`} />
         </PromptInputBody>
 
         <PromptInputFooter className="flex-wrap gap-y-1">

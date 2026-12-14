@@ -14,7 +14,9 @@ export function useComposerMenuAnchor(
   isOpen: boolean,
   onClose: () => void,
   preferredWidth = 320,
+  options: { getTrigger?: () => HTMLButtonElement | null; restoreFocus?: () => void } = {},
 ) {
+  const { getTrigger, restoreFocus } = options;
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   // Placement must reach the rendered surface; use the width cap until its real layout is available.
@@ -22,7 +24,7 @@ export function useComposerMenuAnchor(
   const hasAnchor = anchor !== null;
 
   const updateAnchor = useCallback(() => {
-    const rect = triggerRef.current?.getBoundingClientRect();
+    const rect = (getTrigger?.() ?? triggerRef.current)?.getBoundingClientRect();
     if (!rect) {
       return;
     }
@@ -48,7 +50,7 @@ export function useComposerMenuAnchor(
     };
     setAnchor(current => current && current.right === next.right && current.bottom === next.bottom
       && current.maxHeight === next.maxHeight && current.maxWidth === next.maxWidth ? current : next);
-  }, [preferredWidth]);
+  }, [getTrigger, preferredWidth]);
 
   // Content expansion commits before this pass, so any horizontal correction happens before paint.
   useLayoutEffect(() => {
@@ -70,7 +72,7 @@ export function useComposerMenuAnchor(
 
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) {
+      if (!(getTrigger?.() ?? triggerRef.current)?.contains(target) && !menuRef.current?.contains(target)) {
         onClose();
       }
     };
@@ -82,7 +84,8 @@ export function useComposerMenuAnchor(
       event.preventDefault();
       event.stopPropagation();
       onClose();
-      triggerRef.current?.focus();
+      if (restoreFocus) restoreFocus();
+      else (getTrigger?.() ?? triggerRef.current)?.focus();
     };
 
     document.addEventListener('pointerdown', handlePointerDown);
@@ -102,7 +105,7 @@ export function useComposerMenuAnchor(
       viewport?.removeEventListener('resize', updateAnchor);
       viewport?.removeEventListener('scroll', updateAnchor);
     };
-  }, [isOpen, onClose, updateAnchor]);
+  }, [isOpen, onClose, updateAnchor, getTrigger, restoreFocus]);
 
   return { triggerRef, menuRef, anchor, updateAnchor };
 }

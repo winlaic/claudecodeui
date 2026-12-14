@@ -34,9 +34,9 @@ function isTextEntryElement(element: HTMLElement): boolean {
  * inline rename, the terminal, the code editor), or an open menu or modal
  * dialog is about to close on it.
  */
-function isEscapeOwnedElsewhere(event: KeyboardEvent, composer: HTMLTextAreaElement | null): boolean {
+function isEscapeOwnedElsewhere(event: KeyboardEvent, composer: HTMLElement | null): boolean {
   const { target } = event;
-  if (target instanceof HTMLElement && target !== composer && isTextEntryElement(target)) {
+  if (target instanceof HTMLElement && !composer?.contains(target) && isTextEntryElement(target)) {
     return true;
   }
   return document.querySelector(ESCAPE_LAYER_SELECTOR) !== null;
@@ -47,7 +47,7 @@ type UseEscapeToAbortSessionArgs = {
   canAbortSession: boolean;
   onAbortSession: () => void;
   /** The chat composer, the one text field where Escape stops the turn. */
-  composerRef: RefObject<HTMLTextAreaElement | null>;
+  composerRef: RefObject<HTMLElement | null>;
 };
 
 /**

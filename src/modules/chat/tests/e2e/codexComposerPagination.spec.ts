@@ -96,7 +96,7 @@ test.describe('running composer appearance', () => {
       await page.emulateMedia({ colorScheme: theme });
       await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
       await page.goto('/session/e2e-main');
-      const composer = page.locator('textarea').last();
+      const composer = page.locator('[data-slot="composer-text-input"]');
       const form = page.locator('.liquid-input');
       await expect(composer).toBeVisible();
       await composer.fill('Keep the composer shape while the agent works');
@@ -170,7 +170,7 @@ test.describe('explicit submission follows the transcript tail', () => {
     } } }));
     await page.goto('/session/e2e-main');
     const pane = page.locator('.chat-messages-pane');
-    const composer = page.locator('textarea').last();
+    const composer = page.locator('[data-slot="composer-text-input"]');
     const metrics = () => pane.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, viewport: element.clientHeight,
       bottom: element.scrollHeight - element.scrollTop - element.clientHeight }));
     await expect(page.getByText('Following row 39', { exact: true })).toBeVisible();
@@ -209,7 +209,7 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   await page.emulateMedia({ colorScheme: theme });
   const { sent } = await mockComposerTurn(page);
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
   await composer.fill('Original long task');
@@ -247,7 +247,7 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   expect(Number(pendingMaterial.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
   expect(pendingMaterial.blur).toContain('blur(12px)');
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(composer).toHaveValue('');
+  await expect(composer).toHaveText('');
   const stoppedAfterSteer = page.getByRole('button', { name: 'Stop', exact: true });
   await expect(stoppedAfterSteer).toHaveCount(1);
   // Sample the label replacement and ensuing paint frames, not only a settled final color.
@@ -295,7 +295,7 @@ test.describe('phone composer layout', () => {
       await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
       await page.setViewportSize({ width, height });
       await page.goto('/session/e2e-main');
-      const composer = page.locator('textarea').last();
+      const composer = page.locator('[data-slot="composer-text-input"]');
       const model = page.getByRole('button', { name: /^Select model/ });
       await expect(model).toHaveText(/test-model/);
       const checkRows = async (state: string) => {
@@ -349,7 +349,7 @@ test.describe('phone composer layout', () => {
       })).toBe(true);
       await checkMenuBounds('viewport-resized');
       await page.keyboard.press('Escape');
-      await expect(composer).toHaveValue('A steering draft');
+      await expect(composer).toHaveText('A steering draft');
     });
   }
 });

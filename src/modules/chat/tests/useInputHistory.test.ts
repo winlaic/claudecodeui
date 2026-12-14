@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, it } from 'vitest';
 import type { KeyboardEvent, RefObject } from 'react';
 
+import type { ComposerEditorHandle } from '@/shared/types';
 import { readInputHistory, useInputHistory } from '@/modules/chat/hooks/useInputHistory';
 
 const keyEvent = (
@@ -31,12 +32,12 @@ const keyEvent = (
 
 const setUp = (scope: string | null = 'session-1') => {
   const setCalls: string[] = [];
-  const textareaRef = { current: null } as RefObject<HTMLTextAreaElement | null>;
+  const editorRef = { current: null } as RefObject<ComposerEditorHandle | null>;
   const { result, rerender } = renderHook(
     ({ currentScope }: { currentScope: string | null }) =>
       useInputHistory({
         setInput: (value: string) => setCalls.push(value),
-        textareaRef,
+        editorRef,
         scope: currentScope,
       }),
     { initialProps: { currentScope: scope } },
@@ -61,7 +62,7 @@ describe('useInputHistory', () => {
     const up1 = keyEvent('ArrowUp', '');
     let handled = false;
     act(() => {
-      handled = result.current.handleHistoryKeyDown(up1.event);
+      handled = result.current.handleHistoryKeyDown(up1.event, up1.event.currentTarget.value);
     });
     assert.equal(handled, true);
     assert.equal(up1.wasPrevented(), true);
@@ -69,14 +70,14 @@ describe('useInputHistory', () => {
 
     const up2 = keyEvent('ArrowUp', 'second message');
     act(() => {
-      result.current.handleHistoryKeyDown(up2.event);
+      result.current.handleHistoryKeyDown(up2.event, up2.event.currentTarget.value);
     });
     assert.deepEqual(setCalls, ['second message', 'first message']);
 
     // At the oldest entry the event is still consumed, but nothing changes.
     const up3 = keyEvent('ArrowUp', 'first message');
     act(() => {
-      handled = result.current.handleHistoryKeyDown(up3.event);
+      handled = result.current.handleHistoryKeyDown(up3.event, up3.event.currentTarget.value);
     });
     assert.equal(handled, true);
     assert.deepEqual(setCalls, ['second message', 'first message']);
@@ -90,10 +91,10 @@ describe('useInputHistory', () => {
     });
 
     act(() => {
-      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
-      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', 'second message').event);
-      result.current.handleHistoryKeyDown(keyEvent('ArrowDown', 'first message').event);
-      result.current.handleHistoryKeyDown(keyEvent('ArrowDown', 'second message').event);
+      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
+      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', 'second message').event, 'second message');
+      result.current.handleHistoryKeyDown(keyEvent('ArrowDown', 'first message').event, 'first message');
+      result.current.handleHistoryKeyDown(keyEvent('ArrowDown', 'second message').event, 'second message');
     });
     // ...up, up, down, down: the last step restores the (empty) draft.
     assert.deepEqual(setCalls, ['second message', 'first message', 'second message', '']);
@@ -110,14 +111,14 @@ describe('useInputHistory', () => {
 
     // ArrowUp in session-1 never surfaces session-2's message.
     act(() => {
-      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
+      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
     });
     assert.deepEqual(setCalls, ['for session one']);
 
     // Switching chats swaps the history the arrows walk.
     rerender({ currentScope: 'session-2' });
     act(() => {
-      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
+      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
     });
     assert.deepEqual(setCalls, ['for session one', 'for session two']);
 
@@ -128,7 +129,7 @@ describe('useInputHistory', () => {
     });
     let handled = true;
     act(() => {
-      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
+      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
     });
     assert.equal(handled, false);
   });
@@ -137,7 +138,7 @@ describe('useInputHistory', () => {
     const { result, setCalls } = setUp();
     act(() => {
       result.current.recordSentMessage('only message');
-      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
+      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
     });
     assert.deepEqual(setCalls, ['only message']);
 
@@ -148,7 +149,7 @@ describe('useInputHistory', () => {
       JSON.stringify({ 'session-1': ['only message', 'from another tab'] }),
     );
     act(() => {
-      result.current.handleHistoryKeyDown(keyEvent('ArrowDown', 'only message').event);
+      result.current.handleHistoryKeyDown(keyEvent('ArrowDown', 'only message').event, 'only message');
     });
     assert.deepEqual(setCalls, ['only message', '']);
   });
@@ -163,24 +164,24 @@ describe('useInputHistory', () => {
     const up = keyEvent('ArrowUp', 'draft in progress');
     let handled = true;
     act(() => {
-      handled = result.current.handleHistoryKeyDown(up.event);
+      handled = result.current.handleHistoryKeyDown(up.event, up.event.currentTarget.value);
     });
     assert.equal(handled, false);
     assert.equal(up.wasPrevented(), false);
 
     // Same once a recalled message has been edited.
     act(() => {
-      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
+      result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
     });
     assert.deepEqual(setCalls, ['a message']);
     act(() => {
-      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', 'a message, edited').event);
+      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', 'a message, edited').event, 'a message, edited');
     });
     assert.equal(handled, false);
 
     // Modified arrows (e.g. Shift+ArrowUp selection) are never intercepted.
     act(() => {
-      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '', { shiftKey: true }).event);
+      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '', { shiftKey: true }).event, '');
     });
     assert.equal(handled, false);
   });
@@ -231,7 +232,7 @@ describe('useInputHistory', () => {
     const { result } = setUp();
     let handled = true;
     act(() => {
-      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event);
+      handled = result.current.handleHistoryKeyDown(keyEvent('ArrowUp', '').event, '');
     });
     assert.equal(handled, false);
   });
