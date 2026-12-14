@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSessionHistoryLoader } from '@/modules/chat/hooks/useSessionHistoryLoader';
 import { useTranscriptViewScope } from '@/modules/chat/hooks/useTranscriptViewScope';
-import { useTranscriptViewportFill } from '@/modules/chat/hooks/useTranscriptViewportFill';
+import { useTranscriptHistoryBuffer } from '@/modules/chat/hooks/useTranscriptHistoryBuffer';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
 import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
@@ -227,7 +227,6 @@ export function useChatSessionState({
   const searchScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLoadingMoreRef = useRef(false);
   const allMessagesLoadedRef = useRef(false);
-  const topLoadLockRef = useRef(false);
   // Pagination tracks and restores the current viewport independently of message and running-session state.
   const scrollController = useMemo(() => createTranscriptScrollController((reading) => {
     setIsUserScrolledUp(reading);
@@ -288,7 +287,6 @@ export function useChatSessionState({
     setSearchTarget(null);
     wasNearTopRef.current = false;
     searchScrollActiveRef.current = false;
-    topLoadLockRef.current = false;
     scrollController.followBottom();
     lastLoadedSessionKeyRef.current = null;
 
@@ -458,9 +456,17 @@ export function useChatSessionState({
   }, []);
 
   const loadOlderMessages = useCallback(
-    async (container: HTMLDivElement, reason: 'reading' | 'fill-viewport' = 'reading') => {
+    async (container: HTMLDivElement, reason: 'reading' | 'buffer' = 'reading') => {
       if (!isActive || isLoadingSessionMessages) return false;
+      if (!isActiveRef.current || activeSessionIdRef.current !== selectedSession?.id) return false;
       if (!container || isLoadingMoreRef.current || isLoadingMoreMessages) return false;
+      // Reveal cached history before fetching another server page; the same commit boundary preserves its reading position.
+      if (chatMessages.length > visibleMessageCount) {
+        isLoadingMoreRef.current = true;
+        if (reason === 'reading') scrollController.preserveReading();
+        setVisibleMessageCount(prev => prev + SESSION_MESSAGES_PAGE_SIZE);
+        return true;
+      }
       if (allMessagesLoadedRef.current) return false;
       if (!hasMoreMessages || !selectedSession || !selectedProject) return false;
 
@@ -518,8 +524,33 @@ export function useChatSessionState({
         }
       }
     },
-    [captureScrollView, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, scrollController, selectedProject, selectedSession, sessionStore],
+    [captureScrollView, chatMessages.length, hasMoreMessages, isActive, isLoadingMoreMessages, isLoadingSessionMessages, scrollController, selectedProject, selectedSession, sessionStore, visibleMessageCount],
   );
+
+  // Release only after the enlarged transcript has committed and its boundary has restored the viewport, before buffer rechecks.
+  useLayoutEffect(() => {
+    if (!isLoadingMoreMessages && !isLoadingAllMessages) isLoadingMoreRef.current = false;
+  });
+
+  const visibleMessages = useMemo(() => {
+    if (chatMessages.length <= visibleMessageCount) return chatMessages;
+    return chatMessages.slice(-visibleMessageCount);
+  }, [chatMessages, visibleMessageCount]);
+  const canRefillHistory = useCallback(() => !isLoadingMoreRef.current && !searchScrollActiveRef.current
+    && !scrollController.isRestoring(), [scrollController]);
+  const refillHistory = useCallback((container: HTMLDivElement) => loadOlderMessages(container, 'buffer'), [loadOlderMessages]);
+  const historySlot = activeSessionId ? sessionStore.getSessionSlot(activeSessionId) : undefined;
+  const requestHistoryBuffer = useTranscriptHistoryBuffer({
+    containerRef: scrollContainerRef,
+    viewKey: `${selectedProject?.projectId}:${activeSessionId}`,
+    messages: visibleMessages,
+    historyKey: `${historySlot?.historyVersion ?? ''}:${historySlot?.cursor ?? historySlot?.offset ?? 0}`,
+    enabled: isActive && !isLoadingSessionMessages && !sessionLoadError && !searchTarget
+      && (chatMessages.length > visibleMessageCount || (hasMoreMessages && !allMessagesLoaded)),
+    busy: isLoadingMoreMessages || isLoadingAllMessages,
+    canLoadPage: canRefillHistory,
+    loadPage: refillHistory,
+  });
 
   const handleScroll = useCallback(async (source: 'viewport' | 'upward-gesture' = 'viewport') => {
     // Loading/layout scrolls must not claim user intent before the first page is positioned.
@@ -549,26 +580,14 @@ export function useChatSessionState({
       wasNearTopRef.current = false;
     }
 
-    if (!allMessagesLoadedRef.current) {
-      if (!scrolledNearTop) { topLoadLockRef.current = false; return; }
-      // The lock suppresses layout-driven repeats; a new upward gesture explicitly requests another page.
-      if (topLoadLockRef.current && source !== 'upward-gesture') {
-        if (container.scrollTop > 20) topLoadLockRef.current = false;
-        return;
-      }
-      topLoadLockRef.current = true;
-      await loadOlderMessages(container);
-    }
-  }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, loadOlderMessages, scrollController]);
+    // Buffer decisions are shared with layout/resize checks; an explicit upward input can retry a failed page.
+    await requestHistoryBuffer(source === 'upward-gesture');
+  }, [hasMoreMessages, isActive, isLoadingSessionMessages, isNearBottom, requestHistoryBuffer, scrollController]);
 
   const handleUserScrollUp = useCallback(() => handleScroll('upward-gesture'), [handleScroll]);
 
   // Paging feedback is an overlay; keep it hidden when the full-history action owns loading feedback.
   const showOlderMessagesLoading = isLoadingMoreMessages && !isLoadingAllMessages && !allMessagesLoaded;
-  // Keep the request lock until the enlarged transcript has committed and its boundary has restored the viewport.
-  useLayoutEffect(() => {
-    if (!isLoadingMoreMessages && !isLoadingAllMessages) isLoadingMoreRef.current = false;
-  });
 
   // A restored message may be outside the cached/rendered tail. Use the existing sequential history API to reach it.
   useLayoutEffect(() => {
@@ -610,7 +629,6 @@ export function useChatSessionState({
     setSearchTarget(null);
 
     setVisibleMessageCount(INITIAL_VISIBLE_MESSAGES);
-    topLoadLockRef.current = false;
     isLoadingMoreRef.current = false;
     setIsLoadingMoreMessages(false);
     wasNearTopRef.current = false;
@@ -925,26 +943,6 @@ export function useChatSessionState({
     };
     fetchInitialTokenUsage();
   }, [selectedSession?.id]);
-
-  const visibleMessages = useMemo(() => {
-    if (chatMessages.length <= visibleMessageCount) return chatMessages;
-    return chatMessages.slice(-visibleMessageCount);
-  }, [chatMessages, visibleMessageCount]);
-
-  const fillTranscriptViewport = useCallback((container: HTMLDivElement) => {
-    // Search and persisted-position restoration already own sequential history loading.
-    if (searchScrollActiveRef.current || scrollController.isRestoring()) return Promise.resolve(false);
-    return loadOlderMessages(container, 'fill-viewport');
-  }, [loadOlderMessages, scrollController]);
-
-  useTranscriptViewportFill({
-    containerRef: scrollContainerRef,
-    viewKey: `${selectedProject?.projectId}:${activeSessionId}`,
-    messages: visibleMessages,
-    enabled: isActive && !isLoadingSessionMessages && !sessionLoadError && hasMoreMessages && !allMessagesLoaded,
-    busy: isLoadingMoreMessages || isLoadingAllMessages,
-    loadPage: fillTranscriptViewport,
-  });
 
   useEffect(() => {
     const container = scrollContainerRef.current;

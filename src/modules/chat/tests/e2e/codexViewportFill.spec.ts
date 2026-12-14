@@ -87,7 +87,7 @@ test('an increased tablet viewport resumes filling a previously scrollable page'
     await route.fulfill({ json: { success: true, data: {
       messages: Array.from({ length: older ? 12 : 4 }, (_, index) => ({
         id: `resized-${older ? 'older' : 'latest'}-${index}`, sessionId: 'e2e-main', provider: 'codex', kind: 'text', role: 'assistant',
-        content: `Resized ${older ? 'older' : 'latest'} row ${index}${older ? '\n\nHistorical paragraph.\n\n'.repeat(4) : ''}`,
+        content: `Resized ${older ? 'older' : 'latest'} row ${index}${older ? '\n\nHistorical paragraph.\n\n'.repeat(4) : '\n\nInitial historical paragraph.\n\n'.repeat(5)}`,
         timestamp: new Date(Date.UTC(2026, 11, 11, 0, older ? 0 : 10, index)).toISOString(),
       })), hasMore: !older, cursor: older ? null : 'resized-older', totalKnown: false,
     } } });

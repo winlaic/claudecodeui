@@ -77,7 +77,7 @@ test('a previous conversation page cannot defer its scroll restoration until the
   expect((await metrics()).bottom).toBeGreaterThan(20);
 });
 
-test('an unseen conversation opens its first page at the tail without requesting older history', async ({ page, context, request }) => {
+test('an unseen conversation fills its short history buffer while staying at the tail', async ({ page, context, request }) => {
   await signIn(request, context);
   let releaseFirst!: () => void;
   const firstReady = new Promise<void>((resolve) => { releaseFirst = resolve; });
@@ -100,21 +100,21 @@ test('an unseen conversation opens its first page at the tail without requesting
   await expect(page.getByText('e2e-main row 39', { exact: true })).toBeVisible();
   const geometry = await pane.evaluate((element) => ({ height: element.scrollHeight, viewport: element.clientHeight }));
   const viewport = page.viewportSize()!;
-  // Keep a positive scroll range inside the 100px threshold. A page with no scroll range now deliberately fills its viewport.
+  // Keep a short but scrollable initial page: buffering must now replenish it before any upward gesture.
   await page.setViewportSize({ width: viewport.width, height: viewport.height + geometry.height - geometry.viewport - 48 });
   await page.locator('a[href="/session/e2e-reverted"]').click();
   await expect(page.getByText('Loading session messages...', { exact: true })).toBeVisible();
   releaseFirst();
   await expect(page.getByText('e2e-reverted row 39', { exact: true })).toBeVisible();
-  await page.waitForTimeout(300);
+  await expect.poll(() => olderReads).toBe(1);
+  await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
   const metrics = await pane.evaluate((element) => ({ top: element.scrollTop, bottom: element.scrollHeight - element.clientHeight - element.scrollTop }));
-  expect(olderReads).toBe(0);
+  expect(olderReads).toBe(1);
   expect(metrics.top).toBeGreaterThan(0);
-  expect(metrics.top).toBeLessThan(100);
   expect(metrics.bottom).toBeLessThan(2);
   await pane.hover();
   await page.mouse.wheel(0, -80);
-  await expect.poll(() => olderReads).toBe(1);
+  expect(olderReads).toBe(1);
 });
 
 for (const scrollBack of [false, true]) test(`older pagination preserves the latest viewport${scrollBack ? ' after the user scrolls back during loading' : ' without further scrolling'}`, async ({ page, context, request }) => {

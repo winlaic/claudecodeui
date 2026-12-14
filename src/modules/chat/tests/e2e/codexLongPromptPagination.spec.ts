@@ -90,8 +90,7 @@ for (const scenario of [
     });
     const prepareGesture = async () => {
       await pane.evaluate(element => { element.scrollTop = 600; });
-      // A newly prepended long row starts as a placeholder. Measure it before choosing the gesture's starting position.
-      await expect(pane.locator('[data-message-ids]').first()).toHaveAttribute('data-row-mounted', 'true');
+      // Let lazy content and early buffer updates settle before preparing another native gesture.
       await settleNativeScroll();
       await pane.evaluate(element => { element.scrollTop = 600; });
       await settleNativeScroll();
@@ -112,19 +111,26 @@ for (const scenario of [
     await expect(page.getByText(`Long prompt row ${expectedMessageCount - 1}`, { exact: true })).toBeVisible({ timeout: 15_000 });
     // Load preceding pages through actual upward gestures before measuring the target boundary.
     for (let earlierPage = 1; earlierPage < targetPage; earlierPage++) {
+      if (olderStarted) break;
       await prepareGesture();
       await flingUp();
-      await expect(pane.locator('[data-message-ids]')).toHaveCount((earlierPage + 1) * 20);
-      await expect(page.getByText('Loading older messages...', { exact: true })).toHaveCount(0);
+      // Early buffering can start the following page before the preceding one is inspected.
+      await expect.poll(() => pane.locator('[data-message-ids]').count()).toBeGreaterThanOrEqual((earlierPage + 1) * 20);
+      if (!olderStarted) await expect(page.getByText('Loading older messages...', { exact: true })).toHaveCount(0);
       await settleNativeScroll();
     }
-    await prepareGesture();
-    await flingUp();
+    if (!olderStarted) { await prepareGesture(); await flingUp(); }
     await settleNativeScroll();
     await expect.poll(() => olderStarted).toBe(true);
     await expect(page.getByText('Loading older messages...', { exact: true })).toBeVisible();
     await settleNativeScroll();
     const row = pane.locator('[data-message-ids*="long-prompt-20"]');
+    await row.evaluate(element => {
+      const pane = element.closest('.chat-messages-pane')!;
+      pane.scrollTop += element.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        - (Number.parseFloat(getComputedStyle(pane).scrollPaddingTop) || 0);
+    });
+    await expect(row).toHaveAttribute('data-row-mounted', 'true');
     // Position the reader during the paused request; this is test setup, not a simulation of inertial movement.
     await row.evaluate((element, line) => {
       const pane = element.closest('.chat-messages-pane')!;

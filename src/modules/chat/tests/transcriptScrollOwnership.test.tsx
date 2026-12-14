@@ -50,6 +50,7 @@ function createContainer(scrollHeight: number, clientHeight: number) {
 
   Object.defineProperty(element, 'scrollHeight', { get: () => scrollHeight });
   Object.defineProperty(element, 'clientHeight', { get: () => clientHeight });
+  Object.defineProperty(element, 'clientWidth', { value: 768 });
   Object.defineProperty(element, 'scrollTop', {
     get: () => scrollTop,
     set: (next: number) => {
@@ -257,7 +258,6 @@ it('an unscrollable first page requests older history without claiming upward us
   const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
   const container = createContainer(300, 500);
-  Object.defineProperty(container.element, 'clientWidth', { value: 768 });
   await act(async () => {
     (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
     result.current.scrollController.connect(container.element, 'project-1:session-a', true, true);
@@ -286,14 +286,15 @@ it('layout scroll events during the first history request do not become user scr
   expect(result.current.isUserScrolledUp).toBe(false);
 });
 
-it('another upward gesture loads the next short page without having to scroll down first', async () => {
+it('a short history buffer keeps loading after one upward gesture until history is exhausted', async () => {
   const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(99, '2026-01-01T00:00:02.000Z')]]]);
   const store = createStore(messages);
   const slot = { fetchedAt: 1, status: 'idle' as const, total: 100, hasMore: true, offset: 1 };
   store.fetchFromServer.mockResolvedValue(slot);
   store.fetchMore.mockImplementation(async () => {
     messages.set(SESSION_A, [buildMessage(messages.get(SESSION_A)!.length, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
-    return { slot: { ...slot, offset: messages.get(SESSION_A)!.length }, prependedCount: 1 };
+    const count = messages.get(SESSION_A)!.length;
+    return { slot: { ...slot, hasMore: count < 3, offset: count }, prependedCount: 1 };
   });
   const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
@@ -306,10 +307,29 @@ it('another upward gesture loads the next short page without having to scroll do
     container.element.scrollTop = previousTop;
   });
   await act(async () => { await result.current.handleUserScrollUp(); rerender({ session: { id: SESSION_A } as ProjectSession }); });
-  expect(store.fetchMore).toHaveBeenCalledOnce();
-  // A short page remains at zero and emits no native scroll event between the two gestures.
+  expect(store.fetchMore).toHaveBeenCalledTimes(2);
+  // A short buffer needs no second gesture or synthetic scroll event; exhaustion stops further requests.
   expect(container.element.scrollTop).toBe(0);
   await act(async () => { await result.current.handleUserScrollUp(); });
   console.log(JSON.stringify({ atTop: container.element.scrollTop, olderPageRequests: store.fetchMore.mock.calls.length }));
   expect(store.fetchMore).toHaveBeenCalledTimes(2);
+});
+
+it('expands older cached messages before issuing another history request', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, Array.from({ length: 140 }, (_, index) =>
+    buildMessage(index, new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString()))]]);
+  const store = createStore(messages);
+  const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  expect(result.current.visibleMessageCount).toBe(100);
+  const container = createContainer(4000, 500);
+  act(() => {
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, true);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = 100;
+  });
+  await act(async () => { await result.current.handleScroll(); });
+  expect(result.current.visibleMessageCount).toBe(140);
+  expect(store.fetchMore).not.toHaveBeenCalled();
 });
