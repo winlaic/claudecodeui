@@ -695,7 +695,7 @@ function ChatInterface({
           onEditQueuedDraft={editQueuedDraft}
           onDeleteQueuedDraft={deleteQueuedDraft}
           onSendMenuChoice={handleSendMenuChoice}
-          supportsSteering={supportsSteering && (provider !== 'codex' || Boolean(codexInteractions.turnId))}
+          supportsSteering={supportsSteering}
           pendingSteers={pendingSteers}
           attachedFiles={attachedFiles}
           onRemoveAttachment={(index) =>

@@ -20,11 +20,21 @@ export const codexInteractionsStore = {
   setHistoryVersion(sessionId: string, historyVersion: number): void {
     const previous = snapshot(sessionId);
     if (historyVersion <= (previous.historyVersion ?? -1)) return;
-    update(sessionId, { ...previous, historyVersion, turnId: null, questions: previous.questions.filter((question) => (question.historyVersion ?? 0) >= historyVersion) });
+    // The first HTTP snapshot initializes the history epoch; it cannot invalidate
+    // a current turn already restored by the live subscription.
+    update(sessionId, { ...previous, historyVersion,
+      turnId: previous.historyVersion === undefined ? previous.turnId : null,
+      questions: previous.questions.filter((question) => (question.historyVersion ?? 0) >= historyVersion) });
   },
-  setTurn(sessionId: string, turnId: string | null, threadId?: string): void {
+  setTurn(sessionId: string, turnId: string | null, threadId?: string, historyVersion?: number): void {
+    // Live turns carry their epoch, so a later HTTP snapshot of that same epoch
+    // cannot erase a replacement turn that has already started.
     const previous = snapshot(sessionId);
-    update(sessionId, { ...previous, turnId, ...(threadId ? { threadId, questions: previous.questions.filter((question) => question.threadId === threadId) } : {}) });
+    if (historyVersion !== undefined && historyVersion < (previous.historyVersion ?? -1)) return;
+    const questions = previous.questions.filter(question => (!threadId || question.threadId === threadId)
+      && (historyVersion === undefined || (question.historyVersion ?? 0) >= historyVersion));
+    update(sessionId, { ...previous, turnId, questions,
+      ...(historyVersion !== undefined ? { historyVersion } : {}), ...(threadId ? { threadId } : {}) });
   },
   replaceQuestions(sessionId: string, questions: AsyncQuestionMessage[], threadId?: string): void {
     // A history response can have been sent before a realtime answer ack.

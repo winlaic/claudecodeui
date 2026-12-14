@@ -9,6 +9,28 @@ const question = (sessionId: string, version: number, status: AsyncQuestionMessa
 });
 
 describe('same-thread history revisions', () => {
+  it('initial history metadata preserves the running turn restored before the HTTP response', () => {
+    const sid = 'refresh-ack-before-history';
+    store.setTurn(sid, 'running-native-turn', 'same-native-thread');
+    store.setHistoryVersion(sid, 0);
+    expect(store.snapshot(sid).turnId).toBe('running-native-turn');
+    // A real history revision still invalidates the old native precondition.
+    store.setHistoryVersion(sid, 1);
+    expect(store.snapshot(sid).turnId).toBeNull();
+  });
+
+  it('history arriving first and a replacement turn arriving first both retain the current native target', () => {
+    const sid = 'refresh-history-before-turn';
+    store.setHistoryVersion(sid, 0);
+    store.setTurn(sid, 'first-turn', 'same-native-thread', 0);
+    store.setHistoryVersion(sid, 0);
+    expect(store.snapshot(sid).turnId).toBe('first-turn');
+    store.setTurn(sid, 'replacement-turn', 'same-native-thread', 1);
+    store.setHistoryVersion(sid, 1);
+    expect(store.snapshot(sid).turnId).toBe('replacement-turn');
+    store.setTurn(sid, 'stale-turn', 'same-native-thread', 0);
+    expect(store.snapshot(sid).turnId).toBe('replacement-turn');
+  });
   it('a newer revision restores pending after an earlier answer was reverted', () => {
     const sid = 'question-revert-version';
     store.upsert(question(sid, 0, 'answered'));

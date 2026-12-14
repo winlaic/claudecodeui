@@ -304,7 +304,7 @@ export function useChatRealtimeHandlers({
       /* -------------------------------------------------------------- */
       /*  Provider NormalizedMessage handling                            */
       /* -------------------------------------------------------------- */
-      if (sid && msg.kind === 'status' && typeof msg.turnId === 'string') codexInteractionsStore.setTurn(sid, msg.turnId, typeof msg.threadId === 'string' ? msg.threadId : undefined);
+      if (sid && msg.kind === 'status' && typeof msg.turnId === 'string') codexInteractionsStore.setTurn(sid, msg.turnId, typeof msg.threadId === 'string' ? msg.threadId : undefined, typeof msg.historyVersion === 'number' ? msg.historyVersion : undefined);
       if (sid && msg.kind === 'complete') codexInteractionsStore.setTurn(sid, null);
 
       // --- Streaming: buffer for performance ---
