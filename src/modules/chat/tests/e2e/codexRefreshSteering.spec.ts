@@ -40,7 +40,7 @@ test('reload keeps steering when the running subscription arrives before initial
     const response = await route.fetch();
     const body = await response.json();
     await acknowledgement;
-    await expect(input).toHaveAttribute('placeholder', /Enter to steer/);
+    await expect(input).toHaveAttribute('aria-placeholder', /Enter to steer/);
     trace.push({ event:'initial-history', historyVersion:body.data?.historyVersion });
     await route.fulfill({ response, json:body });
   });

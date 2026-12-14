@@ -1,0 +1,60 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [390, 820, 1440]) {
+  test(`composer truncates the empty hint while allowing user text to grow at ${width}px`, async ({ page, context, request }) => {
+    const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+    let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+    if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+    expect(account.success).toBe(true);
+    await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+    await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+    await page.setViewportSize({ width, height: 1000 });
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
+    const input = page.locator('[data-slot="prompt-input-textarea"]');
+    const hint = page.locator('[data-slot="prompt-input-placeholder"]');
+    const body = page.locator('[data-slot="prompt-input-body"]');
+    await expect(input).toBeVisible();
+    await expect(hint).toBeVisible();
+    const initialHeight = await input.evaluate(element => element.getBoundingClientRect().height);
+    const initialBodyHeight = await body.evaluate(element => element.getBoundingClientRect().height);
+    const text = await input.getAttribute('aria-placeholder');
+    expect(text).toContain('Shift+Enter');
+    await expect(hint).toHaveText(text!);
+    const longHint = '输入 / 调用命令，@ 选择文件，或向 Codex 提问… Enter 发送 • Shift+Enter 换行 • Tab 切换模式 • / 斜杠命令'.repeat(20);
+    // Change only the displayed hint to exercise arbitrary length without changing composer state.
+    await hint.evaluate((element, text) => { element.textContent = text; }, longHint);
+    const geometry = await hint.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { height: element.getBoundingClientRect().height, width: element.clientWidth, scrollWidth: element.scrollWidth,
+        position: style.position, whiteSpace: style.whiteSpace, textOverflow: style.textOverflow, overflow: style.overflow,
+        color: style.color, pointerEvents: style.pointerEvents };
+    });
+    expect(geometry.position).toBe('absolute');
+    expect(geometry.whiteSpace).toBe('nowrap');
+    expect(geometry.textOverflow).toBe('ellipsis');
+    expect(geometry.overflow).toBe('hidden');
+    expect(geometry.pointerEvents).toBe('none');
+    expect(geometry.height).toBe(24);
+    expect(geometry.scrollWidth).toBeGreaterThan(geometry.width);
+    expect(await input.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    expect(await body.evaluate(element => element.getBoundingClientRect().height)).toBe(initialBodyHeight);
+    const overflow = await input.evaluate(element => element.scrollHeight - element.clientHeight);
+    expect(overflow).toBeLessThanOrEqual(1);
+    const userText = Array.from({ length: 8 }, (_, index) => `第 ${index + 1} 行用户输入，应保留内容并撑高输入框。`).join('\n');
+    await input.fill(userText);
+    await expect(hint).toHaveCount(0);
+    await expect(input).toHaveValue(userText);
+    await expect.poll(() => input.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThan(initialHeight);
+    expect(await input.evaluate(element => getComputedStyle(element).whiteSpace)).toBe('pre-wrap');
+    console.log(JSON.stringify({ event: 'composer-placeholder-layout', width, initialHeight, initialBodyHeight, geometry, userHeight: await input.evaluate(element => element.getBoundingClientRect().height) }));
+    await input.fill('');
+    await expect(hint).toBeVisible();
+    await expect.poll(() => input.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    // The browser controls width changes; the hint must not contribute height as the viewport narrows.
+    await page.setViewportSize({ width: 360, height: 1000 });
+    await expect(input).toHaveValue('');
+    expect(await input.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    expect(await hint.evaluate(element => element.getBoundingClientRect().height)).toBe(24);
+  });
+}

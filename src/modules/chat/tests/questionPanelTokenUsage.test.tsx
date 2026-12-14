@@ -118,7 +118,7 @@ afterEach(() => {
 test('no question pending: the token usage sits in the input box, once', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({})} /></UiPreferencesProvider>);
 
-  assert.ok(screen.queryByPlaceholderText(/^Message(?: |$)/) !== null, 'the input is there');
+  assert.ok(document.querySelector('[data-slot="prompt-input-textarea"]') !== null, 'the input is there');
   assert.equal(tokenUsageButtons().length, 1);
 });
 
@@ -131,7 +131,7 @@ test('question pending: the input is gone but the token usage stays and opens th
   );
 
   assert.ok(screen.queryByText('Which way should we go?') !== null, 'the question panel is shown');
-  assert.equal(screen.queryByPlaceholderText(/^Message(?: |$)/), null, 'the input is replaced by the question');
+  assert.equal(document.querySelector('[data-slot="prompt-input-textarea"]'), null, 'the input is replaced by the question');
   const buttons = tokenUsageButtons();
   assert.equal(buttons.length, 1, 'token usage is still on screen, once');
   assert.ok(buttons[0].textContent?.includes('42K'), 'it shows the used tokens');
