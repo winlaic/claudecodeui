@@ -8,6 +8,7 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
   expect(account.success).toBe(true);
   await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript((token) => localStorage.setItem('auth-token', token), account.token);
+  await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 }
 
 for (const delayedLayout of [false, true]) test(`session switching follows the latest row with equal page sizes${delayedLayout ? ' and delayed content layout' : ''}`, async ({ page, context, request }) => {

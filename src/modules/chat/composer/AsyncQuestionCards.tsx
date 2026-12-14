@@ -1,10 +1,14 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ChevronDown, ChevronUp, CircleHelp } from 'lucide-react';
 
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
 import type { AsyncQuestionMessage, PendingPermissionRequest } from '@/shared/types';
 import { createClientMessageId } from '@/shared/utils';
+import '@/modules/chat/composer/asyncQuestionCards.css';
+
+type ExpansionMode = 'auto' | 'collapsed' | 'expanded';
 
 function readAnswers(key: string, fallback: string[]): string[] {
   try {
@@ -13,18 +17,21 @@ function readAnswers(key: string, fallback: string[]): string[] {
   } catch { return fallback; }
 }
 
-function QuestionCard({ message, sendMessage, isConnected, isSessionBound, isCurrentSession }: {
+function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBound, isCurrentSession }: {
   message: AsyncQuestionMessage;
+  isLatest: boolean;
   sendMessage: (data: Record<string, unknown>) => void;
   isConnected: boolean;
   isSessionBound: boolean;
   isCurrentSession: (sessionId: string) => boolean;
 }) {
   const { t } = useTranslation('chat');
+  const bodyId = useId();
+  const titleId = useId();
   const storageKey = `codex-question-answers:${message.sessionId}:${message.threadId}:${message.messageId}`;
-  // Collapsing preserves the mounted form and its saved answers until the
-  // server confirms receipt, including after a page refresh or turn end.
-  const [collapsed, setCollapsed] = useState(false);
+  // Only the disclosure button overrides the latest-question rule.
+  const [expansionMode, setExpansionMode] = useState<ExpansionMode>('auto');
+  const expanded = expansionMode === 'expanded' || (expansionMode === 'auto' && isLatest);
   // A submit remains disabled before its acknowledgement reaches this tab;
   // the backend reservation handles submissions from other tabs as well.
   const [submittedMessage, setSubmittedMessage] = useState<AsyncQuestionMessage | null>(null);
@@ -38,15 +45,27 @@ function QuestionCard({ message, sendMessage, isConnected, isSessionBound, isCur
     input: { questions: message.questions.map((question) => ({ question: question.question, options: question.options.map((label) => ({ label })) })) },
   }), [message.messageId, message.questions]);
   const busy = submittedMessage === message || message.status === 'submitting';
-  return <div className="chat-content-width mx-auto mb-2 rounded-xl border border-border bg-card p-2" data-question-id={message.messageId}>
-    <button type="button" onClick={() => setCollapsed((value) => !value)} aria-expanded={!collapsed} className="w-full px-2 py-1 text-left text-sm font-medium">
-      {t('asyncQuestions.pending', { count: message.questions.length, defaultValue: '{{count}} questions awaiting your answer' })}
-      <span className="float-right text-xs text-muted-foreground">{collapsed ? t('asyncQuestions.expand', { defaultValue: 'Expand' }) : t('asyncQuestions.collapse', { defaultValue: 'Collapse' })}</span>
-    </button>
-    <div hidden={collapsed}>
+  const disclosureLabel = expanded ? t('asyncQuestions.collapse', { defaultValue: 'Collapse' }) : t('asyncQuestions.expand', { defaultValue: 'Expand' });
+  return <section className="async-question-card" data-question-id={message.messageId} data-expansion-mode={expansionMode} aria-labelledby={titleId}>
+    <header className="async-question-card-header">
+      <CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <p id={titleId} className="text-xs font-medium text-foreground">
+          {t('asyncQuestions.pending', { count: message.questions.length, defaultValue: '{{count}} questions awaiting your answer' })}
+        </p>
+        {!expanded && <p className="truncate text-xs text-muted-foreground">{message.questions[0]?.question}</p>}
+      </div>
+      <button type="button" aria-label={disclosureLabel} title={disclosureLabel} aria-expanded={expanded} aria-controls={bodyId}
+        className="async-question-card-action" onClick={() => {
+          setExpansionMode(expanded ? 'collapsed' : 'expanded');
+        }}>
+        {expanded ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
+      </button>
+    </header>
+    <div id={bodyId} hidden={!expanded} className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
         <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers} onDecision={(_id, decision) => {
-          if (!decision.allow) { setCollapsed(true); return; }
+          if (!decision.allow) return;
           if (busy || !isConnected || !isCurrentSession(message.sessionId)) return;
           setSubmittedMessage(message);
           sendMessage({ type: 'chat.answer-question', sessionId: message.sessionId, questionMessageId: message.messageId,
@@ -58,7 +77,7 @@ function QuestionCard({ message, sendMessage, isConnected, isSessionBound, isCur
       {!isSessionBound && <p role="alert" className="px-2 py-1 text-xs text-destructive">{t('input.routeSessionUnresolved')}</p>}
       {message.error && <p role="alert" className="px-2 py-1 text-xs text-destructive">{message.error}</p>}
     </div>
-  </div>;
+  </section>;
 }
 
 /** ChatInterface displays pending questions beside the composer; these cards never change or focus its draft. */
@@ -70,9 +89,14 @@ export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, rou
   isConnected?: boolean;
 }) {
   const { isSessionBound, isCurrentSession } = useChatSessionBinding(routeSessionId, boundSessionId);
-  return <>{questions.filter((message) => message.status !== 'answered').map((message) => (
+  const pending = questions.filter((message) => message.status !== 'answered' && message.status !== 'revoked');
+  // The newest pending request owns auto expansion even when explicitly collapsed.
+  // History snapshots may arrive unsorted; ties preserve their existing order.
+  const latest = pending.reduce<AsyncQuestionMessage | undefined>((newest, message) =>
+    !newest || message.createdAt >= newest.createdAt ? message : newest, undefined);
+  return <div className="chat-content-width mx-auto w-full">{pending.map((message) => (
     <QuestionCard key={`${message.sessionId}:${message.threadId}:${message.messageId}`}
-      message={message} sendMessage={sendMessage} isConnected={isConnected}
+      message={message} isLatest={message === latest} sendMessage={sendMessage} isConnected={isConnected}
       isSessionBound={isSessionBound && message.sessionId === boundSessionId} isCurrentSession={isCurrentSession} />
-  ))}</>;
+  ))}</div>;
 }

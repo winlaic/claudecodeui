@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { PermissionPanelProps,Question } from '@/shared/types';
+import { cn } from '@/shared/utils';
 
 /** Stable fallback so the memoized handlers below are not invalidated on every
  *  render by a fresh `[]` literal when a request carries no questions. */
@@ -18,7 +19,8 @@ const wantsLabelLists = (context: unknown): boolean =>
 
 /**
  * Registered by chat's PermissionRequestsBanner as the permission panel for
- * AskUserQuestion requests, so the user answers the model's questions inline.
+ * AskUserQuestion requests, and embedded by AsyncQuestionCards without a second
+ * panel shell, so both paths share answer editing and submission behavior.
  */
 export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   /** Async cards keep editable answers separate from the composer and never focus themselves. */
@@ -45,8 +47,9 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   const otherInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (asyncAnswers) return;
     requestAnimationFrame(() => setMounted(true));
-  }, []);
+  }, [asyncAnswers]);
 
   // Focus the container for keyboard events when step changes
   useEffect(() => {
@@ -135,13 +138,12 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   // Claude carries on without answers; a dismissed OpenCode question is
   // rejected, which ends that turn as OpenCode's own Dismiss does.
   const handleSkip = useCallback(() => {
-    if (asyncAnswers) { onDecision(request.requestId, { allow: false }); return; }
     if (answersAsLabelLists) {
       onDecision(request.requestId, { allow: false });
       return;
     }
     onDecision(request.requestId, { allow: true, updatedInput: { ...input, answers: {} } });
-  }, [onDecision, request.requestId, input, answersAsLabelLists, asyncAnswers]);
+  }, [onDecision, request.requestId, input, answersAsLabelLists]);
 
   // Keyboard handler for number keys and navigation
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -180,8 +182,8 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
     // Escape to skip
     if (e.key === 'Escape') {
+      if (asyncAnswers) return;
       e.preventDefault();
-      if (asyncAnswers) e.stopPropagation();
       handleSkip();
       return;
     }
@@ -204,17 +206,17 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
       ref={containerRef}
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`w-full outline-none transition-all duration-500 ease-out ${
+      className={asyncAnswers ? 'async-question-form w-full outline-none' : `w-full outline-none transition-all duration-500 ease-out ${
         mounted ? 'translate-y-0 opacity-100' : 'translate-y-3 opacity-0'
       }`}
     >
-      <div className="relative overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-lg dark:border-gray-700/50 dark:bg-gray-800/90 dark:shadow-2xl">
+      <div className={asyncAnswers ? '' : 'relative overflow-hidden rounded-2xl border border-gray-200/80 bg-white shadow-lg dark:border-gray-700/50 dark:bg-gray-800/90 dark:shadow-2xl'}>
         {/* Accent line */}
-        <div className="absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-blue-500 via-cyan-400 to-teal-400" />
+        {!asyncAnswers && <div className="absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-blue-500 via-cyan-400 to-teal-400" />}
 
         {/* Header + Question — compact */}
         <div className="px-4 pb-2 pt-3.5">
-          <div className="mb-1.5 flex items-center gap-2.5">
+          {!asyncAnswers && <div className="mb-1.5 flex items-center gap-2.5">
             {/* Question icon */}
             <div className="relative flex-shrink-0">
               <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500/10 to-cyan-500/10 dark:from-blue-400/15 dark:to-cyan-400/15">
@@ -245,7 +247,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
                 {currentStep + 1}/{total}
               </span>
             )}
-          </div>
+          </div>}
 
           {/* Progress dots (multi-question) */}
           {!isSingle && (
@@ -286,20 +288,21 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
                   key={opt.label}
                   type="button"
                   onClick={() => toggleOption(currentStep, opt.label, multi)}
-                  className={`group flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-all duration-150 ${
+                  data-selected={isSelected}
+                  className={cn('group flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-all duration-150', asyncAnswers ? 'async-question-option' : ['border',
                     isSelected
                       ? 'border-blue-300 bg-blue-50/80 ring-1 ring-blue-200/50 dark:border-blue-600 dark:bg-blue-900/25 dark:ring-blue-700/30'
                       : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/60 dark:border-gray-700/60 dark:hover:border-gray-600 dark:hover:bg-gray-700/40'
-                  }`}
+                  ])}
                 >
                   {/* Keyboard hint */}
-                  <kbd className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded font-mono text-[10px] transition-all duration-150 ${
+                  {!asyncAnswers && <kbd className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded font-mono text-[10px] transition-all duration-150 ${
                     isSelected
                       ? 'bg-blue-500 font-semibold text-white dark:bg-blue-500'
                       : 'border border-gray-200 bg-gray-100 text-gray-400 group-hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500 dark:group-hover:border-gray-600'
                   }`}>
                     {optIdx + 1}
-                  </kbd>
+                  </kbd>}
 
                   <div className="min-w-0 flex-1">
                     <div className={`text-[13px] leading-tight transition-colors duration-150 ${
@@ -365,7 +368,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
             {/* Other text input — inline */}
             {(asyncAnswers || (q.custom !== false && isOtherOn)) && (
-              <div className="pl-[30px] pr-0.5">
+              <div className={asyncAnswers ? 'px-0.5 pt-1' : 'pl-[30px] pr-0.5'}>
                 <div className="relative">
                   <input
                     ref={otherInputRef}
@@ -384,7 +387,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
                       e.stopPropagation();
                     }}
                     placeholder={t('chat:misc.typeAnswer')}
-                    className="w-full rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500"
+                    className={asyncAnswers ? 'async-question-answer w-full rounded-lg px-3 py-2 text-[13px] placeholder:text-muted-foreground' : 'w-full rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500'}
                   />
                   {!asyncAnswers && <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-100 px-1 py-0.5 font-mono text-[9px] text-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600">
                     Enter
@@ -396,17 +399,17 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
         </div>
 
         {/* Footer — compact */}
-        <div className="flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2 dark:border-gray-700/50 dark:bg-gray-800/50">
-          <button
+        <div className={asyncAnswers ? 'async-question-footer' : 'flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2 dark:border-gray-700/50 dark:bg-gray-800/50'}>
+          {!asyncAnswers && <button
             type="button"
             onClick={handleSkip}
             className="text-[11px] text-gray-400 transition-colors hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
           >
-            {asyncAnswers ? t('chat:asyncQuestions.later', { defaultValue: 'Answer later' }) : answersAsLabelLists
+            {answersAsLabelLists
               ? t('chat:agentPrompts.dismiss', { defaultValue: 'Dismiss' })
               : isSingle ? t('chat:misc.skipOne') : t('chat:misc.skipAll')}
             <span className="ml-1 text-[9px] text-gray-300 dark:text-gray-600">Esc</span>
-          </button>
+          </button>}
 
           <div className="flex items-center gap-1.5">
             {!isSingle && !isFirst && (

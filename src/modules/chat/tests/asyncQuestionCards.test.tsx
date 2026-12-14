@@ -70,7 +70,7 @@ describe('asynchronous questions beside the real composer controls', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Which approach?' }), { target: { value: 'My approach' } });
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Any constraints?' }), { target: { value: 'Keep the architecture' } });
-    fireEvent.click(screen.getByRole('button', { name: /Answer later/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
     expect(screen.queryByRole('textbox')).toBeNull();
     view.unmount();
     const restored = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);

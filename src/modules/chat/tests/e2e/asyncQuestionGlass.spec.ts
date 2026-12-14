@@ -1,0 +1,105 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { expect, test } from '@playwright/test';
+
+test.use({ hasTouch: true, isMobile: true });
+
+for (const theme of ['light', 'dark'] as const) test(`pending questions use one glass card and automatic expansion in ${theme}`, async ({ page, context, request }) => {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  expect(account.success).toBe(true);
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+  await page.emulateMedia({ colorScheme: theme });
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  // Use the native fixture identity so history and realtime refer to the same thread.
+  const { root } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
+  const { id: threadId } = JSON.parse(fs.readFileSync(path.join(root, 'thread.json'), 'utf8'));
+  const questions = ['older', 'latest'].map((id, index) => ({
+    sessionId: 'e2e-main', threadId, messageId: id,
+    createdAt: `2026-12-14T00:00:0${index}Z`, status: 'pending',
+    questions: [{ id: `${id}-item`, question: `${id} question with a long description that should wrap inside the narrower glass panel`, options: ['Recommended', 'Alternative'] }],
+  }));
+  const submissions: Record<string, unknown>[] = [];
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.routeWebSocket(/\/ws\?/, socket => {
+    const server = socket.connectToServer();
+    socket.onMessage(message => {
+      const frame = JSON.parse(message.toString());
+      if (frame.type === 'chat.subscribe') {
+        socket.send(JSON.stringify({ kind: 'chat_subscribed', sessionId: 'e2e-main', isProcessing: false,
+          activeTurnId: null, pendingPermissions: [], asyncQuestions: questions }));
+      } else if (frame.type === 'chat.answer-question') {
+        submissions.push(frame);
+        const question = questions.find(item => item.messageId === frame.questionMessageId)!;
+        socket.send(JSON.stringify({ kind: 'async_question', sessionId: 'e2e-main', questionMessage: { ...question, status: 'answered' } }));
+      } else server.send(message);
+    });
+    server.onMessage(message => socket.send(message));
+  });
+  await page.goto('/session/e2e-main');
+  const composer = page.locator('textarea').last();
+  await expect(composer).toBeVisible();
+  await composer.fill('Keep my composer draft');
+  const latest = page.locator('[data-question-id="latest"]');
+  const older = page.locator('[data-question-id="older"]');
+  await expect(latest.getByRole('textbox')).toBeVisible();
+  const materials = [];
+  for (const width of [360, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const material = await latest.evaluate(element => {
+      const style = getComputedStyle(element);
+      const rect = element.getBoundingClientRect();
+      const column = element.parentElement!.getBoundingClientRect();
+      const inner = element.querySelector('fieldset > div > div')!;
+      const innerStyle = getComputedStyle(inner);
+      return { background: style.backgroundColor, blur: style.backdropFilter, width: rect.width,
+        columnWidth: column.width, left: rect.left, right: rect.right,
+        scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, corners: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius],
+        innerBackground: innerStyle.backgroundColor, innerBorder: innerStyle.borderTopWidth,
+        expandedInputs: document.querySelectorAll('[data-question-id] div:not([hidden]) > fieldset input').length };
+    });
+    materials.push(material);
+  }
+  for (const material of materials) {
+    expect(Number(material.background.match(/^rgba\(.+,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
+    expect(material.blur).toContain('blur(12px)');
+    expect(material.width / material.columnWidth).toBeCloseTo(2 / 3, 2);
+    expect(material.innerBackground).toBe('rgba(0, 0, 0, 0)');
+    expect(material.innerBorder).toBe('0px');
+    expect(material.scrollWidth).toBeLessThanOrEqual(material.clientWidth + 1);
+    expect(material.corners).toEqual(['18px', '18px', '18px', '18px']);
+  }
+  await expect(older.getByRole('textbox')).toBeHidden();
+  await latest.getByRole('button', { name: 'Collapse', exact: true }).click();
+  await expect(latest.getByRole('textbox')).toBeHidden();
+  await expect(older.getByRole('textbox')).toBeHidden();
+  await latest.getByRole('button', { name: 'Expand', exact: true }).click();
+  await latest.getByRole('textbox').fill('My answer');
+  await expect(latest.getByRole('button', { name: /Answer later|Close/ })).toHaveCount(0);
+  await latest.getByRole('button', { name: 'Collapse', exact: true }).click();
+  await expect(latest.getByRole('textbox')).toBeHidden();
+  await expect(older.getByRole('textbox')).toBeHidden();
+  await latest.getByRole('button', { name: 'Expand', exact: true }).click();
+  await expect(latest.getByRole('textbox')).toHaveValue('My answer');
+  await latest.getByRole('button', { name: 'Submit', exact: true }).click();
+  await expect.poll(() => submissions.length).toBe(1);
+  expect(submissions[0]).toMatchObject({ sessionId: 'e2e-main', questionMessageId: 'latest', answers: ['My answer'] });
+  await expect(latest).toHaveCount(0);
+  await expect(older.getByRole('textbox')).toBeVisible();
+  await expect(composer).toHaveValue('Keep my composer draft');
+  await expect(older.locator('header button')).toHaveCount(1);
+  const client = await context.newCDPSession(page);
+  await client.send('Emulation.setEmulatedMedia', { features: [
+    { name: 'color-scheme', value: theme }, { name: 'prefers-reduced-transparency', value: 'reduce' },
+  ] });
+  await expect.poll(() => older.evaluate(element => getComputedStyle(element).backgroundColor)).toMatch(/^rgb\(/);
+  const reduced = await older.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter }));
+  expect(reduced.background).toMatch(/^rgb\(/);
+  expect(reduced.blur).toBe('none');
+  await client.detach();
+  expect(errors).toEqual([]);
+});

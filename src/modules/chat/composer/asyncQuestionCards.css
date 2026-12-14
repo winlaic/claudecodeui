@@ -1,0 +1,88 @@
+.async-question-card {
+  width: calc(100% * 2 / 3);
+  min-width: 0;
+  margin: 0 auto 8px;
+  overflow: hidden;
+  border: 1px solid hsl(var(--primary) / 0.18);
+  border-radius: 18px;
+  background: rgb(var(--glass-overlay-surface));
+  box-shadow: 0 8px 24px rgb(47 77 120 / 0.08), inset 0 1px 0 rgb(var(--glass-stroke));
+  backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+}
+
+.async-question-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 14px;
+}
+
+.async-question-card-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: hsl(var(--muted-foreground));
+  transition: background-color 150ms, color 150ms;
+}
+
+.async-question-card-action:hover {
+  background: hsl(var(--primary) / 0.08);
+  color: hsl(var(--foreground));
+}
+
+.async-question-card-action:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+.async-question-card-body {
+  max-height: min(24rem, 40dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid hsl(var(--primary) / 0.1);
+}
+
+.async-question-form .async-question-option {
+  border: 0;
+  background: transparent;
+  color: hsl(var(--foreground));
+}
+
+.async-question-form {
+  overflow-wrap: anywhere;
+}
+
+.async-question-form .async-question-option:hover,
+.async-question-form .async-question-option[data-selected='true'] {
+  background: hsl(var(--primary) / 0.1);
+}
+
+.async-question-answer {
+  border: 1px solid hsl(var(--primary) / 0.16);
+  background: hsl(var(--background) / 0.16);
+  color: hsl(var(--foreground));
+}
+
+.async-question-answer:focus-visible {
+  outline: 2px solid hsl(var(--ring) / 0.5);
+  outline-offset: -1px;
+}
+
+.async-question-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 16px 12px;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .async-question-card {
+    background: hsl(var(--background));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
