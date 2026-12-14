@@ -1,5 +1,13 @@
 # CloudCLI 第一版液态玻璃视觉
 
+## 当前维护状态（2026-12-14）
+
+液态玻璃功能已按用户要求快进合并到 `refactor/codex-session-adapter`，功能提交为 `a2c5ac7`。当前工作目录是 `/star-home/yelingxuan/code/claudecodeui-codex-adapter`；`claudecodeui-liquid-glass` worktree 已删除。以下隔离、预览和各轮验证内容保留为开发历史。
+
+原 8812 入口和当前 8813 入口都使用维护目录的同一份 `dist`，直接刷新即可使用新版本。8813 前端进程已迁移到维护目录，3001 后端没有重启。已安装依赖从原液态玻璃 worktree 移入维护目录，没有重新安装；旧依赖、旧编译产物及关键验证日志保存在 `tmp/liquid-glass-merge`。
+
+合并后的源码与功能分支一致，维护目录构建、类型检查和 28 项关键回归通过。3001 首页与新 `dist/index.html` 一致；8812、8813 的首页及会话路径都通过浏览器验证，资源和 API 前缀正确，无 pageerror 或同源请求失败。
+
 ## 隔离与基线
 
 - 工作目录：`/star-home/yelingxuan/code/claudecodeui-liquid-glass`
