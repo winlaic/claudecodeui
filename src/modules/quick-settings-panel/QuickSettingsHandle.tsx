@@ -8,12 +8,14 @@ import {
   GripVertical,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { LiquidGlassAccent } from '@/shared/ui';
 
+import { LiquidGlassAccent } from '@/shared/ui';
 import type { QuickSettingsHandleStyle } from '@/shared/types';
 
 type QuickSettingsHandleProps = {
   isOpen: boolean;
+  /** Docked drawers enter with the layout, so their handle moves without a slide. */
+  isPinned: boolean;
   isDragging: boolean;
   style: QuickSettingsHandleStyle;
   onClick: (event: ReactMouseEvent<HTMLButtonElement>) => void;
@@ -24,6 +26,7 @@ type QuickSettingsHandleProps = {
 /** Rendered by QuickSettingsPanelView as the draggable edge handle that opens and closes the drawer. */
 export default function QuickSettingsHandle({
   isOpen,
+  isPinned,
   isDragging,
   style,
   onClick,
@@ -32,13 +35,9 @@ export default function QuickSettingsHandle({
 }: QuickSettingsHandleProps) {
   const { t } = useTranslation('settings');
 
-  const placementClass = isOpen ? 'right-64' : 'right-0';
   const borderClass = isDragging
     ? 'border-blue-500 dark:border-blue-400'
     : 'border-gray-200 dark:border-gray-700';
-  const transitionClass = isDragging
-    ? ''
-    : 'transition-all duration-150 ease-out';
   const cursorClass = isDragging ? 'cursor-grabbing' : 'cursor-pointer';
   const ariaLabel = isDragging
     ? t('quickSettings.dragHandle.dragging')
@@ -56,9 +55,17 @@ export default function QuickSettingsHandle({
       onClick={onClick}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
-      className={`liquid-control absolute ${placementClass} z-[10000] ${transitionClass} flex h-10 w-10 items-center justify-center border ${borderClass} rounded-l-2xl shadow-lg transition-colors hover:bg-accent ${cursorClass} touch-none [&_svg]:pointer-events-none`}
+      className={`liquid-control quick-settings-slide absolute right-0 z-[10000] flex h-10 w-10 items-center justify-center border ${borderClass} rounded-l-2xl shadow-lg hover:bg-accent ${cursorClass} touch-none [&_svg]:pointer-events-none`}
       style={{
         ...style,
+        // Independent horizontal translation preserves the drag hook's vertical transform and containing block.
+        translate: isOpen ? 'calc(-1 * var(--quick-settings-slide-distance)) 0' : '0 0',
+        // Inline motion properties keep global hover/active/focus transitions from desynchronizing the drawer.
+        transitionProperty: isDragging ? 'none' : isPinned
+          ? 'color, background-color, border-color, box-shadow'
+          : 'translate, color, background-color, border-color, box-shadow',
+        transitionDuration: 'var(--quick-settings-slide-duration)',
+        transitionTimingFunction: 'var(--quick-settings-slide-easing)',
         touchAction: 'none',
         WebkitTouchCallout: 'none',
         WebkitUserSelect: 'none',

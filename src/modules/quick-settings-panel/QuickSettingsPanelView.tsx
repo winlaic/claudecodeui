@@ -21,6 +21,8 @@ import QuickSettingsHandle from '@/modules/quick-settings-panel/QuickSettingsHan
 import QuickSettingsPanelHeader from '@/modules/quick-settings-panel/QuickSettingsPanelHeader';
 import QuickSettingsTabs from '@/modules/quick-settings-panel/QuickSettingsTabs';
 
+import '@/modules/quick-settings-panel/quickSettingsMotion.css';
+
 type QuickSettingsPanelViewProps = {
   selectedProject: Project | null;
   // Receives a command picked on the Commands tab; the caller decides where
@@ -168,6 +170,7 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
     <>
       <QuickSettingsHandle
         isOpen={isOpen}
+        isPinned={isPinned}
         isDragging={isDragging}
         style={handleStyle}
         onClick={handleToggleFromHandle}
@@ -178,14 +181,14 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
       {/* Docked: a layout column while open, gone while collapsed via the handle (the pin is kept). */}
       {isPinned ? (
         isOpen && (
-          <div className="liquid-drawer relative h-full w-64 flex-shrink-0 border-l border-border">
+          <div className="liquid-drawer quick-settings-slide quick-settings-drawer relative h-full flex-shrink-0 border-l border-border">
             {panelBody}
           </div>
         )
       ) : (
         <div
           // The workspace shell already follows the keyboard; every overlay shares its visible bounds.
-          className={`liquid-drawer absolute right-0 top-0 z-[9999] h-full w-64 transform border-l border-border transition-transform duration-150 ease-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
+          className={`liquid-drawer quick-settings-slide quick-settings-drawer absolute right-0 top-0 z-[9999] h-full transform border-l border-border ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}
         >
           {panelBody}
         </div>
