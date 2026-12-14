@@ -57,11 +57,13 @@ test('running glow diffuses outside while leaving the rounded input clear', asyn
   expect(interiorMaximum).toBe(0);
   expect(edgeMean).toBeGreaterThan(50);
   expect(edgeMean).toBeLessThan(200);
-  expect(edgeChromaMean).toBeLessThan(70);
-  expect(nearMean).toBeGreaterThan(35);
-  expect(nearMean).toBeLessThan(100);
-  expect(farMean).toBeGreaterThan(3.5);
-  expect(farMean).toBeLessThan(20);
+  // Preserve visible colour instead of accepting a bright but almost white halo.
+  expect(edgeChromaMean).toBeGreaterThan(40);
+  expect(edgeChromaMean).toBeLessThan(100);
+  expect(nearMean).toBeGreaterThan(20);
+  expect(nearMean).toBeLessThan(40);
+  expect(farMean).toBeGreaterThan(0.05);
+  expect(farMean).toBeLessThan(2);
   expect(edgeMean).toBeGreaterThan(nearMean);
   expect(nearMean).toBeGreaterThan(farMean);
   const hit = await page.evaluate(() => document.elementFromPoint(150, 25)?.id);

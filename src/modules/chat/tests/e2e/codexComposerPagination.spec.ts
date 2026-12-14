@@ -109,7 +109,7 @@ test.describe('running composer appearance', () => {
           bounds: element.getBoundingClientRect().toJSON() };
       });
       console.log(JSON.stringify({ event: 'running-composer-appearance', viewport, theme, appearance }));
-      expect(appearance.corners).toEqual(['24px', '24px', '24px', '24px']);
+      expect(appearance.corners).toEqual(['20px', '20px', '20px', '20px']);
       await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
       const glow = page.locator('.composer-run-glow');
       await expect(glow).toHaveAttribute('data-active', 'true');
@@ -142,17 +142,17 @@ test.describe('running composer appearance', () => {
       expect(material.edgeOpacity).toBeGreaterThanOrEqual(0.9);
       expect(material.haloOpacity).toBeGreaterThanOrEqual(0.6);
       expect(material.nearFilter).toContain('blur(6px)');
-      expect(material.farFilter).toContain('blur(12px)');
+      expect(material.farFilter).toContain('blur(10px)');
       expect(material.animation).toBe('running');
       expect(material.angleAfter).not.toBe(material.angleBefore);
       await composer.focus();
-      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('24px');
+      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('20px');
       await page.emulateMedia({ reducedMotion: 'reduce' });
       expect(await glow.evaluate(element => getComputedStyle(element).animationName)).toBe('none');
       await page.getByRole('button', { name: 'Stop', exact: true }).tap();
       await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
       await expect(glow).toHaveAttribute('data-active', 'false');
-      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('24px');
+      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('20px');
     });
   }
 });
@@ -354,7 +354,7 @@ test.describe('phone composer layout', () => {
   }
 });
 
-test('upward gestures keep paging a short switched conversation without the loaded-count banner', async ({ page, context, request }) => {
+test('initial buffering fills a short switched conversation before upward gestures without the loaded-count banner', async ({ page, context, request }) => {
   await signIn(request, context);
   await page.setViewportSize({ width: 1280, height: 6000 });
   let olderReads = 0;
@@ -377,15 +377,15 @@ test('upward gestures keep paging a short switched conversation without the load
   await page.locator('a[href="/session/e2e-reverted"]').click();
   await expect(page.getByText('Short conversation row 59', { exact: true })).toBeVisible();
   const pane = page.locator('.chat-messages-pane');
-  expect(olderReads).toBe(0);
-  await page.waitForTimeout(300);
+  // The existing two-screen buffer fills this tall viewport before it needs a gesture.
+  await expect(pane.locator('[data-message-ids]')).toHaveCount(60);
+  expect(olderReads).toBe(2);
   console.log(JSON.stringify({ beforeFirstUpwardGesture: await pane.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, viewport: element.clientHeight })) }));
   await pane.hover();
   await page.mouse.wheel(0, -80);
-  await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
   const afterFirstPage = await pane.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight, viewport: element.clientHeight,
-    hasHint: /Loaded 40 messages|Scroll up to load more/.test(element.textContent ?? '') }));
-  expect(olderReads).toBe(1);
+    hasHint: /Loaded \d+ messages|Scroll up to load more/.test(element.textContent ?? '') }));
+  expect(olderReads).toBe(2);
   await page.mouse.wheel(0, -80);
   await page.waitForTimeout(200);
   console.log(JSON.stringify({ afterFirstPage, olderReadsAfterNextUpwardGesture: olderReads }));

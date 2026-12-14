@@ -300,9 +300,10 @@ export default function ChatComposer({
   const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0);
   const canQueueDraft = isLoading && hasAnyInput;
   const canSteerDraft = canQueueDraft && supportsSteering && !input.trimStart().startsWith('/');
-  const submitHint = canSteerDraft
+  // The empty input should describe the same default action as typing a message.
+  const submitHint = isLoading && supportsSteering && !input.trimStart().startsWith('/')
     ? t(sendByCtrlEnter ? 'input.hintText.ctrlEnterSteer' : 'input.hintText.steer')
-    : canQueueDraft
+    : isLoading
     ? hasQueuedDraft
       ? t('input.hintText.appendQueued', { defaultValue: 'Enter to add to the queued message' })
       : t('input.hintText.queue', { defaultValue: 'Enter to queue your next message' })
@@ -477,7 +478,7 @@ export default function ChatComposer({
               onPaste={onTextareaPaste}
               onScroll={(event) => onTextareaScrollSync(event.target as HTMLTextAreaElement)}
               onInput={onTextareaInput}
-              placeholder={placeholder}
+              placeholder={`${placeholder} ${submitHint}`}
             />
         </PromptInputBody>
 
@@ -592,13 +593,6 @@ export default function ChatComposer({
             />
           </div>
 
-          <div
-            className={`order-last hidden basis-full px-2 text-center text-xs leading-4 text-muted-foreground/50 transition-opacity duration-200 lg:block ${
-              input.trim() && !canQueueDraft ? 'opacity-0' : 'opacity-100'
-            }`}
-          >
-            {submitHint}
-          </div>
         </PromptInputFooter>
       </PromptInput>
       </div>}
