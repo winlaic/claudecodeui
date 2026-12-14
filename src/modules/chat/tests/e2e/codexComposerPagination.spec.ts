@@ -140,9 +140,9 @@ test.describe('running composer appearance', () => {
       expect(material.events).toBe('none');
       expect(material.gradient).toContain('conic-gradient');
       expect(material.edgeOpacity).toBeGreaterThanOrEqual(0.9);
-      expect(material.haloOpacity).toBeGreaterThanOrEqual(0.75);
-      expect(material.nearFilter).toContain('blur(8px)');
-      expect(material.farFilter).toContain('blur(18px)');
+      expect(material.haloOpacity).toBeGreaterThanOrEqual(0.6);
+      expect(material.nearFilter).toContain('blur(6px)');
+      expect(material.farFilter).toContain('blur(12px)');
       expect(material.animation).toBe('running');
       expect(material.angleAfter).not.toBe(material.angleBefore);
       await composer.focus();

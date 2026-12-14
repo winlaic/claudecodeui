@@ -7,9 +7,9 @@
 /* Cut the rounded form out AFTER compositing the blurred layers. The wider canvas
    lets light diffuse outward without tinting the translucent input or changing layout. */
 .composer-run-glow {
-  --composer-glow-canvas: 64px;
+  --composer-glow-canvas: 40px;
   --composer-glow-radius: 1.5rem;
-  --composer-glow-spectrum: conic-gradient(from var(--composer-glow-angle), #258bff, #9e5cff, #ff3ebc, #ff9655, #ffe56d, #2ce9d1, #36f5ff, #258bff);
+  --composer-glow-spectrum: conic-gradient(from var(--composer-glow-angle), #a8ceff, #d8c4ff, #ffc0ea, #ffdfca, #fff4ca, #c2f8ee, #c7fbff, #a8ceff);
   position: absolute;
   inset: calc(-1 * var(--composer-glow-canvas));
   padding: var(--composer-glow-canvas);
@@ -39,20 +39,20 @@
 .composer-run-glow__edge {
   inset: calc(var(--composer-glow-canvas) - 3px);
   border-radius: calc(var(--composer-glow-radius) + 3px);
-  filter: brightness(1.25);
+  filter: brightness(1.1);
 }
 
 .composer-run-glow__near {
   inset: calc(var(--composer-glow-canvas) - 2px);
   border-radius: calc(var(--composer-glow-radius) + 2px);
-  filter: blur(8px) saturate(1.4) brightness(1.5);
+  filter: blur(6px) brightness(1.25);
 }
 
 .composer-run-glow__far {
-  inset: calc(var(--composer-glow-canvas) - 6px);
-  border-radius: calc(var(--composer-glow-radius) + 6px);
-  filter: blur(18px) saturate(1.5) brightness(1.4);
-  opacity: 0.95;
+  inset: calc(var(--composer-glow-canvas) - 4px);
+  border-radius: calc(var(--composer-glow-radius) + 4px);
+  filter: blur(12px) brightness(1.15);
+  opacity: 0.65;
 }
 
 @keyframes composer-glow-orbit {

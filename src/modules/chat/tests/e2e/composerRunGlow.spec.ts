@@ -45,12 +45,22 @@ test('running glow diffuses outside while leaving the rounded input clear', asyn
   const edgeMean = bandMean(37, 40);
   const nearMean = bandMean(20, 30);
   const farMean = bandMean(10, 18);
-  console.log(JSON.stringify({ event: 'composer-glow-rendered-pixels', interiorSamples, interiorMaximum, edgeMean, nearMean, farMean }));
+  let edgeChroma = 0;
+  for (let y = 37; y < 40; y++) for (let x = 90; x < 210; x++) {
+    const offset = (y * 300 + x) * 3;
+    const channels = [illuminated[offset], illuminated[offset + 1], illuminated[offset + 2]];
+    edgeChroma += Math.max(...channels) - Math.min(...channels);
+  }
+  const edgeChromaMean = edgeChroma / (3 * 120);
+  console.log(JSON.stringify({ event: 'composer-glow-rendered-pixels', interiorSamples, interiorMaximum, edgeMean, nearMean, farMean, edgeChromaMean }));
   expect(interiorSamples).toBeGreaterThan(30_000);
   expect(interiorMaximum).toBe(0);
   expect(edgeMean).toBeGreaterThan(150);
-  expect(nearMean).toBeGreaterThan(30);
-  expect(farMean).toBeGreaterThan(10);
+  expect(edgeChromaMean).toBeLessThan(70);
+  expect(nearMean).toBeGreaterThan(10);
+  expect(nearMean).toBeLessThan(60);
+  expect(farMean).toBeGreaterThan(1);
+  expect(farMean).toBeLessThan(15);
   expect(edgeMean).toBeGreaterThan(nearMean);
   expect(nearMean).toBeGreaterThan(farMean);
   const hit = await page.evaluate(() => document.elementFromPoint(150, 25)?.id);
