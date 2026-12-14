@@ -5,6 +5,7 @@ import { api } from '@/shared/api';
 import { subscribeToUserPreferences } from '@/shared/userSettings';
 import { usePaletteOps } from '@/modules/command-palette';
 import { mergeRecentConversationMetadata } from '@/modules/sidebar/utils/recentConversationMetadata';
+import { useCreatedProjectOrder } from '@/modules/sidebar/hooks/useCreatedProjectOrder';
 import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationProjectResult, ConversationSearchResults, LLMProvider, Project, ProjectSession, ProjectSortOrder, RecentConversationListItem, SearchProgress, ActiveSidebarRename, PendingSidebarDeletion, SessionTitleSearchResult, SessionWithProvider, SidebarSearchMode, SidebarSessionSelection } from '@/shared/types';
 import {
   filterProjects,
@@ -67,6 +68,7 @@ type UseSidebarControllerArgs = {
   t: TFunction;
   onRefresh: () => Promise<void> | void;
   onProjectSelect: (project: Project) => void;
+  onProjectCreated: (project: Project) => void;
   onSessionSelect: (session: ProjectSession) => void;
   onSessionDelete?: (sessionId: string) => void;
   onLoadMoreSessions?: (projectId: string) => Promise<void> | void;
@@ -90,6 +92,7 @@ export function useSidebarController({
   t,
   onRefresh,
   onProjectSelect,
+  onProjectCreated,
   onSessionSelect,
   onSessionDelete,
   onLoadMoreSessions,
@@ -100,6 +103,7 @@ export function useSidebarController({
   keepProjectsExpanded = false,
 }: UseSidebarControllerArgs) {
   const paletteOps = usePaletteOps();
+  const { recordProjectCreation, applyCreationOrder, createdProjectId } = useCreatedProjectOrder();
   // Remember whether a saved set existed before the first persistence effect.
   const restoredExpandedProjects = useRef<Set<string> | null>(null);
   // Project expansion is browser-local; the opt-in preference follows the user.
@@ -750,8 +754,8 @@ export function useSidebarController({
   }, [optimisticStarByProjectId, projects]);
 
   const sortedProjects = useMemo(
-    () => sortProjects(projectsWithResolvedStarState, projectSortOrder),
-    [projectSortOrder, projectsWithResolvedStarState],
+    () => applyCreationOrder(sortProjects(projectsWithResolvedStarState, projectSortOrder)),
+    [applyCreationOrder, projectSortOrder, projectsWithResolvedStarState],
   );
 
   const runningProjects = useMemo(() => {
@@ -1114,6 +1118,15 @@ export function useSidebarController({
     [onProjectSelect, setCurrentProject],
   );
 
+  const handleProjectCreated = useCallback((project: Project) => {
+    recordProjectCreation(project.projectId);
+    setSearchFilter('');
+    setSearchMode('projects');
+    setExpandedProjects(previous => new Set(keepProjectsExpanded ? [...previous, project.projectId] : [project.projectId]));
+    setCurrentProject(project);
+    onProjectCreated(project);
+  }, [keepProjectsExpanded, onProjectCreated, recordProjectCreation, setCurrentProject]);
+
   const openArchivedSession = useCallback((session: ArchivedSessionListItem) => {
     const activeProject = session.projectId
       ? projects.find((candidate) => candidate.projectId === session.projectId)
@@ -1332,6 +1345,8 @@ export function useSidebarController({
     requestProjectDelete,
     confirmDeleteProject,
     handleProjectSelect,
+    handleProjectCreated,
+    createdProjectId,
     openArchivedSession,
     restoreArchivedProject,
     restoreArchivedSession,

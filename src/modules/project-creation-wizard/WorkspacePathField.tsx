@@ -12,15 +12,13 @@ type WorkspacePathFieldProps = {
   value: string;
   disabled?: boolean;
   onChange: (path: string) => void;
-  onAdvanceToConfirm: () => void;
 };
 
-/** Rendered by StepConfiguration to enter the workspace path with folder autocompletion and a browse button. */
+/** ProjectConfiguration uses this field for path autocompletion and folder browsing. */
 export default function WorkspacePathField({
   value,
   disabled = false,
   onChange,
-  onAdvanceToConfirm,
 }: WorkspacePathFieldProps) {
   const { t } = useTranslation();
   const [pathSuggestions, setPathSuggestions] = useState<FolderSuggestion[]>([]);
@@ -72,14 +70,11 @@ export default function WorkspacePathField({
   );
 
   const handleFolderSelected = useCallback(
-    (selectedPath: string, advanceToConfirm: boolean) => {
+    (selectedPath: string) => {
       onChange(selectedPath);
       setShowFolderBrowser(false);
-      if (advanceToConfirm) {
-        onAdvanceToConfirm();
-      }
     },
-    [onAdvanceToConfirm, onChange],
+    [onChange],
   );
 
   return (
@@ -87,6 +82,7 @@ export default function WorkspacePathField({
       <div className="relative flex gap-2">
         <div className="relative flex-1">
           <Input
+            id="project-workspace-path"
             type="text"
             value={value}
             onChange={(event) => onChange(event.target.value)}
@@ -96,15 +92,16 @@ export default function WorkspacePathField({
           />
 
           {showPathDropdown && pathSuggestions.length > 0 && (
-            <div className="absolute z-10 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-800">
+            <div className="project-creation-suggestions absolute z-10 mt-2 max-h-60 w-full overflow-y-auto rounded-xl border p-1">
               {pathSuggestions.map((suggestion) => (
                 <button
+                  type="button"
                   key={suggestion.path}
                   onClick={() => handleSuggestionSelect(suggestion)}
-                  className="w-full px-4 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700"
+                  className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-primary/10"
                 >
-                  <div className="font-medium text-gray-900 dark:text-white">{suggestion.name}</div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400">{suggestion.path}</div>
+                  <div className="font-medium text-foreground">{suggestion.name}</div>
+                  <div className="truncate text-xs text-muted-foreground">{suggestion.path}</div>
                 </button>
               ))}
             </div>
@@ -125,7 +122,6 @@ export default function WorkspacePathField({
 
       <FolderBrowserModal
         isOpen={showFolderBrowser}
-        autoAdvanceOnSelect={false}
         onClose={() => setShowFolderBrowser(false)}
         onFolderSelected={handleFolderSelected}
       />

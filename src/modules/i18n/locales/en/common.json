@@ -359,6 +359,10 @@
     "switchTo": "Switch to: {{name}}"
   },
   "folderBrowser": {
+    "filterFolders": "Filter folders in this directory...",
+    "noMatches": "No matching folders",
+    "parentFolder": "Parent folder",
+    "selectFolder": "Select {{name}}",
     "title": "Select Folder",
     "hideHidden": "Hide hidden folders",
     "showHidden": "Show hidden folders",

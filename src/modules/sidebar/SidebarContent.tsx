@@ -8,6 +8,7 @@ import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sideba
 import SidebarFooter from '@/modules/sidebar/SidebarFooter';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
+import { useCreatedProjectScroll } from '@/modules/sidebar/hooks/useCreatedProjectScroll';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 import SidebarPinnedSessions from '@/modules/sidebar/SidebarPinnedSessions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
@@ -84,6 +85,8 @@ function groupArchivedSessionsByProject(sessions: ArchivedSessionListItem[]): Ar
 }
 
 type SidebarContentProps = {
+  /** The latest confirmed creation, used to reveal its newly ordered row once. */
+  createdProjectId?: string | null;
   isPWA: boolean;
   isMobile: boolean;
   isLoading: boolean;
@@ -133,6 +136,7 @@ type SidebarContentProps = {
 
 /** Rendered by Sidebar as the expanded panel body: header, project list, conversation/archive search results, recent conversations and footer. */
 export default function SidebarContent({
+  createdProjectId,
   isPWA,
   isMobile,
   isLoading,
@@ -177,6 +181,7 @@ export default function SidebarContent({
   projectListProps,
   t,
 }: SidebarContentProps) {
+  const projectViewport = useCreatedProjectScroll(createdProjectId);
   // Keep each project's disclosure choice while the archive is filtered or reloaded.
   const [collapsedArchiveProjects, setCollapsedArchiveProjects] = useState(() => new Set<string>());
   const archiveId = useId();
@@ -250,7 +255,7 @@ export default function SidebarContent({
       />
 
       <ScrollOverlayLayout className="flex-1">
-      <ScrollArea className="min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-viewport scroll-overlay-scrollbar">
+      <ScrollArea ref={projectViewport} className="min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-viewport scroll-overlay-scrollbar">
       <div className="md:px-1.5 md:pt-2">
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions

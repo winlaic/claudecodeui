@@ -60,6 +60,7 @@ const renderController = (initialProjects: Project[]) => renderHook(
     t,
     onRefresh: vi.fn(),
     onProjectSelect: vi.fn(),
+    onProjectCreated: vi.fn(),
     onSessionSelect: vi.fn(),
     setCurrentProject: vi.fn(),
     setSidebarVisible: vi.fn(),

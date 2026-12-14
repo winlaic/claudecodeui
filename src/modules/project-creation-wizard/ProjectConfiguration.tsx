@@ -6,7 +6,7 @@ import type { GithubTokenCredential, TokenMode } from '@/shared/types';
 import GithubAuthenticationCard from '@/modules/project-creation-wizard/GithubAuthenticationCard';
 import WorkspacePathField from '@/modules/project-creation-wizard/WorkspacePathField';
 
-type StepConfigurationProps = {
+type ProjectConfigurationProps = {
   workspacePath: string;
   githubUrl: string;
   tokenMode: TokenMode;
@@ -21,11 +21,10 @@ type StepConfigurationProps = {
   onTokenModeChange: (tokenMode: TokenMode) => void;
   onSelectedGithubTokenChange: (tokenId: string) => void;
   onNewGithubTokenChange: (tokenValue: string) => void;
-  onAdvanceToConfirm: () => void;
 };
 
-/** Rendered by ProjectCreationWizard as step 1, collecting the workspace path, clone URL and GitHub authentication. */
-export default function StepConfiguration({
+/** ProjectCreationWizard uses these fields for both empty workspaces and repository clones. */
+export default function ProjectConfiguration({
   workspacePath,
   githubUrl,
   tokenMode,
@@ -40,15 +39,14 @@ export default function StepConfiguration({
   onTokenModeChange,
   onSelectedGithubTokenChange,
   onNewGithubTokenChange,
-  onAdvanceToConfirm,
-}: StepConfigurationProps) {
+}: ProjectConfigurationProps) {
   const { t } = useTranslation();
   const showGithubAuth = shouldShowGithubAuthentication(githubUrl);
 
   return (
     <div className="space-y-4">
       <div>
-        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label htmlFor="project-workspace-path" className="mb-2 block text-sm font-medium text-foreground">
           {t('projectWizard.step2.newPath')}
         </label>
 
@@ -56,19 +54,19 @@ export default function StepConfiguration({
           value={workspacePath}
           disabled={isCreating}
           onChange={onWorkspacePathChange}
-          onAdvanceToConfirm={onAdvanceToConfirm}
         />
 
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-2 text-xs text-muted-foreground">
           {t('projectWizard.step2.newHelp')}
         </p>
       </div>
 
       <div>
-        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+        <label htmlFor="project-github-url" className="mb-2 block text-sm font-medium text-foreground">
           {t('projectWizard.step2.githubUrl')}
         </label>
         <Input
+          id="project-github-url"
           type="text"
           value={githubUrl}
           onChange={(event) => onGithubUrlChange(event.target.value)}
@@ -76,13 +74,14 @@ export default function StepConfiguration({
           className="w-full"
           disabled={isCreating}
         />
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-2 text-xs text-muted-foreground">
           {t('projectWizard.step2.githubHelp')}
         </p>
       </div>
 
       {showGithubAuth && (
         <GithubAuthenticationCard
+          disabled={isCreating}
           tokenMode={tokenMode}
           selectedGithubToken={selectedGithubToken}
           newGithubToken={newGithubToken}

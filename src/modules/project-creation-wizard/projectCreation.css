@@ -1,0 +1,18 @@
+/* Both modal levels share the workspace glass material, independent of their portal parent. */
+.project-creation-dialog.liquid-dialog[role='dialog'],
+.project-creation-suggestions {
+  background: rgb(var(--glass-surface));
+  border-color: rgb(var(--glass-stroke));
+  box-shadow: var(--glass-lift), inset 0 1px 0 rgb(var(--glass-stroke));
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .project-creation-dialog.liquid-dialog[role='dialog'],
+  .project-creation-suggestions {
+    background: hsl(var(--background));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

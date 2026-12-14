@@ -359,6 +359,10 @@
     "switchTo": "切换到：{{name}}"
   },
   "folderBrowser": {
+    "filterFolders": "筛选当前目录中的文件夹...",
+    "noMatches": "没有匹配的文件夹",
+    "parentFolder": "上一级文件夹",
+    "selectFolder": "选择 {{name}}",
     "title": "选择文件夹",
     "hideHidden": "不显示隐藏文件夹",
     "showHidden": "显示隐藏文件夹",

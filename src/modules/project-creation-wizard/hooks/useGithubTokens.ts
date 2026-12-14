@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { fetchGithubTokenCredentials } from '@/modules/project-creation-wizard/utils/workspaceApi';
 import type { GithubTokenCredential } from '@/shared/types';
@@ -60,15 +60,9 @@ export const useGithubTokens = ({
     };
   }, [onAutoSelectToken, selectedTokenId, shouldLoad]);
 
-  const selectedTokenName = useMemo(
-    () => tokens.find((token) => String(token.id) === selectedTokenId)?.credential_name || null,
-    [selectedTokenId, tokens],
-  );
-
   return {
     tokens,
     loading,
     loadError,
-    selectedTokenName,
   };
 };

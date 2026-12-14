@@ -1,5 +1,5 @@
 import { api } from '@/shared/api';
-import type { FolderSuggestion, GithubTokenCredential, TokenMode } from '@/shared/types';
+import type { FolderSuggestion, GithubTokenCredential, Project, TokenMode } from '@/shared/types';
 
 type CredentialsResponse = {
   credentials?: GithubTokenCredential[];
@@ -32,7 +32,7 @@ type CreateProjectApiError = {
 
 type CreateProjectResponse = {
   success?: boolean;
-  project?: Record<string, unknown>;
+  project?: Project;
   error?: string | CreateProjectApiError;
   details?: string;
   message?: string;
@@ -41,7 +41,7 @@ type CreateProjectResponse = {
 type CloneProgressEvent = {
   type?: string;
   message?: string;
-  project?: Record<string, unknown>;
+  project?: Project;
 };
 
 type CloneWorkspaceParams = {
@@ -178,7 +178,7 @@ const streamCloneProgress = (
   cloneId: string,
   handlers: CloneProgressHandlers,
 ) =>
-  new Promise<Record<string, unknown> | undefined>((resolve, reject) => {
+  new Promise<Project | undefined>((resolve, reject) => {
     const eventSource = new EventSource(api.cloneProjectProgressUrl({ cloneId }));
     let settled = false;
 

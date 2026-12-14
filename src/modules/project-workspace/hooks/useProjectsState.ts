@@ -10,6 +10,7 @@ import type { ServerEvent,
   Project,
   ProjectSession,IsSessionProcessing } from '@/shared/types';
 import { mergeProjectSelectionMetadata } from '@/modules/project-workspace/utils/projectSelectionMetadata';
+import { useCreatedProjectRegistration } from '@/modules/project-workspace/hooks/useCreatedProjectRegistration';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 
 type UseProjectsStateArgs = {
@@ -606,6 +607,8 @@ export function useProjectsState({
     // Keep chat view stable while still syncing sidebar/session metadata in background.
     await fetchProjects({ showLoadingState: false });
   }, [fetchProjects]);
+
+  const registerCreatedProject = useCreatedProjectRegistration({ setProjects, setSelectedProject, setSelectedSession, navigate, refreshProjects: refreshProjectsSilently });
 
   const registerOptimisticSession = useCallback(({
     sessionId: newSessionId,
@@ -1285,6 +1288,7 @@ export function useProjectsState({
       selectedSession,
       attentionSessionIds,
       onProjectSelect: handleProjectSelect,
+      onProjectCreated: registerCreatedProject,
       onSessionSelect: handleSessionSelect,
       onNewSession: handleNewSession,
       onSessionDelete: handleSessionDelete,
@@ -1304,6 +1308,7 @@ export function useProjectsState({
       handleNewSession,
       handleProjectDelete,
       handleProjectSelect,
+      registerCreatedProject,
       handleSessionDelete,
       loadMoreProjectSessions,
       handleSessionSelect,

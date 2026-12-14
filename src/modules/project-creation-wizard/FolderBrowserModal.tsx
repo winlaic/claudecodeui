@@ -1,264 +1,113 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Eye, EyeOff, FolderOpen, FolderPlus, Loader2, Plus, X } from 'lucide-react';
+import { ArrowUp, Eye, EyeOff, FolderOpen, FolderPlus, Loader2, Plus, Search, X } from 'lucide-react';
 
 import { Button, Input } from '@/shared/ui';
-import { browseFilesystemFolders, createFolderInFilesystem } from '@/modules/project-creation-wizard/utils/workspaceApi';
+import { useFolderBrowser } from '@/modules/project-creation-wizard/hooks/useFolderBrowser';
+import { createFolderInFilesystem } from '@/modules/project-creation-wizard/utils/workspaceApi';
 import { getParentPath, joinFolderPath } from '@/modules/project-creation-wizard/utils/pathUtils';
-import type { FolderSuggestion } from '@/shared/types';
+import '@/modules/project-creation-wizard/projectCreation.css';
 
 type FolderBrowserModalProps = {
   isOpen: boolean;
-  autoAdvanceOnSelect: boolean;
   onClose: () => void;
-  onFolderSelected: (folderPath: string, advanceToConfirm: boolean) => void;
+  onFolderSelected: (folderPath: string) => void;
 };
 
-/** Opened by WorkspacePathField so the user can browse the filesystem and pick or create the workspace folder. */
-export default function FolderBrowserModal({
-  isOpen,
-  autoAdvanceOnSelect,
-  onClose,
-  onFolderSelected,
-}: FolderBrowserModalProps) {
+/** WorkspacePathField opens this independent portal to browse, filter or create workspace folders. */
+export default function FolderBrowserModal({ isOpen, onClose, onFolderSelected }: FolderBrowserModalProps) {
   const { t } = useTranslation();
-  const [currentPath, setCurrentPath] = useState('~');
-  const [folders, setFolders] = useState<FolderSuggestion[]>([]);
-  const [loadingFolders, setLoadingFolders] = useState(false);
-  const [showHiddenFolders, setShowHiddenFolders] = useState(false);
+  const { currentPath, visibleFolders, loadingFolders, filter, setFilter, showHiddenFolders, setShowHiddenFolders, error, setError, loadFolders } = useFolderBrowser(isOpen);
+  // New-folder controls are optional and do not replace the directory list or its search field.
   const [showNewFolderInput, setShowNewFolderInput] = useState(false);
+  // Retain the proposed folder name while creation is pending or fails.
   const [newFolderName, setNewFolderName] = useState('');
+  // Prevent multiple folder-creation requests and closing the browser during that operation.
   const [creatingFolder, setCreatingFolder] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Keep the loader stable across locale changes: t lands in a ref so an
-  // open browser does not reload and snap back to the home folder when the
-  // user switches language.
-  const loadFoldersRef = useRef<((pathToLoad: string) => Promise<void>) | undefined>(undefined);
-
-  const loadFolders = useCallback(async (pathToLoad: string) => {
-    setLoadingFolders(true);
-    setError(null);
-
-    try {
-      const result = await browseFilesystemFolders(pathToLoad);
-      setCurrentPath(result.path);
-      setFolders(result.suggestions);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : t('folderBrowser.loadFailed'));
-    } finally {
-      setLoadingFolders(false);
-    }
-  }, [t]);
-
-  useEffect(() => {
-    loadFoldersRef.current = loadFolders;
-  }, [loadFolders]);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    void loadFoldersRef.current?.('~');
-  }, [isOpen]);
-
-  const visibleFolders = useMemo(
-    () =>
-      folders
-        .filter((folder) => showHiddenFolders || !folder.name.startsWith('.'))
-        .sort((firstFolder, secondFolder) =>
-          firstFolder.name.toLowerCase().localeCompare(secondFolder.name.toLowerCase()),
-        ),
-    [folders, showHiddenFolders],
-  );
-
-  const resetNewFolderState = () => {
-    setShowNewFolderInput(false);
-    setNewFolderName('');
-  };
-
-  const handleClose = () => {
-    setError(null);
-    resetNewFolderState();
-    onClose();
-  };
-
+  const resetNewFolderState = () => { setShowNewFolderInput(false); setNewFolderName(''); };
+  const handleClose = () => { setError(null); setFilter(''); resetNewFolderState(); onClose(); };
   const handleCreateFolder = useCallback(async () => {
-    if (!newFolderName.trim()) {
-      return;
-    }
-
+    if (!newFolderName.trim() || creatingFolder) return;
     setCreatingFolder(true);
     setError(null);
-
     try {
-      const folderPath = joinFolderPath(currentPath, newFolderName);
-      const createdPath = await createFolderInFilesystem(folderPath);
+      const createdPath = await createFolderInFilesystem(joinFolderPath(currentPath, newFolderName));
       resetNewFolderState();
       await loadFolders(createdPath);
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : t('folderBrowser.createFailed'));
-    } finally {
-      setCreatingFolder(false);
-    }
-  }, [currentPath, loadFolders, newFolderName, t]);
-
+    } finally { setCreatingFolder(false); }
+  }, [creatingFolder, currentPath, loadFolders, newFolderName, setError, t]);
   const parentPath = getParentPath(currentPath);
+  if (!isOpen) return null;
 
-  if (!isOpen) {
-    return null;
-  }
-
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <div className="flex max-h-[80vh] w-full max-w-2xl flex-col rounded-lg border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
-        <div className="flex items-center justify-between border-b border-gray-200 p-4 dark:border-gray-700">
-          <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-100 dark:bg-blue-900/50">
-              <FolderOpen className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            </div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-white">{t('folderBrowser.title')}</h3>
+  // Glass creates a containing block; a body portal keeps this secondary panel sized to the viewport.
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/25 p-3 backdrop-blur-sm sm:p-5">
+      <div role="dialog" aria-modal="true" aria-labelledby="folder-browser-title"
+        className="project-creation-dialog liquid-dialog flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border text-foreground">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border/40 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary"><FolderOpen className="h-5 w-5" /></div>
+            <h3 id="folder-browser-title" className="text-lg font-semibold">{t('folderBrowser.title')}</h3>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowHiddenFolders((previous) => !previous)}
-              className={`rounded-md p-2 transition-colors ${
-                showHiddenFolders
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
-                  : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300'
-              }`}
-              title={showHiddenFolders ? t('folderBrowser.hideHidden') : t('folderBrowser.showHidden')}
-            >
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" onClick={() => setShowHiddenFolders(previous => !previous)} aria-pressed={showHiddenFolders}
+              aria-label={showHiddenFolders ? t('folderBrowser.hideHidden') : t('folderBrowser.showHidden')}
+              className={`rounded-xl p-2 transition-colors hover:bg-muted/40 ${showHiddenFolders ? 'bg-primary/10 text-primary' : 'text-muted-foreground'}`}>
               {showHiddenFolders ? <Eye className="h-5 w-5" /> : <EyeOff className="h-5 w-5" />}
             </button>
-            <button
-              onClick={() => setShowNewFolderInput((previous) => !previous)}
-              className={`rounded-md p-2 transition-colors ${
-                showNewFolderInput
-                  ? 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400'
-                  : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300'
-              }`}
-              title={t('folderBrowser.createNew')}
-            >
-              <Plus className="h-5 w-5" />
-            </button>
-            <button
-              onClick={handleClose}
-              className="rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            <button type="button" onClick={() => setShowNewFolderInput(previous => !previous)} aria-pressed={showNewFolderInput}
+              aria-label={t('folderBrowser.createNew')} className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-primary"><Plus className="h-5 w-5" /></button>
+            <button type="button" onClick={handleClose} disabled={creatingFolder} aria-label={t('common:misc.close')}
+              className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"><X className="h-5 w-5" /></button>
           </div>
         </div>
-
-        {showNewFolderInput && (
-          <div className="border-b border-gray-200 bg-blue-50 px-4 py-3 dark:border-gray-700 dark:bg-blue-900/20">
-            <div className="flex items-center gap-2">
-              <Input
-                type="text"
-                value={newFolderName}
-                onChange={(event) => setNewFolderName(event.target.value)}
-                placeholder={t('folderBrowser.newFolderPlaceholder')}
-                className="flex-1"
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    handleCreateFolder();
-                  }
-                  if (event.key === 'Escape') {
-                    resetNewFolderState();
-                  }
-                }}
-                autoFocus
-              />
-              <Button
-                size="sm"
-                onClick={handleCreateFolder}
-                disabled={!newFolderName.trim() || creatingFolder}
-              >
-                {creatingFolder ? <Loader2 className="h-4 w-4 animate-spin" /> : t('folderBrowser.create')}
-              </Button>
-              <Button size="sm" variant="ghost" onClick={resetNewFolderState}>
-                {t('common:cancel')}
-              </Button>
-            </div>
+        <div className="shrink-0 space-y-3 px-5 py-4">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input type="search" value={filter} onChange={event => setFilter(event.target.value)}
+              aria-label={t('folderBrowser.filterFolders')} placeholder={t('folderBrowser.filterFolders')} className="pl-9" />
           </div>
-        )}
-
-        {error && (
-          <div className="px-4 pt-3">
-            <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+          <div className="flex min-w-0 items-center gap-2 text-muted-foreground">
+            {parentPath && <button type="button" onClick={() => void loadFolders(parentPath)} aria-label={t('folderBrowser.parentFolder')}
+              className="shrink-0 rounded-lg p-1.5 transition-colors hover:bg-muted/40 hover:text-foreground"><ArrowUp className="h-4 w-4" /></button>}
+            <code className="truncate text-xs" title={currentPath}>{currentPath}</code>
           </div>
-        )}
-
-        <div className="flex-1 overflow-y-auto p-4">
-          {loadingFolders ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-gray-400" />
-            </div>
-          ) : (
-            <div className="space-y-1">
-              {parentPath && (
-                <button
-                  onClick={() => loadFolders(parentPath)}
-                  className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
-                >
-                  <FolderOpen className="h-5 w-5 text-gray-400" />
-                  <span className="font-medium text-gray-700 dark:text-gray-300">..</span>
+          {showNewFolderInput && <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border/40 bg-muted/20 p-3">
+            <Input value={newFolderName} onChange={event => setNewFolderName(event.target.value)} aria-label={t('folderBrowser.newFolderPlaceholder')}
+              placeholder={t('folderBrowser.newFolderPlaceholder')} className="min-w-0 flex-1" disabled={creatingFolder} autoFocus
+              onKeyDown={event => {
+                if (event.key === 'Enter') { event.preventDefault(); void handleCreateFolder(); }
+                if (event.key === 'Escape') resetNewFolderState();
+              }} />
+            <Button type="button" size="sm" onClick={() => void handleCreateFolder()} disabled={!newFolderName.trim() || creatingFolder}>
+              {creatingFolder ? <Loader2 className="h-4 w-4 animate-spin" /> : t('folderBrowser.create')}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={resetNewFolderState} disabled={creatingFolder}>{t('common:cancel')}</Button>
+          </div>}
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4 sm:px-5">
+          {loadingFolders ? <div role="status" className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+            : visibleFolders.length === 0 ? <p className="py-10 text-center text-sm text-muted-foreground">
+              {t(filter.trim() ? 'folderBrowser.noMatches' : 'folderBrowser.noSubfolders')}
+            </p> : <div className="space-y-1">
+              {visibleFolders.map(folder => <div key={folder.path} className="flex items-center gap-2 rounded-xl transition-colors hover:bg-muted/30">
+                <button type="button" onClick={() => void loadFolders(folder.path)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-3 text-left">
+                  <FolderPlus className="h-5 w-5 shrink-0 text-primary" /><span className="truncate text-sm font-medium">{folder.name}</span>
                 </button>
-              )}
-
-              {visibleFolders.length === 0 ? (
-                <div className="py-8 text-center text-gray-500 dark:text-gray-400">
-                  {t('folderBrowser.noSubfolders')}
-                </div>
-              ) : (
-                visibleFolders.map((folder) => (
-                  <div key={folder.path} className="flex items-center gap-2">
-                    <button
-                      onClick={() => loadFolders(folder.path)}
-                      className="flex flex-1 items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-gray-100 dark:hover:bg-gray-700"
-                    >
-                      <FolderPlus className="h-5 w-5 text-blue-500" />
-                      <span className="font-medium text-gray-900 dark:text-white">
-                        {folder.name}
-                      </span>
-                    </button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onFolderSelected(folder.path, autoAdvanceOnSelect)}
-                      className="px-3 text-xs"
-                    >
-                      {t('folderBrowser.select')}
-                    </Button>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
+                <Button type="button" variant="ghost" size="sm" onClick={() => onFolderSelected(folder.path)} disabled={creatingFolder}
+                  aria-label={t('folderBrowser.selectFolder', { name: folder.name })} className="mr-1 text-xs">{t('folderBrowser.select')}</Button>
+              </div>)}
+            </div>}
         </div>
-
-        <div className="border-t border-gray-200 dark:border-gray-700">
-          <div className="flex items-center gap-2 bg-gray-50 px-4 py-3 dark:bg-gray-900/50">
-            <span className="text-sm text-gray-600 dark:text-gray-400">{t('folderBrowser.pathLabel')}</span>
-            <code className="flex-1 truncate font-mono text-sm text-gray-900 dark:text-white">
-              {currentPath}
-            </code>
-          </div>
-          <div className="flex items-center justify-end gap-2 p-4">
-            <Button variant="outline" onClick={handleClose}>
-              {t('common:cancel')}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => onFolderSelected(currentPath, autoAdvanceOnSelect)}
-            >
-              {t('folderBrowser.useThisFolder')}
-            </Button>
-          </div>
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border/40 px-5 py-4">
+          <Button type="button" variant="outline" onClick={handleClose} disabled={creatingFolder}>{t('common:cancel')}</Button>
+          <Button type="button" onClick={() => onFolderSelected(currentPath)} disabled={loadingFolders || creatingFolder}>{t('folderBrowser.useThisFolder')}</Button>
         </div>
       </div>
-    </div>
+    </div>, document.body,
   );
 }

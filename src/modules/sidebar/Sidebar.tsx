@@ -6,7 +6,6 @@ import { useVersionCheck } from '@/shared/hooks/useVersionCheck';
 import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useSidebarController } from '@/modules/sidebar/hooks/useSidebarController';
 import { useTaskMaster, useTasksSettings } from '@/modules/task-master';
-import { usePaletteOps } from '@/modules/command-palette';
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
 import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectSession, SidebarProjectListProps } from '@/shared/types';
 import SidebarCollapsed from '@/modules/sidebar/SidebarCollapsed';
@@ -20,6 +19,8 @@ type SidebarProps = {
   selectedSession: ProjectSession | null;
   attentionSessionIds: ReadonlySet<string>;
   onProjectSelect: (project: Project) => void;
+  /** Workspace state registers the server-confirmed project before selecting it. */
+  onProjectCreated: (project: Project) => void;
   onSessionSelect: (session: ProjectSession) => void;
   onNewSession: (project: Project) => void;
   onSessionDelete?: (sessionId: string) => void;
@@ -49,6 +50,7 @@ function Sidebar({
   selectedSession,
   attentionSessionIds,
   onProjectSelect,
+  onProjectCreated,
   onSessionSelect,
   onNewSession,
   onSessionDelete,
@@ -74,7 +76,6 @@ function Sidebar({
   const { sidebarVisible } = preferences;
   const { setCurrentProject, mcpServerStatus } = useTaskMaster() as TaskMasterSidebarContext;
   const { tasksEnabled } = useTasksSettings();
-  const paletteOps = usePaletteOps();
   // Only membership is rendered here, so subscribing to the full activity map
   // would re-render the whole tree on every provider status frame.
   const activeSessions = useBusySessionIdSet();
@@ -136,6 +137,8 @@ function Sidebar({
     requestProjectDelete,
     confirmDeleteProject,
     handleProjectSelect,
+    handleProjectCreated,
+    createdProjectId,
     openArchivedSession,
     restoreArchivedProject,
     restoreArchivedSession,
@@ -159,6 +162,7 @@ function Sidebar({
     t,
     onRefresh,
     onProjectSelect,
+    onProjectCreated,
     onSessionSelect,
     onSessionDelete,
     onLoadMoreSessions,
@@ -177,10 +181,6 @@ function Sidebar({
     document.documentElement.classList.toggle('pwa-mode', isPWA);
     document.body.classList.toggle('pwa-mode', isPWA);
   }, [isPWA]);
-
-  const handleProjectCreated = () => {
-    void paletteOps.refreshProjects();
-  };
 
   // Stable so memo() on the row components can bail out; an inline arrow here
   // would give every row a new callback on each sidebar render.
@@ -276,6 +276,7 @@ function Sidebar({
       ) : (
         <>
         <SidebarContent
+          createdProjectId={createdProjectId}
             isPWA={isPWA}
             isMobile={isMobile}
             isLoading={isLoading}

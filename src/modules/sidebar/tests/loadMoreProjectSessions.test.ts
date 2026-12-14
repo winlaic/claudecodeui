@@ -53,6 +53,7 @@ const renderController = (onLoadMoreSessions: (projectId: string) => Promise<voi
   t,
   onRefresh: vi.fn(),
   onProjectSelect: vi.fn(),
+  onProjectCreated: vi.fn(),
   onSessionSelect: vi.fn(),
   onLoadMoreSessions,
   setCurrentProject: vi.fn(),
