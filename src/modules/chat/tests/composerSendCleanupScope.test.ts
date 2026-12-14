@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { readDraftText, resetChatDrafts } from '@/shared/chatDrafts';
-import type { PermissionMode, Project, ProjectSession, SessionActivityMap } from '@/shared/types';
+import type { PermissionMode, Project, ProjectSession } from '@/shared/types';
 
 /**
  * A send with attachments waits for the upload, and the user can open another
@@ -34,20 +34,8 @@ const release = async (waiting: Pending[], body: unknown, status = 200) => {
   });
 };
 
-const backgroundInA: SessionActivityMap = new Map([[
-  'session-a',
-  {
-    statusText: null,
-    canInterrupt: false,
-    startedAt: 1,
-    background: true,
-    tasks: [{ taskId: 'a1', toolUseId: 'toolu_agent', taskType: 'local_agent', description: 'Survey', startedAt: 1 }],
-  },
-]]);
-
 const renderComposer = (
   initialSession: ProjectSession | null,
-  processingSessions?: SessionActivityMap,
   { isLoading = false, supportsSteering = false } = {},
 ) => {
   const sent: Array<{ type: string; sessionId?: string; content?: string; anchorId?: string }> = [];
@@ -66,7 +54,6 @@ const renderComposer = (
       currentProviderEffort: 'medium',
       isLoading,
       supportsSteering,
-      processingSessions,
       supportsSideQuestions: true,
       canAbortSession: false,
       tokenBudget: null,
@@ -159,25 +146,6 @@ test('a new chat is still cleaned up once it has its session id', async () => {
   assert.equal(followLatest.mock.calls.length, 1);
 });
 
-test('a side question asked for the sending chat after a chat switch leaves the open chat alone', async () => {
-  const { view, chatSends } = renderComposer(SESSION_A, backgroundInA);
-  await act(async () => {
-    view.result.current.setInput('from a');
-    view.result.current.setAttachedFiles([new File(['a'], 'a.txt')]);
-  });
-  await act(async () => { void submit(view); });
-  await act(async () => { view.rerender({ session: SESSION_B }); });
-  await act(async () => { view.result.current.setInput('typed in b'); });
-  await release(pendingUploads, { attachments: [{ id: 'asset-a' }] });
-  assert.ok(view.result.current.backgroundSendPrompt, 'the background-work dialog asks about the send');
-  await act(async () => { view.result.current.resolveBackgroundSendPrompt('sideQuestion'); });
-
-  assert.deepEqual(chatSends(), [], 'a side question is not a turn');
-  assert.equal(readDraftText('session-a'), '', 'the asking chat\'s draft is cleared');
-  assert.equal(view.result.current.input, 'typed in b', 'the open chat keeps its text');
-  assert.equal(readDraftText('session-b'), 'typed in b', 'and its draft');
-});
-
 test('an edit begun in another chat during the upload survives the send', async () => {
   const { view, chatSends, editSends } = renderComposer(SESSION_A);
   await act(async () => {
@@ -203,7 +171,7 @@ for (const [name, submitOptions] of [
   ['steered', { steerIntoTurn: true }],
 ] as const) {
   test(`files ${name} from a chat leave the composer after a chat switch, the open chat's text stays`, async () => {
-    const { view, followLatest } = renderComposer(SESSION_A, undefined, { isLoading: true, supportsSteering: true });
+    const { view, followLatest } = renderComposer(SESSION_A, { isLoading: true, supportsSteering: true });
     const fileA = new File(['a'], 'a.txt');
     const fileB = new File(['b'], 'b.txt');
     await act(async () => {
@@ -228,7 +196,7 @@ for (const [name, submitOptions] of [
 
 test('a queue refused after a switch away and back brings its files back for a retry', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
-  const { view } = renderComposer(SESSION_A, undefined, { isLoading: true });
+  const { view } = renderComposer(SESSION_A, { isLoading: true });
   const fileA = new File(['a'], 'a.txt');
   await act(async () => {
     view.result.current.setInput('from a');
@@ -265,23 +233,6 @@ test('a send finishing after a chat switch keeps text edited meanwhile in the ch
   await act(async () => { view.result.current.setInput('edited in a'); });
   await act(async () => { view.rerender({ session: SESSION_B }); });
   await release(pendingUploads, { attachments: [{ id: 'asset-a' }] });
-
-  assert.equal(readDraftText('session-a'), 'edited in a');
-});
-
-test('a side question finishing after a chat switch keeps text edited meanwhile in the chat it came from', async () => {
-  const { view } = renderComposer(SESSION_A, backgroundInA);
-  await act(async () => {
-    view.result.current.setInput('from a');
-    view.result.current.setAttachedFiles([new File(['a'], 'a.txt')]);
-  });
-  await act(async () => { void submit(view); });
-  await act(async () => { view.rerender({ session: SESSION_B }); });
-  await act(async () => { view.rerender({ session: SESSION_A }); });
-  await act(async () => { view.result.current.setInput('edited in a'); });
-  await act(async () => { view.rerender({ session: SESSION_B }); });
-  await release(pendingUploads, { attachments: [{ id: 'asset-a' }] });
-  await act(async () => { view.result.current.resolveBackgroundSendPrompt('sideQuestion'); });
 
   assert.equal(readDraftText('session-a'), 'edited in a');
 });

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { clearQueuedMessage } from '@/shared/chatDrafts';
-import type { PermissionMode, Project, ProjectSession, SessionActivityMap } from '@/shared/types';
+import type { PermissionMode, Project, ProjectSession } from '@/shared/types';
 
 /**
  * A review fix in `useChatComposerState`: after a successful side question the composer
@@ -35,10 +35,6 @@ const render = (isConnected: boolean) => {
       currentProviderModel: 'test-model',
       currentProviderEffort: 'medium',
       isLoading: true,
-      processingSessions: new Map([[
-        'session-1',
-        { statusText: 'Writing', canInterrupt: true, startedAt: 1 },
-      ]]) as SessionActivityMap,
       canAbortSession: true,
       tokenBudget: null,
       supportsSideQuestions: true,

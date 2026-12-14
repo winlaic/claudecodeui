@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { clearQueuedMessage } from '@/shared/chatDrafts';
-import type { ChatMessage, PermissionMode, Project, ProjectSession, SessionActivityMap } from '@/shared/types';
+import type { ChatMessage, PermissionMode, Project, ProjectSession } from '@/shared/types';
 
 /**
  * A bug fix: asking a side question while editing a previously sent message
@@ -39,7 +39,6 @@ const render = () => {
       // also the state where a plain Enter sends immediately rather than
       // opening the background-work dialog.
       isLoading: false,
-      processingSessions: new Map() as SessionActivityMap,
       canAbortSession: false,
       tokenBudget: null,
       supportsSideQuestions: true,

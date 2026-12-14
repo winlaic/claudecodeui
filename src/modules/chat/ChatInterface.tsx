@@ -315,8 +315,6 @@ function ChatInterface({
     openAttachmentPicker,
     handleSubmit,
     handleSendMenuChoice,
-    backgroundSendPrompt,
-    resolveBackgroundSendPrompt,
     queuedDraft,
     editQueuedDraft,
     deleteQueuedDraft,
@@ -351,7 +349,6 @@ function ChatInterface({
     currentProviderEffort,
     nativeStartupSettings: nativeComposer.startupSettings,
     isLoading: isProcessing,
-    processingSessions,
     canAbortSession,
     tokenBudget,
     sendMessage,
@@ -707,8 +704,6 @@ function ChatInterface({
           onSubmit={handleSubmit}
           isDragActive={isDragActive}
           queuedDraft={queuedDraft}
-          backgroundSendPrompt={backgroundSendPrompt}
-          onResolveBackgroundSendPrompt={resolveBackgroundSendPrompt}
           onEditQueuedDraft={editQueuedDraft}
           onDeleteQueuedDraft={deleteQueuedDraft}
           onSendMenuChoice={handleSendMenuChoice}

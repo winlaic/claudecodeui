@@ -66,8 +66,6 @@ const props = (overrides: Partial<Props>): Props => ({
   onSubmit: () => undefined,
   isDragActive: false,
   queuedDraft: null,
-  backgroundSendPrompt: null,
-  onResolveBackgroundSendPrompt: () => undefined,
   isEditingSentMessage: false,
   onCancelEditMessage: () => undefined,
   scheduledMessages: [],

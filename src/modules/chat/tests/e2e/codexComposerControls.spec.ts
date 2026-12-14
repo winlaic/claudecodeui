@@ -8,6 +8,49 @@ function rpcCalls(): Array<Record<string, any>> {
   return fs.readFileSync(path.join(root, 'rpc.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
+for (const theme of ['light', 'dark'] as const) test(`queued input cards use translucent material and retain actions in ${theme}`, async ({ page, context, request }) => {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  expect(account.success).toBe(true);
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+  await page.emulateMedia({ colorScheme: theme });
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  let entries = [{ id: 'glass-queued-input', input: { content: 'Queued glass message', images: [], files: [] } }];
+  await page.route('**/api/providers/sessions/e2e-main/queue', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { success: true, data: { queuedInputs: entries, operations: [] } } });
+    const operation = route.request().postDataJSON();
+    if (operation.kind === 'remove') entries = entries.filter(entry => entry.id !== operation.queuedInputId);
+    return route.fulfill({ json: { success: true, data: { ...operation, sessionId: 'e2e-main', status: 'applied' } } });
+  });
+  await page.goto('/session/e2e-main');
+  const composer = page.locator('textarea').last();
+  await expect(composer).toBeVisible();
+  await composer.fill('Keep this draft while inspecting the queued input');
+  const card = page.getByText('Queued glass message', { exact: true }).locator('xpath=ancestor::div[contains(@class,"composer-pending-card")][1]');
+  await expect(card).toBeVisible();
+  await expect.poll(() => card.evaluate(element => getComputedStyle(element).opacity)).toBe('1');
+  for (const width of [360, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const material = await card.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, blur: style.backdropFilter, opacity: style.opacity,
+        corners: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius] };
+    });
+    console.log(JSON.stringify({ event: 'queued-card-material', width, theme, material }));
+    expect(Number(material.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
+    expect(material.blur).toContain('blur(12px)');
+    expect(material.opacity).toBe('1');
+    expect(material.corners).toEqual(['12px', '12px', '12px', '12px']);
+    await expect(card.getByRole('button', { name: 'Edit queued message', exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Delete queued message', exact: true })).toBeVisible();
+  }
+  await card.getByRole('button', { name: 'Delete queued message', exact: true }).click();
+  await expect(card).toHaveCount(0);
+  await expect(composer).toHaveValue('Keep this draft while inspecting the queued input');
+});
+
 test('native settings and compaction integrate with existing composer controls at desktop and phone widths', async ({ page, context, request }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();

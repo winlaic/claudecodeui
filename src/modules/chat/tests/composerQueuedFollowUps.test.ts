@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import { i18n } from '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { readDraftText, resetChatDrafts, writeDraftText } from '@/shared/chatDrafts';
-import type { BackgroundSendChoice, ChatMessage, PermissionMode, Project, ProjectSession, SessionActivityMap } from '@/shared/types';
+import type { ChatMessage, PermissionMode, Project, ProjectSession } from '@/shared/types';
 
 /**
  * #1587: follow-ups submitted while a turn runs used to replace each other in
@@ -143,14 +143,13 @@ type Props = {
   session: ProjectSession;
   isLoading: boolean;
   model: string;
-  processingSessions?: SessionActivityMap;
 };
 
 const render = (initialProps: Partial<Props> = {}) => {
   const errors: ChatMessage[] = [];
   const followLatest = vi.fn();
   const view = renderHook(
-    ({ session, isLoading, model, processingSessions }: Props) => useChatComposerState({
+    ({ session, isLoading, model }: Props) => useChatComposerState({
       selectedProject: PROJECT,
       selectedSession: session,
       currentSessionId: session.id ?? null,
@@ -161,7 +160,6 @@ const render = (initialProps: Partial<Props> = {}) => {
       currentProviderModel: model,
       currentProviderEffort: 'medium',
       isLoading,
-      processingSessions,
       canAbortSession: false,
       tokenBudget: null,
       sendMessage: () => undefined,
@@ -269,29 +267,14 @@ test('typing after the server sent the queued message does not bring it back', a
   assert.equal(queuedOnServer(), null, 'and A, already sent, is not queued again');
 });
 
-test('queueing behind background work adds to a message already waiting there', async () => {
-  const background: SessionActivityMap = new Map([[
-    'session-1',
-    { statusText: null, canInterrupt: false, startedAt: 1, background: true, tasks: [] },
-  ]]);
-  const { view } = render({ isLoading: false, processingSessions: background });
-
-  const queueBehindWork = async (text: string) => {
+test('an explicit queue choice without a foreground turn appends to a message already waiting', async () => {
+  const { view } = render({ isLoading: false });
+  const queue = async (text: string) => {
     await act(async () => { view.result.current.setInput(text); });
-    let pending!: Promise<void>;
-    act(() => {
-      pending = view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
-    });
-    await waitFor(() => assert.notEqual(view.result.current.backgroundSendPrompt, null));
-    await act(async () => {
-      view.result.current.resolveBackgroundSendPrompt('queue' as BackgroundSendChoice);
-      await pending;
-    });
+    await act(async () => { await view.result.current.handleSendMenuChoice('queue'); });
   };
-
-  await queueBehindWork('after the job: A');
-  await queueBehindWork('after the job: B');
-
+  await queue('after the job: A');
+  await queue('after the job: B');
   assert.equal(queuedOnServer()?.content, 'after the job: A\n\nafter the job: B');
   assert.equal(view.result.current.queuedDraft?.content, 'after the job: A\n\nafter the job: B');
 });

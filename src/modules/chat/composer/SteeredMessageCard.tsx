@@ -2,6 +2,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { PendingSteer } from '@/shared/types';
 
+import '@/modules/chat/composer/composerPendingCard.css';
+
 type SteeredMessageCardProps = {
   steer: PendingSteer;
   /** The provider's display name, e.g. "Claude". */
@@ -19,7 +21,7 @@ export default function SteeredMessageCard({ steer, providerLabel }: SteeredMess
   const attachmentCount = steer.uploadedAttachments.length || steer.attachments.length;
 
   return (
-    <div className="settings-content-enter mx-auto mb-2 chat-content-width rounded-xl rounded-t-none border border-primary/30 bg-primary/[0.06] px-3 py-2">
+    <div className="composer-pending-card settings-content-enter mx-auto mb-2 chat-content-width rounded-xl border px-3 py-2">
       <div className="flex items-start gap-2.5">
         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden />
 

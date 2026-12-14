@@ -52,7 +52,7 @@ const open = () => {
 const items = (menu: HTMLElement) => Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
 const labelOf = (item: HTMLElement) => {
   const text = item.textContent ?? '';
-  for (const label of ['Queue', 'Side question', 'Stop', 'Send anyway']) {
+  for (const label of ['Queue', 'Side question', 'Stop', 'Send']) {
     if (text.startsWith(label)) return label;
   }
   return text;
@@ -103,18 +103,18 @@ test('while a turn is written the menu offers Queue, Side question and then Stop
   assert.match(stop.textContent ?? '', /End the response being written/);
 });
 
-test('while only background work runs the menu offers Queue, Side question and then Send anyway, Send anyway last and red', () => {
+test('while only background work runs the menu offers Queue, Side question and then Send, Send last and non-destructive', () => {
   renderMenu('background', true);
   const menu = open();
 
-  assert.deepEqual(items(menu).map(labelOf), ['Queue', 'Side question', 'Send anyway']);
-  const sendAnyway = item(menu, 'Send anyway');
-  assert.ok(looksDestructive(sendAnyway), 'Send anyway is drawn as the destructive choice');
+  assert.deepEqual(items(menu).map(labelOf), ['Queue', 'Side question', 'Send']);
+  const sendNow = item(menu, 'Send');
+  assert.ok(!looksDestructive(sendNow), 'Background Send is an ordinary delivery choice');
   assert.ok(!looksDestructive(item(menu, 'Queue')));
   assert.ok(!looksDestructive(item(menu, 'Side question')));
-  assert.equal(separatorsBetween(menu, item(menu, 'Side question'), sendAnyway).length, 1, 'a separator sets Send anyway apart');
+  assert.equal(separatorsBetween(menu, item(menu, 'Side question'), sendNow).length, 1, 'a separator sets Send apart');
   assert.match(item(menu, 'Queue').textContent ?? '', /Send when the background work ends/);
-  assert.match(sendAnyway.textContent ?? '', /Send now; this stops the background work/);
+  assert.match(sendNow.textContent ?? '', /Enter.*send/i);
 });
 
 test('without input, Queue and Side question are disabled while a turn is written, and Stop stays enabled', () => {
@@ -151,22 +151,22 @@ test('while the session cannot be interrupted, Stop is disabled and a click does
 // The background-state rule is about input, not interruptibility: "Send
 // anyway" does not stop anything, so a session that cannot be interrupted
 // must not disable it.
-test('while only background work runs, a non-interruptible session leaves Send anyway enabled', () => {
+test('while only background work runs, a non-interruptible session leaves Send enabled', () => {
   renderMenu('background', true, true, false);
   const menu = open();
 
-  assert.ok(!isDisabled(item(menu, 'Send anyway')), 'Send anyway does not depend on interruptibility');
+  assert.ok(!isDisabled(item(menu, 'Send')), 'Send does not depend on interruptibility');
 });
 
-test('without input, Queue, Side question and Send anyway are all disabled while background work runs', () => {
+test('without input, Queue, Side question and Send are all disabled while background work runs', () => {
   const { onSelect } = renderMenu('background', false);
   const menu = open();
 
   assert.ok(isDisabled(item(menu, 'Queue')));
   assert.ok(isDisabled(item(menu, 'Side question')));
-  assert.ok(isDisabled(item(menu, 'Send anyway')));
+  assert.ok(isDisabled(item(menu, 'Send')));
 
-  fireEvent.click(item(menu, 'Send anyway'));
+  fireEvent.click(item(menu, 'Send'));
   assert.equal(onSelect.mock.calls.length, 0);
 });
 
@@ -185,7 +185,7 @@ const choicesFor: Array<[SendMenuState, string, SendMenuChoice]> = [
   ['responding', 'Stop', 'stop'],
   ['background', 'Queue', 'queue'],
   ['background', 'Side question', 'sideQuestion'],
-  ['background', 'Send anyway', 'send'],
+  ['background', 'Send', 'send'],
 ];
 
 for (const [state, label, choice] of choicesFor) {
@@ -212,12 +212,12 @@ test('without side-question support, a turn being written offers only Queue and 
   assert.ok(looksDestructive(item(menu, 'Stop')), 'Stop is still last and red');
 });
 
-test('without side-question support, background work offers only Queue and Send anyway', () => {
+test('without side-question support, background work offers only Queue and Send', () => {
   renderMenu('background', true, false);
   const menu = open();
 
-  assert.deepEqual(items(menu).map(labelOf), ['Queue', 'Send anyway']);
-  assert.ok(looksDestructive(item(menu, 'Send anyway')), 'Send anyway is still last and red');
+  assert.deepEqual(items(menu).map(labelOf), ['Queue', 'Send']);
+  assert.ok(!looksDestructive(item(menu, 'Send')), 'Background Send remains an ordinary delivery choice');
 });
 
 test('with side-question support, both states carry the side-question row', () => {
@@ -239,8 +239,7 @@ test('without the supportsSideQuestions prop, the menu has no side-question row'
 });
 
 // The hint names the key that actually performs the row's action in that
-// state: Enter queues or stops while a turn runs, but during background
-// work Enter only opens a confirm dialog, so Queue and Send anyway get none.
+// state: Enter submits normally during background work; Queue has no implicit shortcut.
 const hintOf = (row: HTMLElement) => row.querySelector('kbd')?.textContent ?? null;
 const hintClass = (row: HTMLElement) => row.querySelector('kbd')?.className ?? '';
 
@@ -262,12 +261,12 @@ test('with "send with Ctrl+Enter" on, Queue hints the Ctrl/⌘ form instead', ()
   assert.match(hintOf(item(menu, 'Queue')) ?? '', /^(Ctrl\+↵|⌘↵)$/);
 });
 
-test('while only background work runs, Queue and Send anyway carry no key hint', () => {
+test('while only background work runs, Send carries its submit key while Queue has no implicit key', () => {
   renderMenu('background', true);
   const menu = open();
 
   assert.equal(hintOf(item(menu, 'Queue')), null);
-  assert.equal(hintOf(item(menu, 'Send anyway')), null);
+  assert.equal(hintOf(item(menu, 'Send')), '↵');
   // Side question's own shortcut is unaffected by the menu's state.
   assert.match(hintOf(item(menu, 'Side question')) ?? '', /^(⌥↵|Alt\+↵)$/);
 });

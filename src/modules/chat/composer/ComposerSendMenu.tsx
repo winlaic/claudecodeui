@@ -26,11 +26,11 @@ type ComposerSendMenuProps = {
   variant?: ComponentProps<typeof Button>['variant'];
   /** Whether a turn is still being written, or only background work runs. */
   state: ComposerSendMenuState;
-  /** Queue and Send anyway need text or an attachment; Stop never does. */
+  /** Queue and Send need text or an attachment; Stop never does. */
   hasInput: boolean;
   /** Side question cannot carry attachments, so it needs non-whitespace text on its own; defaults to `hasInput` so existing callers and tests, which never had attachment-only input, keep working. */
   hasText?: boolean;
-  /** Whether the viewed session can currently be interrupted. Only gates the Stop row (`state === 'responding'`); "Send anyway" over background work does not stop anything, so it keeps the existing background-state rule regardless. Defaults to true so existing callers and tests, which never had a non-interruptible turn, keep working. */
+  /** Gates Stop during a foreground response. Background Send depends on input availability; the backend owns its effects on running work. */
   canAbortSession?: boolean;
   /** False until the capability matrix has loaded, or for a provider it does not list; the side-question row is left out rather than offered and then refused. */
   supportsSideQuestions?: boolean;
@@ -54,12 +54,7 @@ function ShortcutHint({ children }: { children: string }) {
   );
 }
 
-/**
- * Rendered by ComposerSendControls as the options half of its running-session button. The destructive choice (Stop, or
- * Send anyway over background work) is last and red, as in the
- * background-send dialog, so a tap on the first row can never stop or
- * override anything.
- */
+/** ComposerSendControls uses this menu for explicit delivery choices. Stop remains the last destructive action during a response. */
 export default function ComposerSendMenu({ state, variant = 'default', hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -74,22 +69,19 @@ export default function ComposerSendMenu({ state, variant = 'default', hasInput,
 
   const lastLabel = state === 'responding'
     ? t('sendMenu.stop.label', { defaultValue: 'Stop' })
-    : t('sendMenu.sendAnyway.label', { defaultValue: 'Send anyway' });
+    : t('input.send');
   const lastDescription = state === 'responding'
     ? t('sendMenu.stop.description', { defaultValue: 'End the response being written' })
-    : t('sendMenu.sendAnyway.description', { defaultValue: 'Send now; this stops the background work' });
+    : t(sendByCtrlEnter ? 'input.hintText.ctrlEnter' : 'input.hintText.enter');
   const lastChoice: ComposerSendMenuChoice = state === 'responding' ? 'stop' : 'send';
   const queueDescription = state === 'responding'
     ? t('sendMenu.queue.descriptionResponding', { defaultValue: 'Send when this turn ends' })
     : t('sendMenu.queue.descriptionBackground', { defaultValue: 'Send when the background work ends' });
   const defaultsToSteer = state === 'responding' && supportsSteering;
-  const submitShortcut = state === 'responding'
-    ? (sendByCtrlEnter ? (isApplePlatform ? '⌘↵' : 'Ctrl+↵') : '↵')
-    : null;
+  const sendShortcut = sendByCtrlEnter ? (isApplePlatform ? '⌘↵' : 'Ctrl+↵') : '↵';
+  const submitShortcut = state === 'responding' ? sendShortcut : null;
   const queueShortcut = defaultsToSteer ? null : submitShortcut;
-  // Esc stops a running turn; background work has no key for Send anyway,
-  // so the last row's hint follows the same gate as Queue's.
-  const lastShortcut = state === 'responding' ? 'esc' : null;
+  const lastShortcut = state === 'responding' ? 'esc' : sendShortcut;
 
   return (
     <>
@@ -140,7 +132,7 @@ export default function ComposerSendMenu({ state, variant = 'default', hasInput,
           )}
           <ComposerMenuSeparator />
           <ComposerMenuItem
-            // Background "Send anyway" depends on input; it does not interrupt a turn.
+            // Background "Send" depends on input; it does not interrupt a turn.
             // Stop shares the primary button's interruption capability.
             disabled={state === 'background' ? !hasInput : !canAbortSession}
             isSelected={false}
@@ -149,7 +141,7 @@ export default function ComposerSendMenu({ state, variant = 'default', hasInput,
             description={lastDescription}
             trailing={lastShortcut ? <ShortcutHint>{lastShortcut}</ShortcutHint> : undefined}
             onSelect={() => select(lastChoice)}
-            destructive
+            destructive={state === 'responding'}
           />
         </ComposerMenuSurface>,
         document.body,

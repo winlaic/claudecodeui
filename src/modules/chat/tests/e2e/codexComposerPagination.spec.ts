@@ -113,15 +113,19 @@ test.describe('running composer appearance', () => {
       await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
       const glow = page.locator('.composer-run-glow');
       await expect(glow).toHaveAttribute('data-active', 'true');
+      await expect.poll(() => glow.evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.99);
       const material = await glow.evaluate(async element => {
         const initial = getComputedStyle(element).getPropertyValue('--composer-glow-angle');
         for (let frame = 0; frame < 12; frame++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
         const style = getComputedStyle(element);
         return { events: style.pointerEvents, angleBefore: initial, angleAfter: style.getPropertyValue('--composer-glow-angle'),
-          gradient: getComputedStyle(element, '::before').backgroundImage, animation: style.animationPlayState };
+          gradient: getComputedStyle(element, '::before').backgroundImage, animation: style.animationPlayState,
+          edgeOpacity: Number(getComputedStyle(element, '::before').opacity), haloOpacity: Number(getComputedStyle(element, '::after').opacity) };
       });
       expect(material.events).toBe('none');
       expect(material.gradient).toContain('conic-gradient');
+      expect(material.edgeOpacity).toBeGreaterThanOrEqual(0.9);
+      expect(material.haloOpacity).toBeGreaterThanOrEqual(0.75);
       expect(material.animation).toBe('running');
       expect(material.angleAfter).not.toBe(material.angleBefore);
       await composer.focus();
@@ -216,6 +220,15 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   await page.getByRole('button', { name: 'Steer', exact: true }).click();
   await expect.poll(() => sent.filter(frame => frame.type === 'chat.steer').length).toBe(1);
   expect(sent.find(frame => frame.type === 'chat.steer')).toMatchObject({ content: 'A follow-up draft', sessionId: 'e2e-main' });
+  const pendingCard = page.getByText('A follow-up draft', { exact: true }).locator('xpath=ancestor::div[contains(@class,"chat-content-width")][1]');
+  await expect(pendingCard).toBeVisible();
+  expect(await pendingCard.evaluate(element => {
+    const style = getComputedStyle(element);
+    return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius];
+  })).toEqual(['12px', '12px', '12px', '12px']);
+  const pendingMaterial = await pendingCard.evaluate(element => ({ background: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter }));
+  expect(Number(pendingMaterial.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
+  expect(pendingMaterial.blur).toContain('blur(12px)');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(composer).toHaveValue('');
   const stoppedAfterSteer = page.getByRole('button', { name: 'Stop', exact: true });

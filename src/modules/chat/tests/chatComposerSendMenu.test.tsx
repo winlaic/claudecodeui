@@ -51,8 +51,6 @@ const props = (overrides: Partial<Props>): Props => ({
   onSubmit: () => undefined,
   isDragActive: false,
   queuedDraft: null,
-  backgroundSendPrompt: null,
-  onResolveBackgroundSendPrompt: () => undefined,
   isEditingSentMessage: false,
   onCancelEditMessage: () => undefined,
   scheduledMessages: [],
@@ -208,7 +206,7 @@ test('turn running, cannot be interrupted: the menu Stop row is disabled', () =>
   assert.equal(onAbortSession.mock.calls.length, 0, 'a disabled Stop row does nothing');
 });
 
-test('while only background work runs the send button has a menu ending in Send anyway', () => {
+test('while only background work runs the send button has a menu ending in Send', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND })} /></UiPreferencesProvider>);
 
   const trigger = screen.queryByRole('button', { name: 'Send options' });
@@ -217,7 +215,7 @@ test('while only background work runs the send button has a menu ending in Send 
 
   const labels = Array.from(screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^="menuitem"]'))
     .map((row) => row.textContent ?? '');
-  assert.ok(labels.at(-1)?.startsWith('Send anyway'), `Send anyway is last, got: ${labels.join(' | ')}`);
+  assert.ok(labels.at(-1)?.startsWith('Send'), `Send is last, got: ${labels.join(' | ')}`);
 });
 
 test('turn running, input present: the menu offers Queue, Side question, Stop in that order', () => {
@@ -249,7 +247,7 @@ test('the side-question shortcut hint shows for a fine pointer with hover, not b
   assert.ok(!hint.className.includes('sm:inline-block'), `expected no width-based gate, got: ${hint.className}`);
 });
 
-test('background work, input present: the menu offers Queue, Side question, Send anyway in that order', () => {
+test('background work, input present: the menu offers Queue, Side question, Send in that order', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, supportsSideQuestions: true })} /></UiPreferencesProvider>);
 
   const trigger = screen.getByRole('button', { name: 'Send options' });
@@ -257,17 +255,16 @@ test('background work, input present: the menu offers Queue, Side question, Send
 
   const labels = Array.from(screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^="menuitem"]'))
     .map((row) => row.textContent ?? '');
-  assert.equal(labels.length, 3, `Queue, Side question, Send anyway, got: ${labels.join(' | ')}`);
+  assert.equal(labels.length, 3, `Queue, Side question, Send, got: ${labels.join(' | ')}`);
   assert.ok(labels[0]?.startsWith('Queue'), `first row is Queue, got: ${labels.join(' | ')}`);
   assert.ok(labels[1]?.startsWith('Side question'), `second row is Side question, got: ${labels.join(' | ')}`);
-  assert.ok(labels[2]?.startsWith('Send anyway'), `third row is Send anyway, got: ${labels.join(' | ')}`);
+  assert.ok(labels[2]?.startsWith('Send'), `third row is Send, got: ${labels.join(' | ')}`);
 });
 
 // The capability gate has to travel: every component defaults
 // `supportsSideQuestions` to false, so a composer that never hands the flag on
 // would silently drop side questions for every provider. These pin that
 // `ChatComposer` passes it to its send menu and its background-send dialog.
-const PROMPT = { work: ['Agent Survey the repo'] };
 
 const menuLabels = () => Array.from(screen.getByRole('menu').querySelectorAll<HTMLElement>('[role^="menuitem"]'))
   .map((row) => row.textContent ?? '');
@@ -291,18 +288,3 @@ for (const [state, overrides] of [
     assert.ok(!menuLabels().some((label) => label.startsWith('Side question')));
   });
 }
-
-test('supportsSideQuestions true reaches the background-send dialog as a side-question button', () => {
-  render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, backgroundSendPrompt: PROMPT, supportsSideQuestions: true })} /></UiPreferencesProvider>);
-
-  assert.ok(screen.queryByRole('button', { name: 'Side question' }) !== null, 'the dialog offers the side question');
-});
-
-test('supportsSideQuestions false leaves the side-question button out of the background-send dialog', () => {
-  render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, backgroundSendPrompt: PROMPT, supportsSideQuestions: false })} /></UiPreferencesProvider>);
-
-  const names = Array.from(screen.getByRole('dialog').querySelectorAll('button'))
-    .map((button) => button.textContent?.trim() ?? '')
-    .filter((name) => name !== '');
-  assert.deepEqual(names, ['Cancel', 'Queue', 'Send anyway']);
-});

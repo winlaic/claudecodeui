@@ -9,8 +9,7 @@ import ComposerSendMenu from '@/modules/chat/composer/ComposerSendMenu';
 /**
  * Two review fixes on `ComposerSendMenu`:
  *
- * - The destructive row (Stop / Send anyway) lost `text-destructive-foreground`
- *   and renders `text-destructive` instead, in both states.
+ * - Stop uses `text-destructive`; ordinary Send uses the normal foreground.
  * - A new `hasText` prop, defaulting to `hasInput`, alone gates the side question: an
  *   attachment-only composer (`hasInput` true, `hasText` false) still enables
  *   Queue but disables the side question.
@@ -27,7 +26,7 @@ const open = () => {
 const items = (menu: HTMLElement) => Array.from(menu.querySelectorAll<HTMLElement>('[role^="menuitem"]'));
 const labelOf = (item: HTMLElement) => {
   const text = item.textContent ?? '';
-  for (const label of ['Queue', 'Side question', 'Stop', 'Send anyway']) {
+  for (const label of ['Queue', 'Side question', 'Stop', 'Send']) {
     if (text.startsWith(label)) return label;
   }
   return text;
@@ -45,18 +44,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-for (const [state, destructiveLabel] of [
-  ['responding', 'Stop'],
-  ['background', 'Send anyway'],
+for (const [state, label, destructive] of [
+  ['responding', 'Stop', true],
+  ['background', 'Send', false],
 ] as const) {
-  test(`the destructive row while ${state} uses text-destructive, not text-destructive-foreground`, () => {
+  test(`the last row while ${state} uses its action's foreground color`, () => {
     render(<ComposerSendMenu state={state as SendMenuState} hasInput onSelect={vi.fn<(choice: SendMenuChoice) => void>()} />);
     const menu = open();
-    const row = item(menu, destructiveLabel);
+    const row = item(menu, label);
 
     const classes = classesOf(row);
-    assert.ok(classes.includes('text-destructive'), `${destructiveLabel} has text-destructive`);
-    assert.ok(!classes.includes('text-destructive-foreground'), `${destructiveLabel} does not have text-destructive-foreground`);
+    assert.equal(classes.includes('text-destructive'), destructive, `${label} matches its action's color`);
+    assert.ok(!classes.includes('text-destructive-foreground'), `${label} uses a legible foreground`);
   });
 }
 

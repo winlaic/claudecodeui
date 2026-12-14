@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { clearQueuedMessage } from '@/shared/chatDrafts';
-import type { PermissionMode, Project, SessionActivityMap } from '@/shared/types';
+import type { PermissionMode, Project } from '@/shared/types';
 
 /**
  * A review fix in `useChatComposerState`: `/btw <question>` was only
@@ -68,7 +68,6 @@ test('/btw <question> in a brand-new chat (no session yet) is refused, keeps the
     currentProviderModel: 'test-model',
     currentProviderEffort: 'medium',
     isLoading: false,
-    processingSessions: new Map() as SessionActivityMap,
     canAbortSession: false,
     tokenBudget: null,
     supportsSideQuestions: true,
@@ -122,7 +121,6 @@ test('Option/Alt+Enter in a brand-new chat (no session yet) is refused, keeps th
     currentProviderModel: 'test-model',
     currentProviderEffort: 'medium',
     isLoading: false,
-    processingSessions: new Map() as SessionActivityMap,
     canAbortSession: false,
     tokenBudget: null,
     supportsSideQuestions: true,

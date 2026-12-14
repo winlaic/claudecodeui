@@ -4,7 +4,7 @@ import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
-import type { SessionHistoryPreview, AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
+import type { SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, SteerOutcome, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
 import { api, ApiRequestError } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
@@ -25,7 +25,6 @@ import {
   writeDraftText,
 } from '@/shared/chatDrafts';
 import { escapeRegExp } from '@/modules/chat/utils/chatFormatting';
-import { describeBackgroundTask, ownBackgroundTasks } from '@/modules/chat/utils/backgroundTasks';
 import { useFileMentions } from '@/modules/chat/hooks/useFileMentions';
 import { useInputHistory } from '@/modules/chat/hooks/useInputHistory';
 import { useSlashCommands } from '@/modules/chat/hooks/useSlashCommands';
@@ -54,7 +53,6 @@ type UseChatComposerStateArgs = {
   /** Explicit native choices made before a new thread exists; established sessions use the settings API. */
   nativeStartupSettings?: ProviderSessionSettings;
   isLoading: boolean;
-  processingSessions?: SessionActivityMap;
   canAbortSession: boolean;
   tokenBudget: Record<string, unknown> | null;
   sendMessage: (message: unknown) => void;
@@ -128,11 +126,8 @@ type SubmitOptions = {
    * run that command instead of being sent.
    */
   skipCommandInterception?: boolean;
-  /**
-   * The send menu already answered the background-work question before
-   * `submitMessage` runs, so the dialog that would ask it again never opens.
-   */
-  presetBackgroundChoice?: 'queue' | 'send';
+  /** Explicit delivery choice from the send menu; background activity never adds a confirmation step. */
+  sendIntent?: 'queue' | 'send';
   /**
    * The send menu's Steer row: while a turn runs, send the message into it
    * (read at the agent's next tool call) instead of queueing it for after.
@@ -245,7 +240,6 @@ export function useChatComposerState({
   currentProviderEffort,
   nativeStartupSettings,
   isLoading,
-  processingSessions,
   canAbortSession,
   tokenBudget,
   sendMessage,
@@ -830,41 +824,6 @@ export function useChatComposerState({
     selectedSession,
   ]);
 
-  // Read at send time through a ref: the map changes on every poll, and a
-  // submit handler rebuilt that often would re-render the whole composer.
-  const processingSessionsRef = useRef(processingSessions);
-  useEffect(() => {
-    processingSessionsRef.current = processingSessions;
-  }, [processingSessions]);
-
-  // Sending over background work asks first. The dialog is rendered by the
-  // composer; the submit awaits the user's choice through this resolver.
-  const [backgroundSendPrompt, setBackgroundSendPrompt] = useState<BackgroundSendPrompt | null>(null);
-  const backgroundSendResolverRef = useRef<((choice: BackgroundSendChoice) => void) | null>(null);
-
-  const askBeforeSendingOverBackgroundWork = useCallback(
-    (work: string[]) => new Promise<BackgroundSendChoice>((resolve) => {
-      // Only one prompt at a time: a stale one is answered "cancel".
-      backgroundSendResolverRef.current?.('cancel');
-      backgroundSendResolverRef.current = resolve;
-      setBackgroundSendPrompt({ work });
-    }),
-    [],
-  );
-
-  const resolveBackgroundSendPrompt = useCallback((choice: BackgroundSendChoice) => {
-    const resolve = backgroundSendResolverRef.current;
-    backgroundSendResolverRef.current = null;
-    setBackgroundSendPrompt(null);
-    resolve?.(choice);
-  }, []);
-
-  // An unmounted composer cannot answer; let the pending submit finish.
-  useEffect(() => () => {
-    backgroundSendResolverRef.current?.('cancel');
-    backgroundSendResolverRef.current = null;
-  }, []);
-
   // A side question never touches the session: on a successful ask, the
   // typed text is cleared the same way a sent message is, without the parts
   // (queued draft, session processing) that belong only to an actual turn.
@@ -878,9 +837,8 @@ export function useChatComposerState({
   // the now-empty composer, which previously turned the next plain send into
   // a `chat.edit-send` that replaced the edited turn and everything after it.
   //
-  // `scope` is the chat the question was typed in: a send that waited for an
-  // upload can be answered from the background-work dialog after a chat
-  // switch, and the chat open by then keeps its text. The chat left keeps text edited since, too.
+  // `scope` is the chat the question was typed in; another chat keeps its text,
+  // as does text edited since in the originating chat.
   const clearComposerAfterSideQuestion = useCallback((text: string, scope: string | null = draftScopeRef.current) => {
     if (scope !== draftScopeRef.current) {
       if (scope && readDraftText(scope) === text) {
@@ -901,9 +859,8 @@ export function useChatComposerState({
     }
   }, [resetCommandMenuState, setInput, setEditingAnchorId]);
 
-  // Shared by the `/btw` command, Option/Alt+Enter, the background-send
-  // dialog's side question choice and the send menu's side question row: all
-  // four ask the same way and clear the composer the same way on success, and
+  // Shared by `/btw`, Option/Alt+Enter and the send menu: all three ask and
+  // clear the composer the same way on success, and
   // refuse the same way when there is nothing to ask it on — no connection,
   // no provider support, or (a brand-new chat) no session yet. Without this
   // check here, a caller with no session relied on `useAskSideQuestion`
@@ -1451,38 +1408,16 @@ export function useChatComposerState({
         });
       }
 
-      // A new turn replaces the CLI process a session's background work runs
-      // under: the agents, workflows and commands it still has going are
-      // stopped, or finish where nothing is listening. Sending is the user's
-      // call, but not one to make for them — and queueing behind the work,
-      // which the server holds until it finishes, is the safe alternative.
-      const backgroundActivity = processingSessionsRef.current?.get(targetSessionId);
-      if (backgroundActivity?.background) {
-        const work = ownBackgroundTasks(backgroundActivity.tasks ?? [])
-          .map((task) => describeBackgroundTask(task, t));
-        const choice = submitOptions?.presetBackgroundChoice ?? await askBeforeSendingOverBackgroundWork(work);
-        if (choice === 'cancel') {
-          return;
-        }
-        if (choice === 'sideQuestion') {
-          askSideQuestionAndClear(targetSessionId, currentInput, submittedScope);
-          return;
-        }
-        if (choice === 'queue') {
-          if (queuedSubmission) {
-            queuedDraftSessionRef.current = sessionKey;
-            setQueuedDraft(queuedSubmission);
-            return;
-          }
-          // Attachments were uploaded above; queue the same descriptors.
-          await queueMessage({
-            content: currentInput,
-            attachments: currentAttachments,
-            uploadedAttachments,
-            options: sendOptions,
-          }, targetSessionId, { submittedScope, submittedRevision });
-          return;
-        }
+      // The user's delivery choice survives uploads and session allocation.
+      // The backend owns queue readiness; background polling cannot change that choice.
+      if (!queuedSubmission && submitOptions?.sendIntent === 'queue') {
+        await queueMessage({
+          content: currentInput,
+          attachments: currentAttachments,
+          uploadedAttachments,
+          options: sendOptions,
+        }, targetSessionId, { submittedScope, submittedRevision });
+        return;
       }
 
       let editPreview: SessionHistoryPreview | null = null;
@@ -1574,7 +1509,6 @@ export function useChatComposerState({
     },
     [
       selectedSession,
-      askBeforeSendingOverBackgroundWork,
       askSideQuestionAndClear,
       attachedFiles,
       buildSendOptions,
@@ -1639,8 +1573,7 @@ export function useChatComposerState({
   );
 
   // The send menu's entry point: side question never becomes a turn, so it never goes
-  // through `submitMessage`; Queue and Send anyway answer the background-work
-  // question the menu already asked, so the dialog never opens for them; Steer
+  // through `submitMessage`; Queue and Send carry an explicit delivery intent; Steer
   // goes through the submit like Queue does (same upload and validation) and
   // only diverges once the message is ready to leave the composer.
   const handleSendMenuChoice = useCallback(
@@ -1653,7 +1586,7 @@ export function useChatComposerState({
         await handleSubmit(createFakeSubmitEvent(), undefined, { steerIntoTurn: true });
         return;
       }
-      await handleSubmit(createFakeSubmitEvent(), undefined, { presetBackgroundChoice: choice });
+      await handleSubmit(createFakeSubmitEvent(), undefined, { sendIntent: choice });
     },
     [askSideQuestionAndClear, handleSubmit, sessionKey],
   );
@@ -2027,8 +1960,6 @@ export function useChatComposerState({
     openAttachmentPicker: open,
     handleSubmit,
     handleSendMenuChoice,
-    backgroundSendPrompt,
-    resolveBackgroundSendPrompt,
     queuedDraft,
     editQueuedDraft,
     deleteQueuedDraft,
