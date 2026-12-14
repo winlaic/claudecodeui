@@ -25,7 +25,7 @@ test('configuration submits directly, validates the path and returns the confirm
   expect(requests.some(url => url.endsWith('/create-project'))).toBe(false);
   fireEvent.change(screen.getByPlaceholderText('/path/to/project/workspace'), { target: { value: ' /workspace/new ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Create Project' }));
-  await waitFor(() => expect(onProjectCreated).toHaveBeenCalledWith(project));
+  await waitFor(() => expect(onProjectCreated).toHaveBeenCalledWith(project, 'created'));
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(requests.filter(url => url.endsWith('/create-project'))).toHaveLength(1);
 });
@@ -85,6 +85,6 @@ test('clone progress stays on the configuration form and token choices do not su
   expect(screen.getByText('Receiving objects: 50%')).toBeTruthy();
   expect((screen.getByPlaceholderText('/path/to/project/workspace') as HTMLInputElement).disabled).toBe(true);
   act(() => streams[0].onmessage!({ data: JSON.stringify({ type: 'complete', project }) }));
-  await waitFor(() => expect(created).toHaveBeenCalledWith(project));
+  await waitFor(() => expect(created).toHaveBeenCalledWith(project, 'created'));
   expect(cloneRequests).toHaveLength(1);
 });

@@ -33,3 +33,4 @@ export { ScrollArea } from '@/shared/ui/ScrollArea';
 export { ScrollOverlayLayout } from '@/shared/ui/ScrollOverlayLayout';
 export { Shimmer } from '@/shared/ui/Shimmer';
 export { Tooltip } from '@/shared/ui/Tooltip';
+export { Toast } from '@/shared/ui/Toast';

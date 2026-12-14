@@ -6,14 +6,14 @@ import ErrorBanner from '@/modules/project-creation-wizard/ErrorBanner';
 import ProjectConfiguration from '@/modules/project-creation-wizard/ProjectConfiguration';
 import ProjectCreationActions from '@/modules/project-creation-wizard/ProjectCreationActions';
 import { useGithubTokens } from '@/modules/project-creation-wizard/hooks/useGithubTokens';
-import { cloneWorkspaceWithProgress, createProjectRequest } from '@/modules/project-creation-wizard/utils/workspaceApi';
+import { cloneWorkspaceWithProgress, registerWorkspaceProject } from '@/modules/project-creation-wizard/utils/workspaceApi';
 import { isCloneWorkflow, shouldShowGithubAuthentication } from '@/modules/project-creation-wizard/utils/pathUtils';
-import type { Project, TokenMode } from '@/shared/types';
+import type { Project, ProjectRegistrationOutcome, TokenMode } from '@/shared/types';
 import '@/modules/project-creation-wizard/projectCreation.css';
 
 type ProjectCreationWizardProps = {
   onClose: () => void;
-  onProjectCreated?: (project: Project) => void;
+  onProjectCreated?: (project: Project, outcome: ProjectRegistrationOutcome) => void;
 };
 
 type ProjectCreationForm = {
@@ -61,11 +61,11 @@ export default function ProjectCreationWizard({ onClose, onProjectCreated }: Pro
     setError(null);
     setCloneProgress('');
     try {
-      const project = isCloneWorkflow(formState.githubUrl)
-        ? await cloneWorkspaceWithProgress(formState, { onProgress: setCloneProgress })
-        : await createProjectRequest({ path: formState.workspacePath.trim() });
-      if (!project) throw new Error(t('projectWizard.errors.failedToCreate'));
-      onProjectCreated?.(project);
+      const result = isCloneWorkflow(formState.githubUrl)
+        ? { project: await cloneWorkspaceWithProgress(formState, { onProgress: setCloneProgress }), outcome: 'created' as const }
+        : await registerWorkspaceProject({ path: formState.workspacePath.trim() });
+      if (!result.project) throw new Error(t('projectWizard.errors.failedToCreate'));
+      onProjectCreated?.(result.project, result.outcome);
       onClose();
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : t('projectWizard.errors.failedToCreate'));

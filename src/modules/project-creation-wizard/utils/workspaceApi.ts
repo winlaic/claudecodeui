@@ -1,5 +1,5 @@
 import { api } from '@/shared/api';
-import type { FolderSuggestion, GithubTokenCredential, Project, TokenMode } from '@/shared/types';
+import type { FolderSuggestion, GithubTokenCredential, Project, ProjectRegistrationOutcome, TokenMode } from '@/shared/types';
 
 type CredentialsResponse = {
   credentials?: GithubTokenCredential[];
@@ -31,6 +31,7 @@ type CreateProjectApiError = {
 };
 
 type CreateProjectResponse = {
+  outcome?: ProjectRegistrationOutcome;
   success?: boolean;
   project?: Project;
   error?: string | CreateProjectApiError;
@@ -133,7 +134,8 @@ export const createFolderInFilesystem = async (folderPath: string) => {
   return data.path || folderPath;
 };
 
-export const createProjectRequest = async (payload: CreateProjectPayload) => {
+/** The creation form receives an explicit registration outcome and the canonical workspace. */
+export const registerWorkspaceProject = async (payload: CreateProjectPayload) => {
   const response = await api.createProject(payload);
   const data = await parseJson<CreateProjectResponse>(response);
 
@@ -141,7 +143,7 @@ export const createProjectRequest = async (payload: CreateProjectPayload) => {
     throw new Error(resolveCreateProjectErrorMessage(data) || 'Failed to create project');
   }
 
-  return data.project;
+  return { project: data.project, outcome: data.outcome ?? 'created' };
 };
 
 type StartCloneResponse = {

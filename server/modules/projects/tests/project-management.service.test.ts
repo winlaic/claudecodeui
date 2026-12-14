@@ -115,3 +115,18 @@ test('createProject returns archived reuse outcome when archived row is reused',
   assert.equal(result.outcome, 'reactivated_archived');
   assert.equal(result.project.isArchived, true);
 });
+
+test('workspace registration reuses an active project with its original identity, name and star state', async () => {
+  const { registerWorkspaceProject } = await import('@/modules/projects/services/project-management.service.js');
+  const existing = { ...projectRow, custom_project_name: 'My named workspace', isStarred: 1 };
+  const result = await registerWorkspaceProject({ projectPath: '/workspace/my-project', customName: 'Must not replace the name' }, {
+    validatePath: async () => ({ valid: true, resolvedPath: '/workspace/my-project' }),
+    ensureWorkspaceDirectory: async () => {},
+    persistProjectPath: () => ({ outcome: 'active_conflict', project: existing }),
+    getProjectByPath: () => existing,
+  });
+  assert.equal(result.outcome, 'existing_active');
+  assert.equal(result.project.projectId, 'project-1');
+  assert.equal(result.project.displayName, 'My named workspace');
+  assert.equal(result.project.isStarred, true);
+});

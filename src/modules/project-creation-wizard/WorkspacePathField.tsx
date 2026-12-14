@@ -87,7 +87,7 @@ export default function WorkspacePathField({
             value={value}
             onChange={(event) => onChange(event.target.value)}
             placeholder="/path/to/project/workspace"
-            className="w-full"
+            className="h-10 w-full bg-background"
             disabled={disabled}
           />
 

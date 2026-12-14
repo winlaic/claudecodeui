@@ -8,7 +8,7 @@ import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sideba
 import SidebarFooter from '@/modules/sidebar/SidebarFooter';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
-import { useCreatedProjectScroll } from '@/modules/sidebar/hooks/useCreatedProjectScroll';
+import { useProjectPresentationScroll } from '@/modules/sidebar/hooks/useProjectPresentationScroll';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 import SidebarPinnedSessions from '@/modules/sidebar/SidebarPinnedSessions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
@@ -85,8 +85,10 @@ function groupArchivedSessionsByProject(sessions: ArchivedSessionListItem[]): Ar
 }
 
 type SidebarContentProps = {
-  /** The latest confirmed creation, used to reveal its newly ordered row once. */
+  /** The latest confirmed registration or reuse, used to reveal its newly ordered row. */
   createdProjectId?: string | null;
+  /** Each explicit registration/reuse reveals its workspace even when the project id stays the same. */
+  presentationRevision?: number;
   isPWA: boolean;
   isMobile: boolean;
   isLoading: boolean;
@@ -137,6 +139,7 @@ type SidebarContentProps = {
 /** Rendered by Sidebar as the expanded panel body: header, project list, conversation/archive search results, recent conversations and footer. */
 export default function SidebarContent({
   createdProjectId,
+  presentationRevision,
   isPWA,
   isMobile,
   isLoading,
@@ -181,7 +184,7 @@ export default function SidebarContent({
   projectListProps,
   t,
 }: SidebarContentProps) {
-  const projectViewport = useCreatedProjectScroll(createdProjectId);
+  const projectViewport = useProjectPresentationScroll(createdProjectId, presentationRevision);
   // Keep each project's disclosure choice while the archive is filtered or reloaded.
   const [collapsedArchiveProjects, setCollapsedArchiveProjects] = useState(() => new Set<string>());
   const archiveId = useId();

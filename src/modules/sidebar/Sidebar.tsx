@@ -7,7 +7,9 @@ import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPrefere
 import { useSidebarController } from '@/modules/sidebar/hooks/useSidebarController';
 import { useTaskMaster, useTasksSettings } from '@/modules/task-master';
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
-import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectSession, SidebarProjectListProps } from '@/shared/types';
+import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps } from '@/shared/types';
+import { Toast } from '@/shared/ui';
+import { useToast } from '@/shared/hooks/useToast';
 import SidebarCollapsed from '@/modules/sidebar/SidebarCollapsed';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 import SidebarModals from '@/modules/sidebar/SidebarModals';
@@ -66,6 +68,7 @@ function Sidebar({
   isMobile,
 }: SidebarProps) {
   const { t } = useTranslation(['sidebar', 'common']);
+  const { toast, showToast } = useToast();
   const { isPWA } = useDeviceSettings({ trackMobile: false });
   const { updateAvailable, restartRequired, latestVersion, currentVersion, releaseInfo, installMode } = useVersionCheck(
     'siteboon',
@@ -139,6 +142,7 @@ function Sidebar({
     handleProjectSelect,
     handleProjectCreated,
     createdProjectId,
+    presentationRevision,
     openArchivedSession,
     restoreArchivedProject,
     restoreArchivedSession,
@@ -182,8 +186,13 @@ function Sidebar({
     document.body.classList.toggle('pwa-mode', isPWA);
   }, [isPWA]);
 
-  // Stable so memo() on the row components can bail out; an inline arrow here
-  // would give every row a new callback on each sidebar render.
+  // Explicit registration reuses the same presentation flow for new and existing workspaces.
+  const handleProjectRegistration = useCallback((project: Project, outcome: ProjectRegistrationOutcome) => {
+    if (outcome === 'existing_active') showToast(t('messages.projectAlreadyRegistered', { name: project.displayName }), 'warning');
+    handleProjectCreated(project);
+  }, [handleProjectCreated, showToast, t]);
+
+  // Stable so memoized rows retain their callback across sidebar renders.
   const handleSaveProjectName = useCallback((projectId: string, nextName: string) => {
     void saveProjectName(projectId, nextName);
   }, [saveProjectName]);
@@ -242,6 +251,7 @@ function Sidebar({
 
   return (
     <SessionPinsProvider projects={projects}>
+        <Toast toast={toast} />
         <SidebarModals
           projects={projects}
         showSettings={showSettings}
@@ -249,7 +259,7 @@ function Sidebar({
         onCloseSettings={onCloseSettings}
         showNewProject={showNewProject}
         onCloseNewProject={() => setShowNewProject(false)}
-        onProjectCreated={handleProjectCreated}
+        onProjectCreated={handleProjectRegistration}
         pendingDeletion={pendingDeletion}
         onCancelDeletion={() => setPendingDeletion(null)}
         onConfirmDeleteProject={confirmDeleteProject}
@@ -277,6 +287,7 @@ function Sidebar({
         <>
         <SidebarContent
           createdProjectId={createdProjectId}
+          presentationRevision={presentationRevision}
             isPWA={isPWA}
             isMobile={isMobile}
             isLoading={isLoading}

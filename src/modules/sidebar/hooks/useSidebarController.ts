@@ -5,7 +5,7 @@ import { api } from '@/shared/api';
 import { subscribeToUserPreferences } from '@/shared/userSettings';
 import { usePaletteOps } from '@/modules/command-palette';
 import { mergeRecentConversationMetadata } from '@/modules/sidebar/utils/recentConversationMetadata';
-import { useCreatedProjectOrder } from '@/modules/sidebar/hooks/useCreatedProjectOrder';
+import { useProjectPresentationOrder } from '@/modules/sidebar/hooks/useProjectPresentationOrder';
 import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationProjectResult, ConversationSearchResults, LLMProvider, Project, ProjectSession, ProjectSortOrder, RecentConversationListItem, SearchProgress, ActiveSidebarRename, PendingSidebarDeletion, SessionTitleSearchResult, SessionWithProvider, SidebarSearchMode, SidebarSessionSelection } from '@/shared/types';
 import {
   filterProjects,
@@ -103,7 +103,7 @@ export function useSidebarController({
   keepProjectsExpanded = false,
 }: UseSidebarControllerArgs) {
   const paletteOps = usePaletteOps();
-  const { recordProjectCreation, applyCreationOrder, createdProjectId } = useCreatedProjectOrder();
+  const { recordProjectPresentation, applyPresentationOrder, createdProjectId, presentationRevision } = useProjectPresentationOrder();
   // Remember whether a saved set existed before the first persistence effect.
   const restoredExpandedProjects = useRef<Set<string> | null>(null);
   // Project expansion is browser-local; the opt-in preference follows the user.
@@ -754,8 +754,8 @@ export function useSidebarController({
   }, [optimisticStarByProjectId, projects]);
 
   const sortedProjects = useMemo(
-    () => applyCreationOrder(sortProjects(projectsWithResolvedStarState, projectSortOrder)),
-    [applyCreationOrder, projectSortOrder, projectsWithResolvedStarState],
+    () => applyPresentationOrder(sortProjects(projectsWithResolvedStarState, projectSortOrder)),
+    [applyPresentationOrder, projectSortOrder, projectsWithResolvedStarState],
   );
 
   const runningProjects = useMemo(() => {
@@ -1119,13 +1119,13 @@ export function useSidebarController({
   );
 
   const handleProjectCreated = useCallback((project: Project) => {
-    recordProjectCreation(project.projectId);
+    recordProjectPresentation(project.projectId);
     setSearchFilter('');
     setSearchMode('projects');
     setExpandedProjects(previous => new Set(keepProjectsExpanded ? [...previous, project.projectId] : [project.projectId]));
     setCurrentProject(project);
     onProjectCreated(project);
-  }, [keepProjectsExpanded, onProjectCreated, recordProjectCreation, setCurrentProject]);
+  }, [keepProjectsExpanded, onProjectCreated, recordProjectPresentation, setCurrentProject]);
 
   const openArchivedSession = useCallback((session: ArchivedSessionListItem) => {
     const activeProject = session.projectId
@@ -1347,6 +1347,7 @@ export function useSidebarController({
     handleProjectSelect,
     handleProjectCreated,
     createdProjectId,
+    presentationRevision,
     openArchivedSession,
     restoreArchivedProject,
     restoreArchivedSession,

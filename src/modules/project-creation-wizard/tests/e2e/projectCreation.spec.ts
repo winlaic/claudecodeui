@@ -41,6 +41,19 @@ for (const scenario of [{width:1440,height:900,theme:'light'},{width:820,height:
     await expect(main).toBeVisible();
     await expect(main.getByRole('button',{name:'Next',exact:true})).toHaveCount(0);
     await expect(main.getByRole('button',{name:'Create Project',exact:true})).toBeVisible();
+    const browseButton = main.getByRole('button',{name:'Browse folders',exact:true});
+    const browseMaterial = await browseButton.evaluate(element => ({height:element.getBoundingClientRect().height, background:getComputedStyle(element).backgroundColor}));
+    const fields = await main.locator('#project-workspace-path, #project-github-url').evaluateAll(elements => elements.map(element => ({
+      height:element.getBoundingClientRect().height, background:getComputedStyle(element).backgroundColor,
+    })));
+    expect(fields).toHaveLength(2);
+    for (const field of fields) {
+      expect(field.height).toBe(40);
+      expect(field.height).toBe(browseMaterial.height);
+      expect(field.background).toBe(browseMaterial.background);
+      expect(field.background).toMatch(/^rgb\(/);
+    }
+    console.log(JSON.stringify({event:'project-creation-fields',theme:scenario.theme,viewport,fields,browseMaterial}));
     await main.getByRole('button',{name:'Browse folders',exact:true}).click();
     const folders=page.getByRole('dialog',{name:'Select Folder',exact:true});
     await expect(folders).toBeVisible();

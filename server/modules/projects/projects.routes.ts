@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { createProject, updateProjectDisplayName } from '@/modules/projects/services/project-management.service.js';
+import { registerWorkspaceProject, updateProjectDisplayName } from '@/modules/projects/services/project-management.service.js';
 import { createProjectCloneRouter } from '@/modules/projects/project-clone.routes.js';
 import { createPendingCloneRequests } from '@/modules/projects/services/project-clone-request.service.js';
 import { startCloneProject } from '@/modules/projects/services/project-clone.service.js';
@@ -116,7 +116,7 @@ router.post(
       });
     }
 
-    const projectCreationResult = await createProject({
+    const projectCreationResult = await registerWorkspaceProject({
       projectPath,
       customName,
     });
@@ -124,8 +124,11 @@ router.post(
     res.json({
       success: true,
       project: projectCreationResult.project,
+      outcome: projectCreationResult.outcome,
       message:
-        projectCreationResult.outcome === 'reactivated_archived'
+        projectCreationResult.outcome === 'existing_active'
+          ? 'Existing project selected successfully'
+          : projectCreationResult.outcome === 'reactivated_archived'
           ? 'Archived project path reused successfully'
           : 'Project created successfully',
     });

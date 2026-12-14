@@ -85,10 +85,10 @@ function mapProjectRowToApiView(projectRow: ProjectRepositoryRow): ProjectApiVie
   };
 }
 
-export async function createProject(
+async function persistWorkspaceProject(
   input: CreateProjectInput,
-  dependencies: CreateProjectDependencies = defaultDependencies,
-): Promise<CreateProjectServiceResult> {
+  dependencies: CreateProjectDependencies,
+): Promise<{ outcome: CreateProjectPathResult['outcome']; project: ProjectApiView; projectPath: string }> {
   const normalizedPath = normalizeProjectPath(input.projectPath || '');
   if (!normalizedPath) {
     throw new AppError('path is required', {
@@ -112,14 +112,6 @@ export async function createProject(
   const normalizedCustomName = resolveDisplayName(input.customName ?? null, resolvedProjectPath);
   const persistedProject = dependencies.persistProjectPath(resolvedProjectPath, normalizedCustomName);
 
-  if (persistedProject.outcome === 'active_conflict') {
-    throw new AppError('Project path already exists and is active', {
-      code: 'PROJECT_ALREADY_EXISTS',
-      statusCode: 409,
-      details: `Project path already exists: ${resolvedProjectPath}`,
-    });
-  }
-
   const projectRow = persistedProject.project ?? dependencies.getProjectByPath(resolvedProjectPath);
   if (!projectRow) {
     throw new AppError('Failed to resolve project after creation', {
@@ -132,7 +124,36 @@ export async function createProject(
   return {
     outcome: persistedProject.outcome,
     project: mapProjectRowToApiView(projectRow),
+    projectPath: resolvedProjectPath,
   };
+}
+
+/** Clone and Worktrees workflows reject workspaces that are already active. */
+export async function createProject(
+  input: CreateProjectInput,
+  dependencies: CreateProjectDependencies = defaultDependencies,
+): Promise<CreateProjectServiceResult> {
+  const result = await persistWorkspaceProject(input, dependencies);
+  if (result.outcome === 'active_conflict') {
+    throw new AppError('Project path already exists and is active', {
+      code: 'PROJECT_ALREADY_EXISTS',
+      statusCode: 409,
+      details: `Project path already exists: ${result.projectPath}`,
+    });
+  }
+  return { outcome: result.outcome, project: result.project };
+}
+
+/** Projects HTTP registration returns the canonical existing workspace so the UI can present it without parsing errors. */
+export async function registerWorkspaceProject(
+  input: CreateProjectInput,
+  dependencies: CreateProjectDependencies = defaultDependencies,
+): Promise<{
+  outcome: 'created' | 'reactivated_archived' | 'existing_active';
+  project: ProjectApiView;
+}> {
+  const result = await persistWorkspaceProject(input, dependencies);
+  return { outcome: result.outcome === 'active_conflict' ? 'existing_active' : result.outcome, project: result.project };
 }
 
 /**

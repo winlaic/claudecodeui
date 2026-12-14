@@ -71,7 +71,7 @@ export default function ProjectConfiguration({
           value={githubUrl}
           onChange={(event) => onGithubUrlChange(event.target.value)}
           placeholder="https://github.com/username/repository"
-          className="w-full"
+          className="h-10 w-full bg-background"
           disabled={isCreating}
         />
         <p className="mt-2 text-xs text-muted-foreground">

@@ -140,6 +140,9 @@ export type Project = {
   [key: string]: unknown;
 };
 
+/** Registration can add a workspace, reuse an archived one or select an already registered project. */
+export type ProjectRegistrationOutcome = 'created' | 'reactivated_archived' | 'existing_active';
+
 /** Progress payload streamed while the backend enumerates projects, used to drive the sidebar loading bar. */
 export type LoadingProgress = {
   kind?: 'loading_progress';
@@ -149,6 +152,12 @@ export type LoadingProgress = {
   currentProject?: string;
   [key: string]: unknown;
 };
+
+// ---------------------------
+
+//----------------- TRANSIENT UI FEEDBACK ------------
+/** A short auto-dismissed status message shared by the sidebar and file-tree feedback views. */
+export type ToastMessage = { message: string; type: 'success' | 'error' | 'warning' };
 
 // ---------------------------
 

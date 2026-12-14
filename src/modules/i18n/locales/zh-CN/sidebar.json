@@ -109,6 +109,7 @@
     "daysAgo": "{{count}} 天前"
   },
   "messages": {
+    "projectAlreadyRegistered": "此工作区已在项目列表中，已切换到 {{name}}。",
     "deleteConfirm": "确定要删除吗？",
     "renameSuccess": "重命名成功",
     "deleteSuccess": "删除成功",
