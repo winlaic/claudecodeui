@@ -13,6 +13,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import '@/modules/chat/composer/composerMenuSurface.css';
+
 type CommandMenuCommand = {
   name: string;
   description?: string;
@@ -43,11 +45,9 @@ const menuBaseStyle: CSSProperties = {
   maxHeight: '360px',
   overflowY: 'auto',
   borderRadius: '8px',
-  boxShadow: '0 24px 60px rgba(2, 6, 23, 0.38), 0 0 0 1px rgba(148, 163, 184, 0.12)',
   zIndex: 1000,
   padding: '6px',
   transition: 'opacity 150ms ease-in-out, transform 150ms ease-in-out',
-  backdropFilter: 'blur(12px)',
 };
 
 const namespaceLabels: Record<string, string> = {
@@ -247,7 +247,7 @@ export default function CommandMenu({
     return renderInPortal(
       <div
         ref={menuRef}
-        className="command-menu command-menu-empty border border-border bg-popover/95 text-sm text-muted-foreground"
+        className="command-menu command-menu-empty composer-menu-surface border border-border text-sm text-muted-foreground"
         style={{
           ...menuBaseStyle,
           ...menuPosition,
@@ -268,7 +268,7 @@ export default function CommandMenu({
       ref={menuRef}
       role="listbox"
       aria-label={t('chat:misc.availableCommands')}
-      className="command-menu border border-border bg-popover/95 text-popover-foreground"
+      className="command-menu composer-menu-surface border border-border text-popover-foreground"
       style={{ ...menuBaseStyle, ...menuPosition, opacity: 1, transform: 'translateY(0)' }}
     >
       {orderedNamespaces.map((namespace) => (

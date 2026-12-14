@@ -4,6 +4,8 @@ import { Check } from 'lucide-react';
 import { cn } from '@/shared/utils';
 import type { ComposerMenuAnchor } from '@/shared/types';
 
+import '@/modules/chat/composer/composerMenuSurface.css';
+
 /**
  * Chat's model, permission, conversation mode, send, schedule and background
  * activity menus share this surface. Intrinsic width is independent of its
@@ -27,7 +29,7 @@ export function ComposerMenuSurface({
       ref={menuRef}
       role={role}
       aria-label={ariaLabel}
-      className="liquid-menu fixed z-[100] w-max overflow-y-auto overscroll-contain rounded-xl border border-border p-1 text-popover-foreground shadow-xl"
+      className="composer-menu-surface fixed z-[100] w-max overflow-y-auto overscroll-contain rounded-xl border border-border p-1 text-popover-foreground shadow-xl"
       style={{
         right: anchor.right,
         bottom: anchor.bottom,

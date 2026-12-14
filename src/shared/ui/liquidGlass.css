@@ -71,7 +71,6 @@
     box-shadow: var(--glass-lift);
   }
 
-  .liquid-menu[role],
   .liquid-dialog[role="dialog"],
   .liquid-settings {
     background: rgb(var(--glass-surface-strong));
@@ -156,7 +155,6 @@
     .liquid-workspace .liquid-input,
     .liquid-header,
     .liquid-drawer,
-    .liquid-menu[role],
     .liquid-dialog[role="dialog"],
     .liquid-settings {
       background: hsl(var(--background));

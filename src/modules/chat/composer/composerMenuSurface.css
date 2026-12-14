@@ -1,0 +1,16 @@
+/* Only composer popovers use the input's translucent material; other dialogs retain their own surfaces. */
+.composer-menu-surface {
+  background: rgb(var(--glass-overlay-surface));
+  border-color: rgb(var(--glass-stroke));
+  box-shadow: var(--glass-lift), inset 0 1px 0 rgb(var(--glass-stroke));
+  backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .composer-menu-surface {
+    background: hsl(var(--background));
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
