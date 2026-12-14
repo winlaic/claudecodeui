@@ -1,4 +1,4 @@
-/* Chat's bounded input, activity, queue, permission and question surfaces remain interactive; the surrounding overlay gaps expose the transcript. */
+/* Chat's bounded input, queue, permission and question surfaces remain interactive; the surrounding overlay gaps expose the transcript. */
 .scroll-overlay-footer .chat-content-width {
   pointer-events: auto;
 }

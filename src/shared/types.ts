@@ -195,7 +195,7 @@ export type BackgroundTaskSummary = {
 
 /** Per-session execution state used for chat submission, sidebar activity and foreground status; background work remains independently distinguishable. */
 export type SessionActivity = {
-  /** Provider-supplied status line; null renders the default label while a foreground response is active. */
+  /** Provider-supplied status line retained alongside the session's execution state. */
   statusText: string | null;
   canInterrupt: boolean;
   /**

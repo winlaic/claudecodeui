@@ -35,8 +35,6 @@ type ChatMessagesPaneProps = {
   onRetrySessionLoad?: () => void;
   /** True while the viewed session has an active provider run in flight. */
   isProcessing?: boolean;
-  /** True while ChatComposer's foreground status tab is rendered above the input. */
-  hasActivityIndicator?: boolean;
   chatMessages: ChatMessage[];
   selectedSession: ProjectSession | null;
   currentSessionId: string | null;
@@ -104,7 +102,6 @@ function ChatMessagesPane({
   sessionLoadError,
   onRetrySessionLoad,
   isProcessing = false,
-  hasActivityIndicator = false,
   chatMessages,
   selectedSession,
   currentSessionId,
@@ -194,9 +191,7 @@ function ChatMessagesPane({
       // The application owns both prepend and dynamic-size compensation in this container.
       style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
       {...scrollGestures}
-      className={`scroll-overlay-viewport chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 ${
-        hasActivityIndicator ? 'pb-12 sm:pb-14' : 'pb-3 sm:pb-4'
-      }`}
+      className="scroll-overlay-viewport chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 pb-3 sm:pb-4"
     >
       <div className="scroll-overlay-top-reserve" aria-hidden />
       {chatMessages.length > 0 && (

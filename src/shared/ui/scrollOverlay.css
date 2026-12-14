@@ -52,6 +52,40 @@
     scroll-padding-bottom: var(--scroll-overlay-height, 0px);
   }
 
+  /* Keep the native scroll port full-height; only its scrollbar track excludes the measured overlays. */
+  @supports selector(::-webkit-scrollbar) {
+    .scroll-overlay-scrollbar {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+  }
+
+  .scroll-overlay-scrollbar::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .scroll-overlay-scrollbar::-webkit-scrollbar-button {
+    display: none;
+  }
+
+  .scroll-overlay-scrollbar::-webkit-scrollbar-track {
+    margin-top: var(--scroll-overlay-top-height, 0px);
+    margin-bottom: var(--scroll-overlay-height, 0px);
+    background: transparent;
+  }
+
+  .scroll-overlay-scrollbar::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 4px;
+    background: hsl(var(--muted-foreground) / 0.35);
+    background-clip: padding-box;
+  }
+
+  .scroll-overlay-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.55);
+  }
+
   @media (min-width: 768px) {
     .liquid-sidebar .scroll-overlay-reserve {
       height: calc(var(--scroll-overlay-height, 0px) + 8px);

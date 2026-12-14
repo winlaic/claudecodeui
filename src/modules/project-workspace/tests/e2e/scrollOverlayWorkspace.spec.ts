@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 
-test.use({ hasTouch: true, isMobile: true });
+// Native scrollbar tests need the real scrollbar, which Playwright normally hides in headless mode.
+test.use({ hasTouch: true, isMobile: true, launchOptions: { executablePath: process.env.CHROMIUM_EXECUTABLE,
+  args: ['--no-sandbox', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 async function signIn(request: APIRequestContext, context: BrowserContext) {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
@@ -11,6 +13,55 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
   await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
 }
+
+test.describe('native sidebar scrollbar bounds', () => {
+  test.use({ hasTouch: false, isMobile: false });
+  for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+    for (const theme of ['light', 'dark'] as const) test(`native scrollbar stops above the sidebar overlay at ${viewport.width}px in ${theme}`, async ({ page, context, request }) => {
+      await signIn(request, context);
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+      await page.route('**/api/providers/sessions/recent*', route => route.fulfill({ json: { success: true, data: {
+        conversations: Array.from({ length: 80 }, (_, index) => ({ sessionId: `scrollbar-${index}`, provider: 'codex', projectId: null,
+          projectDisplayName: 'Scrollbar project', sessionTitle: `Scrollbar conversation ${index}`, lastActivity: new Date().toISOString() })),
+        total: 80, hasMore: false,
+      } } }));
+      await page.goto('/session/e2e-main');
+      await expect(page.locator('textarea').last()).toBeVisible();
+      if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+      await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+      const rows = page.getByTestId('recent-conversation-row');
+      await expect(rows).toHaveCount(80);
+      const scroller = page.locator('.liquid-sidebar .overflow-auto');
+      const footer = page.locator('.liquid-sidebar-footer');
+      const dragToVisibleEnd = async () => {
+        await scroller.evaluate(element => { element.scrollTop = 0; });
+        const area = (await scroller.boundingBox())!;
+        const footerBounds = (await footer.boundingBox())!;
+        const geometry = await scroller.evaluate(element => ({ gutter: (element as HTMLElement).offsetWidth - element.clientWidth,
+          trackEndInset: getComputedStyle(element, '::-webkit-scrollbar-track').marginBottom, height: element.clientHeight, total: element.scrollHeight }));
+        expect(geometry.gutter).toBeGreaterThan(0);
+        const x = area.x + area.width - geometry.gutter / 2;
+        await page.mouse.move(x, area.y + 8);
+        await page.mouse.down();
+        await page.mouse.move(x, footerBounds.y - 2, { steps: 20 });
+        await page.mouse.up();
+        const after = await scroller.evaluate(element => ({ top: element.scrollTop, gap: element.scrollHeight - element.clientHeight - element.scrollTop }));
+        console.log(JSON.stringify({ event: 'native-sidebar-scrollbar-drag', viewport, theme, geometry, footerBounds, after }));
+        expect(Number.parseFloat(geometry.trackEndInset)).toBeCloseTo(footerBounds.height, 0);
+        await expect.poll(() => scroller.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
+        expect((await rows.last().boundingBox())!.y + (await rows.last().boundingBox())!.height).toBeLessThanOrEqual(footerBounds.y + 1);
+      };
+      await dragToVisibleEnd();
+      const previousHeight = (await footer.boundingBox())!.height;
+      await footer.evaluate(element => { element.style.paddingBottom = '40px'; });
+      await expect.poll(async () => Number.parseFloat(await scroller.evaluate(element => getComputedStyle(element, '::-webkit-scrollbar-track').marginBottom)))
+        .toBeGreaterThan(previousHeight);
+      await dragToVisibleEnd();
+    });
+  }
+});
 
 for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
   test(`scrolling extends behind overlays and preserves reading at ${viewport.width}px`, async ({ page, request, context }) => {

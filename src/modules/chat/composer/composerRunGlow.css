@@ -1,0 +1,67 @@
+@property --composer-glow-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+/* Both layers stay outside the form; a masked center keeps the translucent input clear. */
+.composer-run-glow {
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  border-radius: calc(1.5rem + 2px);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 350ms ease;
+  animation: composer-glow-orbit 14s linear infinite;
+  animation-play-state: paused;
+}
+
+.composer-run-glow[data-active='true'] {
+  opacity: 0.8;
+  animation-play-state: running;
+}
+
+.composer-run-glow::before,
+.composer-run-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: conic-gradient(from var(--composer-glow-angle), #609aff, #a17cfb, #f090c3, #f3ba80, #83d5c9, #609aff);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+.composer-run-glow::before {
+  opacity: 0.65;
+}
+
+.composer-run-glow::after {
+  filter: blur(5px);
+  opacity: 0.55;
+}
+
+@keyframes composer-glow-orbit {
+  to { --composer-glow-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-run-glow {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .composer-run-glow[data-active='true'] {
+    outline: 2px solid Highlight;
+  }
+  .composer-run-glow::before,
+  .composer-run-glow::after {
+    display: none;
+  }
+}

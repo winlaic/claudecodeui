@@ -40,6 +40,7 @@ test('native background tasks use only the composer icon before and after metada
       foregroundTabs: await page.locator('.chat-activity-tab').allTextContents(),
       legacyStrips: await page.getByRole('status', { name: 'Background tasks', exact: true }).allTextContents() }));
     await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
+    await expect(page.locator('.composer-run-glow')).toHaveAttribute('data-active', 'false');
     await expect(page.getByRole('status', { name: 'Background tasks', exact: true })).toHaveCount(0);
     expect(await page.locator('.liquid-input').evaluate(element => getComputedStyle(element).borderTopLeftRadius)).toBe('24px');
     releaseMetadata();

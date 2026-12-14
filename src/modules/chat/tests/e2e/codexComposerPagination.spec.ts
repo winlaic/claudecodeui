@@ -86,6 +86,56 @@ async function mockComposerTurn(page: Page) {
   return { sent, emit: (frame: Record<string, unknown>) => emit(frame) };
 }
 
+test.describe('running composer appearance', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
+    for (const theme of ['light', 'dark'] as const) test(`running composer keeps its silhouette at ${viewport.width}px in ${theme}`, async ({ page, context, request }) => {
+      await signIn(request, context);
+      await mockComposerTurn(page);
+      await page.setViewportSize(viewport);
+      await page.emulateMedia({ colorScheme: theme });
+      await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+      await page.goto('/session/e2e-main');
+      const composer = page.locator('textarea').last();
+      const form = page.locator('.liquid-input');
+      await expect(composer).toBeVisible();
+      await composer.fill('Keep the composer shape while the agent works');
+      await page.getByRole('button', { name: 'Send', exact: true }).tap();
+      await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+      const appearance = await form.evaluate(element => {
+        const style = getComputedStyle(element);
+        return { corners: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius],
+          oldStatusTabs: Array.from(document.querySelectorAll('.chat-activity-tab')).map(tab => tab.textContent),
+          bounds: element.getBoundingClientRect().toJSON() };
+      });
+      console.log(JSON.stringify({ event: 'running-composer-appearance', viewport, theme, appearance }));
+      expect(appearance.corners).toEqual(['24px', '24px', '24px', '24px']);
+      await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
+      const glow = page.locator('.composer-run-glow');
+      await expect(glow).toHaveAttribute('data-active', 'true');
+      const material = await glow.evaluate(async element => {
+        const initial = getComputedStyle(element).getPropertyValue('--composer-glow-angle');
+        for (let frame = 0; frame < 12; frame++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        const style = getComputedStyle(element);
+        return { events: style.pointerEvents, angleBefore: initial, angleAfter: style.getPropertyValue('--composer-glow-angle'),
+          gradient: getComputedStyle(element, '::before').backgroundImage, animation: style.animationPlayState };
+      });
+      expect(material.events).toBe('none');
+      expect(material.gradient).toContain('conic-gradient');
+      expect(material.animation).toBe('running');
+      expect(material.angleAfter).not.toBe(material.angleBefore);
+      await composer.focus();
+      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('24px');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      expect(await glow.evaluate(element => getComputedStyle(element).animationName)).toBe('none');
+      await page.getByRole('button', { name: 'Stop', exact: true }).tap();
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+      await expect(glow).toHaveAttribute('data-active', 'false');
+      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('24px');
+    });
+  }
+});
+
 test.describe('explicit submission follows the transcript tail', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 820, height: 1180 } });
 

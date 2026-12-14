@@ -1,0 +1,16 @@
+import { useTranslation } from 'react-i18next';
+
+import '@/modules/chat/composer/composerRunGlow.css';
+
+type ComposerRunGlowProps = {
+  active: boolean;
+};
+
+/** ChatComposer uses this decorative running state without changing the input's shape, size or pointer ownership. */
+export default function ComposerRunGlow({ active }: ComposerRunGlowProps) {
+  const { t } = useTranslation('chat');
+  return <>
+    <span className="composer-run-glow" data-active={active} aria-hidden="true" />
+    <span role="status" className="sr-only">{active ? t('claudeStatus.actions.working', 'Working') : ''}</span>
+  </>;
+}
