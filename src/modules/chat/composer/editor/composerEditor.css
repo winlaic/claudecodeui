@@ -4,8 +4,8 @@
 .composer-editor .cm-focused{outline:none;}
 .composer-editor .cm-content{padding:8px 0;line-height:24px;}
 .composer-editor .cm-line{padding:0 16px;line-height:24px;}
-.composer-editor .cm-scroller{min-height:40px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;scrollbar-width:thin;scrollbar-color:hsl(var(--muted-foreground)/.3) transparent;}
-.composer-editor[data-empty='true'] .cm-scroller{min-height:64px;}
+/* Reserve two text rows for both empty hints and short user input. */
+.composer-editor .cm-scroller{min-height:64px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;scrollbar-width:thin;scrollbar-color:hsl(var(--muted-foreground)/.3) transparent;}
 .composer-editor .cm-cursor{border-left-color:hsl(var(--foreground));}
 .composer-editor__placeholder{pointer-events:none;position:absolute;top:8px;left:16px;right:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;line-height:24px;color:#9ca3af;}
 .dark .composer-editor__placeholder{color:#4b5563;}

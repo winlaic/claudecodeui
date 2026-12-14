@@ -42,6 +42,12 @@ for (const width of [390, 820, 1440]) {
     expect(await body.evaluate(element => element.getBoundingClientRect().height)).toBe(initialBodyHeight);
     const overflow = await input.evaluate(element => element.scrollHeight - element.clientHeight);
     expect(overflow).toBeLessThanOrEqual(1);
+    await input.fill('第一行输入');
+    await expect(hint).toHaveCount(0);
+    const singleLineHeight = await editorFrame.evaluate(element => element.getBoundingClientRect().height);
+    expect(singleLineHeight).toBe(initialHeight);
+    await input.fill('第一行输入\n第二行输入');
+    expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
     const userText = Array.from({ length: 8 }, (_, index) => `第 ${index + 1} 行用户输入，应保留内容并撑高输入框。`).join('\n');
     await input.fill(userText);
     await expect(hint).toHaveCount(0);

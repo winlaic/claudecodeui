@@ -90,8 +90,10 @@ test.describe('touch composer while Codex is running', () => {
   test('floating paste editing keeps Enter and Escape local and steers the complete text once', async ({ page, context, request }) => {
     test.setTimeout(120_000);
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-    const account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+    let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+    if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
     expect(account.success).toBe(true);
+    await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
     await request.delete('http://127.0.0.1:3088/api/user/drafts', { headers: { Authorization: `Bearer ${account.token}` }, data: { scope: 'e2e-main' } });
     await context.addInitScript(token => {
       localStorage.setItem('auth-token', token);
@@ -103,9 +105,13 @@ test.describe('touch composer while Codex is running', () => {
     await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(true);
     const { root } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
     const calls = () => fs.readFileSync(path.join(root, 'rpc.jsonl'), 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+    const initialStarts = calls().filter(call => call.method === 'turn/start').length;
     await input.fill('Verify live file diffs');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.locator('.composer-run-glow')).toHaveAttribute('data-active', 'true');
+    // The optimistic glow can precede the provider RPC; exclude that initial
+    // send before checking whether bubble keyboard events submit anything.
+    await expect.poll(() => calls().filter(call => call.method === 'turn/start').length).toBe(initialStarts + 1);
     const before = calls().length;
     const text = '    if ready:\n\t\trun()  \n\n'.repeat(30);
     await paste(input, text);
