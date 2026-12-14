@@ -52,6 +52,8 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         return { button: rect.toJSON(), accent: layer.getBoundingClientRect().toJSON(),
           events: getComputedStyle(layer).pointerEvents, filter: getComputedStyle(warp).filter,
           workspace: workspace.getBoundingClientRect().toJSON(), radius: getComputedStyle(workspace).borderRadius,
+          workspaceMargin: getComputedStyle(workspace).margin,
+          contentMargin: getComputedStyle(workspace.firstElementChild!).margin,
           background: getComputedStyle(document.querySelector('.liquid-workspace')!).backgroundImage,
           input: { background: material.backgroundColor, blur: material.backdropFilter, opacity: material.opacity,
             textareaBackground: getComputedStyle(textarea).backgroundColor,
@@ -77,9 +79,13 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(geometry.accent.left).toBeGreaterThanOrEqual(geometry.button.left);
       expect(geometry.accent.right).toBeLessThanOrEqual(geometry.button.right);
       expect(geometry.workspace.left).toBeGreaterThanOrEqual(0);
-      expect(geometry.workspace.right).toBeLessThanOrEqual(viewport.width);
+      expect(geometry.workspace.right).toBe(viewport.width);
+      expect(geometry.workspace.top).toBe(0);
+      expect(geometry.workspace.bottom).toBe(viewport.height);
+      expect(geometry.workspaceMargin).toBe('0px');
+      expect(geometry.contentMargin).toBe('0px');
       expect(geometry.background).toContain('radial-gradient');
-      expect(Number.parseFloat(geometry.radius)).toBe(viewport.width < 768 ? 0 : 24);
+      expect(Number.parseFloat(geometry.radius)).toBe(0);
       await handle.click();
       const drawer = page.locator('.liquid-drawer');
       await expect.poll(async () => Math.abs((await drawer.boundingBox())!.x - (viewport.width - 256))).toBeLessThanOrEqual(1);

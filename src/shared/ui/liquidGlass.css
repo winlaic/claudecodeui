@@ -39,10 +39,8 @@
   }
 
   .liquid-main {
-    margin: 12px 12px 12px 0;
     overflow: hidden;
     border: 1px solid rgb(var(--glass-stroke));
-    border-radius: 24px;
     background: rgb(var(--glass-surface));
     box-shadow: var(--glass-shadow);
   }
@@ -142,9 +140,7 @@
 
   @media (max-width: 767px) {
     .liquid-main {
-      margin: 0;
       border: 0;
-      border-radius: 0;
       box-shadow: none;
     }
   }
