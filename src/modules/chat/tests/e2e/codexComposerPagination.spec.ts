@@ -114,18 +114,35 @@ test.describe('running composer appearance', () => {
       const glow = page.locator('.composer-run-glow');
       await expect(glow).toHaveAttribute('data-active', 'true');
       await expect.poll(() => glow.evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.99);
+      const canvas = await glow.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const form = element.parentElement!.querySelector('.liquid-input')!.getBoundingClientRect();
+        return { expansion: [form.left - rect.left, form.top - rect.top, rect.right - form.right, rect.bottom - form.bottom],
+          padding: getComputedStyle(element).padding, mask: getComputedStyle(element).maskComposite };
+      });
+      console.log(JSON.stringify({ event: 'running-composer-canvas', viewport, theme, canvas }));
+      expect(canvas.expansion.every(side => side >= 32)).toBe(true);
+      // Chromium serializes the composite separately for each mask image.
+      expect(canvas.mask.split(',').every(composite => composite.trim() === 'exclude')).toBe(true);
+      expect(canvas.expansion.every(side => side === Number.parseFloat(canvas.padding))).toBe(true);
       const material = await glow.evaluate(async element => {
         const initial = getComputedStyle(element).getPropertyValue('--composer-glow-angle');
         for (let frame = 0; frame < 12; frame++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
         const style = getComputedStyle(element);
+        const edge = getComputedStyle(element.querySelector('.composer-run-glow__edge')!);
+        const near = getComputedStyle(element.querySelector('.composer-run-glow__near')!);
+        const far = getComputedStyle(element.querySelector('.composer-run-glow__far')!);
         return { events: style.pointerEvents, angleBefore: initial, angleAfter: style.getPropertyValue('--composer-glow-angle'),
-          gradient: getComputedStyle(element, '::before').backgroundImage, animation: style.animationPlayState,
-          edgeOpacity: Number(getComputedStyle(element, '::before').opacity), haloOpacity: Number(getComputedStyle(element, '::after').opacity) };
+          gradient: edge.backgroundImage, animation: style.animationPlayState,
+          edgeOpacity: Number(edge.opacity), haloOpacity: Number(far.opacity), nearFilter: near.filter, farFilter: far.filter };
       });
+      console.log(JSON.stringify({ event: 'running-composer-material', viewport, theme, material }));
       expect(material.events).toBe('none');
       expect(material.gradient).toContain('conic-gradient');
       expect(material.edgeOpacity).toBeGreaterThanOrEqual(0.9);
       expect(material.haloOpacity).toBeGreaterThanOrEqual(0.75);
+      expect(material.nearFilter).toContain('blur(8px)');
+      expect(material.farFilter).toContain('blur(18px)');
       expect(material.animation).toBe('running');
       expect(material.angleAfter).not.toBe(material.angleBefore);
       await composer.focus();

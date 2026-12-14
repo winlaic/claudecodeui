@@ -4,16 +4,25 @@
   initial-value: 0deg;
 }
 
-/* Both layers stay outside the form; a masked center keeps the translucent input clear. */
+/* Cut the rounded form out AFTER compositing the blurred layers. The wider canvas
+   lets light diffuse outward without tinting the translucent input or changing layout. */
 .composer-run-glow {
+  --composer-glow-canvas: 64px;
+  --composer-glow-radius: 1.5rem;
+  --composer-glow-spectrum: conic-gradient(from var(--composer-glow-angle), #258bff, #9e5cff, #ff3ebc, #ff9655, #ffe56d, #2ce9d1, #36f5ff, #258bff);
   position: absolute;
-  inset: -2px;
+  inset: calc(-1 * var(--composer-glow-canvas));
+  padding: var(--composer-glow-canvas);
   z-index: -1;
-  border-radius: calc(1.5rem + 2px);
+  border-radius: calc(var(--composer-glow-radius) + var(--composer-glow-canvas));
   pointer-events: none;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
   opacity: 0;
   transition: opacity 350ms ease;
-  animation: composer-glow-orbit 14s linear infinite;
+  animation: composer-glow-orbit 10s linear infinite;
   animation-play-state: paused;
 }
 
@@ -22,27 +31,28 @@
   animation-play-state: running;
 }
 
-.composer-run-glow::before,
-.composer-run-glow::after {
-  content: '';
+.composer-run-glow > span {
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 2px;
-  background: conic-gradient(from var(--composer-glow-angle), #609aff, #a17cfb, #f090c3, #f3ba80, #83d5c9, #609aff);
-  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-  mask-composite: exclude;
+  background: var(--composer-glow-spectrum);
 }
 
-.composer-run-glow::before {
+.composer-run-glow__edge {
+  inset: calc(var(--composer-glow-canvas) - 3px);
+  border-radius: calc(var(--composer-glow-radius) + 3px);
+  filter: brightness(1.25);
+}
+
+.composer-run-glow__near {
+  inset: calc(var(--composer-glow-canvas) - 2px);
+  border-radius: calc(var(--composer-glow-radius) + 2px);
+  filter: blur(8px) saturate(1.4) brightness(1.5);
+}
+
+.composer-run-glow__far {
+  inset: calc(var(--composer-glow-canvas) - 6px);
+  border-radius: calc(var(--composer-glow-radius) + 6px);
+  filter: blur(18px) saturate(1.5) brightness(1.4);
   opacity: 0.95;
-}
-
-.composer-run-glow::after {
-  filter: blur(6px);
-  opacity: 0.8;
 }
 
 @keyframes composer-glow-orbit {
@@ -57,11 +67,19 @@
 }
 
 @media (forced-colors: active) {
-  .composer-run-glow[data-active='true'] {
+  .composer-run-glow {
+    -webkit-mask: none;
+    mask: none;
+  }
+  .composer-run-glow__edge {
+    inset: var(--composer-glow-canvas);
+    border-radius: var(--composer-glow-radius);
+    background: none;
+    filter: none;
     outline: 2px solid Highlight;
   }
-  .composer-run-glow::before,
-  .composer-run-glow::after {
+  .composer-run-glow__near,
+  .composer-run-glow__far {
     display: none;
   }
 }

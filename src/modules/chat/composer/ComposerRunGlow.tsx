@@ -10,7 +10,11 @@ type ComposerRunGlowProps = {
 export default function ComposerRunGlow({ active }: ComposerRunGlowProps) {
   const { t } = useTranslation('chat');
   return <>
-    <span className="composer-run-glow" data-active={active} aria-hidden="true" />
+    <span className="composer-run-glow" data-active={active} aria-hidden="true">
+      <span className="composer-run-glow__far" />
+      <span className="composer-run-glow__near" />
+      <span className="composer-run-glow__edge" />
+    </span>
     <span role="status" className="sr-only">{active ? t('claudeStatus.actions.working', 'Working') : ''}</span>
   </>;
 }
