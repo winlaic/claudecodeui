@@ -6,7 +6,7 @@ type LiquidGlassAccentProps = {
   radius?: number;
 };
 
-/** Project-workspace, sidebar and quick-settings controls use rdev as a decorative layer while their native buttons retain input and focus ownership. */
+/** Chat, project-workspace, sidebar and quick-settings controls use rdev as a decorative layer while their native buttons retain input and focus ownership. */
 export function LiquidGlassAccent({ width, height, radius = 10 }: LiquidGlassAccentProps) {
   // rdev measures on mount/window resize. These fixed-size control accents do not depend on changing labels or panel content.
   return (

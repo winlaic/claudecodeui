@@ -39,8 +39,9 @@ import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
-import { ScrollOverlayLayout } from '@/shared/ui';
+import { LiquidGlassAccent, ScrollOverlayLayout } from '@/shared/ui';
 import '@/modules/chat/composer/composerOverlay.css';
+import '@/modules/chat/transcript/transcriptFloatingSurface.css';
 
 type ChatInterfaceProps = {
   isActive: boolean;
@@ -631,9 +632,10 @@ function ChatInterface({
                 type="button"
                 onClick={scrollToBottomAndReset}
                 aria-label={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
-                className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border border-border/50 bg-card text-muted-foreground shadow-sm transition-all duration-200 hover:bg-accent hover:text-foreground"
+                className="liquid-control transcript-floating-surface pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95"
                 title={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
               >
+                <LiquidGlassAccent width={32} height={32} radius={16} />
                 <ArrowDownIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>

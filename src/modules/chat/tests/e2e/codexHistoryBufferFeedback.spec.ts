@@ -60,10 +60,11 @@ test('initial history fills two reading viewports above the visible page at 820p
   expect(reads).toEqual([0, 1]);
 });
 
-for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
-  test(`history loading stays silent until the buffer is exhausted at ${viewport.width}px`, async ({ page, request, context }) => {
+for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) for (const theme of ['light', 'dark'] as const) {
+  test(`history loading stays silent until the buffer is exhausted at ${viewport.width}px in ${theme}`, async ({ page, request, context }) => {
     await signIn(request, context);
     await page.setViewportSize(viewport);
+    await page.emulateMedia({ colorScheme: theme });
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
     const reads: number[] = [];
@@ -75,6 +76,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
         hasMore: index === 0, cursor: index === 0 ? 'feedback-older' : null, historyVersion: 0 } } });
     });
     await page.goto('/session/e2e-main');
+    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
     const pane = page.locator('.chat-messages-pane');
     await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
     const initial = await metrics(page);
@@ -85,6 +87,17 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect(loading).toBeHidden();
     await pane.evaluate(element => { element.scrollTop = 0; });
     await expect(loading).toBeVisible();
+    const latest = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
+    await expect(latest).toBeVisible();
+    const materials = await Promise.all([latest, loading.locator('> div')].map(locator => locator.evaluate(element => {
+      const style = getComputedStyle(element);
+      return { background: style.backgroundColor, blur: style.backdropFilter };
+    })));
+    for (const material of materials) {
+      const channels = material.background.match(/[\d.]+/g)!.map(Number);
+      expect(channels[3] ?? 1).toBeLessThanOrEqual(0.35);
+      expect(material.blur).toContain('blur(');
+    }
     await expect(page.getByRole('button', { name: /Load all messages/ })).toHaveCount(0);
     await pane.evaluate(element => { element.scrollTop = 100; });
     await expect(loading).toBeHidden();
@@ -98,5 +111,8 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     const after = await firstParagraph.evaluate(element => element.getBoundingClientRect().top);
     expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
     expect(reads).toEqual([0, 1]);
+    await latest.click();
+    await expect.poll(async () => (await metrics(page)).bottom).toBeLessThanOrEqual(2);
+    await expect(latest).toBeHidden();
   });
 }
