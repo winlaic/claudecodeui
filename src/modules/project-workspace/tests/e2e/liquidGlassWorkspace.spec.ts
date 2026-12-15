@@ -76,8 +76,9 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(geometry.overlap.transcriptBottom).toBeGreaterThanOrEqual(geometry.overlap.inputBottom);
       expect(Math.abs(geometry.overlap.sidebarBottom - geometry.overlap.sidebarScrollBottom)).toBeLessThanOrEqual(1);
       expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
-      expect(geometry.input.blur).toBe('none');
-      await expect(page.locator('[data-composer-glass] feDisplacementMap').first()).toHaveAttribute('scale', '-100');
+      expect(geometry.input.blur).toContain('blur(12px)');
+      await expect(page.locator('[data-composer-glass]')).toHaveCount(0);
+      await expect(page.locator('feDisplacementMap')).toHaveCount(0);
       expect(Number(geometry.sidebarFooter.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
       expect(geometry.sidebarFooter.blur).toContain('blur(12px)');
       expect(geometry.input.opacity).toBe('1');

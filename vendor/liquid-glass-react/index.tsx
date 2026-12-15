@@ -134,7 +134,6 @@ const GlassContainer = forwardRef<
   React.PropsWithChildren<{
     className?: string
     style?: React.CSSProperties
-    shadow?: CSSProperties["boxShadow"]
     displacementScale?: number
     blurAmount?: number
     saturation?: number
@@ -158,7 +157,6 @@ const GlassContainer = forwardRef<
       children,
       className = "",
       style,
-      shadow,
       displacementScale = 25,
       blurAmount = 12,
       saturation = 180,
@@ -210,7 +208,7 @@ const GlassContainer = forwardRef<
             padding,
             overflow: "hidden",
             transition: "all 0.2s ease-in-out",
-            boxShadow: shadow ?? (overLight ? "0px 16px 70px rgba(0, 0, 0, 0.75)" : "0px 12px 40px rgba(0, 0, 0, 0.25)"),
+            boxShadow: overLight ? "0px 16px 70px rgba(0, 0, 0, 0.75)" : "0px 12px 40px rgba(0, 0, 0, 0.25)",
           }}
           onMouseEnter={onMouseEnter}
           onMouseLeave={onMouseLeave}
@@ -265,8 +263,6 @@ interface LiquidGlassProps {
   className?: string
   padding?: string
   style?: React.CSSProperties
-  /** Native-host materials can reuse their application's existing elevation. */
-  shadow?: CSSProperties["boxShadow"]
   overLight?: boolean
   mode?: "standard" | "polar" | "prominent" | "shader"
   onClick?: () => void
@@ -288,7 +284,6 @@ export default function LiquidGlass({
   padding = "24px 32px",
   overLight = false,
   style = {},
-  shadow,
   mode = "standard",
   onClick,
 }: LiquidGlassProps) {
@@ -340,16 +335,10 @@ export default function LiquidGlass({
       return
     }
 
-    const resetMouse = () => {
-      setInternalGlobalMousePos({ x: 0, y: 0 })
-      setInternalMouseOffset({ x: 0, y: 0 })
-    }
     container.addEventListener("mousemove", handleMouseMove)
-    container.addEventListener("mouseleave", resetMouse)
 
     return () => {
       container.removeEventListener("mousemove", handleMouseMove)
-      container.removeEventListener("mouseleave", resetMouse)
     }
   }, [handleMouseMove, mouseContainer, externalGlobalMousePos, externalMouseOffset])
 
@@ -500,7 +489,6 @@ export default function LiquidGlass({
         ref={glassRef}
         className={className}
         style={baseStyle}
-        shadow={shadow}
         cornerRadius={cornerRadius}
         displacementScale={overLight ? displacementScale * 0.5 : displacementScale}
         blurAmount={blurAmount}
