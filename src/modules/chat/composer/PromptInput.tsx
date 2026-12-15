@@ -135,6 +135,7 @@ export const PromptInputButton = React.forwardRef<HTMLButtonElement, PromptInput
     const button = (
       <Button
         ref={ref}
+        glassInteraction
         type="button"
         variant="ghost"
         size="icon"
@@ -184,6 +185,7 @@ export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInput
     return (
       <Button
         ref={ref}
+        glassInteraction
         type={isActive ? 'button' : 'submit'}
         variant={variant}
         size="icon"

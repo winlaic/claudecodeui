@@ -6,9 +6,7 @@
 }
 
 .liquid-surface,
-.liquid-surface__lens,
-.liquid-surface__hover,
-.liquid-surface__press {
+.liquid-surface__lens {
   position: absolute;
   inset: 0;
   border-radius: inherit;
@@ -20,24 +18,11 @@
 .liquid-surface__lens { transform-origin: center; transition: scale 200ms ease-out; }
 .liquid-surface__tint { background: rgb(var(--glass-overlay-surface)); }
 
-/* Native hover/press/focus drive lighting; business handlers remain on the native element. */
-.liquid-surface__hover,
-.liquid-surface__press {
-  opacity: 0;
-  transition: opacity 180ms ease-out;
-}
-.liquid-surface__hover { background: radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.65), transparent 65%); }
-.liquid-surface__press { background: radial-gradient(ellipse at 50% 0%, rgb(255 255 255 / 0.9), transparent 85%); }
-.liquid-control:hover > .liquid-surface > .liquid-surface__hover { opacity: 0.5; }
-.liquid-control:active > .liquid-surface > .liquid-surface__press { opacity: 0.5; }
 .liquid-control:active > .liquid-surface > .liquid-surface__lens { scale: 0.96; }
-.liquid-input:is(:hover, :focus-within) > .liquid-surface > .liquid-surface__hover { opacity: 0.35; }
 .liquid-input > [data-slot] { position: relative; z-index: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .liquid-surface__lens,
-  .liquid-surface__hover,
-  .liquid-surface__press { transition: none; }
+  .liquid-surface__lens { transition: none; }
   .liquid-control:active > .liquid-surface > .liquid-surface__lens { scale: 1; }
 }
 

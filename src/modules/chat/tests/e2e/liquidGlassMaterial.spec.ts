@@ -2,6 +2,35 @@ import sharp from 'sharp';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+async function verifyPointerLight(page: Page, host: Locator, surface: Locator, width: number, theme: string) {
+  const bounds = (await host.boundingBox())!;
+  const light = surface.locator('.liquid-pointer-light__hover');
+  const read = () => light.evaluate(element => {
+    const style = getComputedStyle(element);
+    return { background: style.backgroundImage, opacity: Number(style.opacity) };
+  });
+  const clip = { x: bounds.x, y: bounds.y, width: Math.floor(bounds.width), height: Math.floor(bounds.height) };
+  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + 8);
+  await expect.poll(async () => (await read()).opacity).toBeGreaterThan(0.3);
+  const first = await read();
+  const firstImage = await page.screenshot({ clip, animations: 'disabled' });
+  await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + 8);
+  const second = await read();
+  console.log(JSON.stringify({ event: 'liquid-pointer-light-position', width, theme, variant: await surface.getAttribute('data-liquid-surface'), first, second }));
+  await expect.poll(async () => (await read()).background).not.toBe(first.background);
+  const secondImage = await page.screenshot({ clip, animations: 'disabled' });
+  const left = await sharp(firstImage).ensureAlpha().raw().toBuffer();
+  const right = await sharp(secondImage).ensureAlpha().raw().toBuffer();
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) if (index % 4 !== 3) difference += Math.abs(left[index] - right[index]);
+  const meanPixelDifference = difference / (left.length * 0.75);
+  console.log(JSON.stringify({ event: 'visible-liquid-pointer-light', width, theme, variant: await surface.getAttribute('data-liquid-surface'), meanPixelDifference }));
+  expect(meanPixelDifference).toBeGreaterThan(2);
+  expect(await host.boundingBox()).toEqual(bounds);
+  await page.mouse.move(10, 80);
+  await expect.poll(async () => (await read()).opacity).toBeLessThan(0.01);
+}
+
 async function verifyRefraction(page: Page, panel: Locator, form: Locator, width: number, theme: string) {
   await page.waitForLoadState('networkidle');
   await panel.evaluate(async element => {
@@ -77,6 +106,13 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
       return host && glass ? Math.abs(host.width - glass.width) + Math.abs(host.height - glass.height) : Infinity;
     }).toBeLessThanOrEqual(2);
 
+    await verifyPointerLight(page, form, panel, width, theme);
+    const model = page.getByRole('button', { name: /^Select model/ });
+    await verifyPointerLight(page, model, model, width, theme);
+    await model.click();
+    await expect(page.getByRole('menu', { name: /^Select model/ })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu', { name: /^Select model/ })).toHaveCount(0);
     await verifyRefraction(page, panel, form, width, theme);
 
     const pane = page.locator('.chat-messages-pane');
@@ -86,15 +122,16 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     const buttonGlass = latest.locator('[data-liquid-surface="control"]');
     await expect(buttonGlass.locator('feDisplacementMap').first()).toHaveAttribute('scale', '-64');
     expect(await latest.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
+    await verifyPointerLight(page, latest, buttonGlass, width, theme);
     const initialButton = await readGlass(buttonGlass);
     const buttonBounds = (await latest.boundingBox())!;
     await page.mouse.move(buttonBounds.x - 70, buttonBounds.y + 5);
     await expect.poll(async () => (await readGlass(buttonGlass)).gradients).not.toBe(initialButton.gradients);
     await expect.poll(async () => (await readGlass(buttonGlass)).transform.join(',')).not.toBe(initialButton.transform.join(','));
     await latest.hover();
-    await expect.poll(() => buttonGlass.locator('.liquid-surface__hover').evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.45);
+    await expect.poll(() => buttonGlass.locator('.liquid-pointer-light__hover').evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.45);
     await page.mouse.down();
-    await expect.poll(() => buttonGlass.locator('.liquid-surface__press').evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.45);
+    await expect.poll(() => buttonGlass.locator('.liquid-pointer-light__press').evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.45);
     await page.mouse.up();
     await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
 

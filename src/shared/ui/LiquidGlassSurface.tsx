@@ -2,6 +2,7 @@ import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } f
 
 import LiquidGlass from 'liquid-glass-react';
 import { LiquidGlassInteractionContext } from '@/shared/context/LiquidGlassInteractionContext';
+import { LiquidPointerLight } from '@/shared/ui/LiquidPointerLight';
 import '@/shared/ui/liquidGlassSurface.css';
 
 type LiquidGlassSurfaceProps = { variant?: 'control' | 'panel'; radius?: number };
@@ -70,8 +71,7 @@ export function LiquidGlassSurface({ variant = 'control', radius }: LiquidGlassS
           <span data-liquid-tint className="liquid-surface__tint" style={{ display: 'block', width: size.width, height: size.height }} />
         </LiquidGlass>}
       </span>
-      <span className="liquid-surface__hover" />
-      <span className="liquid-surface__press" />
+      <LiquidPointerLight anchorRef={surfaceRef} />
     </span>
   );
 }

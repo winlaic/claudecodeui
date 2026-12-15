@@ -1,7 +1,9 @@
 import * as React from 'react';
-import { cva, type VariantProps } from 'class-variance-authority';
+import { cva } from 'class-variance-authority';
+import type { VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/utils';
+import { LiquidPointerLight } from '@/shared/ui/LiquidPointerLight';
 
 // Keep visual variants centralized so all button usages stay consistent.
 export const buttonVariants = cva(
@@ -33,13 +35,19 @@ export const buttonVariants = cva(
 );
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
-  VariantProps<typeof buttonVariants>;
+  VariantProps<typeof buttonVariants> & {
+    /** Chat toolbar controls opt into pointer lighting without adding another refraction renderer. */
+    glassInteraction?: boolean;
+  };
 
 /** The application-wide button, used by nearly every feature module and by the shared ActionMenu, Confirmation and PromptInput primitives. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, ...props }, ref) => {
+  ({ className, variant, size, glassInteraction = false, children, ...props }, ref) => {
     return (
-      <button className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props} />
+      <button className={cn(buttonVariants({ variant, size }), glassInteraction && 'liquid-pointer-button relative isolate', className)} ref={ref} {...props}>
+        {glassInteraction && <LiquidPointerLight />}
+        {children}
+      </button>
     );
   }
 );

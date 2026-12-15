@@ -95,7 +95,7 @@ const layout = { room: 0, tools: 210 };
 const CONTROLS_BESIDE_TRIGGER = 241;
 
 const triggerWidth = (trigger: Element | null) => {
-  const name = trigger?.querySelector('span')?.textContent;
+  const name = trigger?.querySelector('[data-slot="permission-mode-label"]')?.textContent;
   return name ? Math.min(192, 40 + 6 * name.length) : 32;
 };
 

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { BrainCircuit, ChevronDown, ChevronRight } from 'lucide-react';
 
+import { Button } from '@/shared/ui';
 import type { NativeComposerControls, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
@@ -82,7 +83,7 @@ function ComposerModelMenu({
 
   return (
     <>
-      <button
+      <Button glassInteraction variant="ghost" size={null}
         ref={triggerRef}
         type="button"
         onClick={() => {
@@ -100,7 +101,7 @@ function ComposerModelMenu({
         {hasModelSection && hasEffortSection && effort !== DEFAULT_EFFORT_VALUE && (
           <span className="hidden shrink-0 capitalize text-muted-foreground sm:inline">· {effortLabel}</span>
         )}
-      </button>
+      </Button>
 
       {isOpen && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={ariaLabel}>

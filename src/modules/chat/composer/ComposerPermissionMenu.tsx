@@ -11,6 +11,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { Button } from '@/shared/ui';
 import type { PermissionMode } from '@/shared/types';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { usePermissionNameFit } from '@/modules/chat/hooks/usePermissionNameFit';
@@ -126,7 +127,7 @@ function ComposerPermissionMenu({
 
   return (
     <>
-      <button
+      <Button glassInteraction variant="ghost" size={null}
         ref={triggerRef}
         type="button"
         onClick={() => {
@@ -147,8 +148,8 @@ function ComposerPermissionMenu({
       >
         <ActiveIcon className="h-4 w-4 shrink-0" />
         {/* Named, not just drawn: the mode decides what the next message may change. */}
-        {isNameShown && <span className="truncate">{activeModeLabel}</span>}
-      </button>
+        {isNameShown && <span data-slot="permission-mode-label" className="truncate">{activeModeLabel}</span>}
+      </Button>
 
       {isOpen && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={heading}>

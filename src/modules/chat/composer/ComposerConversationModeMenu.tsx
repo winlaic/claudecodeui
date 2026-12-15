@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ClipboardList, MessageSquare } from 'lucide-react';
 
+import { Button } from '@/shared/ui';
 import type { ProviderSessionSettings } from '@/shared/types';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { ComposerMenuHeading, ComposerMenuItem, ComposerMenuSurface } from '@/modules/chat/composer/ComposerMenuPrimitives';
@@ -23,13 +24,13 @@ function ComposerConversationModeMenu({ mode, onSelectMode, disabled }: {
   const heading = t('composer.conversationMode');
 
   return <>
-    <button ref={triggerRef} type="button" disabled={disabled}
+    <Button glassInteraction variant="ghost" size={null} ref={triggerRef} type="button" disabled={disabled}
       onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
       className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-muted/40 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
       aria-haspopup="menu" aria-expanded={isOpen} aria-label={`${heading}: ${label}`} title={heading}>
       <Icon className="h-4 w-4 shrink-0" />
       <span className="hidden sm:inline">{label}</span>
-    </button>
+    </Button>
     {isOpen && anchor && createPortal(
       <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={heading}>
         <ComposerMenuHeading>{heading}</ComposerMenuHeading>
