@@ -89,9 +89,9 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect(loading).toBeVisible();
     const latest = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
     await expect(latest).toBeVisible();
-    const controlMaterial = await latest.locator('[data-liquid-surface]').evaluate(element => ({
-      background: getComputedStyle(element.querySelector('[data-liquid-tint]')!).backgroundColor,
-      blur: getComputedStyle(element.querySelector('.glass__warp')!).backdropFilter,
+    const controlMaterial = await latest.evaluate(element => ({
+      background: getComputedStyle(element).backgroundColor,
+      blur: getComputedStyle(element).backdropFilter,
     }));
     const noticeMaterial = await loading.locator('> div').evaluate(element => {
       const style = getComputedStyle(element);
@@ -113,8 +113,10 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     release();
     await expect(pane.locator('[data-message-ids]')).toHaveCount(80);
     await expect(loading).toHaveCount(0);
-    const after = await firstParagraph.evaluate(element => element.getBoundingClientRect().top);
-    expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
+    // Lazy rows can mount after the page commit; await the existing ResizeObserver compensation too.
+    await expect.poll(async () => Math.abs(
+      await firstParagraph.evaluate(element => element.getBoundingClientRect().top) - before,
+    )).toBeLessThanOrEqual(2);
     expect(reads).toEqual([0, 1]);
     await latest.click();
     await expect.poll(async () => (await metrics(page)).bottom).toBeLessThanOrEqual(2);

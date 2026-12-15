@@ -3,7 +3,6 @@ import { cva } from 'class-variance-authority';
 import type { VariantProps } from 'class-variance-authority';
 
 import { cn } from '@/shared/utils';
-import { LiquidPointerLight } from '@/shared/ui/LiquidPointerLight';
 
 // Keep visual variants centralized so all button usages stay consistent.
 export const buttonVariants = cva(
@@ -26,28 +25,30 @@ export const buttonVariants = cva(
         lg: 'h-11 rounded-md px-8',
         icon: 'h-10 w-10',
       },
+      glass: { true: 'liquid-control', false: '' },
     },
+    compoundVariants: [
+      { glass: true, variant: 'default', className: 'bg-primary/95' },
+      { glass: true, variant: 'destructive', className: 'bg-destructive/95' },
+      { glass: true, variant: 'secondary', className: 'bg-secondary/80' },
+      { glass: true, variant: 'outline', className: 'bg-background/70' },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',
+      glass: false,
     },
   }
 );
 
 type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> &
-  VariantProps<typeof buttonVariants> & {
-    /** Chat toolbar controls opt into pointer lighting without adding another refraction renderer. */
-    glassInteraction?: boolean;
-  };
+  VariantProps<typeof buttonVariants>;
 
 /** The application-wide button, used by nearly every feature module and by the shared ActionMenu, Confirmation and PromptInput primitives. */
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, glassInteraction = false, children, ...props }, ref) => {
+  ({ className, variant, size, glass = false, ...props }, ref) => {
     return (
-      <button className={cn(buttonVariants({ variant, size }), glassInteraction && 'liquid-pointer-button relative isolate', className)} ref={ref} {...props}>
-        {glassInteraction && <LiquidPointerLight />}
-        {children}
-      </button>
+      <button className={cn(buttonVariants({ variant, size, glass }), className)} ref={ref} {...props} />
     );
   }
 );

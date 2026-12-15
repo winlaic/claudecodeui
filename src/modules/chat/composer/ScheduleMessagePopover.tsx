@@ -63,7 +63,7 @@ export function ScheduleMessagePopover({ disabled, onSchedule }: ScheduleMessage
 
   return (
     <>
-      <Button glassInteraction variant="ghost" size={null}
+      <Button glass variant="ghost" size={null}
         ref={triggerRef}
         type="button"
         disabled={disabled}

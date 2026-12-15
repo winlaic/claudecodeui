@@ -39,7 +39,7 @@ import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
-import { LiquidGlassSurface, ScrollOverlayLayout } from '@/shared/ui';
+import { ScrollOverlayLayout } from '@/shared/ui';
 import '@/modules/chat/composer/composerOverlay.css';
 import '@/modules/chat/transcript/transcriptFloatingSurface.css';
 
@@ -635,7 +635,6 @@ function ChatInterface({
                 className="liquid-control transcript-floating-surface pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95"
                 title={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
               >
-                <LiquidGlassSurface radius={16} />
                 <ArrowDownIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>

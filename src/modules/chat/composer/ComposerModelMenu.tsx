@@ -83,7 +83,7 @@ function ComposerModelMenu({
 
   return (
     <>
-      <Button glassInteraction variant="ghost" size={null}
+      <Button glass variant="ghost" size={null}
         ref={triggerRef}
         type="button"
         onClick={() => {

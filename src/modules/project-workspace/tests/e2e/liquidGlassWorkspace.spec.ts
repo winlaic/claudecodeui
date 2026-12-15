@@ -35,12 +35,9 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       const composer = page.locator('[data-slot="composer-text-input"]');
       await composer.fill('让视觉更轻盈，文字更清晰。');
       const handle = page.getByRole('button', { name: /^(Open settings panel|Dragging handle|Close settings panel)$/ });
-      const accent = handle.locator('[data-liquid-surface]');
-      await expect(accent).toBeAttached();
+      await expect(handle.locator('feDisplacementMap')).toHaveCount(0);
       const geometry = await handle.evaluate(button => {
         const rect = button.getBoundingClientRect();
-        const layer = button.querySelector('[data-liquid-surface]')!;
-        const warp = layer.querySelector('.glass__warp')!;
         const workspace = document.querySelector('.liquid-main')!;
         const form = document.querySelector('.liquid-input')!;
         const material = getComputedStyle(form);
@@ -52,12 +49,11 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         const header = document.querySelector('.liquid-header')!;
         const headerStyle = getComputedStyle(header);
         const buttonStyle = getComputedStyle(button);
-        const glassStyle = getComputedStyle(button.querySelector('.glass')!);
-        return { button: rect.toJSON(), accent: layer.getBoundingClientRect().toJSON(),
+        return { button: rect.toJSON(),
           handleCorners: { left: buttonStyle.borderTopLeftRadius, right: buttonStyle.borderTopRightRadius,
-            bottomRight: buttonStyle.borderBottomRightRadius, glassRight: glassStyle.borderTopRightRadius },
+            bottomRight: buttonStyle.borderBottomRightRadius },
           header: { bounds: header.getBoundingClientRect().toJSON(), background: headerStyle.backgroundColor, blur: headerStyle.backdropFilter },
-          events: getComputedStyle(layer).pointerEvents, filter: getComputedStyle(warp).filter,
+          buttonBlur: buttonStyle.backdropFilter,
           workspace: workspace.getBoundingClientRect().toJSON(), radius: getComputedStyle(workspace).borderRadius,
           workspaceMargin: getComputedStyle(workspace).margin,
           contentMargin: getComputedStyle(workspace.firstElementChild!).margin,
@@ -77,21 +73,18 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(geometry.handleCorners.left).toBe('16px');
       expect(geometry.handleCorners.right).toBe('0px');
       expect(geometry.handleCorners.bottomRight).toBe('0px');
-      expect(geometry.handleCorners.glassRight).toBe('0px');
       expect(geometry.overlap.transcriptBottom).toBeGreaterThanOrEqual(geometry.overlap.inputBottom);
       expect(Math.abs(geometry.overlap.sidebarBottom - geometry.overlap.sidebarScrollBottom)).toBeLessThanOrEqual(1);
       expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
       expect(geometry.input.blur).toBe('none');
-      await expect(page.locator('.liquid-input [data-liquid-surface="panel"] feDisplacementMap').first()).toHaveAttribute('scale', '-100');
+      await expect(page.locator('.liquid-input [data-composer-glass] feDisplacementMap').first()).toHaveAttribute('scale', '-100');
       expect(Number(geometry.sidebarFooter.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
       expect(geometry.sidebarFooter.blur).toContain('blur(12px)');
       expect(geometry.input.opacity).toBe('1');
       expect(geometry.input.editorBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.input.footerBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.button.width).toBe(40); expect(geometry.button.height).toBe(40);
-      expect(geometry.events).toBe('none'); expect(geometry.filter).not.toBe('none');
-      expect(geometry.accent.left).toBeGreaterThanOrEqual(geometry.button.left);
-      expect(geometry.accent.right).toBeLessThanOrEqual(geometry.button.right);
+      expect(geometry.buttonBlur).toContain('blur(12px)');
       expect(geometry.workspace.left).toBeGreaterThanOrEqual(0);
       expect(geometry.workspace.right).toBe(viewport.width);
       expect(geometry.workspace.top).toBe(0);

@@ -13,7 +13,7 @@ import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, PencilIcon, Minimi
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import { LiquidGlassSurface } from '@/shared/ui';
+import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
 import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
@@ -420,7 +420,7 @@ export default function ChatComposer({
           className={isInputExpanded ? 'chat-input-expanded' : ''}
           {...getRootProps()}
         >
-          <LiquidGlassSurface variant="panel" />
+          <ComposerGlassMaterial />
           {isDragActive && (
             <div className="absolute inset-0 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary/50 bg-primary/15">
               <div className="rounded-xl border border-border/30 bg-card p-4 shadow-lg">

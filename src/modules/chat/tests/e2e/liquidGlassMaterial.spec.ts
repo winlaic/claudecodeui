@@ -2,35 +2,6 @@ import sharp from 'sharp';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-async function verifyPointerLight(page: Page, host: Locator, surface: Locator, width: number, theme: string) {
-  const bounds = (await host.boundingBox())!;
-  const light = surface.locator('.liquid-pointer-light__hover');
-  const read = () => light.evaluate(element => {
-    const style = getComputedStyle(element);
-    return { background: style.backgroundImage, opacity: Number(style.opacity) };
-  });
-  const clip = { x: bounds.x, y: bounds.y, width: Math.floor(bounds.width), height: Math.floor(bounds.height) };
-  await page.mouse.move(bounds.x + bounds.width * 0.2, bounds.y + 8);
-  await expect.poll(async () => (await read()).opacity).toBeGreaterThan(0.3);
-  const first = await read();
-  const firstImage = await page.screenshot({ clip, animations: 'disabled' });
-  await page.mouse.move(bounds.x + bounds.width * 0.8, bounds.y + 8);
-  const second = await read();
-  console.log(JSON.stringify({ event: 'liquid-pointer-light-position', width, theme, variant: await surface.getAttribute('data-liquid-surface'), first, second }));
-  await expect.poll(async () => (await read()).background).not.toBe(first.background);
-  const secondImage = await page.screenshot({ clip, animations: 'disabled' });
-  const left = await sharp(firstImage).ensureAlpha().raw().toBuffer();
-  const right = await sharp(secondImage).ensureAlpha().raw().toBuffer();
-  let difference = 0;
-  for (let index = 0; index < left.length; index++) if (index % 4 !== 3) difference += Math.abs(left[index] - right[index]);
-  const meanPixelDifference = difference / (left.length * 0.75);
-  console.log(JSON.stringify({ event: 'visible-liquid-pointer-light', width, theme, variant: await surface.getAttribute('data-liquid-surface'), meanPixelDifference }));
-  expect(meanPixelDifference).toBeGreaterThan(2);
-  expect(await host.boundingBox()).toEqual(bounds);
-  await page.mouse.move(10, 80);
-  await expect.poll(async () => (await read()).opacity).toBeLessThan(0.01);
-}
-
 async function verifyRefraction(page: Page, panel: Locator, form: Locator, width: number, theme: string) {
   await page.waitForLoadState('networkidle');
   await panel.evaluate(async element => {
@@ -68,7 +39,7 @@ async function verifyRefraction(page: Page, panel: Locator, form: Locator, width
 async function readGlass(surface: Locator) {
   return surface.locator('.glass').evaluate(element => {
     const root = element.parentElement!;
-    const material = element.closest('[data-liquid-surface]')!;
+    const material = element.closest('[data-composer-glass]')!;
     const transform = new DOMMatrix(getComputedStyle(root).transform);
     return { transform: [transform.a, transform.b, transform.c, transform.d, transform.e, transform.f],
       gradients: Array.from(material.querySelectorAll<HTMLElement>('span[style*="linear-gradient"]')).map(span => span.style.background).join('|') };
@@ -96,7 +67,7 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     } } }));
     await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded', timeout: 120_000 });
     const form = page.locator('[data-slot="prompt-input"]');
-    const panel = form.locator('[data-liquid-surface="panel"]');
+    const panel = form.locator('[data-composer-glass]');
     const input = page.locator('[data-slot="composer-text-input"]');
     await expect(panel.locator('feDisplacementMap').first()).toHaveAttribute('scale', '-100');
     expect(await form.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
@@ -106,9 +77,10 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
       return host && glass ? Math.abs(host.width - glass.width) + Math.abs(host.height - glass.height) : Infinity;
     }).toBeLessThanOrEqual(2);
 
-    await verifyPointerLight(page, form, panel, width, theme);
+    await expect(page.locator('[data-liquid-pointer-light]')).toHaveCount(0);
     const model = page.getByRole('button', { name: /^Select model/ });
-    await verifyPointerLight(page, model, model, width, theme);
+    await expect(page.locator('button feDisplacementMap')).toHaveCount(0);
+    await expect(page.locator('[data-composer-glass]')).toHaveCount(1);
     await model.click();
     await expect(page.getByRole('menu', { name: /^Select model/ })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -119,20 +91,8 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await pane.evaluate(element => { element.scrollTop -= 800; });
     const latest = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
     await expect(latest).toBeVisible();
-    const buttonGlass = latest.locator('[data-liquid-surface="control"]');
-    await expect(buttonGlass.locator('feDisplacementMap').first()).toHaveAttribute('scale', '-64');
-    expect(await latest.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
-    await verifyPointerLight(page, latest, buttonGlass, width, theme);
-    const initialButton = await readGlass(buttonGlass);
-    const buttonBounds = (await latest.boundingBox())!;
-    await page.mouse.move(buttonBounds.x - 70, buttonBounds.y + 5);
-    await expect.poll(async () => (await readGlass(buttonGlass)).gradients).not.toBe(initialButton.gradients);
-    await expect.poll(async () => (await readGlass(buttonGlass)).transform.join(',')).not.toBe(initialButton.transform.join(','));
-    await latest.hover();
-    await expect.poll(() => buttonGlass.locator('.liquid-pointer-light__hover').evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.45);
-    await page.mouse.down();
-    await expect.poll(() => buttonGlass.locator('.liquid-pointer-light__press').evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThan(0.45);
-    await page.mouse.up();
+    expect(await latest.evaluate(element => getComputedStyle(element).backdropFilter)).toContain('blur(12px)');
+    await latest.click();
     await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
 
     const formBounds = (await form.boundingBox())!;

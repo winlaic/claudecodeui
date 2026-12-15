@@ -24,7 +24,7 @@ function ComposerConversationModeMenu({ mode, onSelectMode, disabled }: {
   const heading = t('composer.conversationMode');
 
   return <>
-    <Button glassInteraction variant="ghost" size={null} ref={triggerRef} type="button" disabled={disabled}
+    <Button glass variant="ghost" size={null} ref={triggerRef} type="button" disabled={disabled}
       onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
       className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-muted/40 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
       aria-haspopup="menu" aria-expanded={isOpen} aria-label={`${heading}: ${label}`} title={heading}>

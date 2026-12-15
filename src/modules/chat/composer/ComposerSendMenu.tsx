@@ -87,7 +87,7 @@ export default function ComposerSendMenu({ state, variant = 'default', hasInput,
     <>
       <Button
         ref={triggerRef}
-        glassInteraction
+        glass
         type="button"
         variant={variant}
         size="icon"

@@ -9,7 +9,6 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { LiquidGlassSurface } from '@/shared/ui';
 import type { QuickSettingsHandleStyle } from '@/shared/types';
 
 type QuickSettingsHandleProps = {
@@ -55,7 +54,7 @@ export default function QuickSettingsHandle({
       onClick={onClick}
       onMouseDown={onMouseDown}
       onTouchStart={onTouchStart}
-      className={`liquid-control quick-settings-slide absolute right-0 z-[10000] flex h-10 w-10 items-center justify-center border ${borderClass} rounded-l-2xl shadow-lg hover:bg-accent ${cursorClass} touch-none [&_svg]:pointer-events-none`}
+      className={`liquid-control overflow-hidden quick-settings-slide absolute right-0 z-[10000] flex h-10 w-10 items-center justify-center border ${borderClass} rounded-l-2xl shadow-lg hover:bg-accent ${cursorClass} touch-none [&_svg]:pointer-events-none`}
       style={{
         ...style,
         // Independent horizontal translation preserves the drag hook's vertical transform and containing block.
@@ -73,8 +72,6 @@ export default function QuickSettingsHandle({
       aria-label={ariaLabel}
       title={title}
     >
-      {/* The native button clips the material to its left-only rounded silhouette. */}
-      <LiquidGlassSurface radius={0} />
       {isDragging ? (
         <GripVertical className="h-5 w-5 text-blue-500 dark:text-blue-400" />
       ) : isOpen ? (
