@@ -1,19 +1,19 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import type { RefObject } from 'react';
 
 import LiquidGlass from 'liquid-glass-react';
 import '@/modules/chat/composer/composerGlassMaterial.css';
 
-/** ChatComposer uses the upstream demo's card material; the native form keeps ownership of input, focus and layout. */
-export function ComposerGlassMaterial() {
-  const surfaceRef = useRef<HTMLSpanElement>(null);
-  const mouseContainer = useRef<HTMLElement | null>(null);
+type ComposerGlassMaterialProps = { hostRef: RefObject<HTMLFormElement | null> };
+
+/** ChatComposer's optical sibling can deform freely while the native form owns input, focus and layout. */
+export function ComposerGlassMaterial({ hostRef }: ComposerGlassMaterialProps) {
   // Native form measurements keep the optical layer aligned without remounting the editor.
   const [size, setSize] = useState({ width: 0, height: 0, radius: 0 });
 
   useLayoutEffect(() => {
-    const host = surfaceRef.current?.parentElement;
+    const host = hostRef.current;
     if (!host) return;
-    mouseContainer.current = host;
     const measure = (entry?: ResizeObserverEntry) => {
       const box = entry?.borderBoxSize?.[0];
       const next = {
@@ -34,25 +34,23 @@ export function ComposerGlassMaterial() {
     observer?.observe(host, { box: 'border-box' });
     return () => {
       observer?.disconnect();
-      if (mouseContainer.current === host) mouseContainer.current = null;
     };
-  }, []);
+  }, [hostRef]);
 
   return (
-    <span ref={surfaceRef} data-composer-glass aria-hidden="true" className="composer-glass-material">
+    <span data-composer-glass aria-hidden="true" className="composer-glass-material">
       {size.width > 0 && size.height > 0 && (
         <LiquidGlass
           key={`${size.width}:${size.height}:${size.radius}`}
           embedded
-          edgeColor="var(--composer-glass-edge-color)"
-          edgeWidth={3}
           mode="standard"
           displacementScale={100}
           blurAmount={0.5}
           saturation={140}
           aberrationIntensity={2}
-          elasticity={0}
-          mouseContainer={mouseContainer}
+          elasticity={0.08}
+          mouseContainer={hostRef}
+          shadow="var(--glass-shadow)"
           cornerRadius={size.radius}
           padding="0"
           style={{ position: 'absolute', left: '50%', top: '50%', width: size.width, height: size.height }}

@@ -2,34 +2,36 @@ import sharp from 'sharp';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
-async function measurePointerEdge(page: Page, panel: Locator, form: Locator, width: number, theme: string) {
-  await page.waitForLoadState('networkidle');
+async function verifyMaterialMotion(page: Page, panel: Locator, form: Locator, input: Locator, width: number, theme: string) {
+  await page.mouse.move(5, 5);
+  await expect.poll(async () => {
+    const { transform } = await readGlass(panel);
+    return Math.max(Math.abs(transform[0] - 1), Math.abs(transform[3] - 1));
+  }).toBeLessThan(0.0001);
   const bounds = (await form.boundingBox())!;
-  const clip = { x: bounds.x, y: bounds.y, width: Math.floor(bounds.width), height: Math.floor(bounds.height) };
+  const inputBounds = await input.boundingBox();
   const initial = await readGlass(panel);
-  await page.mouse.move(bounds.x + bounds.width * 0.1, bounds.y + 5);
-  await expect.poll(async () => (await readGlass(panel)).gradients).not.toBe(initial.gradients);
-  const left = await sharp(await page.screenshot({ clip, animations: 'disabled' })).ensureAlpha().raw().toBuffer();
-  const first = await readGlass(panel);
-  await page.mouse.move(bounds.x + bounds.width * 0.9, bounds.y + 5);
-  await expect.poll(async () => (await readGlass(panel)).gradients).not.toBe(first.gradients);
-  const right = await sharp(await page.screenshot({ clip, animations: 'disabled' })).ensureAlpha().raw().toBuffer();
+  const clip = { x: bounds.x + 20, y: bounds.y + 20, width: Math.floor(bounds.width - 40), height: Math.floor(bounds.height - 40) };
+  await page.mouse.move(bounds.x + bounds.width * 0.15, bounds.y + 12);
+  await expect.poll(async () => Math.abs((await readGlass(panel)).transform[4] - initial.transform[4])).toBeGreaterThan(0.5);
+  await expect.poll(async () => Math.max(...(await readGlass(panel)).transform.slice(0, 4).map((value, index) => Math.abs(value - initial.transform[index])))).toBeGreaterThan(0.002);
+  const left = await readGlass(panel);
+  const firstImage = await page.screenshot({ clip, animations: 'disabled' });
+  await page.mouse.move(bounds.x + bounds.width * 0.85, bounds.y + 12);
+  await expect.poll(async () => (await readGlass(panel)).transform[4]).toBeGreaterThan(initial.transform[4] + 0.5);
+  const right = await readGlass(panel);
+  const secondImage = await page.screenshot({ clip, animations: 'disabled' });
+  const first = await sharp(firstImage).ensureAlpha().raw().toBuffer();
+  const second = await sharp(secondImage).ensureAlpha().raw().toBuffer();
   let difference = 0;
-  let changed = 0;
-  let count = 0;
-  for (let y = 0; y < clip.height; y++) for (let x = 0; x < clip.width; x++) {
-    // Measure the actual rim, excluding rounded corner cutouts and editor text.
-    if (!((x >= 25 && x < clip.width - 25 && (y < 5 || y >= clip.height - 5))
-      || (y >= 25 && y < clip.height - 25 && (x < 5 || x >= clip.width - 5)))) continue;
-    const index = (y * clip.width + x) * 4;
-    const delta = Math.max(...[0, 1, 2].map(channel => Math.abs(left[index + channel] - right[index + channel])));
-    difference += delta;
-    if (delta > 5) changed++;
-    count++;
-  }
-  console.log(JSON.stringify({ event: 'rendered-pointer-edge', width, theme, meanDifference: difference / count,
-    changedFraction: changed / count }));
-  return { meanDifference: difference / count, changedFraction: changed / count };
+  for (let index = 0; index < first.length; index++) if (index % 4 !== 3) difference += Math.abs(first[index] - second[index]);
+  const interiorDifference = difference / (first.length * 0.75);
+  console.log(JSON.stringify({ event: 'material-motion-and-refraction', width, theme, initial, left, right, interiorDifference }));
+  expect(interiorDifference).toBeGreaterThan(0.5);
+  expect(await form.boundingBox()).toEqual(bounds);
+  expect(await input.boundingBox()).toEqual(inputBounds);
+  await page.mouse.move(5, 5);
+  await expect.poll(async () => Math.max(...(await readGlass(panel)).transform.map((value, index) => Math.abs(value - initial.transform[index])))).toBeLessThan(0.25);
 }
 
 async function verifyRefraction(page: Page, panel: Locator, form: Locator, width: number, theme: string) {
@@ -69,10 +71,8 @@ async function verifyRefraction(page: Page, panel: Locator, form: Locator, width
 async function readGlass(surface: Locator) {
   return surface.locator('.glass').evaluate(element => {
     const root = element.parentElement!;
-    const material = element.closest('[data-composer-glass]')!;
     const transform = new DOMMatrix(getComputedStyle(root).transform);
-    return { transform: [transform.a, transform.b, transform.c, transform.d, transform.e, transform.f],
-      gradients: Array.from(material.querySelectorAll<HTMLElement>('span[style*="linear-gradient"]')).map(span => span.style.background).join('|') };
+    return { transform: [transform.a, transform.b, transform.c, transform.d, transform.e, transform.f] };
   });
 }
 
@@ -97,7 +97,7 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     } } }));
     await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded', timeout: 120_000 });
     const form = page.locator('[data-slot="prompt-input"]');
-    const panel = form.locator('[data-composer-glass]');
+    const panel = page.locator('[data-composer-glass]');
     const input = page.locator('[data-slot="composer-text-input"]');
     await expect(panel.locator('feDisplacementMap').first()).toHaveAttribute('scale', '-100');
     expect(await form.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
@@ -107,9 +107,6 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
       return host && glass ? Math.abs(host.width - glass.width) + Math.abs(host.height - glass.height) : Infinity;
     }).toBeLessThanOrEqual(2);
 
-    const pointerEdge = await measurePointerEdge(page, panel, form, width, theme);
-    expect(pointerEdge.meanDifference).toBeGreaterThan(3);
-    expect(pointerEdge.changedFraction).toBeGreaterThan(0.1);
     await expect(page.locator('[data-liquid-pointer-light]')).toHaveCount(0);
     const model = page.getByRole('button', { name: /^Select model/ });
     await expect(page.locator('button feDisplacementMap')).toHaveCount(0);
@@ -119,6 +116,7 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await page.keyboard.press('Escape');
     await expect(page.getByRole('menu', { name: /^Select model/ })).toHaveCount(0);
     await verifyRefraction(page, panel, form, width, theme);
+    await verifyMaterialMotion(page, panel, form, input, width, theme);
 
     const pane = page.locator('.chat-messages-pane');
     await pane.evaluate(element => { element.scrollTop -= 800; });
@@ -128,12 +126,6 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await latest.click();
     await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
 
-    const formBounds = (await form.boundingBox())!;
-    const initialPanel = await readGlass(panel);
-    await page.mouse.move(formBounds.x + formBounds.width * 0.85, formBounds.y + 15);
-    await expect.poll(async () => (await readGlass(panel)).gradients).not.toBe(initialPanel.gradients);
-    expect((await readGlass(panel)).transform).toEqual(initialPanel.transform);
-    expect(await form.boundingBox()).toEqual(formBounds);
     await input.evaluate(element => { element.setAttribute('data-editor-identity', 'stable'); });
     await input.fill('Short native input');
     await expect(input).toHaveAttribute('data-editor-identity', 'stable');

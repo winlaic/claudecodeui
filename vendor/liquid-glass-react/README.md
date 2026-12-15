@@ -6,4 +6,4 @@ The application uses the upstream renderer, displacement maps and mouse physics.
 
 The vendored entry is resolved by Vite, Vitest and TypeScript. The installed package is unchanged. When upgrading, reapply this small opt-in patch and run the rendered-background and mouse-interaction regressions.
 
-`edgeColor` (comma-separated RGB channels, also accepting a CSS variable) and `edgeWidth` let native surfaces keep the upstream directional rim visible across themes and host clipping. Defaults remain upstream white and 1.5px. Only the chat composer opts into a 3px theme-aware rim; the original mouse gradients, displacement renderer and physics are unchanged. Include these two small prop extensions when updating the vendored entry.
+`shadow` optionally reuses the native application’s elevation while leaving upstream defaults unchanged. Mouse tracking also resets its internal coordinates when the configured mouse container is left, so embedded optical motion returns to rest. These changes preserve the upstream displacement and directional scaling algorithms.

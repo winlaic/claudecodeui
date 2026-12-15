@@ -6,6 +6,7 @@ import type {
   MouseEvent,
   ReactNode,
   RefObject,
+  Ref,
   TouchEvent,
 } from 'react';
 import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, PencilIcon, Minimize2 } from 'lucide-react';
@@ -14,6 +15,7 @@ import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
 import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
+import { useComposerFormRef } from '@/modules/chat/hooks/useComposerFormRef';
 import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
@@ -231,6 +233,8 @@ export default function ChatComposer({
   sendByCtrlEnter,
 }: ChatComposerProps) {
   const { t } = useTranslation('chat');
+  const dropzoneRootProps = getRootProps();
+  const formRef = useComposerFormRef(dropzoneRootProps.ref as Ref<HTMLFormElement> | undefined);
   const fileDropdownRef = useRef<HTMLDivElement | null>(null);
   const selectedFileRef = useRef<HTMLDivElement | null>(null);
   const commandMenuPosition = useMemo(() => {
@@ -418,9 +422,9 @@ export default function ChatComposer({
           onSubmit={onSubmit as (event: FormEvent<HTMLFormElement>) => void}
           status={isLoading ? 'streaming' : 'ready'}
           className={isInputExpanded ? 'chat-input-expanded' : ''}
-          {...getRootProps()}
+          {...dropzoneRootProps}
+          ref={formRef}
         >
-          <ComposerGlassMaterial />
           {isDragActive && (
             <div className="absolute inset-0 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary/50 bg-primary/15">
               <div className="rounded-xl border border-border/30 bg-card p-4 shadow-lg">
@@ -582,6 +586,7 @@ export default function ChatComposer({
 
         </PromptInputFooter>
       </PromptInput>
+      <ComposerGlassMaterial hostRef={formRef} />
       </div>}
     </div>
   );

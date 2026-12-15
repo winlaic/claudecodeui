@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { createRef } from 'react';
 
 import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
 import { Button } from '@/shared/ui';
@@ -12,12 +13,12 @@ beforeEach(() => {
 
 it('renders one optical panel while native buttons retain their actions and contain no filters', () => {
   const onClick = vi.fn();
-  const { container } = render(<form style={{ borderRadius: 20 }}>
-    <ComposerGlassMaterial />
+  const hostRef = createRef<HTMLFormElement>();
+  const { container } = render(<div><form ref={hostRef} style={{ borderRadius: 20 }}>
     <textarea aria-label="Prompt" defaultValue="Draft" />
     <Button glass type="button" onClick={onClick}>Send</Button>
     <Button glass type="button">Model</Button>
-  </form>);
+  </form><ComposerGlassMaterial hostRef={hostRef} /></div>);
   expect(container.querySelectorAll('[data-composer-glass]')).toHaveLength(1);
   expect(container.querySelector('[data-composer-glass]')?.getAttribute('aria-hidden')).toBe('true');
   expect(container.querySelector('feDisplacementMap')?.getAttribute('scale')).toBe('-100');
@@ -30,7 +31,8 @@ it('renders one optical panel while native buttons retain their actions and cont
 });
 
 it('leaves the editor and its focus stable when native controls change', () => {
-  const view = (label: string) => <form><ComposerGlassMaterial /><textarea aria-label="Prompt" defaultValue="Draft" /><Button glass type="button">{label}</Button></form>;
+  const hostRef = createRef<HTMLFormElement>();
+  const view = (label: string) => <div><form ref={hostRef}><textarea aria-label="Prompt" defaultValue="Draft" /><Button glass type="button">{label}</Button></form><ComposerGlassMaterial hostRef={hostRef} /></div>;
   const { rerender } = render(view('Send'));
   const input = screen.getByRole('textbox');
   input.focus();
