@@ -44,6 +44,8 @@ export function ComposerGlassMaterial() {
         <LiquidGlass
           key={`${size.width}:${size.height}:${size.radius}`}
           embedded
+          edgeColor="var(--composer-glass-edge-color)"
+          edgeWidth={3}
           mode="standard"
           displacementScale={100}
           blurAmount={0.5}

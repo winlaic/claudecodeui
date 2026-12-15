@@ -1,0 +1,20 @@
+@layer components {
+  /* The sidebar frame supplies the blur; rows and controls only paint a static material. */
+  .sidebar-material :is(button, a, .sidebar-glass-action),
+  .sidebar-material .sidebar-glass-item {
+    background-image: linear-gradient(160deg, rgb(255 255 255 / 0.12), transparent 65%);
+    box-shadow: var(--glass-control-shadow);
+  }
+
+  /* Semantic button variants keep their own colors. */
+  :where(.sidebar-material) :where(button, a, .sidebar-glass-action) {
+    background-color: hsl(var(--muted) / 0.4);
+  }
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    .sidebar-material :is(button, a, .sidebar-glass-action),
+    .sidebar-material .sidebar-glass-item {
+      background-image: none;
+    }
+  }
+}

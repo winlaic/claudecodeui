@@ -65,7 +65,7 @@ export default function SidebarModeTabs({
           tab.mode === 'archived' && 'px-2.5',
           canGrow && tab.showLabel && 'flex-1',
           isActive
-            ? 'bg-background text-foreground shadow-sm'
+            ? 'bg-primary/10 text-foreground'
             : 'text-muted-foreground hover:text-foreground',
           isActive && tab.mode === 'running' && 'ring-1 ring-emerald-500/15',
         )}

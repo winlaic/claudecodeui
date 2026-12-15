@@ -2,6 +2,36 @@ import sharp from 'sharp';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+async function measurePointerEdge(page: Page, panel: Locator, form: Locator, width: number, theme: string) {
+  await page.waitForLoadState('networkidle');
+  const bounds = (await form.boundingBox())!;
+  const clip = { x: bounds.x, y: bounds.y, width: Math.floor(bounds.width), height: Math.floor(bounds.height) };
+  const initial = await readGlass(panel);
+  await page.mouse.move(bounds.x + bounds.width * 0.1, bounds.y + 5);
+  await expect.poll(async () => (await readGlass(panel)).gradients).not.toBe(initial.gradients);
+  const left = await sharp(await page.screenshot({ clip, animations: 'disabled' })).ensureAlpha().raw().toBuffer();
+  const first = await readGlass(panel);
+  await page.mouse.move(bounds.x + bounds.width * 0.9, bounds.y + 5);
+  await expect.poll(async () => (await readGlass(panel)).gradients).not.toBe(first.gradients);
+  const right = await sharp(await page.screenshot({ clip, animations: 'disabled' })).ensureAlpha().raw().toBuffer();
+  let difference = 0;
+  let changed = 0;
+  let count = 0;
+  for (let y = 0; y < clip.height; y++) for (let x = 0; x < clip.width; x++) {
+    // Measure the actual rim, excluding rounded corner cutouts and editor text.
+    if (!((x >= 25 && x < clip.width - 25 && (y < 5 || y >= clip.height - 5))
+      || (y >= 25 && y < clip.height - 25 && (x < 5 || x >= clip.width - 5)))) continue;
+    const index = (y * clip.width + x) * 4;
+    const delta = Math.max(...[0, 1, 2].map(channel => Math.abs(left[index + channel] - right[index + channel])));
+    difference += delta;
+    if (delta > 5) changed++;
+    count++;
+  }
+  console.log(JSON.stringify({ event: 'rendered-pointer-edge', width, theme, meanDifference: difference / count,
+    changedFraction: changed / count }));
+  return { meanDifference: difference / count, changedFraction: changed / count };
+}
+
 async function verifyRefraction(page: Page, panel: Locator, form: Locator, width: number, theme: string) {
   await page.waitForLoadState('networkidle');
   await panel.evaluate(async element => {
@@ -77,6 +107,9 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
       return host && glass ? Math.abs(host.width - glass.width) + Math.abs(host.height - glass.height) : Infinity;
     }).toBeLessThanOrEqual(2);
 
+    const pointerEdge = await measurePointerEdge(page, panel, form, width, theme);
+    expect(pointerEdge.meanDifference).toBeGreaterThan(3);
+    expect(pointerEdge.changedFraction).toBeGreaterThan(0.1);
     await expect(page.locator('[data-liquid-pointer-light]')).toHaveCount(0);
     const model = page.getByRole('button', { name: /^Select model/ });
     await expect(page.locator('button feDisplacementMap')).toHaveCount(0);

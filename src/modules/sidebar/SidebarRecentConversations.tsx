@@ -227,7 +227,7 @@ export default function SidebarRecentConversations({
                 onClick={handleClick}
                 data-testid="recent-conversation-row"
                 className={cn(
-                  'flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors',
+                  'sidebar-glass-item flex min-w-0 items-center gap-2 rounded-lg bg-muted/40 px-2 py-2 text-left transition-colors',
                   pins ? 'pr-[4.5rem]' : 'pr-11',
                   isSelected
                     ? 'bg-primary/10 text-foreground'

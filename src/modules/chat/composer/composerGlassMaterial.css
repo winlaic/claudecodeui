@@ -5,12 +5,14 @@
   -webkit-backdrop-filter: none;
 }
 .composer-glass-material {
+  --composer-glass-edge-color: 104, 126, 154;
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
 }
+.dark .composer-glass-material { --composer-glass-edge-color: 255, 255, 255; }
 .composer-glass-material * { pointer-events: none; }
 .composer-glass-material__tint { background: rgb(var(--glass-overlay-surface)); }
 .liquid-input > [data-slot] { position: relative; z-index: 1; }

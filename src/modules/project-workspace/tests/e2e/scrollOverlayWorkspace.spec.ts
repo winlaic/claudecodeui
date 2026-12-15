@@ -28,7 +28,7 @@ test.describe('native sidebar scrollbar bounds', () => {
         total: 80, hasMore: false,
       } } }));
       await page.goto('/session/e2e-main');
-      await expect(page.locator('textarea').last()).toBeVisible();
+      await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
       if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
       await page.getByRole('button', { name: 'Conversations', exact: true }).click();
       const rows = page.getByTestId('recent-conversation-row');
@@ -80,7 +80,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     } } }));
     await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
     const pane = page.locator('.chat-messages-pane');
-    const input = page.locator('textarea').last();
+    const input = page.locator('[data-slot="composer-text-input"]');
     await expect(input).toBeVisible();
     await expect(pane.locator('[data-message-ids]')).toHaveCount(20);
     const header = page.locator('.liquid-header');

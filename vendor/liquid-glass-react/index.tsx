@@ -250,6 +250,9 @@ GlassContainer.displayName = "GlassContainer"
 interface LiquidGlassProps {
   /** Native-host embedding keeps border layers from isolating the external backdrop. */
   embedded?: boolean
+  /** Native surfaces can adapt the upstream directional rim to their theme. */
+  edgeColor?: string
+  edgeWidth?: number
   children: React.ReactNode
   displacementScale?: number
   blurAmount?: number
@@ -277,6 +280,8 @@ export default function LiquidGlass({
   elasticity = 0.15,
   cornerRadius = 999,
   embedded = false,
+  edgeColor = "255, 255, 255",
+  edgeWidth = 1.5,
   globalMousePos: externalGlobalMousePos,
   mouseOffset: externalMouseOffset,
   mouseContainer = null,
@@ -521,17 +526,17 @@ export default function LiquidGlass({
           pointerEvents: "none",
           mixBlendMode: embedded ? "normal" : "screen",
           opacity: 0.2,
-          padding: "1.5px",
+          padding: `${edgeWidth}px`,
           WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
           WebkitMaskComposite: "xor",
           maskComposite: "exclude",
           boxShadow: "0 0 0 0.5px rgba(255, 255, 255, 0.5) inset, 0 1px 3px rgba(255, 255, 255, 0.25) inset, 0 1px 4px rgba(0, 0, 0, 0.35)",
           background: `linear-gradient(
           ${135 + mouseOffset.x * 1.2}deg,
-          rgba(255, 255, 255, 0.0) 0%,
-          rgba(255, 255, 255, ${0.12 + Math.abs(mouseOffset.x) * 0.008}) ${Math.max(10, 33 + mouseOffset.y * 0.3)}%,
-          rgba(255, 255, 255, ${0.4 + Math.abs(mouseOffset.x) * 0.012}) ${Math.min(90, 66 + mouseOffset.y * 0.4)}%,
-          rgba(255, 255, 255, 0.0) 100%
+          rgba(${edgeColor}, 0.0) 0%,
+          rgba(${edgeColor}, ${0.12 + Math.abs(mouseOffset.x) * 0.008}) ${Math.max(10, 33 + mouseOffset.y * 0.3)}%,
+          rgba(${edgeColor}, ${0.4 + Math.abs(mouseOffset.x) * 0.012}) ${Math.min(90, 66 + mouseOffset.y * 0.4)}%,
+          rgba(${edgeColor}, 0.0) 100%
         )`,
         }}
       />
@@ -547,17 +552,17 @@ export default function LiquidGlass({
           transition: baseStyle.transition,
           pointerEvents: "none",
           mixBlendMode: embedded ? "normal" : "overlay",
-          padding: "1.5px",
+          padding: `${edgeWidth}px`,
           WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
           WebkitMaskComposite: "xor",
           maskComposite: "exclude",
           boxShadow: "0 0 0 0.5px rgba(255, 255, 255, 0.5) inset, 0 1px 3px rgba(255, 255, 255, 0.25) inset, 0 1px 4px rgba(0, 0, 0, 0.35)",
           background: `linear-gradient(
           ${135 + mouseOffset.x * 1.2}deg,
-          rgba(255, 255, 255, 0.0) 0%,
-          rgba(255, 255, 255, ${0.32 + Math.abs(mouseOffset.x) * 0.008}) ${Math.max(10, 33 + mouseOffset.y * 0.3)}%,
-          rgba(255, 255, 255, ${0.6 + Math.abs(mouseOffset.x) * 0.012}) ${Math.min(90, 66 + mouseOffset.y * 0.4)}%,
-          rgba(255, 255, 255, 0.0) 100%
+          rgba(${edgeColor}, 0.0) 0%,
+          rgba(${edgeColor}, ${0.32 + Math.abs(mouseOffset.x) * 0.008}) ${Math.max(10, 33 + mouseOffset.y * 0.3)}%,
+          rgba(${edgeColor}, ${0.6 + Math.abs(mouseOffset.x) * 0.012}) ${Math.min(90, 66 + mouseOffset.y * 0.4)}%,
+          rgba(${edgeColor}, 0.0) 100%
         )`,
         }}
       />

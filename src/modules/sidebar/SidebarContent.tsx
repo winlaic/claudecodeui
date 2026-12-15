@@ -234,7 +234,7 @@ export default function SidebarContent({
 
   return (
     <div
-      className="liquid-sidebar flex h-full flex-col md:w-full md:select-none"
+      className="liquid-sidebar sidebar-material flex h-full flex-col md:w-full md:select-none"
       style={{}}
     >
       <SidebarHeader

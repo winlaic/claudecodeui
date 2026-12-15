@@ -4,6 +4,7 @@
     --glass-surface-strong: 255 255 255 / 0.92;
     --glass-overlay-surface: 255 255 255 / 0.18;
     --glass-overlay-blur: 12px;
+    --glass-control-shadow: inset 0 1px 0 rgb(var(--glass-stroke)), 0 3px 10px rgb(47 77 120 / 0.07);
     --glass-stroke: 255 255 255 / 0.88;
     --glass-line: 111 137 173 / 0.15;
     --glass-shadow: 0 16px 48px rgb(53 80 123 / 0.08), 0 2px 8px rgb(53 80 123 / 0.04);
@@ -111,7 +112,7 @@
     background: rgb(var(--glass-overlay-surface));
     backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
     -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
-    box-shadow: inset 0 1px 0 rgb(var(--glass-stroke)), 0 3px 10px rgb(47 77 120 / 0.07);
+    box-shadow: var(--glass-control-shadow);
   }
 
   .liquid-tabs[role="tablist"] {
