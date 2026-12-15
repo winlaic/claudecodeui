@@ -1,20 +1,33 @@
 @layer components {
-  /* The sidebar frame supplies the blur; rows and controls only paint a static material. */
-  .sidebar-material :is(button, a, .sidebar-glass-action),
-  .sidebar-material .sidebar-glass-item {
+  /* List controls share the frame's blur. Header actions opt in; navigation and footer links stay plain. */
+  .sidebar-list-material :is(button, a),
+  .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
     background-image: var(--glass-control-highlight);
     box-shadow: var(--glass-control-shadow);
   }
 
   /* Semantic button variants keep their own colors. */
-  :where(.sidebar-material) :where(button, a, .sidebar-glass-action) {
+  :where(.sidebar-list-material) :where(button, a),
+  :where(.sidebar-material) :where(.sidebar-glass-action) {
     background-color: hsl(var(--muted) / 0.4);
   }
 
+  /* Sticky project titles blur the session content moving underneath them inside the sidebar. */
+  .sidebar-project-surface {
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+  }
+
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    .sidebar-material :is(button, a, .sidebar-glass-action),
-    .sidebar-material .sidebar-glass-item {
+    .sidebar-list-material :is(button, a),
+    .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
       background-image: none;
+    }
+
+    .sidebar-project-surface {
+      background-color: hsl(var(--background));
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
     }
   }
 }

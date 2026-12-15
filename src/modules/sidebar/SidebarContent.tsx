@@ -258,7 +258,7 @@ export default function SidebarContent({
       />
 
       <ScrollOverlayLayout className="flex-1">
-      <ScrollArea ref={projectViewport} className="min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-viewport scroll-overlay-scrollbar">
+      <ScrollArea ref={projectViewport} className="sidebar-list-material min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-viewport scroll-overlay-scrollbar">
       <div className="md:px-1.5 md:pt-2">
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions

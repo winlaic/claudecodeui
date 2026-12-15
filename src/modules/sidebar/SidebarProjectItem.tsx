@@ -162,10 +162,10 @@ function SidebarProjectItem({
     <div className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}>
       <div className="sticky top-0 z-10 md:group group">
         {isCompact && (
-        <div className="bg-background">
+        <div>
           <div
             className={cn(
-              'sidebar-glass-item p-3 mx-3 my-1 rounded-lg bg-muted/40 border border-border/50 active:scale-[0.98] transition-all duration-150',
+              'sidebar-glass-item sidebar-project-surface p-3 mx-3 my-1 rounded-lg bg-muted/40 border border-border/50 active:scale-[0.98] transition-all duration-150',
               isSelected && 'bg-primary/5 border-primary/20',
               isStarred &&
                 !isSelected &&
@@ -308,7 +308,7 @@ function SidebarProjectItem({
         <Button
           variant="ghost"
           className={cn(
-            'sidebar-glass-item sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal hover:bg-accent/50',
+            'sidebar-glass-item sidebar-project-surface sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal hover:bg-accent/50',
             isSelected
               ? 'bg-primary/10 text-accent-foreground'
               : isStarred

@@ -1,20 +1,9 @@
-import { Fragment } from 'react';
-import { Activity, Archive, Folder, MessageSquare, MoreHorizontal } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Activity, Archive } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { ActionMenu, Tooltip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { SidebarSearchMode } from '@/shared/types';
-import { useTabOverflow } from '@/modules/sidebar/hooks/useTabOverflow';
-
-type ModeTab = {
-  mode: SidebarSearchMode;
-  /** The dropdown always shows this; the strip shows it only when `showLabel` is set. */
-  label: string;
-  icon: LucideIcon;
-  showLabel: boolean;
-};
 
 type SidebarModeTabsProps = {
   searchMode: SidebarSearchMode;
@@ -23,115 +12,69 @@ type SidebarModeTabsProps = {
   t: TFunction;
 };
 
-/**
- * Used by SidebarHeader for the section strip above the search box, in both the
- * desktop and the mobile header.
- *
- * The sidebar is resizable, so the strip cannot assume it has room for all four
- * tabs: the ones that no longer fit move into a "…" dropdown at its right edge
- * instead of spilling out over the panel.
- */
+/** Used by SidebarHeader to keep the primary switch together beside the two session filters. */
 export default function SidebarModeTabs({
   searchMode,
   onSearchModeChange,
   runningSessionsCount,
   t,
 }: SidebarModeTabsProps) {
-  const tabs: ModeTab[] = [
-    { mode: 'projects', label: t('search.modeProjects'), icon: Folder, showLabel: true },
-    { mode: 'conversations', label: t('search.modeConversations'), icon: MessageSquare, showLabel: true },
-    { mode: 'running', label: t('search.runningTooltip', 'Running sessions'), icon: Activity, showLabel: false },
-    { mode: 'archived', label: t('search.archiveOnlyTooltip', 'Archive only'), icon: Archive, showLabel: false },
-  ];
-
-  const activeIndex = tabs.findIndex((tab) => tab.mode === searchMode);
-  const { rowRef, mirrorRef, visibleIndexes } = useTabOverflow(tabs.length, activeIndex);
-  const hiddenTabs = tabs.filter((_, index) => !visibleIndexes.includes(index));
+  const primaryModes = [
+    { mode: 'projects', label: t('search.modeProjects') },
+    { mode: 'conversations', label: t('search.modeConversations') },
+  ] as const;
+  const filters = [
+    { mode: 'running', label: t('search.runningTooltip', 'Running sessions'), icon: Activity },
+    { mode: 'archived', label: t('search.archiveOnlyTooltip', 'Archive only'), icon: Archive },
+  ] as const;
   const runningBadgeText = runningSessionsCount > 99 ? '99+' : String(runningSessionsCount);
-  const moreLabel = t('search.modeMore', 'More');
-
-  const renderTab = (tab: ModeTab, canGrow: boolean) => {
-    const isActive = tab.mode === searchMode;
-    const Icon = tab.icon;
-
-    const button = (
-      <button
-        onClick={() => onSearchModeChange(tab.mode)}
-        aria-pressed={isActive}
-        aria-label={tab.showLabel ? undefined : tab.label}
-        title={tab.showLabel ? undefined : tab.label}
-        className={cn(
-          'flex min-w-0 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-normal transition-all',
-          tab.mode === 'archived' && 'px-2.5',
-          canGrow && tab.showLabel && 'flex-1',
-          isActive
-            ? 'bg-primary/10 text-foreground'
-            : 'text-muted-foreground hover:text-foreground',
-          isActive && tab.mode === 'running' && 'ring-1 ring-emerald-500/15',
-        )}
-      >
-        {tab.mode === 'running' ? (
-          <span className="relative flex h-3 w-3 items-center justify-center">
-            <Activity className={cn('h-3 w-3', runningSessionsCount > 0 && 'text-emerald-500')} />
-            {runningSessionsCount > 0 && (
-              <span className="absolute -right-2.5 -top-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-semibold leading-none text-white shadow-sm ring-1 ring-background">
-                {runningBadgeText}
-              </span>
-            )}
-          </span>
-        ) : (
-          <Icon className="h-3 w-3" />
-        )}
-        {tab.showLabel && <span className="truncate">{tab.label}</span>}
-      </button>
-    );
-
-    // The labelled tabs say what they are; the icon-only ones need the tooltip.
-    return tab.showLabel ? button : <Tooltip content={tab.label} position="top">{button}</Tooltip>;
-  };
-
-  const overflowTrigger = (
-    <ActionMenu
-      label={moreLabel}
-      ariaLabel={moreLabel}
-      icon={MoreHorizontal}
-      iconOnly
-      portal
-      variant="ghost"
-      size="sm"
-      className="flex-none"
-      triggerClassName="h-auto rounded-md px-2 py-1.5 text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3.5"
-      items={hiddenTabs.map((tab) => ({
-        key: tab.mode,
-        label: tab.label,
-        icon: tab.icon,
-        onSelect: () => onSearchModeChange(tab.mode),
-      }))}
-    />
-  );
 
   return (
-    <div className="rounded-lg bg-muted/50 p-0.5">
-      <div ref={rowRef} className="relative flex">
-        {visibleIndexes.map((index) => (
-          <Fragment key={tabs[index].mode}>{renderTab(tabs[index], true)}</Fragment>
+    <div className="flex min-w-0 items-center gap-2">
+      {/* Keep the pair intact even at the sidebar's minimum width; labels may truncate. */}
+      <div className="sidebar-mode-switch flex h-8 min-w-0 flex-1 items-stretch rounded-lg bg-muted/60 p-0.5">
+        {primaryModes.map(({ mode, label }) => (
+          <button
+            key={mode}
+            type="button"
+            title={label}
+            aria-pressed={searchMode === mode}
+            onClick={() => onSearchModeChange(mode)}
+            className={cn(
+              'min-w-0 flex-1 rounded-md px-1.5 text-xs font-normal transition-colors',
+              searchMode === mode
+                ? 'bg-background text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <span className="block truncate">{label}</span>
+          </button>
         ))}
-        {hiddenTabs.length > 0 && overflowTrigger}
-
-        {/*
-          An off-layout copy of the whole strip. What to drop can only be decided
-          from every tab's natural width, and a tab that has already been dropped
-          is no longer in the row to measure. Clipped rather than merely hidden so
-          it cannot widen an ancestor's scroll area.
-        */}
-        <div aria-hidden className="pointer-events-none invisible absolute inset-0 overflow-hidden">
-          <div ref={mirrorRef} className="flex w-max">
-            {tabs.map((tab) => (
-              <div key={tab.mode} className="flex-none">{renderTab(tab, false)}</div>
-            ))}
-            <div className="flex-none">{overflowTrigger}</div>
-          </div>
-        </div>
+      </div>
+      <div className="sidebar-mode-filters flex shrink-0 items-center gap-1.5">
+        {filters.map(({ mode, label, icon: Icon }) => (
+          <Tooltip key={mode} content={label} position="top">
+            <button
+              type="button"
+              aria-label={label}
+              title={label}
+              aria-pressed={searchMode === mode}
+              onClick={() => onSearchModeChange(mode)}
+              className={cn(
+                'liquid-control sidebar-glass-action flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/40 text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground',
+                searchMode === mode && 'bg-primary/10 text-foreground ring-1 ring-primary/20',
+                searchMode === mode && mode === 'running' && 'ring-emerald-500/30',
+              )}
+            >
+              <Icon className={cn('h-4 w-4', mode === 'running' && runningSessionsCount > 0 && 'text-emerald-500')} />
+              {mode === 'running' && runningSessionsCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-semibold leading-none text-white ring-1 ring-background">
+                  {runningBadgeText}
+                </span>
+              )}
+            </button>
+          </Tooltip>
+        ))}
       </div>
     </div>
   );
