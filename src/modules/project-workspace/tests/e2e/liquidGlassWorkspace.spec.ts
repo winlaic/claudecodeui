@@ -32,19 +32,19 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       await expect(page.locator('.liquid-workspace')).toBeVisible();
       await expect(page.locator('.liquid-input')).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
-      const composer = page.locator('textarea').last();
+      const composer = page.locator('[data-slot="composer-text-input"]');
       await composer.fill('让视觉更轻盈，文字更清晰。');
       const handle = page.getByRole('button', { name: /^(Open settings panel|Dragging handle|Close settings panel)$/ });
-      const accent = handle.locator('[data-liquid-accent]');
+      const accent = handle.locator('[data-liquid-surface]');
       await expect(accent).toBeAttached();
       const geometry = await handle.evaluate(button => {
         const rect = button.getBoundingClientRect();
-        const layer = button.querySelector('[data-liquid-accent]')!;
+        const layer = button.querySelector('[data-liquid-surface]')!;
         const warp = layer.querySelector('.glass__warp')!;
         const workspace = document.querySelector('.liquid-main')!;
         const form = document.querySelector('.liquid-input')!;
         const material = getComputedStyle(form);
-        const textarea = form.querySelector('textarea')!;
+        const editor = form.querySelector('[data-slot="composer-text-input"]')!;
         const footer = form.querySelector('[data-slot="prompt-input-footer"]')!;
         const sidebar = document.querySelector('.liquid-sidebar')!;
         const sidebarScroller = sidebar.querySelector('.overflow-auto')!;
@@ -63,7 +63,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
           contentMargin: getComputedStyle(workspace.firstElementChild!).margin,
           background: getComputedStyle(document.querySelector('.liquid-workspace')!).backgroundImage,
           input: { background: material.backgroundColor, blur: material.backdropFilter, opacity: material.opacity,
-            textareaBackground: getComputedStyle(textarea).backgroundColor,
+            editorBackground: getComputedStyle(editor).backgroundColor,
             footerBackground: getComputedStyle(footer).backgroundColor },
           sidebarFooter: { background: sidebarFooterStyle.backgroundColor, blur: sidebarFooterStyle.backdropFilter },
           overlap: { inputBottom: form.getBoundingClientRect().bottom,
@@ -81,11 +81,12 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(geometry.overlap.transcriptBottom).toBeGreaterThanOrEqual(geometry.overlap.inputBottom);
       expect(Math.abs(geometry.overlap.sidebarBottom - geometry.overlap.sidebarScrollBottom)).toBeLessThanOrEqual(1);
       expect(Number(geometry.input.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
-      expect(geometry.input.blur).toContain('blur(12px)');
+      expect(geometry.input.blur).toBe('none');
+      await expect(page.locator('.liquid-input [data-liquid-surface="panel"] feDisplacementMap').first()).toHaveAttribute('scale', '-100');
       expect(Number(geometry.sidebarFooter.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
       expect(geometry.sidebarFooter.blur).toContain('blur(12px)');
       expect(geometry.input.opacity).toBe('1');
-      expect(geometry.input.textareaBackground).toBe('rgba(0, 0, 0, 0)');
+      expect(geometry.input.editorBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.input.footerBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.button.width).toBe(40); expect(geometry.button.height).toBe(40);
       expect(geometry.events).toBe('none'); expect(geometry.filter).not.toBe('none');
@@ -119,7 +120,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width - 7.5);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveCount(0);
-      await expect(composer).toHaveValue('让视觉更轻盈，文字更清晰。');
+      await expect(composer).toHaveText('让视觉更轻盈，文字更清晰。');
       await page.getByRole('tab', { name: 'Files', exact: true }).click();
       const workspaceFrame = page.locator('.liquid-main > .scroll-overlay-layout');
       await expect(workspaceFrame).toHaveAttribute('data-overlay-header', 'false');
@@ -131,7 +132,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       }).toBeLessThanOrEqual(1);
       await page.getByRole('tab', { name: 'Chat', exact: true }).click();
       await expect(workspaceFrame).toHaveAttribute('data-overlay-header', 'true');
-      await expect(composer).toHaveValue('让视觉更轻盈，文字更清晰。');
+      await expect(composer).toHaveText('让视觉更轻盈，文字更清晰。');
       expect(pageErrors).toEqual([]);
       fs.mkdirSync(path.resolve('tmp/liquid-glass-screenshots'), { recursive: true });
       await page.screenshot({ path: path.resolve(`tmp/liquid-glass-screenshots/${viewport.width}-${theme}.png`) });

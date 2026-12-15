@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { LiquidGlassAccent } from '@/shared/ui';
+import { LiquidGlassSurface } from '@/shared/ui';
 import type { QuickSettingsHandleStyle } from '@/shared/types';
 
 type QuickSettingsHandleProps = {
@@ -74,7 +74,7 @@ export default function QuickSettingsHandle({
       title={title}
     >
       {/* The native button clips the material to its left-only rounded silhouette. */}
-      <LiquidGlassAccent width={40} height={40} radius={0} />
+      <LiquidGlassSurface radius={0} />
       {isDragging ? (
         <GripVertical className="h-5 w-5 text-blue-500 dark:text-blue-400" />
       ) : isOpen ? (

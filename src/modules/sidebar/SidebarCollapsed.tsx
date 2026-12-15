@@ -1,6 +1,6 @@
 import { Settings, Sparkles, PanelLeftOpen, Bug, AlertTriangle } from 'lucide-react';
 import type { TFunction } from 'i18next';
-import { LiquidGlassAccent } from '@/shared/ui';
+import { LiquidGlassSurface } from '@/shared/ui';
 
 const DISCORD_INVITE_URL = 'https://discord.gg/buxwujPNRE';
 const GITHUB_ISSUES_URL = 'https://github.com/siteboon/claudecodeui/issues/new';
@@ -40,7 +40,7 @@ export default function SidebarCollapsed({
         aria-label={t('common:versionUpdate.ariaLabels.showSidebar')}
         title={t('common:versionUpdate.ariaLabels.showSidebar')}
       >
-        <LiquidGlassAccent width={32} height={32} radius={8} />
+        <LiquidGlassSurface radius={8} />
         <PanelLeftOpen className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
       </button>
 

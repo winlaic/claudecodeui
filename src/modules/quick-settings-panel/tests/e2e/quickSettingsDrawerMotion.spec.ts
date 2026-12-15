@@ -60,7 +60,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await page.emulateMedia({ reducedMotion });
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.goto('/session/e2e-main');
-    const composer = page.locator('textarea').last();
+    const composer = page.locator('[data-slot="composer-text-input"]');
     await expect(composer).toBeVisible();
     await composer.fill('Keep this draft while toggling quick settings');
     const handle = page.getByRole('button', { name: /^(Open settings panel|Dragging handle|Close settings panel)$/ });
@@ -91,7 +91,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
       const distance = Math.abs(sample.drawerLeft - opened.samples[0].drawerLeft);
       return distance > 2 && distance < sample.drawerWidth - 2;
     })).toBe(true);
-    await expect(composer).toHaveValue('Keep this draft while toggling quick settings');
+    await expect(composer).toHaveText('Keep this draft while toggling quick settings');
   });
 }
 
@@ -100,7 +100,7 @@ test('a pinned drawer and its handle retain their immediate layout alignment', a
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.goto('/session/e2e-main');
-  const composer = page.locator('textarea').last();
+  const composer = page.locator('[data-slot="composer-text-input"]');
   await expect(composer).toBeVisible();
   await composer.fill('Keep this pinned drawer draft');
   const handle = page.getByRole('button', { name: /^(Open settings panel|Close settings panel)$/ });
@@ -121,5 +121,5 @@ test('a pinned drawer and its handle retain their immediate layout alignment', a
     expect(geometry.property).not.toContain('translate');
   }
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('quickSettingsPanel')!).pinned)).toBe(true);
-  await expect(composer).toHaveValue('Keep this pinned drawer draft');
+  await expect(composer).toHaveText('Keep this pinned drawer draft');
 });

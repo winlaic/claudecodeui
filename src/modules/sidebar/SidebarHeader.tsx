@@ -1,7 +1,7 @@
 import { FolderPlus, Plus, RefreshCw, Search, X, PanelLeftClose } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Button, Input, LiquidGlassAccent } from '@/shared/ui';
+import { Button, Input, LiquidGlassSurface } from '@/shared/ui';
 import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
 import { IS_PLATFORM } from '@/shared/utils';
 import type { SidebarSearchMode } from '@/shared/types';
@@ -108,7 +108,7 @@ export default function SidebarHeader({
               disabled={isRefreshing}
               title={t('tooltips.refresh')}
             >
-              <LiquidGlassAccent width={28} height={28} radius={8} />
+              <LiquidGlassSurface radius={8} />
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
                   isRefreshing ? 'animate-spin' : ''

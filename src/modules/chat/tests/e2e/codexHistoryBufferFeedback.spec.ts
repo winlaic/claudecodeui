@@ -89,10 +89,15 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect(loading).toBeVisible();
     const latest = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
     await expect(latest).toBeVisible();
-    const materials = await Promise.all([latest, loading.locator('> div')].map(locator => locator.evaluate(element => {
+    const controlMaterial = await latest.locator('[data-liquid-surface]').evaluate(element => ({
+      background: getComputedStyle(element.querySelector('[data-liquid-tint]')!).backgroundColor,
+      blur: getComputedStyle(element.querySelector('.glass__warp')!).backdropFilter,
+    }));
+    const noticeMaterial = await loading.locator('> div').evaluate(element => {
       const style = getComputedStyle(element);
       return { background: style.backgroundColor, blur: style.backdropFilter };
-    })));
+    });
+    const materials = [controlMaterial, noticeMaterial];
     for (const material of materials) {
       const channels = material.background.match(/[\d.]+/g)!.map(Number);
       expect(channels[3] ?? 1).toBeLessThanOrEqual(0.35);
