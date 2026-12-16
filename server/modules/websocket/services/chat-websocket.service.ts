@@ -27,6 +27,7 @@ import type { AnyRecord, AuthenticatedWebSocketRequest, LLMProvider, ProviderPer
 import { isClientMessageId, parseIncomingJsonObject, SIDE_QUESTION_ID_PATTERN,AppError } from '@/shared/index.js';
 import { answerAsyncQuestions } from '@/modules/websocket/services/async-question-answer.service.js';
 import { createChatInputDeliveryCoordinator, submitChatInputTurn } from '@/modules/websocket/services/chat-input-delivery.service.js';
+import { createChatInputReceipt } from '@/modules/websocket/services/chat-input-receipt.service.js';
 
 const inputCoordinators = new WeakMap<ProviderRuntimeGateway, ReturnType<typeof createChatInputDeliveryCoordinator>>();
 
@@ -162,6 +163,12 @@ type ResolvedSendTarget = {
   provider: LLMProvider;
 };
 
+function inputRefusalContext(data: AnyRecord): AnyRecord {
+  const messageId = data.options?.messageId ?? data.messageId;
+  return isClientMessageId(messageId) ? { messageId, inputOutcome: 'refused',
+    isProcessing: chatRunRegistry.isProcessing(readRequiredSessionId(data) ?? '') } : {};
+}
+
 /**
  * Shared front half of `chat.send` and `chat.edit-send`: the session row and
  * provider come from the database, never from the client.
@@ -174,7 +181,7 @@ function resolveSendTarget(
 ): ResolvedSendTarget | null {
   const sessionId = readRequiredSessionId(data);
   if (!sessionId) {
-    sendProtocolError(ws, 'SESSION_ID_REQUIRED', `${frameName} requires a sessionId.`);
+    sendProtocolError(ws, 'SESSION_ID_REQUIRED', `${frameName} requires a sessionId.`, undefined, inputRefusalContext(data));
     return null;
   }
 
@@ -184,14 +191,14 @@ function resolveSendTarget(
       ws,
       'SESSION_NOT_FOUND',
       `Session "${sessionId}" was not found. Create it via POST /api/providers/sessions first.`,
-      sessionId
+      sessionId, inputRefusalContext(data)
     );
     return null;
   }
 
   const provider = session.provider as LLMProvider;
   if (!dependencies.runtime.hasRuntime(provider)) {
-    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId);
+    sendProtocolError(ws, 'UNSUPPORTED_PROVIDER', `Provider "${provider}" is not available.`, sessionId, inputRefusalContext(data));
     return null;
   }
 
@@ -237,7 +244,7 @@ async function dispatchRun(
   try { lease = sessionExecutionService.acquire(sessionId, 'run'); }
   catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'SESSION_BUSY', message, sessionId, { operationId: data.operationId });
+    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'SESSION_BUSY', message, sessionId, { operationId: data.operationId, ...inputRefusalContext(data) });
     return { started: false, error: message, deferred: true, errorCode: error instanceof AppError ? error.code : 'RUN_FAILED' };
   }
 
@@ -257,13 +264,15 @@ async function dispatchRun(
         ws,
         'RUN_IN_PROGRESS',
         `Session "${sessionId}" already has a run in progress.`,
-        sessionId
+        sessionId, inputRefusalContext(data)
       );
     }
     return { started: false, error: 'A run is already in progress for this session.', deferred: true };
   }
 
   const clientOptions = (data.options ?? {}) as AnyRecord;
+  const receipt = isClientMessageId(clientOptions.messageId)
+    ? createChatInputReceipt(sessionId, clientOptions.messageId, run.writer) : null;
   const command = typeof data.content === 'string' ? data.content : '';
 
   const uniqueAttachments = readVerifiedAttachments(clientOptions);
@@ -288,19 +297,24 @@ async function dispatchRun(
   };
 
   let failure: string | null = null;
+  let enteredRuntime = false;
   try {
     // Runs only now that the session is reserved, because an edit rewinds the
     // conversation here and a rewind for a run that was never admitted cannot
     // be taken back. Inside the try so a rewind that throws still releases the
     // run instead of leaving the session processing forever.
     await beforeRun?.(run, lease, runtimeOptions);
+    receipt?.attach(runtimeOptions);
     if (sessionHistoryOperationsService.supports(sessionId)) run.historyVersion = sessionStateDb.get(sessionId).historyVersion;
-    await dependencies.runtime.run(provider, command, runtimeOptions, run.writer, lease);
-    sessionTitleService.start(sessionId, command, userId);
+    enteredRuntime = true;
+    await dependencies.runtime.run(provider, command, runtimeOptions, receipt?.writer ?? run.writer, lease);
+    receipt?.finish();
+    if (!receipt || receipt.isAccepted) sessionTitleService.start(sessionId, command, userId);
   } catch (error) {
     failure = error instanceof Error ? error.message : String(error);
     console.error(`[Chat] Provider runtime "${provider}" failed`, { sessionId, error: failure });
-    if (ws) sendProtocolError(ws, error instanceof AppError ? error.code : 'RUN_FAILED', failure, sessionId, { operationId: data.operationId });
+    receipt?.rejected(error, enteredRuntime);
+    if (ws && (!receipt || receipt.isAccepted)) sendProtocolError(ws, error instanceof AppError ? error.code : 'RUN_FAILED', failure, sessionId, { operationId: data.operationId });
   } finally {
     // Safety net: a runtime that crashed (or resolved) without emitting its
     // terminal `complete` would otherwise leave the session stuck in
@@ -489,13 +503,13 @@ async function handleChatEditSend(
   const { sessionId, session, provider } = resolved;
   const anchorId = typeof data.anchorId === 'string' ? data.anchorId.trim() : '';
   if (!anchorId) {
-    sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId);
+    sendProtocolError(ws, 'ANCHOR_REQUIRED', 'chat.edit-send requires the anchorId of the message being replaced.', sessionId, inputRefusalContext(data));
     return;
   }
 
   if (sessionHistoryOperationsService.supports(sessionId)) {
     if (!Number.isSafeInteger(data.historyVersion) || typeof data.operationId !== 'string' || !isClientMessageId(data.operationId)) {
-      sendProtocolError(ws, 'EDIT_PREVIEW_REQUIRED', 'Preview the edit and send its historyVersion and UUID operationId.', sessionId);
+      sendProtocolError(ws, 'EDIT_PREVIEW_REQUIRED', 'Preview the edit and send its historyVersion and UUID operationId.', sessionId, inputRefusalContext(data));
       return;
     }
     let sendStarted = false;

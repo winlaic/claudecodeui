@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import { i18n } from '@/modules/i18n';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { readDraftText, resetChatDrafts, writeDraftText } from '@/shared/chatDrafts';
-import type { ChatMessage, PermissionMode, Project, ProjectSession } from '@/shared/types';
+import type { PermissionMode, Project, ProjectSession } from '@/shared/types';
 
 /**
  * #1587: follow-ups submitted while a turn runs used to replace each other in
@@ -146,7 +146,7 @@ type Props = {
 };
 
 const render = (initialProps: Partial<Props> = {}) => {
-  const errors: ChatMessage[] = [];
+  const errors: string[] = [];
   const followLatest = vi.fn();
   const view = renderHook(
     ({ session, isLoading, model }: Props) => useChatComposerState({
@@ -165,8 +165,9 @@ const render = (initialProps: Partial<Props> = {}) => {
       sendMessage: () => undefined,
       scrollToBottom: followLatest,
       addMessage: (message) => {
-        if (message.type === 'error') errors.push(message);
+        assert.notEqual(message.type, 'error', 'submission failures belong to the composer error notice');
       },
+      onInputFailure: (message) => { errors.push(message); },
       setIsUserScrolledUp: () => undefined,
       setPendingPermissionRequests: () => undefined,
     }),
@@ -336,7 +337,7 @@ test('a follow-up the server does not accept stays in the composer, with an erro
   assert.equal(view.result.current.input, 'follow-up A', 'the message is kept for another try');
   assert.equal(view.result.current.queuedDraft, null, 'no card for a message nothing will send');
   assert.equal(errors.length, 1);
-  assert.equal(errors[0]?.content, 'Failed to queue message: Internal server error', 'what the server said');
+  assert.equal(errors[0], 'Failed to queue message: Internal server error', 'what the server said');
   assert.equal(followLatest.mock.calls.length, 0, 'a rejected submission leaves the reading position alone');
 });
 
@@ -350,7 +351,7 @@ test('a slash command is not merged with a queued message: it stays in the compo
   assert.equal(view.result.current.queuedDraft?.content, 'fix the failing test');
   assert.equal(view.result.current.input, '/compact', 'the command is kept to send on its own later');
   assert.equal(errors.length, 1);
-  assert.equal(errors[0]?.content, 'Failed to queue message: A slash command runs as a turn of its own, so it cannot be combined with the queued message. Send it after the queued message has gone.');
+  assert.equal(errors[0], 'Failed to queue message: A slash command runs as a turn of its own, so it cannot be combined with the queued message. Send it after the queued message has gone.');
 });
 
 test('the slash-command refusal is shown in the user\'s language', async () => {
@@ -362,8 +363,8 @@ test('the slash-command refusal is shown in the user\'s language', async () => {
     await submit(view, '/compact');
 
     assert.equal(errors.length, 1);
-    assert.equal(errors[0]?.content, i18n.t('chat:input.queue.notCombinable'));
-    assert.match(String(errors[0]?.content), /^Nachricht konnte nicht in die Warteschlange gestellt werden/);
+    assert.equal(errors[0], i18n.t('chat:input.queue.notCombinable'));
+    assert.match(String(errors[0]), /^Nachricht konnte nicht in die Warteschlange gestellt werden/);
   } finally {
     await i18n.changeLanguage('en');
   }

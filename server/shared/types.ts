@@ -246,6 +246,7 @@ export type MessageKind =
  */
 export type GatewayEventKind =
   | 'chat_subscribed'
+  | 'chat_input_outcome'
   | 'session_upserted'
   | 'loading_progress'
   | 'protocol_error'
@@ -814,6 +815,10 @@ export type SubagentInfo = {
 export type ProviderRuntimeWriter = {
   send(data: unknown): void;
   setSessionId?(sessionId: string): void;
+  /** Runtime adapters may read the native session identity from the gateway writer. */
+  getSessionId?(): string | null;
+  /** Runtime reconnects preserve the gateway's subscribed audience. */
+  updateWebSocket?(connection: RealtimeClientConnection): void;
   userId?: string | number | null;
   isWebSocketWriter?: boolean;
 };

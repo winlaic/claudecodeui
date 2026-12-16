@@ -4,7 +4,7 @@ import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
-import type { ComposerEditorHandle, ComposerEditorKeyEvent, SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, SteerOutcome, PendingSteer, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, PendingChatInput, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand, ProviderSessionSettings } from '@/shared/types';
 import { api, ApiRequestError } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
@@ -29,11 +29,10 @@ import { useFileMentions } from '@/modules/chat/hooks/useFileMentions';
 import { useInputHistory } from '@/modules/chat/hooks/useInputHistory';
 import { useSlashCommands } from '@/modules/chat/hooks/useSlashCommands';
 import { useAskSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
-import { createClientMessageId as createSteerMessageId } from '@/shared/utils';
+import { createClientMessageId, isChatImageAttachment as isImageAttachment } from '@/shared/utils';
 import { useSteerRecovery } from '@/modules/chat/hooks/useSteerRecovery';
-import { usePendingSteers } from '@/modules/chat/hooks/usePendingSteers';
+import { useChatInputDelivery } from '@/modules/chat/hooks/useChatInputDelivery';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
-import type { ProviderSessionSettings } from '@/shared/types';
 
 type UseChatComposerStateArgs = {
   selectedProject: Project | null;
@@ -91,7 +90,9 @@ type UseChatComposerStateArgs = {
   /** Runs the `/clear` command: clears the open session's context. */
   onClearContext?: () => void;
   scrollToBottom: () => void;
-  addMessage: (msg: ChatMessage) => void;
+  addMessage: (msg: ChatMessage, sessionId?: string) => void;
+  /** Failed submissions use the existing input-area error notice, never transcript history. */
+  onInputFailure?: (message: string) => void;
   setIsUserScrolledUp: (isScrolledUp: boolean) => void;
   setPendingPermissionRequests: Dispatch<SetStateAction<PendingPermissionRequest[]>>;
   /** From the capability matrix, exactly like `supportsSessionForking`; false until it has loaded. Gates the `/btw` branch. */
@@ -139,18 +140,6 @@ type SubmitOptions = {
 
 const createFakeSubmitEvent = () => {
   return { preventDefault: () => undefined } as unknown as FormEvent<HTMLFormElement>;
-};
-
-/** Whether a live user message is the echo of the steered message with this id. */
-const isEchoOfSteer = (echoId: string, messageId: string): boolean => (
-  // A text-only message is echoed under its own id; one with images is split
-  // into parts named `<id>_text_<n>` / `<id>_images`.
-  echoId === messageId || echoId.startsWith(`${messageId}_`)
-);
-
-const isImageAttachment = (attachment: ChatAttachment) => {
-  if (attachment.mimeType?.startsWith('image/')) return true;
-  return /\.(gif|jpe?g|png|svg|webp)$/i.test(attachment.path || attachment.name || '');
 };
 
 const restoreQueuedDraft = (sessionKey: string): QueuedDraft | null => {
@@ -257,6 +246,7 @@ export function useChatComposerState({
   onClearContext,
   scrollToBottom,
   addMessage,
+  onInputFailure,
   setIsUserScrolledUp,
   setPendingPermissionRequests,
   routeSessionId = null,
@@ -420,7 +410,9 @@ export function useChatComposerState({
   // session while `queuedDraft` still holds the old session's draft.
   const queuedDraftSessionRef = useRef<string | null>(sessionKey);
 
-  const { pendingSteers, pendingSteersRef, updatePendingSteers } = usePendingSteers();
+  const { pendingInputs, updatePendingInputs, handleInputOutcome } = useChatInputDelivery({
+    draftScopeRef, inputValueRef, setInput, setAttachedFiles, addMessage, onFailure: onInputFailure,
+  });
 
   // The route names a conversation this view has not bound yet, or names one
   // while the view still holds another. Shared by normal submits, `/btw`, the
@@ -902,7 +894,7 @@ export function useChatComposerState({
       if (native) {
         try { await enqueueNative!(queuedSessionKey!, durableDraft); }
         catch (error) {
-          addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: new Date() });
+          onInputFailure?.(error instanceof Error ? error.message : String(error));
           return;
         }
       }
@@ -957,17 +949,15 @@ export function useChatComposerState({
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('Failed to queue message:', error);
-          addMessage({
-            type: 'error',
+          onInputFailure?.(
             // A slash command is refused by design, and the reason is said in
             // the user's language; any other failure shows the server's text.
-            content: error instanceof ApiRequestError && error.code === 'QUEUED_MESSAGE_NOT_COMBINABLE'
+            error instanceof ApiRequestError && error.code === 'QUEUED_MESSAGE_NOT_COMBINABLE'
               ? t('input.queue.notCombinable')
               : `Failed to queue message: ${message}`,
-            timestamp: new Date(),
-          });
+          );
           const withTypedSince = (typedSince: string) => (
-            [durableDraft.content, typedSince].filter((part) => part.trim()).join('\n\n')
+            [durableDraft.content, typedSince].filter((part) => part.length > 0).join('\n\n')
           );
           if (draftScopeRef.current === submittedScope) {
             const restored = clearedSubmittedText || !fromComposer
@@ -1013,7 +1003,7 @@ export function useChatComposerState({
           : queuedCard.attachments,
       }));
     },
-    [addMessage, followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t, enqueueNative],
+    [onInputFailure, followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t, enqueueNative],
   );
 
   // Sends a message into the session's running turn (`chat.steer`): the agent
@@ -1022,8 +1012,8 @@ export function useChatComposerState({
   // agent reads it. Attachments must already be uploaded.
   const steerIntoRunningTurn = useCallback(
     (message: { content: string; attachments: File[]; uploadedAttachments: unknown[]; options?: QueuedSendOptions }, steerSessionKey: string, submittedScope: string | null, submittedRevision: number) => {
-      const messageId = createSteerMessageId();
-      updatePendingSteers((current) => [...current, {
+      const messageId = createClientMessageId();
+      updatePendingInputs((current) => [...current, {
         messageId,
         sessionKey: steerSessionKey,
         content: message.content,
@@ -1060,74 +1050,28 @@ export function useChatComposerState({
         writeDraftText(submittedScope, '');
       }
     },
-    [followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingSteers, expectedTurnId],
-  );
-
-  /**
-   * Settles a steered message as the realtime handler reports on it. Used by
-   * ChatInterface, which hands it to the realtime handler.
-   */
-  const handleSteerOutcome = useCallback(
-    (outcomeSessionId: string, messageId: string, outcome: SteerOutcome, error?: string) => {
-      if (outcome === 'delivered') {
-        if (pendingSteersRef.current.some((steer) => isEchoOfSteer(messageId, steer.messageId))) {
-          updatePendingSteers((current) => current.filter((steer) => !isEchoOfSteer(messageId, steer.messageId)));
-        }
-        return;
-      }
-
-      const steer = pendingSteersRef.current.find((candidate) => candidate.messageId === messageId && candidate.sessionKey === outcomeSessionId);
-      if (!steer) {
-        return;
-      }
-      if (outcome === 'accepted') {
-        updatePendingSteers((current) => current.map((candidate) => (
-          candidate.messageId === messageId ? { ...candidate, status: 'accepted' } : candidate
-        )));
-        return;
-      }
-      if (outcome === 'unknown') {
-        updatePendingSteers((current) => current.map((candidate) => candidate.messageId === messageId ? { ...candidate, status: 'unknown' } : candidate));
-        return;
-      }
-
-      // Only an unrecoverable delivery error restores the submitted draft.
-      // Native turn changes are coordinated by the server without a failure card.
-      updatePendingSteers((current) => current.filter((candidate) => candidate.messageId !== messageId));
-      // The route's draft can already belong to B while the view remains bound to A.
-      const ownsOpenDraft = draftScopeRef.current === steer.sessionKey;
-      const existing = ownsOpenDraft ? inputValueRef.current : readDraftText(steer.sessionKey);
-      const restored = [steer.content, existing].filter((part) => part?.trim()).join('\n\n');
-      writeDraftText(steer.sessionKey, restored);
-      if (ownsOpenDraft) {
-        setInput(restored);
-        inputValueRef.current = restored;
-        setAttachedFiles((current) => [...steer.attachments, ...current]);
-        addMessage({ type: 'error', content: error || t('input.steer.failed', { defaultValue: 'The message could not be submitted. Your draft has been preserved.' }), timestamp: new Date() });
-      }
-    },
-    [addMessage, setInput, t, updatePendingSteers],
+    [followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingInputs, expectedTurnId],
   );
 
   useEffect(() => {
     for (const messageId of observedUserMessageIds ?? []) {
-      if (sessionKey) handleSteerOutcome(sessionKey, messageId, 'delivered');
+      if (sessionKey) handleInputOutcome(sessionKey, messageId, 'delivered');
     }
-  }, [observedUserMessageIds, sessionKey, handleSteerOutcome]);
+  }, [observedUserMessageIds, sessionKey, handleInputOutcome]);
 
-  const recoverSteer = useCallback((steer: PendingSteer) => {
-    updatePendingSteers(current => current.map(candidate => candidate.messageId === steer.messageId ? { ...candidate, status: 'sending' } : candidate));
+  const recoverSteer = useCallback((steer: PendingChatInput) => {
+    updatePendingInputs(current => current.map(candidate => candidate.messageId === steer.messageId ? { ...candidate, status: 'sending' } : candidate));
     sendMessage({ type: 'chat.steer', sessionId: steer.sessionKey, messageId: steer.messageId, expectedTurnId, reconcile: true,
       content: steer.content, options: { ...steer.options, attachments: steer.uploadedAttachments } });
-  }, [expectedTurnId, sendMessage, updatePendingSteers]);
-  useSteerRecovery({ pending: pendingSteers, sessionKey, isLoading, isConnected, expectedTurnId, retry: recoverSteer });
+  }, [expectedTurnId, sendMessage, updatePendingInputs]);
+  useSteerRecovery({ pending: pendingInputs, sessionKey, isLoading, isConnected, expectedTurnId, retry: recoverSteer });
 
   // Pending cards retain their owning session while another session is open.
 
   // Only the open session's cards are shown.
-  const visiblePendingSteers = useMemo(
-    () => pendingSteers.filter((steer) => steer.sessionKey === sessionKey),
-    [pendingSteers, sessionKey],
+  const visiblePendingInputs = useMemo(
+    () => pendingInputs.filter((steer) => steer.sessionKey === sessionKey),
+    [pendingInputs, sessionKey],
   );
 
   const submitMessage = useCallback(
@@ -1161,7 +1105,7 @@ export function useChatComposerState({
         return;
       }
       if (!queuedSubmission && submitOptions?.steerIntoTurn && !isConnected) {
-        addMessage({ type: 'error', content: t('input.steer.disconnected', { defaultValue: 'Disconnected. Your draft is preserved; reconnect before steering.' }), timestamp: new Date() });
+        onInputFailure?.(t('input.steer.disconnected', { defaultValue: 'Disconnected. Your draft is preserved; reconnect before steering.' }));
         return;
       }
 
@@ -1206,15 +1150,11 @@ export function useChatComposerState({
         const queuedSessionKey = sessionKey;
         let uploadedAttachments: unknown[] = [];
         try {
-          uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
+          uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createClientMessageId());
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('Queued file upload failed:', error);
-          addMessage({
-            type: 'error',
-            content: `Failed to upload files: ${message}`,
-            timestamp: new Date(),
-          });
+          onInputFailure?.(`Failed to upload files: ${message}`);
           return;
         }
 
@@ -1276,15 +1216,11 @@ export function useChatComposerState({
       let uploadedAttachments = previouslyUploadedAttachments;
       if (uploadedAttachments.length === 0 && currentAttachments.length > 0) {
         try {
-          uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
+          uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createClientMessageId());
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('File upload failed:', error);
-          addMessage({
-            type: 'error',
-            content: `Failed to upload files: ${message}`,
-            timestamp: new Date(),
-          });
+          onInputFailure?.(`Failed to upload files: ${message}`);
           return;
         }
       }
@@ -1326,20 +1262,12 @@ export function useChatComposerState({
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('Session creation failed:', error);
-          addMessage({
-            type: 'error',
-            content: `Failed to start a new session: ${message}`,
-            timestamp: new Date(),
-          });
+          onInputFailure?.(`Failed to start a new session: ${message}`);
           return;
         }
 
         if (!targetSessionId) {
-          addMessage({
-            type: 'error',
-            content: 'Failed to start a new session: no session id returned.',
-            timestamp: new Date(),
-          });
+          onInputFailure?.('Failed to start a new session: no session id returned.');
           return;
         }
 
@@ -1371,7 +1299,7 @@ export function useChatComposerState({
       let editPreview: SessionHistoryPreview | null = null;
       if (editingAnchorId && confirmHistoryEdit) {
         try { editPreview = await confirmHistoryEdit?.(targetSessionId, editingAnchorId, 'edit-send') ?? null; }
-        catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: Date.now() }); }
+        catch (error) { onInputFailure?.(error instanceof Error ? error.message : String(error)); }
         if (!editPreview) return;
       }
 
@@ -1380,22 +1308,12 @@ export function useChatComposerState({
       if (editPreview && editingAnchorId) {
         try { pendingEdit = reservePendingHistoryEdit({ sessionId: targetSessionId, targetTurnId: editingAnchorId, historyVersion: editPreview.historyVersion,
           input: { content: messageContent, images: attachmentRecords.filter(isImageAttachment), files: attachmentRecords.filter((attachment) => !isImageAttachment(attachment)) } }); }
-        catch (error) { addMessage({ type: 'error', content: error instanceof Error ? error.message : String(error), timestamp: new Date() }); return; }
+        catch (error) { onInputFailure?.(error instanceof Error ? error.message : String(error)); return; }
       }
-      const userMessage: ChatMessage = {
-        ...(pendingEdit ? { id: pendingEdit.clientId } : {}),
-        type: 'user',
-        content: currentInput,
-        images: attachmentRecords.filter(isImageAttachment),
-        files: attachmentRecords.filter((attachment) => !isImageAttachment(attachment)),
-        timestamp: new Date(),
-        // Tags this echo as the replacement, so the truncation the server
-        // broadcasts a moment later cuts the turns being replaced without
-        // taking the message the user just sent with them.
-        ...(editingAnchorId ? { replacesAnchorId: editingAnchorId } : {}),
-      };
-
-      addMessage(userMessage);
+      const messageId = pendingEdit?.clientId ?? createClientMessageId();
+      updatePendingInputs(current => [...current, { messageId, sessionKey: targetSessionId!, delivery: 'send',
+        content: currentInput, attachments: currentAttachments, uploadedAttachments, options: sendOptions,
+        submittedAt: new Date().toISOString(), status: 'sending', replacesAnchorId: editingAnchorId ?? undefined }]);
       // Mark this request as processing in the per-session activity map (the
       // single source of truth the indicator derives from). The id is always
       // concrete at this point — no pending placeholder exists anymore.
@@ -1418,7 +1336,7 @@ export function useChatComposerState({
         content: messageContent,
         options: {
           ...sendOptions,
-          ...(pendingEdit ? { messageId: pendingEdit.clientId } : {}),
+          messageId,
           attachments: uploadedAttachments,
         },
       });
@@ -1437,11 +1355,12 @@ export function useChatComposerState({
       const stillOpen = draftScopeRef.current === submittedScope || draftScopeRef.current === targetSessionId;
       if (!stillOpen) {
         // The chat left keeps text the user went back and edited during the upload.
-        if (submittedScope && readDraftText(submittedScope) === currentInput) {
+        if (submittedScope && readInputRevision(submittedScope) === submittedRevision && readDraftText(submittedScope) === currentInput) {
           writeDraftText(submittedScope, '');
         }
         return;
       }
+      if (readInputRevision(submittedScope) !== submittedRevision || inputValueRef.current !== currentInput) return;
       if (submittedScope) {
         writeDraftText(submittedScope, '');
       }
@@ -1475,7 +1394,8 @@ export function useChatComposerState({
       selectedProject,
       sendMessage,
       sessionKey,
-      addMessage,
+      onInputFailure,
+      updatePendingInputs,
       slashCommands,
       steerIntoRunningTurn,
       supportsSteering,
@@ -1861,8 +1781,8 @@ export function useChatComposerState({
     queuedDraft,
     editQueuedDraft,
     deleteQueuedDraft,
-    pendingSteers: visiblePendingSteers,
-    handleSteerOutcome,
+    pendingInputs: visiblePendingInputs,
+    handleInputOutcome,
     handleVoiceTranscript,
     handleEditorChange,
     handleKeyDown,

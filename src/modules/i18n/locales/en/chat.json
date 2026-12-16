@@ -165,6 +165,7 @@
     "loading": "Loading…"
   },
   "input": {
+    "pending": { "label": "Pending send" },
     "placeholder": "Type / for commands, @ for files, or ask {{provider}} anything...",
     "placeholderDefault": "Type your message...",
     "disabled": "Input disabled",

@@ -13,7 +13,7 @@ import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, PencilIcon, Minimi
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
-import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingSteer, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -32,7 +32,7 @@ import VoiceInputButton from '@/modules/chat/composer/VoiceInputButton';
 import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
 import QueuedMessageCard from '@/modules/chat/composer/QueuedMessageCard';
-import SteeredMessageCard from '@/modules/chat/composer/SteeredMessageCard';
+import PendingInputCard from '@/modules/chat/composer/PendingInputCard';
 import { ScheduleMessagePopover } from '@/modules/chat/composer/ScheduleMessagePopover';
 import { ScheduledMessageList } from '@/modules/chat/composer/ScheduledMessageList';
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
@@ -46,9 +46,9 @@ type MentionableFile = {
   path: string;
 };
 
-// A stable empty default, so a composer with no steered messages (every
+// A stable empty default, so a composer with no pending inputs (every
 // caller but the chat tab) does not get a new array each render.
-const NO_PENDING_STEERS: PendingSteer[] = [];
+const NO_PENDING_INPUTS: PendingChatInput[] = [];
 
 type ChatComposerProps = {
   pendingPermissionRequests: PendingPermissionRequest[];
@@ -110,8 +110,8 @@ type ChatComposerProps = {
   supportsSideQuestions?: boolean;
   /** Whether the provider can take a message into a running turn; gates the send menu's Steer row the same way `supportsSideQuestions` gates its row. */
   supportsSteering?: boolean;
-  /** Messages sent into the running turn that the agent has not read yet, each shown as a card above the composer until its echo lands in the transcript. */
-  pendingSteers?: PendingSteer[];
+  /** Submitted inputs awaiting native acceptance or delivery, shown above the composer instead of in history. */
+  pendingInputs?: PendingChatInput[];
   attachedFiles: File[];
   onRemoveAttachment: (index: number) => void;
   /** Files the latest attach attempt refused (too large, or past the count limit), listed in a notice above the chips. */
@@ -196,7 +196,7 @@ export default function ChatComposer({
   onSendMenuChoice,
   supportsSideQuestions,
   supportsSteering = false,
-  pendingSteers = NO_PENDING_STEERS,
+  pendingInputs = NO_PENDING_INPUTS,
   attachedFiles,
   onRemoveAttachment,
   attachmentRejections,
@@ -347,8 +347,8 @@ export default function ChatComposer({
         </div>
       )}
 
-      {pendingSteers.map((steer) => (
-        <SteeredMessageCard key={steer.messageId} steer={steer} providerLabel={providerLabel} />
+      {pendingInputs.map((input) => (
+        <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel} />
       ))}
 
       {queuedDraft && (

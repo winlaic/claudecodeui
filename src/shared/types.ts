@@ -876,12 +876,17 @@ export type QueuedDraft = {
 };
 
 /**
- * A message sent into a running turn (steering) that the agent has not read
- * yet. The composer shows it as a card until its echo reaches the transcript;
- * `status` is `sending` until the server confirms it reached the turn, then
- * `accepted`; `unknown` retains an uncertain submission across reloads.
+ * A submitted input awaiting native acceptance or delivery. Direct sends enter
+ * history only after acceptance; steers remain cards until the agent reads them.
+ * Unknown results preserve the original input across reloads without resending.
  */
-export type PendingSteer = {
+export type PendingChatInput = {
+  /** Missing on persisted legacy cards, which were all steers; ordinary sends wait for native acceptance too. */
+  delivery?: 'send' | 'steer';
+  /** Original submission time keeps a confirmed user row before its streamed reply. */
+  submittedAt?: string;
+  /** An edited input keeps its replacement anchor until acceptance is confirmed. */
+  replacesAnchorId?: string;
   /** The UUID the message was sent with; its transcript row and live echo carry it too. */
   messageId: string;
   /** The session whose turn it was sent into. */
@@ -897,13 +902,13 @@ export type PendingSteer = {
 };
 
 /**
- * What became of a steered message, as the realtime handler reports it to the
+ * What became of a submitted message, as the realtime handler reports it to the
  * composer: `accepted` (the server put it into the turn), `refused` (an actual
  * delivery error restores its draft), `unknown` (receipt must be
  * reconciled), or `delivered` (its echo entered the transcript). `delivered` is reported for
  * every live user message, so the composer matches it against its own ids.
  */
-export type SteerOutcome = 'accepted' | 'refused' | 'delivered' | 'unknown';
+export type ChatInputOutcome = 'accepted' | 'refused' | 'delivered' | 'unknown';
 
 //----------------- SESSION HISTORY REQUESTS ------------
 /** Provider-neutral persisted-history request; opaque cursors supersede offsets when provided. */

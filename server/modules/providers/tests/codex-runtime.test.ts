@@ -16,6 +16,26 @@ const context: ProviderRuntimeContext = {
 };
 type ConnectionRun = (connection: CodexAppServerConnection) => Promise<unknown>;
 
+for (const method of ['thread/resume', 'turn/start']) {
+  test(`a native ${method} refusal cannot be mistaken for accepted user input`, async (t) => {
+    const harness = connectionHarness();
+    const original = harness.connection.call;
+    harness.connection.call = async (requested, params) => {
+      if (requested === method) throw new AppError('thread native-thread already has an active writer', {
+        code: 'CODEX_APP_SERVER_ERROR', details: { method, outcome: 'rejected' },
+      });
+      return original(requested, params);
+    };
+    t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+    let attempted: boolean | undefined;
+    await codexRuntime.run('not delivered', { sessionId: `refused-${method}`, messageId: 'input',
+      onTurnRejected: (_error: unknown, mayHaveBeenAccepted: boolean) => { attempted = mayHaveBeenAccepted; },
+    }, { send() {} }, context);
+    assert.equal(attempted, false);
+    assert.ok(!harness.calls.some(call => call.method === 'turn/steer'));
+  });
+}
+
 function connectionHarness() {
   const calls: Array<{ method: string; params: AnyRecord }> = [];
   const responses: Array<{ id: string | number; result: unknown }> = [];

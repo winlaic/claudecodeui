@@ -39,6 +39,8 @@ export type StoredQueuedMessage = {
 type DraftRecord = {
   text: string;
   queuedMessage: StoredQueuedMessage | null;
+  /** An unacknowledged text write survives reload and must win over an older server snapshot. */
+  pendingText?: boolean;
 };
 
 /** Fired after any draft changes, from a local write or from a hydrate. */
@@ -59,6 +61,12 @@ const listeners = new Set<() => void>();
 
 let drafts = new Map<string, DraftRecord>();
 const pendingScopes = new Set<string>();
+// Text acknowledgements must not clear a newer edit or race another save for the same scope.
+const textRevisions = new Map<string, number>();
+// Serialize text writes so a slower old save cannot overwrite a newer draft on the server.
+const textRequests = new Map<string, Promise<void>>();
+// Invalidates queued writes and responses when authentication clears this store.
+let textWriteGeneration = 0;
 let serverWriteTimer: ReturnType<typeof setTimeout> | null = null;
 // Counts this page's changes to each scope's queued message, so a hydrate that
 // was already in flight when one happened does not put back the older copy.
@@ -76,7 +84,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => (
 );
 
 const isEmptyDraft = (draft: DraftRecord): boolean => (
-  draft.text === '' && draft.queuedMessage === null
+  draft.text === '' && draft.queuedMessage === null && !draft.pendingText
 );
 
 function readMirror(): Map<string, DraftRecord> {
@@ -101,6 +109,7 @@ function readMirror(): Map<string, DraftRecord> {
         queuedMessage: isRecord(value.queuedMessage)
           ? (value.queuedMessage as StoredQueuedMessage)
           : null,
+        pendingText: value.pendingText === true,
       });
     }
     return restored;
@@ -138,17 +147,22 @@ function flushServerWrites(): void {
     // Deleting the row from here would also delete a message queued from
     // another tab that this page has not heard about yet.
     const text = drafts.get(scope)?.text ?? '';
+    const revision = textRevisions.get(scope) ?? 0;
+    const generation = textWriteGeneration;
 
     // A save that fails must never surface as an unhandled rejection out of a
     // timer callback: the mirror already holds the draft, and the next
     // keystroke re-sends it.
-    try {
-      void api.user.saveDraft(scope, { text }).catch((error: unknown) => {
-        console.error('Failed to save chat draft:', error);
-      });
-    } catch (error) {
-      console.error('Failed to save chat draft:', error);
-    }
+    const previous = textRequests.get(scope) ?? Promise.resolve();
+    const request = previous.then(() => generation === textWriteGeneration ? api.user.saveDraft(scope, { text }) : null);
+    const settled: Promise<void> = request.then((response) => {
+      if (!response) return;
+      if (!response.ok) throw new Error(`Failed to save chat draft (${response.status})`);
+      if (generation === textWriteGeneration && textRequests.get(scope) === settled
+        && (textRevisions.get(scope) ?? 0) === revision) setLocalDraft(scope, { pendingText: false });
+    }).catch((error: unknown) => { console.error('Failed to save chat draft:', error); });
+    textRequests.set(scope, settled);
+    void settled.then(() => { if (textRequests.get(scope) === settled) textRequests.delete(scope); });
   }
 }
 
@@ -166,7 +180,8 @@ function setLocalDraft(scope: string, update: Partial<DraftRecord>): boolean {
   const current = drafts.get(scope) ?? EMPTY_DRAFT;
   const next: DraftRecord = { ...current, ...update };
 
-  if (next.text === current.text && next.queuedMessage === current.queuedMessage) {
+  if (next.text === current.text && next.queuedMessage === current.queuedMessage
+    && Boolean(next.pendingText) === Boolean(current.pendingText)) {
     return false;
   }
 
@@ -237,7 +252,9 @@ export function readDraftText(scope: string): string {
 }
 
 export function writeDraftText(scope: string, text: string): void {
-  if (setLocalDraft(scope, { text })) {
+  if (readDraftText(scope) === text) return;
+  textRevisions.set(scope, (textRevisions.get(scope) ?? 0) + 1);
+  if (setLocalDraft(scope, { text, pendingText: true })) {
     queueServerWrite(scope);
   }
 }
@@ -338,6 +355,9 @@ export function subscribeToChatDrafts(listener: () => void): () => void {
 export async function hydrateChatDrafts(): Promise<void> {
   let serverDrafts: Array<{ scope?: unknown; text?: unknown; queuedMessage?: unknown }> = [];
   const queueRevisionsAtRequest = new Map(queueRevisions);
+  const textRevisionsAtRequest = new Map(textRevisions);
+  const pendingTextAtRequest = new Set([...drafts].filter(([, draft]) => draft.pendingText).map(([scope]) => scope));
+  const generation = textWriteGeneration;
 
   try {
     const response = await api.user.drafts();
@@ -357,6 +377,7 @@ export async function hydrateChatDrafts(): Promise<void> {
   }
 
   const merged = new Map<string, DraftRecord>();
+  if (generation !== textWriteGeneration) return;
   for (const draft of serverDrafts) {
     const scope = typeof draft.scope === 'string' ? draft.scope : '';
     if (!scope) {
@@ -382,14 +403,19 @@ export async function hydrateChatDrafts(): Promise<void> {
   );
   const locallyChangedScopes = new Set([
     ...pendingScopes,
+    ...pendingTextAtRequest,
+    ...[...drafts].filter(([, draft]) => draft.pendingText).map(([scope]) => scope),
+    ...[...textRevisions.keys()].filter(scope => textRevisions.get(scope) !== textRevisionsAtRequest.get(scope)),
     ...[...queueRevisions.keys()].filter(queueChangedDuringRequest),
   ]);
   for (const scope of locallyChangedScopes) {
     const local = drafts.get(scope) ?? EMPTY_DRAFT;
     const server = merged.get(scope) ?? EMPTY_DRAFT;
     const next: DraftRecord = {
-      text: pendingScopes.has(scope) ? local.text : server.text,
+      text: local.pendingText || pendingTextAtRequest.has(scope)
+        || textRevisions.get(scope) !== textRevisionsAtRequest.get(scope) ? local.text : server.text,
       queuedMessage: queueChangedDuringRequest(scope) ? local.queuedMessage : server.queuedMessage,
+      pendingText: local.pendingText,
     };
     if (isEmptyDraft(next)) {
       merged.delete(scope);
@@ -401,12 +427,16 @@ export async function hydrateChatDrafts(): Promise<void> {
   drafts = merged;
   writeMirror();
   notifyListeners();
+  for (const [scope, draft] of drafts) if (draft.pendingText) queueServerWrite(scope);
 }
 
 /** Drops every cached draft on sign-out, so the next user sees none of them. */
 export function resetChatDrafts(): void {
   drafts = new Map();
   pendingScopes.clear();
+  textRevisions.clear();
+  textRequests.clear();
+  textWriteGeneration += 1;
   queueRevisions.clear();
   queueRequests.clear();
   queueClears.clear();

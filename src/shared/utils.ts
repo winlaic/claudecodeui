@@ -3,7 +3,7 @@ import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import type { ChatAttachment, NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
 
 //----------------- DEPLOYMENT MODE ------------
 
@@ -307,7 +307,13 @@ export const getQuickSettingsTabId = (tab: QuickSettingsTab): string => `quick-s
 export const getQuickSettingsTabPanelId = (tab: QuickSettingsTab): string => `quick-settings-tabpanel-${tab}`;
 
 // ---------------------------
-//----------------- CLIENT MESSAGE IDENTITY ------------
+//----------------- CHAT INPUTS AND MESSAGE IDENTITY ------------
+/** Composer and input delivery classify uploaded images consistently, including legacy descriptors without MIME types. */
+export function isChatImageAttachment(attachment: ChatAttachment): boolean {
+  return Boolean(attachment.mimeType?.startsWith('image/'))
+    || /\.(gif|jpe?g|png|svg|webp)$/i.test(attachment.path || attachment.name || '');
+}
+
 /** Chat submissions and uploads use stable UUIDs, including browsers served over an insecure LAN origin where randomUUID is unavailable. */
 export function createClientMessageId(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();

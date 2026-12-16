@@ -28,6 +28,8 @@ let appendResponse: ((queuedMessage: unknown) => Response) | null = null;
 let appendResponseGate: Promise<void> | null = null;
 // What the server answers to a clear.
 let clearStatus = 200;
+let saveStatus = 200;
+let saveResponseGate: Promise<void> | null = null;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -48,7 +50,8 @@ vi.mock('@/shared/api', async (importOriginal) => ({
       },
       saveDraft: async (scope: string, draft: { text: string; queuedMessage?: unknown }) => {
         savedDrafts.push({ scope, ...draft });
-        return new Response('{}', { status: 200 });
+        await saveResponseGate;
+        return new Response('{}', { status: saveStatus });
       },
       appendQueuedMessage: async (scope: string, queuedMessage: unknown) => {
         appendRequests.push({ scope, queuedMessage });
@@ -81,6 +84,8 @@ beforeEach(() => {
   appendResponse = null;
   appendResponseGate = null;
   clearStatus = 200;
+  saveStatus = 200;
+  saveResponseGate = null;
   vi.useFakeTimers();
 });
 
@@ -143,6 +148,72 @@ test('a draft written in one page load is readable synchronously in the next', a
   // could have resolved.
   const second = await loadStore();
   assert.equal(second.readDraftText('session-a'), 'survives a reload');
+});
+
+test('an unacknowledged restored draft survives reload and stale server hydration, then retries its save', async () => {
+  const first = await loadStore();
+  first.writeDraftText('session-a', 'def main():\n    pass\n\nnew draft');
+  serverDrafts = [{ scope: 'session-a', text: 'new draft', queuedMessage: null }];
+  const restored = await loadStore();
+  await restored.hydrateChatDrafts();
+  assert.equal(restored.readDraftText('session-a'), 'def main():\n    pass\n\nnew draft');
+  await vi.advanceTimersByTimeAsync(1_500);
+  assert.ok(savedDrafts.some(draft => draft.text === 'def main():\n    pass\n\nnew draft'));
+  assert.equal(JSON.parse(localStorage.getItem('chat-drafts')!)['session-a'].pendingText, false);
+});
+
+test('an unacknowledged clear survives reload instead of resurrecting remote text', async () => {
+  const first = await loadStore();
+  first.writeDraftText('session-a', 'old draft');
+  await vi.advanceTimersByTimeAsync(1_500);
+  first.writeDraftText('session-a', '');
+  serverDrafts = [{ scope: 'session-a', text: 'old draft', queuedMessage: null }];
+  const restored = await loadStore();
+  await restored.hydrateChatDrafts();
+  assert.equal(restored.readDraftText('session-a'), '');
+  await vi.advanceTimersByTimeAsync(1_500);
+  assert.equal(JSON.parse(localStorage.getItem('chat-drafts')!)['session-a'], undefined);
+});
+
+test('a stale hydration response cannot replace text whose write was acknowledged while it was in flight', async () => {
+  const store = await loadStore();
+  store.writeDraftText('session-a', 'restored input');
+  serverDrafts = [{ scope: 'session-a', text: 'old text', queuedMessage: null }];
+  let release!: () => void;
+  draftsResponseGate = new Promise<void>(resolve => { release = resolve; });
+  const hydrating = store.hydrateChatDrafts();
+  await vi.advanceTimersByTimeAsync(1_500);
+  release(); await hydrating;
+  assert.equal(store.readDraftText('session-a'), 'restored input');
+});
+
+test('text saves for one scope remain ordered while an older request is delayed', async () => {
+  const store = await loadStore();
+  let release!: () => void;
+  saveResponseGate = new Promise<void>(resolve => { release = resolve; });
+  store.writeDraftText('session-a', 'first');
+  await vi.advanceTimersByTimeAsync(1_100);
+  store.writeDraftText('session-a', 'second');
+  await vi.advanceTimersByTimeAsync(1_100);
+  assert.deepEqual(savedDrafts.map(draft => draft.text), ['first']);
+  assert.equal(JSON.parse(localStorage.getItem('chat-drafts')!)['session-a'].pendingText, true);
+  release(); await vi.advanceTimersByTimeAsync(0);
+  assert.deepEqual(savedDrafts.map(draft => draft.text), ['first', 'second']);
+  assert.equal(JSON.parse(localStorage.getItem('chat-drafts')!)['session-a'].pendingText, false);
+});
+
+test('a failed text save preserves the unacknowledged mirror for reload recovery', async () => {
+  saveStatus = 500;
+  const first = await loadStore();
+  first.writeDraftText('session-a', 'unsaved restored text');
+  await vi.advanceTimersByTimeAsync(1_100);
+  assert.equal(JSON.parse(localStorage.getItem('chat-drafts')!)['session-a'].pendingText, true);
+  const restored = await loadStore();
+  serverDrafts = [{ scope: 'session-a', text: 'older remote text', queuedMessage: null }];
+  await restored.hydrateChatDrafts();
+  assert.equal(restored.readDraftText('session-a'), 'unsaved restored text');
+  saveStatus = 200; await vi.advanceTimersByTimeAsync(1_100);
+  assert.equal(JSON.parse(localStorage.getItem('chat-drafts')!)['session-a'].pendingText, false);
 });
 
 test('hydrate brings in a draft typed on another device', async () => {

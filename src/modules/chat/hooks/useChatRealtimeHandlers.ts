@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
-import type { ServerEvent, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, ProjectSession, LLMProvider, NormalizedMessage, GetSessionActivity, MarkSessionBackground, SideQuestionEvent, SteerOutcome, AsyncQuestionMessage } from '@/shared/types';
+import type { ServerEvent, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, ProjectSession, LLMProvider, NormalizedMessage, GetSessionActivity, MarkSessionBackground, SideQuestionEvent, ChatInputOutcome, AsyncQuestionMessage } from '@/shared/types';
 import { showCompletionTitleIndicator } from '@/modules/chat/utils/pageTitleNotification';
 import { playSessionNotification } from '@/shared/spokenSessionNames';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -51,7 +51,7 @@ type UseChatRealtimeHandlersArgs = {
    * composer can settle its card: the server's acceptance or refusal, and —
    * for every live user message, steered or not — `delivered` with its id.
    */
-  onSteerOutcome?: (sessionId: string, messageId: string, outcome: SteerOutcome, error?: string) => void;
+  onInputOutcome?: (sessionId: string, messageId: string, outcome: ChatInputOutcome, error?: string) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -87,7 +87,7 @@ export function useChatRealtimeHandlers({
   onWebSocketReconnect,
   requestLatestMessages,
   sessionStore,
-  onSteerOutcome,
+  onInputOutcome,
 }: UseChatRealtimeHandlersArgs) {
   // Session switches can send `chat.subscribe` before this effect has a chance
   // to rebind the websocket listener. Read the visible session id from a ref
@@ -138,6 +138,13 @@ export function useChatRealtimeHandlers({
       if (sid && typeof msg.historyVersion === 'number' && msg.historyVersion < (sessionStore.getSessionSlot(sid)?.historyVersion ?? 0)) return;
 
       switch (msg.kind) {
+        case 'chat_input_outcome': {
+          if (sid && typeof msg.messageId === 'string'
+            && (msg.outcome === 'accepted' || msg.outcome === 'refused' || msg.outcome === 'unknown')) {
+            onInputOutcome?.(sid, msg.messageId, msg.outcome, typeof msg.error === 'string' ? msg.error : undefined);
+          }
+          return;
+        }
         case 'history_refresh_required':
           if (sid) void requestLatestMessages(sid, true);
           return;
@@ -198,7 +205,7 @@ export function useChatRealtimeHandlers({
           if (sid && typeof msg.messageId === 'string') {
             if (typeof msg.activeTurnId === 'string') codexInteractionsStore.setTurn(sid, msg.activeTurnId);
             if (msg.isProcessing === true) onSessionProcessing?.(sid);
-            onSteerOutcome?.(sid, msg.messageId, msg.delivered === true ? 'delivered' : 'accepted');
+            onInputOutcome?.(sid, msg.messageId, msg.delivered === true ? 'delivered' : 'accepted');
           }
           return;
         }
@@ -209,6 +216,11 @@ export function useChatRealtimeHandlers({
         }
 
         case 'protocol_error': {
+          if (sid && typeof msg.messageId === 'string' && msg.inputOutcome === 'refused') {
+            onInputOutcome?.(sid, msg.messageId, 'refused', typeof msg.error === 'string' ? msg.error : undefined);
+            if (msg.isProcessing !== true) onSessionIdle?.(sid);
+            return;
+          }
           if (sid && typeof msg.questionMessageId === 'string') {
             const question = codexInteractionsStore.snapshot(sid).questions.find((item) => item.messageId === msg.questionMessageId);
             if (question) codexInteractionsStore.upsert({ ...question, status: 'pending', error: String(msg.error) });
@@ -217,7 +229,7 @@ export function useChatRealtimeHandlers({
           // Rejected steering restores its draft for review; uncertain
           // receipt retains the submission instead of starting another turn.
           if (sid && typeof msg.messageId === 'string') {
-            onSteerOutcome?.(sid, msg.messageId, msg.code === 'STEER_UNKNOWN' ? 'unknown' : 'refused', typeof msg.error === 'string' ? msg.error : undefined);
+            onInputOutcome?.(sid, msg.messageId, msg.code === 'STEER_UNKNOWN' ? 'unknown' : 'refused', typeof msg.error === 'string' ? msg.error : undefined);
             return;
           }
           console.error('[Chat] Protocol error:', msg.code, msg.error);
@@ -358,7 +370,7 @@ export function useChatRealtimeHandlers({
       // read (the turn's own prompt is never echoed); the composer drops its
       // card if it is one of its own.
       if (sid && msg.kind === 'text' && msg.role === 'user' && typeof msg.id === 'string') {
-        onSteerOutcome?.(sid, msg.id, 'delivered');
+        onInputOutcome?.(sid, msg.id, 'delivered');
       }
 
       // --- UI side effects for specific kinds ---
@@ -527,6 +539,6 @@ export function useChatRealtimeHandlers({
     onWebSocketReconnect,
     requestLatestMessages,
     sessionStore,
-    onSteerOutcome,
+    onInputOutcome,
   ]);
 }

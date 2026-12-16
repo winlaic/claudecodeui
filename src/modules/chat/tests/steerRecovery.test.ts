@@ -2,10 +2,10 @@ import { act, renderHook } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 
 import { useSteerRecovery } from '@/modules/chat/hooks/useSteerRecovery';
-import type { PendingSteer } from '@/shared/types';
+import type { PendingChatInput } from '@/shared/types';
 
 type Props = Parameters<typeof useSteerRecovery>[0];
-const message: PendingSteer = { sessionKey: 'A', messageId: 'input-A', content: 'Continue', status: 'unknown', attachments: [], uploadedAttachments: [] };
+const message: PendingChatInput = { sessionKey: 'A', messageId: 'input-A', content: 'Continue', status: 'unknown', attachments: [], uploadedAttachments: [] };
 const initial = (retry: Props['retry']): Props => ({ pending: [message], sessionKey: 'A', isLoading: true, isConnected: true, expectedTurnId: 'turn-1', retry });
 
 test('unknown receipts reconcile once per native state and recover on a later turn', () => {

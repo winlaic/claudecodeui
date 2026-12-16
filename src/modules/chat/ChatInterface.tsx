@@ -92,6 +92,9 @@ function ChatInterface({
   const { t } = useTranslation('chat');
   const operationScope = selectedSession?.id ?? (selectedProject ? `project:${selectedProject.projectId}` : 'new');
   const actionErrors = useComposerActionError(operationScope);
+  const reportInputFailure = useCallback((message: string) => {
+    actionErrors.begin()(t('operationError.title'), new Error(message));
+  }, [actionErrors.begin, t]);
   const processingSessions = useProcessingSessions();
   const {
     markSessionProcessing: onSessionProcessing,
@@ -314,8 +317,8 @@ function ChatInterface({
     queuedDraft,
     editQueuedDraft,
     deleteQueuedDraft,
-    pendingSteers,
-    handleSteerOutcome,
+    pendingInputs,
+    handleInputOutcome,
     handleVoiceTranscript,
     handleEditorChange,
     handleKeyDown,
@@ -359,6 +362,7 @@ function ChatInterface({
     onClearContext: handleClearContext,
     scrollToBottom,
     addMessage,
+    onInputFailure: reportInputFailure,
     setIsUserScrolledUp,
     setPendingPermissionRequests,
     resolvePermissionModeForProvider,
@@ -434,7 +438,7 @@ function ChatInterface({
     onWebSocketReconnect: handleWebSocketReconnect,
     requestLatestMessages,
     sessionStore,
-    onSteerOutcome: handleSteerOutcome,
+    onInputOutcome: handleInputOutcome,
   });
 
   // Lets other modules (the quick settings Commands tab) hand text to the
@@ -697,7 +701,7 @@ function ChatInterface({
           onDeleteQueuedDraft={deleteQueuedDraft}
           onSendMenuChoice={handleSendMenuChoice}
           supportsSteering={supportsSteering}
-          pendingSteers={pendingSteers}
+          pendingInputs={pendingInputs}
           attachedFiles={attachedFiles}
           onRemoveAttachment={(index) =>
             setAttachedFiles((previous) =>

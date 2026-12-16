@@ -23,6 +23,17 @@ import { readDraftText, resetChatDrafts, writeDraftText } from '@/shared/chatDra
 const PROJECT: Project = { projectId: 'project-1', displayName: 'Project One', fullPath: '/tmp/project-one' };
 const ROUTE_SESSION = 'route-session-1';
 
+test('a normal send waits in the pending card instead of entering conversation history', async () => {
+  const { view, messages, chatSends } = renderComposer({ session: { id: ROUTE_SESSION }, routeSessionId: ROUTE_SESSION });
+  const text = 'def main():\n    for value in values:\n        print(value)';
+  act(() => view.result.current.setInput(text));
+  await act(async () => { await view.result.current.handleSubmit({ preventDefault() {} } as never); });
+  assert.equal(chatSends().length, 1);
+  assert.equal(messages.filter(message => message.type === 'user').length, 0, 'an unacknowledged prompt must not become a transcript row');
+  assert.equal(view.result.current.pendingInputs[0]?.content, text);
+  assert.equal(view.result.current.input, '');
+});
+
 type PendingCreate = { resolve: (response: Response) => void };
 
 let pendingCreates: PendingCreate[] = [];

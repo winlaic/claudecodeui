@@ -121,6 +121,17 @@ reader.on('line', (line) => {
   const params = message.params ?? {};
   const reply = (result: AnyRecord) => send({ id: message.id, result });
   if (message.method === 'initialized') return;
+  // Browser tests can inject an RPC refusal without changing production error handling.
+  const faultsPath = path.join(root, 'rpc-faults.json');
+  if (fs.existsSync(faultsPath)) {
+    const faults = JSON.parse(fs.readFileSync(faultsPath, 'utf8'));
+    const fault = faults[message.method];
+    if (fault) {
+      delete faults[message.method]; fs.writeFileSync(faultsPath, JSON.stringify(faults));
+      setTimeout(() => send({ id: message.id, error: { code: fault.code, message: fault.message } }), fault.delayMs ?? 0);
+      return;
+    }
+  }
   if (message.method === 'initialize') { reply({ userAgent: 'Codex browser fixture' }); return; }
   if (message.method === 'thread/read') {
     const saved = thread(params.threadId);

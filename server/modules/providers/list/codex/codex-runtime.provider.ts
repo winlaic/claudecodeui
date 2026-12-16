@@ -161,7 +161,10 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
     if (!controller.signal.aborted) {
       // Once an input may have been accepted, leave its durable reservation in
       // place. Reconcile by clientId before a caller attempts any other path.
-      if (typeof options.onTurnRejected === 'function') options.onTurnRejected(error, submissionAttempted);
+      const mayHaveBeenAccepted = submissionAttempted
+        && !(error instanceof AppError && error.details && typeof error.details === 'object'
+          && 'outcome' in error.details && error.details.outcome === 'rejected');
+      if (typeof options.onTurnRejected === 'function') options.onTurnRejected(error, mayHaveBeenAccepted);
       if (!errorSurfaced) writer.send(createNormalizedMessage({ kind: 'error', provider: 'codex', sessionId, content: error instanceof Error ? error.message : String(error) }));
       writer.send({ ...createCompleteMessage({ provider: 'codex', sessionId, exitCode: 1 }), turnId: acceptedTurnId });
       notifyRunFailed({ userId: writer.userId || null, provider: 'codex', sessionId: options.sessionId || threadId || null, sessionName: options.sessionSummary, error });

@@ -439,8 +439,16 @@ export function useSessionStore() {
     // Providers may send successive snapshots of one native item. Preserve
     // its position while replacing its content, rather than duplicating a
     // user receipt, streaming text or tool progress in the transcript.
-    const index = slot.realtimeMessages.findIndex((message) => message.id === normalizedMessage.id);
-    let updated = [...slot.realtimeMessages];
+    // A native user receipt replaces a confirmed local echo by client identity,
+    // without waiting for the persisted-tail refresh or comparing text.
+    const realtime = normalizedMessage.kind === 'text' && normalizedMessage.role === 'user'
+      ? slot.realtimeMessages.filter(message => {
+          if (!message.id.startsWith('local_') || message.kind !== 'text' || message.role !== 'user') return true;
+          const clientId = message.id.slice('local_'.length);
+          return normalizedMessage.id !== clientId && !normalizedMessage.id.startsWith(`${clientId}_`);
+        }) : slot.realtimeMessages;
+    const index = realtime.findIndex((message) => message.id === normalizedMessage.id);
+    let updated = [...realtime];
     if (index < 0) updated.push(normalizedMessage);
     else updated[index] = normalizedMessage;
     if (updated.length > MAX_REALTIME_MESSAGES) {

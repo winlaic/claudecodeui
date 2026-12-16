@@ -135,6 +135,7 @@
     "loading": "加载中…"
   },
   "input": {
+    "pending": { "label": "待发送" },
     "placeholder": "输入 / 调用命令，@ 选择文件，或向 {{provider}} 提问...",
     "placeholderDefault": "输入您的消息...",
     "disabled": "输入已禁用",

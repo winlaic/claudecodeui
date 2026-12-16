@@ -9,6 +9,15 @@ function message(id: string, content: string, role: 'assistant' | 'user' = 'assi
 }
 
 describe('native item snapshots in realtime history', () => {
+  it('replaces a confirmed local user echo by its native client identity without waiting for a history fetch', () => {
+    const { result } = renderHook(() => useSessionStore());
+    act(() => {
+      result.current.setActiveSession('session');
+      result.current.appendRealtime('session', message('local_input', 'accepted', 'user'));
+      result.current.appendRealtime('session', message('input', 'accepted', 'user'));
+    });
+    expect(result.current.getMessages('session').map(row => row.id)).toEqual(['input']);
+  });
   it('updates streaming text and repeated user receipts in place, preserving distinct messages and sessions', () => {
     const { result } = renderHook(() => useSessionStore());
     act(() => {

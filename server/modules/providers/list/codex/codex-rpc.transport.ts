@@ -125,6 +125,7 @@ export class CodexRpcTransport implements CodexAppServerConnection {
           reject(new AppError(frame.error.message || `Codex rejected ${method}.`, {
             code: typeof frame.error.code === 'number' ? 'CODEX_APP_SERVER_ERROR' : 'CODEX_APP_SERVER_UNAVAILABLE',
             statusCode: 502, details: { method, requestId: id, rpcCode: frame.error.code, data: frame.error.data,
+              outcome: typeof frame.error.code === 'number' ? 'rejected' : 'unknown',
               ...(frame.error.code === undefined && this.stderr ? { diagnostic: this.stderr.trim() } : {}) },
           }));
         } else resolve(frame.result);
