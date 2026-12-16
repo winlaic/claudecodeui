@@ -561,6 +561,8 @@
     "customModelsOnlyFailed": "Unable to change this setting."
   },
   "asyncQuestions": {
+    "showAll": "Show unanswered questions ({{count}})",
+    "hideAll": "Hide unanswered questions ({{count}})",
     "pending": "{{count}} questions awaiting your answer",
     "expand": "Expand",
     "collapse": "Collapse",

@@ -1,5 +1,12 @@
+.async-question-cards {
+  width: 100%;
+  margin: 0 auto;
+  pointer-events: auto;
+}
+
 .async-question-card {
-  width: calc(100% * 2 / 3);
+  width: 100%;
+  pointer-events: auto;
   min-width: 0;
   margin: 0 auto 8px;
   overflow: hidden;
@@ -9,6 +16,13 @@
   box-shadow: 0 8px 24px rgb(47 77 120 / 0.08), inset 0 1px 0 rgb(var(--glass-stroke));
   backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+}
+
+/* Match the workspace's sidebar breakpoint: narrow layouts use the full input column. */
+@media (min-width: 768px) {
+  .async-question-cards {
+    width: calc(100% * 2 / 3);
+  }
 }
 
 .async-question-card-header {

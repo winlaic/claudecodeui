@@ -3,7 +3,7 @@ import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { ChatAttachment, NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import type { AsyncQuestionMessage, ChatAttachment, NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
 
 //----------------- DEPLOYMENT MODE ------------
 
@@ -305,6 +305,19 @@ export const getQuickSettingsTabId = (tab: QuickSettingsTab): string => `quick-s
 
 /** DOM id of the tabpanel a quick settings tab controls; pairs with `getQuickSettingsTabId`. */
 export const getQuickSettingsTabPanelId = (tab: QuickSettingsTab): string => `quick-settings-tabpanel-${tab}`;
+
+// ---------------------------
+//----------------- PENDING ASYNC QUESTIONS ------------
+/** Question cards and their visibility control share the same unresolved requests, including submissions awaiting acknowledgement. */
+export function getPendingAsyncQuestions(questions: readonly AsyncQuestionMessage[]): AsyncQuestionMessage[] {
+  return questions.filter(question => question.status !== 'answered' && question.status !== 'revoked');
+}
+
+/** Cards and their floating viewport select the same newest request; callers first exclude retired questions. Equal timestamps retain list order. */
+export function getLatestAsyncQuestion(questions: readonly AsyncQuestionMessage[]): AsyncQuestionMessage | undefined {
+  return questions.reduce<AsyncQuestionMessage | undefined>((latest, question) =>
+    !latest || question.createdAt >= latest.createdAt ? question : latest, undefined);
+}
 
 // ---------------------------
 //----------------- CHAT INPUTS AND MESSAGE IDENTITY ------------

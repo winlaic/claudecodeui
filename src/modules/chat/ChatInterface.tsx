@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDownIcon } from 'lucide-react';
 
 import { MigrationOperationError } from '@/modules/chat/composer/MigrationOperationError';
 import { ForkOperationError } from '@/modules/chat/composer/ForkOperationError';
@@ -38,7 +37,7 @@ import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
-import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
+import { ComposerTranscriptOverlay } from '@/modules/chat/composer/ComposerTranscriptOverlay';
 import { ScrollOverlayLayout } from '@/shared/ui';
 import '@/modules/chat/composer/composerOverlay.css';
 import '@/modules/chat/transcript/transcriptFloatingSurface.css';
@@ -629,24 +628,11 @@ function ChatInterface({
           </TranscriptSessionContext.Provider>
         </MarkdownWorkspaceContext.Provider>
 
-        <div className="relative flex-shrink-0">
-          {isUserScrolledUp && chatMessages.length > 0 && (
-            <div className="pointer-events-none absolute -top-11 left-0 right-0 z-20 flex justify-center">
-              <button
-                type="button"
-                onClick={scrollToBottomAndReset}
-                aria-label={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
-                className="liquid-control transcript-floating-surface pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95"
-                title={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
-              >
-                <ArrowDownIcon className="h-4 w-4" aria-hidden />
-              </button>
-            </div>
-          )}
-
-          {provider === 'codex' && <AsyncQuestionCards questions={codexInteractions.questions} sendMessage={sendMessage}
-            boundSessionId={selectedSession?.id || currentSessionId || null} routeSessionId={routeSessionId} isConnected={isConnected} />}
         <ChatComposer
+          transcriptOverlay={<ComposerTranscriptOverlay key={selectedSession?.id ?? currentSessionId ?? 'new'}
+            questions={provider === 'codex' ? codexInteractions.questions : []}
+            showJump={isUserScrolledUp && chatMessages.length > 0} onJump={scrollToBottomAndReset} sendMessage={sendMessage}
+            boundSessionId={selectedSession?.id ?? currentSessionId ?? null} routeSessionId={routeSessionId} isConnected={isConnected} />}
           operationScope={operationScope}
           actionError={actionErrors.error}
           onDismissActionError={actionErrors.dismiss}
@@ -739,7 +725,6 @@ function ChatInterface({
           sendByCtrlEnter={sendByCtrlEnter}
           supportsSideQuestions={supportsSideQuestions}
         />
-        </div>
       </ScrollOverlayLayout>
 
       <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} onMigrationStarted={refreshSessionMetadata} />

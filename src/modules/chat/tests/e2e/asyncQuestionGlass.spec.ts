@@ -4,13 +4,15 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 test.use({ hasTouch: true, isMobile: true });
+test.setTimeout(180_000);
+const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
 
 for (const theme of ['light', 'dark'] as const) test(`pending questions use one glass card and automatic expansion in ${theme}`, async ({ page, context, request }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
-  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+  if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
   expect(account.success).toBe(true);
-  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.emulateMedia({ colorScheme: theme });
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
@@ -40,23 +42,23 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
     });
     server.onMessage(message => socket.send(message));
   });
-  await page.goto('/session/e2e-main');
+  await page.goto(`${prefix}/session/e2e-main`, { waitUntil: 'domcontentloaded' });
   const composer = page.locator('[data-slot="composer-text-input"]');
-  await expect(composer).toBeVisible();
+  await expect(composer).toBeVisible({ timeout: 90_000 });
   await composer.fill('Keep my composer draft');
   const latest = page.locator('[data-question-id="latest"]');
   const older = page.locator('[data-question-id="older"]');
   await expect(latest.getByRole('textbox')).toBeVisible();
   const materials = [];
-  for (const width of [360, 820, 1440]) {
+  for (const width of [360, 767, 768, 820, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const material = await latest.evaluate(element => {
       const style = getComputedStyle(element);
       const rect = element.getBoundingClientRect();
-      const column = element.parentElement!.getBoundingClientRect();
+      const column = element.closest('.composer-transcript-overlay')!.getBoundingClientRect();
       const inner = element.querySelector('fieldset > div > div')!;
       const innerStyle = getComputedStyle(inner);
-      return { background: style.backgroundColor, blur: style.backdropFilter, width: rect.width,
+      return { viewportWidth: window.innerWidth, background: style.backgroundColor, blur: style.backdropFilter, width: rect.width,
         columnWidth: column.width, left: rect.left, right: rect.right,
         scrollWidth: element.scrollWidth, clientWidth: element.clientWidth, corners: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius],
         innerBackground: innerStyle.backgroundColor, innerBorder: innerStyle.borderTopWidth,
@@ -67,7 +69,7 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
   for (const material of materials) {
     expect(Number(material.background.match(/^rgba\(.+,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
     expect(material.blur).toContain('blur(12px)');
-    expect(material.width / material.columnWidth).toBeCloseTo(2 / 3, 2);
+    expect(material.width / material.columnWidth).toBeCloseTo(material.viewportWidth < 768 ? 1 : 2 / 3, 2);
     expect(material.innerBackground).toBe('rgba(0, 0, 0, 0)');
     expect(material.innerBorder).toBe('0px');
     expect(material.scrollWidth).toBeLessThanOrEqual(material.clientWidth + 1);

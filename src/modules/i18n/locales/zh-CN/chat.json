@@ -559,6 +559,8 @@
     "close": "关闭"
   },
   "asyncQuestions": {
+    "showAll": "显示待答问题（{{count}}）",
+    "hideAll": "隐藏待答问题（{{count}}）",
     "pending": "{{count}} 道待答题",
     "expand": "展开",
     "collapse": "收起",

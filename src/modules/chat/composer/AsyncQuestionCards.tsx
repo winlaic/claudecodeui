@@ -1,11 +1,12 @@
 import { useCallback, useId, useMemo, useState } from 'react';
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, CircleHelp } from 'lucide-react';
 
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
 import type { AsyncQuestionMessage, PendingPermissionRequest } from '@/shared/types';
-import { createClientMessageId } from '@/shared/utils';
+import { createClientMessageId, getLatestAsyncQuestion, getPendingAsyncQuestions } from '@/shared/utils';
 import '@/modules/chat/composer/asyncQuestionCards.css';
 
 type ExpansionMode = 'auto' | 'collapsed' | 'expanded';
@@ -46,7 +47,8 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   }), [message.messageId, message.questions]);
   const busy = submittedMessage === message || message.status === 'submitting';
   const disclosureLabel = expanded ? t('asyncQuestions.collapse', { defaultValue: 'Collapse' }) : t('asyncQuestions.expand', { defaultValue: 'Expand' });
-  return <section className="async-question-card" data-question-id={message.messageId} data-expansion-mode={expansionMode} aria-labelledby={titleId}>
+  return <section className="async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
+    data-expansion-mode={expansionMode} aria-labelledby={titleId}>
     <header className="async-question-card-header">
       <CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
       <div className="min-w-0 flex-1">
@@ -80,21 +82,22 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   </section>;
 }
 
-/** ChatInterface displays pending questions beside the composer; these cards never change or focus its draft. */
-export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, routeSessionId = null, isConnected = true }: {
+/** ComposerTranscriptOverlay hosts pending questions without changing or focusing the composer draft. */
+export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, routeSessionId = null, isConnected = true, containerRef }: {
   questions: AsyncQuestionMessage[];
   sendMessage: (data: Record<string, unknown>) => void;
   boundSessionId: string | null;
   routeSessionId?: string | null;
   isConnected?: boolean;
+  /** The floating overlay keeps the newest cards reachable within this native scroll container. */
+  containerRef?: RefObject<HTMLDivElement | null>;
 }) {
   const { isSessionBound, isCurrentSession } = useChatSessionBinding(routeSessionId, boundSessionId);
-  const pending = questions.filter((message) => message.status !== 'answered' && message.status !== 'revoked');
+  const pending = getPendingAsyncQuestions(questions);
   // The newest pending request owns auto expansion even when explicitly collapsed.
   // History snapshots may arrive unsorted; ties preserve their existing order.
-  const latest = pending.reduce<AsyncQuestionMessage | undefined>((newest, message) =>
-    !newest || message.createdAt >= newest.createdAt ? message : newest, undefined);
-  return <div className="chat-content-width mx-auto w-full">{pending.map((message) => (
+  const latest = getLatestAsyncQuestion(pending);
+  return <div ref={containerRef} className="async-question-cards">{pending.map((message) => (
     <QuestionCard key={`${message.sessionId}:${message.threadId}:${message.messageId}`}
       message={message} isLatest={message === latest} sendMessage={sendMessage} isConnected={isConnected}
       isSessionBound={isSessionBound && message.sessionId === boundSessionId} isCurrentSession={isCurrentSession} />

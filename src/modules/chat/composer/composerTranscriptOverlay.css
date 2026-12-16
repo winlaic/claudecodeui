@@ -1,0 +1,17 @@
+.composer-question-stack .async-question-cards {
+  /* Keep the buttons and workspace header available, including a visual-only mobile keyboard. */
+  max-height: max(3.5rem, min(60dvh, calc(100dvh - var(--keyboard-height, 0px) - var(--scroll-overlay-height, 0px) - var(--scroll-overlay-top-height, 0px) - 5rem)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.composer-question-stack[hidden] {
+  display: none;
+}
+
+/* The floating list owns the only scroll port, keeping headers, answers and submit actions reachable on short screens. */
+.composer-question-stack .async-question-card-body {
+  max-height: none;
+  overflow: visible;
+  overscroll-behavior: auto;
+}
