@@ -53,6 +53,20 @@ const historyRecovery = new AsyncQuestionHistoryRecovery(async (sessionId) => {
 
 /** Providers and the chat gateway persist asynchronous questions and broadcast only committed state. */
 export const asyncQuestionsService = {
+  /** Session status polling restores unresolved questions without reading transcripts or attaching to native chat streams. */
+  listPending(): AsyncQuestionMessage[] {
+    const current = new Map<string, { threadId: string | null; historyVersion: number }>();
+    return asyncQuestionsDb.listPending().filter(message => {
+      if (!current.has(message.sessionId)) {
+        current.set(message.sessionId, {
+          threadId: sessionsDb.getSessionById(message.sessionId)?.provider_session_id ?? null,
+          historyVersion: sessionStateDb.get(message.sessionId).historyVersion,
+        });
+      }
+      const session = current.get(message.sessionId)!;
+      return message.threadId === session.threadId && (message.historyVersion ?? 0) === session.historyVersion;
+    });
+  },
   subscribe(listener: (message: AsyncQuestionMessage) => void): () => void {
     listeners.add(listener);
     return () => { listeners.delete(listener); };

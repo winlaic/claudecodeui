@@ -121,7 +121,7 @@ test('a project rename never puts a session row into editing', () => {
   assert.equal(recordedOptionsProps[0].isEditing, false);
 });
 
-test('a running session is marked processing and shows a spinner instead of its age', () => {
+test('a running session breathes its halo and retains its processing guard', () => {
   const { container } = renderList(
     [conversation('s1'), conversation('s2')],
     makeActions({ activeSessions: new Set(['s1']) }),
@@ -129,11 +129,12 @@ test('a running session is marked processing and shows a spinner instead of its 
 
   assert.equal(recordedOptionsProps[0].isProcessing, true);
   assert.equal(recordedOptionsProps[1].isProcessing, false);
-  assert.equal(container.querySelectorAll('.animate-spin').length, 1);
-  assert.equal(container.querySelectorAll('time').length, 1);
+  assert.equal(container.querySelectorAll('.animate-spin').length, 0);
+  assert.ok(container.querySelector('[data-session-working="true"]'));
+  assert.equal(container.querySelectorAll('time').length, 2);
 });
 
-test('a session with only background work running gets the purple dot, not the spinner, and is not processing', () => {
+test('background-only work breathes a neutral halo without enabling foreground guards', () => {
   // Its turn has ended: the row's destructive actions stay available and
   // nothing spins, but the session still counts as running and says so.
   const { container } = renderList(
@@ -143,20 +144,17 @@ test('a session with only background work running gets the purple dot, not the s
 
   assert.equal(recordedOptionsProps[0].isProcessing, false);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
-  const dots = container.querySelectorAll('[role="status"].bg-purple-500');
-  assert.equal(dots.length, 1);
-  assert.equal(dots[0].getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
-  assert.equal(container.querySelectorAll('time').length, 1, 'the other row shows its age');
+  assert.ok(container.querySelector('[data-session-glow="neutral"][data-session-working="true"]'));
+  assert.equal(container.querySelectorAll('time').length, 2);
 });
 
-test('a session needing attention gets the amber dot', () => {
+test('unread content produces a green halo', () => {
   const { container } = renderList(
     [conversation('s1'), conversation('s2')],
     makeActions({ attentionSessionIds: new Set(['s2']) }),
   );
 
-  const dots = container.querySelectorAll('[role="status"].bg-amber-500');
-  assert.equal(dots.length, 1);
+  assert.equal(container.querySelectorAll('[data-session-glow="green"]').length, 1);
   const rows = container.querySelectorAll('[data-testid="recent-conversation-row"]');
   assert.equal(rows.length, 2);
 });

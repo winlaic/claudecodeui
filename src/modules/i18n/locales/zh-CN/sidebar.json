@@ -66,7 +66,12 @@
     "openCommandPalette": "打开命令面板",
     "attentionRequiredIndicator": "会话需要处理",
     "backgroundWorkIndicator": "后台任务运行中",
-    "processingSessionIndicator": "会话处理中"
+    "processingSessionIndicator": "会话处理中",
+    "pendingQuestionsGlow": "有待答问题",
+    "unreadContentGlow": "有未查看内容",
+    "readContentGlow": "无未查看内容",
+    "workingGlow": "Agent 正在工作（包含后台任务）",
+    "idleGlow": "Agent 未在工作"
   },
   "navigation": {
     "chat": "聊天",

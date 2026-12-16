@@ -20,6 +20,7 @@ import { providerSkillsService } from '@/modules/providers/services/skills.servi
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
 import { sideQuestionsService } from '@/modules/providers/services/side-questions.service.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
+import { getPendingQuestionSessionIds } from '@/modules/providers/services/session-question-state.service.js';
 import { sessionsService } from '@/modules/providers/services/sessions.service.js';
 import type { CustomProviderModelEffort, CustomProviderModelInput, LLMProvider, McpScope, McpTransport, ProviderSkillCreateFile, ProviderSkillCreateInput, UpsertProviderMcpServerInput } from '@/shared/index.js';
 import { AppError, asyncHandler, createApiSuccessResponse, SIDE_QUESTION_ID_PATTERN } from '@/shared/index.js';
@@ -989,7 +990,8 @@ router.get(
   '/sessions/running',
   asyncHandler(async (_req: Request, res: Response) => {
     const sessions = await sessionsService.listRunningSessions();
-    res.json(createApiSuccessResponse({ sessions }));
+    const pendingQuestionSessionIds = getPendingQuestionSessionIds(sessions.map(session => session.sessionId));
+    res.json(createApiSuccessResponse({ sessions, pendingQuestionSessionIds }));
   }),
 );
 

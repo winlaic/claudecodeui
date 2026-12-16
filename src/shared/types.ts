@@ -285,6 +285,9 @@ export type ServerEvent = {
   [key: string]: unknown;
 };
 
+/** Workspace status providers subscribe to ordered websocket events without retaining transport messages in React state. */
+export type SubscribeServerEvents = (listener: (event: ServerEvent) => void) => () => void;
+
 
 // ---------------------------
 
@@ -1690,6 +1693,9 @@ export type MobileTerminalSelectionManager = {
 
 //----------------- SIDEBAR ------------
 
+/** Project workspace navigation shared by the recent and pinned conversation rows. */
+export type SidebarConversationSelect = (projectId: string | null, sessionId: string, provider: string) => void;
+
 /** The complete project-list state and callback bundle the sidebar assembles once and threads down through its project list, project rows and session rows. */
 /**
  * What a session row needs to draw its state and act on the session, named once
@@ -1702,11 +1708,11 @@ export type MobileTerminalSelectionManager = {
 export type SessionRowActions = {
   /** The rename currently open anywhere in the sidebar, or null. */
   activeRename: ActiveSidebarRename | null;
-  /** Sessions with a run in flight or background work: they count as running; the former also show a spinner and hide destructive actions. */
+  /** Foreground or background work drives the row's breathing halo; foreground work still protects destructive actions. */
   activeSessions: ReadonlySet<string>;
-  /** The subset of `activeSessions` that only has background tasks running, which show the purple dot instead of the spinner. */
+  /** The background-only subset distinguishes execution guards without changing the shared breathing rule. */
   backgroundSessionIds: ReadonlySet<string>;
-  /** Sessions waiting on the user, which show the amber dot. */
+  /** Sessions with unread activity; independent from the server's unresolved question membership. */
   attentionSessionIds: ReadonlySet<string>;
   onRenameDraftChange: (draft: string) => void;
   onStartEditingSession: (projectId: string, sessionId: string, initialName: string) => void;

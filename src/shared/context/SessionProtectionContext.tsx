@@ -4,13 +4,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
+  useState,
 } from 'react';
 import type { ReactNode } from 'react';
 
 import {
   useSessionProtection,
 } from '@/shared/hooks/useSessionProtection';
-import type { BackgroundTaskSummary, GetSessionActivity, IsSessionProcessing, MarkSessionBackground, MarkSessionIdle, MarkSessionProcessing, SessionActivity, SessionActivityMap, SyncProcessingSessions } from '@/shared/types';
+import type { BackgroundTaskSummary, GetSessionActivity, IsSessionProcessing, MarkSessionBackground, MarkSessionIdle, MarkSessionProcessing, SessionActivity, SessionActivityMap, SubscribeServerEvents, SyncProcessingSessions } from '@/shared/types';
 import { api } from '@/shared/api';
 
 type RunningSessionApiItem = {
@@ -25,6 +27,7 @@ type RunningSessionApiItem = {
 type RunningSessionsApiPayload = {
   data?: {
     sessions?: RunningSessionApiItem[];
+    pendingQuestionSessionIds?: unknown;
   };
 };
 
@@ -41,6 +44,7 @@ const SessionProtectionStateContext = createContext<SessionActivityMap | null>(n
 const SessionProtectionActionsContext = createContext<SessionProtectionActions | null>(null);
 const BusySessionIdsContext = createContext<ReadonlySet<string> | null>(null);
 const BackgroundSessionIdsContext = createContext<ReadonlySet<string> | null>(null);
+const PendingQuestionSessionIdsContext = createContext<ReadonlySet<string>>(new Set());
 
 /**
  * The set of session ids whose activity passes `include`, with a stable
@@ -121,7 +125,11 @@ const parseBackgroundTasks = (value: unknown): BackgroundTaskSummary[] | undefin
 };
 
 /** Mounted by the project-workspace route; tracks which sessions are busy — producing a response or running background tasks — so chat, sidebar and project-workspace agree on session activity. */
-export function SessionProtectionProvider({ children }: { children: ReactNode }) {
+export function SessionProtectionProvider({ children, subscribe }: { children: ReactNode; subscribe?: SubscribeServerEvents }) {
+  // The server owns pending question truth, including unresolved questions in sessions this tab has never opened.
+  const [pendingQuestionSessionIds, setPendingQuestionSessionIds] = useState<ReadonlySet<string>>(new Set());
+  // A question event starts a newer read, preventing a slow older poll from restoring stale membership.
+  const snapshotRequestRef = useRef(0);
   const {
     processingSessions,
     markSessionProcessing,
@@ -133,6 +141,7 @@ export function SessionProtectionProvider({ children }: { children: ReactNode })
   } = useSessionProtection();
 
   const refreshRunningSessions = useCallback(async () => {
+    const requestId = ++snapshotRequestRef.current;
     try {
       const response = await api.runningSessions();
       if (!response.ok) {
@@ -140,7 +149,11 @@ export function SessionProtectionProvider({ children }: { children: ReactNode })
       }
 
       const payload = (await response.json()) as RunningSessionsApiPayload;
+      if (requestId !== snapshotRequestRef.current) return;
       const sessions = Array.isArray(payload.data?.sessions) ? payload.data.sessions : [];
+      const pending = new Set<string>(Array.isArray(payload.data?.pendingQuestionSessionIds)
+        ? payload.data.pendingQuestionSessionIds.filter((id): id is string => typeof id === 'string' && Boolean(id)) : []);
+      setPendingQuestionSessionIds(previous => previous.size === pending.size && [...pending].every(id => previous.has(id)) ? previous : pending);
 
       syncProcessingSessions(
         sessions
@@ -168,6 +181,18 @@ export function SessionProtectionProvider({ children }: { children: ReactNode })
   useEffect(() => {
     void refreshRunningSessions();
   }, [refreshRunningSessions]);
+
+  useEffect(() => subscribe?.(event => {
+    switch (event.kind) {
+      case 'async_question':
+      case 'permission_request':
+      case 'permission_resolved':
+      case 'permission_cancelled':
+      case 'history_truncated':
+      case 'websocket_reconnected':
+        void refreshRunningSessions();
+    }
+  }), [subscribe, refreshRunningSessions]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -203,13 +228,20 @@ export function SessionProtectionProvider({ children }: { children: ReactNode })
     <SessionProtectionActionsContext.Provider value={actions}>
       <BusySessionIdsContext.Provider value={busySessionIds}>
         <BackgroundSessionIdsContext.Provider value={backgroundSessionIds}>
-          <SessionProtectionStateContext.Provider value={processingSessions}>
-            {children}
-          </SessionProtectionStateContext.Provider>
+          <PendingQuestionSessionIdsContext.Provider value={pendingQuestionSessionIds}>
+            <SessionProtectionStateContext.Provider value={processingSessions}>
+              {children}
+            </SessionProtectionStateContext.Provider>
+          </PendingQuestionSessionIdsContext.Provider>
         </BackgroundSessionIdsContext.Provider>
       </BusySessionIdsContext.Provider>
     </SessionProtectionActionsContext.Provider>
   );
+}
+
+/** Sidebar rows share the server's unresolved-question membership independently of unread content and execution state. */
+export function usePendingQuestionSessionIdSet(): ReadonlySet<string> {
+  return useContext(PendingQuestionSessionIdsContext);
 }
 
 /**

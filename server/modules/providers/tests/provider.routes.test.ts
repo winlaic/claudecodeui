@@ -11,6 +11,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
+import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import type { IProvider, BackgroundTaskSummary, WorkflowAgentActivity } from '@/shared/index.js';
 import { AppError, IS_PLATFORM } from '@/shared/index.js';
 
@@ -665,5 +666,18 @@ test('the workflow agent route reads an agent\'s timeline and status from its ru
     const missing = await missingResponse.json() as { error: { code: string } };
     assert.equal(missingResponse.status, 404);
     assert.equal(missing.error.code, 'WORKFLOW_AGENT_NOT_FOUND');
+  });
+});
+
+test('the activity snapshot restores idle pending questions without counting them as running sessions', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    sessionsDb.createAppSession('idle-question-status', 'codex', workspacePath);
+    sessionsDb.assignProviderSessionId('idle-question-status', 'idle-question-thread');
+    asyncQuestionsService.record('idle-question-status', 'idle-question-thread', 'question-status', [{ title: 'Answer me', options: [] }]);
+    const response = await fetch(`${baseUrl}/api/providers/sessions/running`);
+    const payload = await response.json() as { data: { sessions: Array<{ sessionId: string }>; pendingQuestionSessionIds: string[] } };
+    assert.equal(response.status, 200);
+    assert.ok(payload.data.pendingQuestionSessionIds.includes('idle-question-status'));
+    assert.ok(!payload.data.sessions.some(session => session.sessionId === 'idle-question-status'));
   });
 });

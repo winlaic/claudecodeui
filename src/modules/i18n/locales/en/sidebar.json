@@ -66,7 +66,12 @@
     "openCommandPalette": "Open command palette",
     "attentionRequiredIndicator": "Session needs attention",
     "backgroundWorkIndicator": "Background work running",
-    "processingSessionIndicator": "Processing session"
+    "processingSessionIndicator": "Processing session",
+    "pendingQuestionsGlow": "Unanswered questions",
+    "unreadContentGlow": "Unread content",
+    "readContentGlow": "No unread content",
+    "workingGlow": "Agent working, including background tasks",
+    "idleGlow": "Agent idle"
   },
   "navigation": {
     "chat": "Chat",

@@ -1,13 +1,10 @@
 import { Loader2, MessageSquare } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import type { MouseEvent } from 'react';
 import type { TFunction } from 'i18next';
 
-import { Button, LLMProviderLogo, Tooltip } from '@/shared/ui';
-import { appPath, cn } from '@/shared/utils';
-import type { ProjectSession, RecentConversationListItem, SessionRowActions } from '@/shared/types';
-import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
-import SessionOptions from '@/modules/sidebar/SessionOptions';
+import { Button } from '@/shared/ui';
+import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
+import SidebarConversationItem from '@/modules/sidebar/SidebarConversationItem';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 type SidebarRecentConversationsProps = {
@@ -27,11 +24,7 @@ type SidebarRecentConversationsProps = {
    * conversation can be renamed, copied, forked or archived from here too.
    */
   sessionActions: SessionRowActions;
-  onConversationSelect: (
-    projectId: string | null,
-    sessionId: string,
-    provider: string,
-  ) => void;
+  onConversationSelect: SidebarConversationSelect;
   onLoadMore: () => void;
   onRetry: () => void;
   t: TFunction;
@@ -176,139 +169,9 @@ export default function SidebarRecentConversations({
       )}
 
       <div className="space-y-0.5">
-        {visibleConversations.map((conversation) => {
-          const isSelected = String(selectedSession?.id ?? '') === conversation.sessionId;
-          const age = formatCompactAge(conversation.lastActivity, currentTime);
-          const hasBackgroundWork = sessionActions.backgroundSessionIds.has(conversation.sessionId);
-          const isProcessing = sessionActions.activeSessions.has(conversation.sessionId) && !hasBackgroundWork;
-          const showAttentionIndicator =
-            sessionActions.attentionSessionIds.has(conversation.sessionId) && !isSelected;
-          // Resolved per row so a keystroke in one rename does not redraw the rest.
-          const rename = sessionActions.activeRename;
-          const sessionRename =
-            rename?.target === 'session' && rename.id === conversation.sessionId ? rename : null;
-
-          const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-              return;
-            }
-            event.preventDefault();
-            onConversationSelect(
-              conversation.projectId,
-              conversation.sessionId,
-              conversation.provider,
-            );
-          };
-
-          return (
-            <div key={conversation.sessionId} className="group relative">
-              {/*
-                * Only the amber "needs attention" dot, and the spinner below. The
-                * Projects row also has a green dot for a session touched recently,
-                * which carries no information in a list ordered by recency.
-                */}
-              {showAttentionIndicator && (
-                <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 transform">
-                  <Tooltip
-                    content={t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' })}
-                    position="right"
-                  >
-                    <div
-                      role="status"
-                      aria-label={t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' })}
-                      className="h-2 w-2 animate-pulse rounded-full bg-amber-500"
-                    />
-                  </Tooltip>
-                </div>
-              )}
-
-              <a
-                href={appPath(`/session/${conversation.sessionId}`)}
-                onClick={handleClick}
-                data-testid="recent-conversation-row"
-                className={cn(
-                  'sidebar-glass-item flex min-w-0 items-center gap-2 rounded-lg bg-muted/40 px-2 py-2 text-left transition-colors',
-                  pins ? 'pr-[4.5rem]' : 'pr-11',
-                  isSelected
-                    ? 'bg-primary/10 text-foreground'
-                    : 'text-foreground hover:bg-accent/60',
-                )}
-              >
-                <span className={cn(
-                  'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md',
-                  isSelected ? 'bg-primary/10' : 'bg-muted/60',
-                )}>
-                  <LLMProviderLogo provider={conversation.provider} className="h-3.5 w-3.5" />
-                </span>
-
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-normal leading-4">
-                    {conversation.sessionTitle}
-                  </span>
-                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
-                    <span className="truncate">{conversation.projectDisplayName}</span>
-                    {isProcessing ? (
-                      <>
-                        <span className="flex-shrink-0 text-muted-foreground/40">·</span>
-                        <Tooltip content={t('tooltips.processingSessionIndicator', 'Processing session')} position="top">
-                          <Loader2 className="h-3 w-3 flex-shrink-0 animate-spin" />
-                        </Tooltip>
-                      </>
-                    ) : hasBackgroundWork ? (
-                      // No spinner: nothing is responding. The purple of the
-                      // workflow and agent cards says what is still running.
-                      <>
-                        <span className="flex-shrink-0 text-muted-foreground/40">·</span>
-                        <Tooltip content={t('tooltips.backgroundWorkIndicator', 'Background work running')} position="top">
-                          <span
-                            role="status"
-                            aria-label={t('tooltips.backgroundWorkIndicator', 'Background work running')}
-                            className="h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-purple-500 dark:bg-purple-400"
-                          />
-                        </Tooltip>
-                      </>
-                    ) : age && (
-                      <>
-                        <span className="flex-shrink-0 text-muted-foreground/40">·</span>
-                        <time className="flex-shrink-0 tabular-nums" dateTime={conversation.lastActivity ?? undefined}>
-                          {age}
-                        </time>
-                      </>
-                    )}
-                  </span>
-                </span>
-              </a>
-
-              <SessionOptions
-                className="absolute inset-y-0 right-2"
-                sessionId={conversation.sessionId}
-                sessionName={conversation.sessionTitle}
-                provider={conversation.provider}
-                projectId={conversation.projectId}
-                isProcessing={isProcessing}
-                isEditing={sessionRename !== null}
-                renameDraft={sessionRename?.draft ?? ''}
-                onRenameDraftChange={sessionActions.onRenameDraftChange}
-                onStartEditingSession={sessionActions.onStartEditingSession}
-                onCancelEditingSession={sessionActions.onCancelEditingSession}
-                onSaveEditingSession={sessionActions.onSaveEditingSession}
-                onArchiveSession={sessionActions.onArchiveSession}
-                onDeleteSession={sessionActions.onDeleteSession}
-                // The fork path reads only the id, provider and owning project,
-                // which is all a recents row knows about the session.
-                onFork={sessionActions.onForkSession
-                  ? () => sessionActions.onForkSession?.({
-                    id: conversation.sessionId,
-                    summary: conversation.sessionTitle,
-                    __provider: conversation.provider,
-                    __projectId: conversation.projectId ?? undefined,
-                  })
-                  : undefined}
-                t={t}
-              />
-            </div>
-          );
-        })}
+        {visibleConversations.map(conversation => <SidebarConversationItem key={conversation.sessionId}
+          conversation={conversation} selectedSession={selectedSession} currentTime={currentTime}
+          sessionActions={sessionActions} onConversationSelect={onConversationSelect} t={t} />)}
       </div>
 
       {hasMore && (

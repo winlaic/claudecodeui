@@ -3,6 +3,11 @@ import type { AsyncQuestionMessage } from '@/shared/types.js';
 
 /** Providers persist questions and atomically reserve one answer group across tabs and reconnects. */
 export const asyncQuestionsDb = {
+  /** The providers module filters these unresolved candidates against each session's current native thread and history epoch. */
+  listPending(): AsyncQuestionMessage[] {
+    const rows = getConnection().prepare("SELECT payload FROM async_question_messages WHERE json_extract(payload, '$.status') IN ('pending', 'submitting')").all() as Array<{ payload: string }>;
+    return rows.map(row => JSON.parse(row.payload));
+  },
   list(sessionId: string): AsyncQuestionMessage[] {
     const rows = getConnection().prepare('SELECT payload FROM async_question_messages WHERE session_id = ? ORDER BY rowid').all(sessionId) as Array<{ payload: string }>;
     return rows.map((row) => JSON.parse(row.payload));

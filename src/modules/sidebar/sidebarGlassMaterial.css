@@ -1,4 +1,45 @@
 @layer components {
+  .sidebar-session-glow {
+    position: relative;
+    isolation: isolate;
+    --session-glow-rgb: 255 255 255;
+  }
+
+  .sidebar-session-glow[data-session-glow='orange'] {
+    --session-glow-rgb: 245 158 11;
+  }
+
+  .sidebar-session-glow[data-session-glow='green'] {
+    --session-glow-rgb: 34 197 94;
+  }
+
+  /* Outer box shadows exclude their own border box, so neither halo tints the row's interior. */
+  .sidebar-session-glow::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: transparent;
+    box-shadow: 0 0 7px 1px rgb(var(--session-glow-rgb) / 0.42), 0 0 15px 2px rgb(var(--session-glow-rgb) / 0.16);
+    content: '';
+    pointer-events: none;
+  }
+
+  .sidebar-session-glow[data-session-working='true']::before {
+    animation: sidebar-session-breath 2s ease-in-out infinite;
+  }
+
+  @keyframes sidebar-session-breath {
+    0%, 100% { opacity: 0.4; }
+    50% { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-session-glow[data-session-working='true']::before {
+      animation: none;
+    }
+  }
+
   /* List controls share the frame's blur. Header actions opt in; navigation and footer links stay plain. */
   .sidebar-list-material :is(button, a),
   .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
