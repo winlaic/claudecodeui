@@ -7,12 +7,14 @@ type ScrollOverlayLayoutProps = {
   children: ReactElement | [ReactNode, ReactNode];
   className?: string;
   header?: ReactNode;
+  /** Full-height floating content shares the measured edge insets while painting below header and footer. */
+  overlay?: ReactNode;
   /** Other workspace tabs reserve the header's height outside their content. */
   overlayHeader?: boolean;
 };
 
 /** Workspace, chat and sidebar share measured edge overlays. Existing scroll containers retain position ownership and reserve space inside their content. */
-export function ScrollOverlayLayout({ children, className, header, overlayHeader = true }: ScrollOverlayLayoutProps) {
+export function ScrollOverlayLayout({ children, className, header, overlay, overlayHeader = true }: ScrollOverlayLayoutProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
@@ -49,6 +51,7 @@ export function ScrollOverlayLayout({ children, className, header, overlayHeader
   return (
     <div ref={frameRef} className={cn('scroll-overlay-layout', className)} data-overlay-header={overlayHeader}>
       <div className="scroll-overlay-content">{content}</div>
+      {overlay != null && <div className="scroll-overlay-floating">{overlay}</div>}
       {hasHeader && <div ref={headerRef} className="scroll-overlay-header" data-scroll-overlay-header>{header}</div>}
       {hasFooter && <div ref={footerRef} className="scroll-overlay-footer" data-scroll-overlay-footer>{footer}</div>}
     </div>

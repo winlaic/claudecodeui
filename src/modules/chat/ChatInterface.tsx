@@ -577,7 +577,10 @@ function ChatInterface({
 
   return (
     <PermissionContext.Provider value={permissionContextValue}>
-      <ScrollOverlayLayout className="h-full">
+      <ScrollOverlayLayout className="h-full" overlay={<ComposerTranscriptOverlay key={selectedSession?.id ?? currentSessionId ?? 'new'}
+        questions={provider === 'codex' ? codexInteractions.questions : []}
+        showJump={isUserScrolledUp && chatMessages.length > 0} onJump={scrollToBottomAndReset} sendMessage={sendMessage}
+        boundSessionId={selectedSession?.id ?? currentSessionId ?? null} routeSessionId={routeSessionId} isConnected={isConnected} />}>
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
             <ChatMessagesPane
@@ -629,10 +632,6 @@ function ChatInterface({
         </MarkdownWorkspaceContext.Provider>
 
         <ChatComposer
-          transcriptOverlay={<ComposerTranscriptOverlay key={selectedSession?.id ?? currentSessionId ?? 'new'}
-            questions={provider === 'codex' ? codexInteractions.questions : []}
-            showJump={isUserScrolledUp && chatMessages.length > 0} onJump={scrollToBottomAndReset} sendMessage={sendMessage}
-            boundSessionId={selectedSession?.id ?? currentSessionId ?? null} routeSessionId={routeSessionId} isConnected={isConnected} />}
           operationScope={operationScope}
           actionError={actionErrors.error}
           onDismissActionError={actionErrors.dismiss}

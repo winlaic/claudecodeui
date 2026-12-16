@@ -66,3 +66,26 @@ it('measures a changing workspace header without resetting its inset in a nested
   expect(frame.getAttribute('data-overlay-header')).toBe('false');
   expect(screen.getByTestId('reading-region')).toBe(readingRegion);
 });
+
+it('keeps a full-height floating layer separate from the measured footer and the reading region', () => {
+  const content = <div data-testid="floating-reading-region">Reading</div>;
+  const footer = <button>Send</button>;
+  const { container, rerender } = render(<ScrollOverlayLayout overlay={<input aria-label="Question answer" defaultValue="Keep answer" />}>
+    {content}{footer}
+  </ScrollOverlayLayout>);
+  const frame = container.firstElementChild!;
+  const answer = screen.getByRole('textbox');
+  const reading = screen.getByTestId('floating-reading-region');
+  const floating = frame.querySelector('.scroll-overlay-floating')!;
+  const measuredFooter = frame.querySelector('[data-scroll-overlay-footer]')!;
+  expect(floating.parentElement).toBe(frame);
+  expect(floating.contains(answer)).toBe(true);
+  expect(measuredFooter.contains(answer)).toBe(false);
+  expect(measuredFooter.contains(screen.getByRole('button'))).toBe(true);
+  rerender(<ScrollOverlayLayout overlay={<input aria-label="Question answer" defaultValue="Replacement is ignored" />}>
+    {content}{footer}
+  </ScrollOverlayLayout>);
+  expect(screen.getByRole('textbox')).toBe(answer);
+  expect((answer as HTMLInputElement).value).toBe('Keep answer');
+  expect(screen.getByTestId('floating-reading-region')).toBe(reading);
+});

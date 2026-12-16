@@ -97,9 +97,9 @@ export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, rou
   // The newest pending request owns auto expansion even when explicitly collapsed.
   // History snapshots may arrive unsorted; ties preserve their existing order.
   const latest = getLatestAsyncQuestion(pending);
-  return <div ref={containerRef} className="async-question-cards">{pending.map((message) => (
+  return <div ref={containerRef} className="async-question-cards"><div className="async-question-cards-content">{pending.map((message) => (
     <QuestionCard key={`${message.sessionId}:${message.threadId}:${message.messageId}`}
       message={message} isLatest={message === latest} sendMessage={sendMessage} isConnected={isConnected}
       isSessionBound={isSessionBound && message.sessionId === boundSessionId} isCurrentSession={isCurrentSession} />
-  ))}</div>;
+  ))}</div></div>;
 }

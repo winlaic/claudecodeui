@@ -149,7 +149,7 @@ test('transcript controls stay above existing pending input cards awaiting deliv
   expect(afterHide).toEqual(pendingRect);
 });
 
-test('a capped question list exposes the newest header and submit action without moving the transcript', async ({ page }) => {
+test('a full-height question list exposes the newest header and submit action without moving the transcript', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   const { threadId } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
   const questions = Array.from({ length: 16 }, (_, index): AsyncQuestionMessage => ({
@@ -184,4 +184,114 @@ test('a capped question list exposes the newest header and submit action without
   await expect(latest.getByRole('textbox')).toHaveValue('An answer in a short viewport');
   expect(await pane.evaluate(element => ({ top: element.scrollTop, height: element.scrollHeight }))).toEqual(before);
   console.log(JSON.stringify({ event: 'async-question-single-scroll-viewport', viewportWidth: 390, viewportHeight: 600, dimensions, transcript: before }));
+});
+
+for (const [width, height] of [[1440, 1000], [820, 900], [390, 600]]) test(`question viewport spans the page with readable edge reserves at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height });
+  const { threadId } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
+  const questions = Array.from({ length: 16 }, (_, index): AsyncQuestionMessage => ({
+    sessionId: 'e2e-main', threadId, messageId: `edge-${index}`, status: 'pending',
+    createdAt: new Date(Date.UTC(2026, 11, 16, 0, 0, index)).toISOString(),
+    questions: [{ id: `edge-${index}-item`, question: `Question ${index}`, options: [] }],
+  }));
+  await installQuestions(page, questions);
+  await page.goto(`${prefix}/session/e2e-main`, { waitUntil: 'domcontentloaded' });
+  const toggle = page.getByRole('button', { name: 'Hide unanswered questions (16)', exact: true });
+  await expect(toggle).toBeVisible({ timeout: 90_000 });
+  const list = page.locator('.composer-question-stack .async-question-cards');
+  const geometry = await list.evaluate(element => {
+    const pane = document.querySelector('.chat-messages-pane')!;
+    const workspace = pane.closest('.scroll-overlay-layout')!.parentElement!.closest('.scroll-overlay-layout')!;
+    const header = workspace.querySelector('[data-scroll-overlay-header]')!;
+    const footer = pane.closest('.scroll-overlay-layout')!.querySelector('[data-scroll-overlay-footer]')!;
+    const rect = element.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    return { top: rect.top, bottom: rect.bottom, pageTop: pane.getBoundingClientRect().top, pageBottom: pane.getBoundingClientRect().bottom,
+      headerBottom: header.getBoundingClientRect().bottom, footerTop: footer.getBoundingClientRect().top,
+      paddingTop: Number.parseFloat(style.paddingTop), paddingBottom: Number.parseFloat(style.paddingBottom),
+      scrollPaddingTop: Number.parseFloat(style.scrollPaddingTop), scrollPaddingBottom: Number.parseFloat(style.scrollPaddingBottom),
+      scrollbar: style.scrollbarWidth, total: element.scrollHeight, height: element.clientHeight };
+  });
+  console.log(JSON.stringify({ event: 'question-full-page-boundaries', viewportWidth: width, viewportHeight: height, ...geometry }));
+  expect(Math.abs(geometry.top - geometry.pageTop)).toBeLessThan(1);
+  expect(Math.abs(geometry.bottom - geometry.pageBottom)).toBeLessThan(1);
+  expect(geometry.scrollbar).toBe('none');
+  await list.evaluate(element => { element.scrollTop = 0; });
+  const first = page.locator('[data-question-id="edge-0"]');
+  const firstRect = (await first.boundingBox())!;
+  expect(Math.abs(firstRect.y - geometry.headerBottom - 12)).toBeLessThan(1);
+  await page.mouse.move(firstRect.x + firstRect.width / 2, firstRect.y + 24);
+  await page.mouse.wheel(0, 250);
+  await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(100);
+  await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  const last = page.locator('[data-question-id="edge-15"]');
+  const lastRect = (await last.boundingBox())!;
+  const toggleRect = (await toggle.boundingBox())!;
+  expect(lastRect.y + lastRect.height).toBeLessThanOrEqual(toggleRect.y - 8);
+  expect(Math.abs(lastRect.y + lastRect.height - toggleRect.y + 20)).toBeLessThan(1);
+  await expect.poll(() => page.locator('.composer-question-visuals').evaluate(element => getComputedStyle(element).filter)).not.toBe('none');
+  const materials = await toggle.evaluate(element => {
+    const style = getComputedStyle(element);
+    const visuals = document.querySelector('.composer-question-visuals')!;
+    const stack = document.querySelector('.composer-question-stack')!;
+    const filter = stack.querySelector('filter')!;
+    const composer = document.querySelector('.composer-input-frame')!.getBoundingClientRect();
+    const header = document.querySelector('[data-scroll-overlay-header]')!.getBoundingClientRect();
+    return { shadow: style.boxShadow, background: style.backgroundColor,
+      cardFilter: getComputedStyle(visuals).filter, stackBackdrop: getComputedStyle(stack).backdropFilter,
+      sources: Array.from(filter.children).map(primitive => primitive.getAttribute('in')).filter(Boolean),
+      blur: filter.querySelector('feGaussianBlur')!.getAttribute('stdDeviation'),
+      masks: Array.from(filter.querySelectorAll('feImage')).map(image => decodeURIComponent(image.getAttribute('href')!)),
+      filtersExcludeActions: !visuals.contains(element), filtersExcludeTranscript: !visuals.contains(document.querySelector('.chat-messages-pane')),
+      transcriptFilter: getComputedStyle(document.querySelector('.chat-messages-pane')!).filter,
+      inputHit: Boolean(document.elementFromPoint(composer.x + composer.width / 2, composer.y + 12)?.closest('.composer-input-frame')),
+      headerHit: Boolean(document.elementFromPoint(header.x + header.width / 2, header.y + header.height / 2)?.closest('[data-scroll-overlay-header]')) };
+  });
+  console.log(JSON.stringify({ event: 'question-edge-materials', width, ...materials, masks: materials.masks.length }));
+  expect(materials.shadow).toContain('0px 0px');
+  expect(materials.blur).toBe('6');
+  expect(materials.masks).toHaveLength(2);
+  expect(materials.masks.every(mask => mask.includes('linearGradient'))).toBe(true);
+  expect(materials.sources).toContain('SourceGraphic');
+  expect(materials.sources).not.toContain('BackgroundImage');
+  expect(materials.stackBackdrop).toBe('none');
+  expect(materials.transcriptFilter).toBe('none');
+  expect(materials.filtersExcludeActions).toBe(true);
+  expect(materials.filtersExcludeTranscript).toBe(true);
+  expect(materials.inputHit).toBe(true);
+  expect(materials.headerHit).toBe(true);
+  await toggle.click();
+  await expect.poll(() => page.getByRole('button', { name: 'Show unanswered questions (16)', exact: true })
+    .evaluate(element => getComputedStyle(element).boxShadow)).not.toBe(materials.shadow);
+});
+
+test('short question groups rest above the actions and have no native scroll range', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const { threadId } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
+  const question: AsyncQuestionMessage = { sessionId: 'e2e-main', threadId, messageId: 'short-edge', status: 'pending',
+    createdAt: '2026-12-16T00:00:00Z', questions: [{ id: 'short-edge-item', question: 'A short question', options: [] }] };
+  await installQuestions(page, [question]);
+  await page.goto(`${prefix}/session/e2e-main`, { waitUntil: 'domcontentloaded' });
+  const toggle = page.getByRole('button', { name: 'Hide unanswered questions (1)', exact: true });
+  await expect(toggle).toBeVisible({ timeout: 90_000 });
+  const list = page.locator('.composer-question-stack .async-question-cards');
+  const card = page.locator('[data-question-id="short-edge"]');
+  const cardRect = (await card.boundingBox())!;
+  const toggleRect = (await toggle.boundingBox())!;
+  expect(Math.abs(cardRect.y + cardRect.height - toggleRect.y + 20)).toBeLessThan(1);
+  const before = await list.evaluate(element => ({ top: element.scrollTop, range: element.scrollHeight - element.clientHeight }));
+  expect(before).toEqual({ top: 0, range: 0 });
+  await page.mouse.move(cardRect.x + 40, cardRect.y + 20);
+  await page.mouse.wheel(0, -600);
+  await page.mouse.wheel(0, 600);
+  expect(await list.evaluate(element => element.scrollTop)).toBe(0);
+  const exposed = await page.evaluate(() => {
+    const input = document.querySelector('.composer-input-frame')!.getBoundingClientRect();
+    const toggle = document.querySelector('.composer-question-toggle')!.getBoundingClientRect();
+    const x = input.x + input.width / 2 - 80, y = toggle.y + toggle.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, transcript: Boolean(hit?.closest('.chat-messages-pane')) };
+  });
+  expect(exposed.transcript).toBe(true);
+  console.log(JSON.stringify({ event: 'short-question-resting-boundary', before, cardBottom: cardRect.y + cardRect.height, toggleTop: toggleRect.y, exposed }));
 });

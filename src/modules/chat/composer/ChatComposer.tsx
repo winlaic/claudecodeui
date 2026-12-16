@@ -79,8 +79,6 @@ type ChatComposerProps = {
   operationScope?: string;
   /** Headless session recovery and real queued inputs share the native composer presentation. */
   sessionOperations?: ReactNode;
-  /** Absolute transcript actions and question cards share the input's actual width without enlarging its measured footer. */
-  transcriptOverlay?: ReactNode;
   /** Failed HTTP commands share the same error notice when no operation receipt is available. */
   actionError?: ComposerOperationError;
   onDismissActionError?: () => void;
@@ -175,7 +173,6 @@ export default function ChatComposer({
   nativeControls,
   operationScope = 'new',
   sessionOperations,
-  transcriptOverlay,
   actionError,
   onDismissActionError,
   backgroundContext,
@@ -313,7 +310,6 @@ export default function ChatComposer({
       : t('input.hintText.enter');
   return (
     <div className="chat-composer-shell relative flex-shrink-0 px-2 pb-2 pt-0 sm:px-4 sm:pb-4 md:px-4 md:pb-6">
-      {transcriptOverlay && <div className="relative mx-auto h-0 chat-content-width">{transcriptOverlay}</div>}
       {pendingPermissionRequests.length > 0 && (
         <div className="mx-auto mb-3 chat-content-width">
           <PermissionRequestsBanner
