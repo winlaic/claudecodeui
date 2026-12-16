@@ -36,8 +36,47 @@ function transcript() {
   const read = (nextTop = 220) => { container.scrollTop = nextTop; controller.userScroll(); writes.length = 0; };
   const resize = () => resizeCallbacks.at(-1)!([], {} as ResizeObserver);
   const resizeViewport = (nextHeight: number) => { viewportHeight = nextHeight; top = Math.min(top, Math.max(0, height - viewportHeight)); };
-  return { container, controller, a, b, read, resize, resizeViewport, writes, addRow, grow: (delta: number) => { height += delta; } };
+  return { container, controller, changed, a, b, read, resize, resizeViewport, writes, addRow, grow: (delta: number) => { height += delta; } };
 }
+
+it('stays following when an upward gesture cannot move a fully visible conversation', () => {
+  const view = transcript(); view.resizeViewport(3000); view.resize();
+  try {
+    view.controller.userScroll(true);
+    expect(view.changed).toHaveBeenLastCalledWith(false);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+    view.grow(800); view.resize();
+    expect(view.container.scrollTop).toBe(300);
+  } finally { view.controller.disconnect(); }
+});
+
+it('reenters following when a bottom scroll event has no remaining distance after viewport clamping', () => {
+  const view = transcript(); view.addRow('tail', 1800, 600); view.controller.afterCommit(null);
+  try {
+    view.read(1920); view.resizeViewport(600); view.resize();
+    view.controller.userScroll();
+    expect(view.changed).toHaveBeenLastCalledWith(false);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+    view.grow(320); view.resize();
+    expect(view.container.scrollTop).toBe(2220);
+  } finally { view.controller.disconnect(); }
+});
+
+it('a scroll event at the recorded bottom resumes following after anchor compensation', () => {
+  const view = transcript(); const tail = view.addRow('tail', 1800, 600);
+  view.controller.afterCommit(null); view.read(1850);
+  try {
+    tail.move(100); view.grow(-100); view.resize();
+    expect(view.container.scrollTop).toBe(1900);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+    // The browser delivers this event after writeTop has recorded the achieved position.
+    view.controller.userScroll();
+    expect(view.changed).toHaveBeenLastCalledWith(false);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+    view.grow(200); view.resize();
+    expect(view.container.scrollTop).toBe(2100);
+  } finally { view.controller.disconnect(); }
+});
 
 it('preserves a negative anchor offset through prepend before painting, and through later async growth', () => {
   const view = transcript(); view.read();
@@ -245,12 +284,12 @@ it('keeps following when a taller viewport clamps scrollTop without changing con
   view.controller.disconnect();
 });
 
-it('viewport clamping preserves history reading and still respects explicit upward input', () => {
+it('viewport clamping resumes bottom following and still respects explicit upward input', () => {
   const view = transcript(); view.addRow('tail', 1800, 600); view.controller.afterCommit(null);
   view.read(1920); view.resizeViewport(600); view.resize();
-  expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+  expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
   view.grow(320); view.resize();
-  expect(view.container.scrollTop).toBe(1900);
+  expect(view.container.scrollTop).toBe(2220);
   view.controller.followBottom(); view.resizeViewport(700); view.controller.userScroll(true); view.resize();
   expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
   view.grow(100); view.resize();

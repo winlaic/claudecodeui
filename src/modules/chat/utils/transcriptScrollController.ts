@@ -196,15 +196,20 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       if (!restoring || (!upwardGesture && Math.abs(container.scrollTop - observedTop) < 0.5)) return false;
       initialized = true;
     }
-    const ownScroll = !upwardGesture && Math.abs(container.scrollTop - observedTop) < 0.5;
-    if (ownScroll) return false;
-    restoring = null;
     const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+    const atBottom = maxTop - container.scrollTop <= 1;
+    const ownScroll = !upwardGesture && Math.abs(container.scrollTop - observedTop) < 0.5;
+    // Layout/anchor compensation may reach the bottom before its scroll event.
+    // That event must still resume following even when its position was already recorded.
+    if (ownScroll && (following || !atBottom)) return false;
+    restoring = null;
     // Shorter content or a taller viewport can clamp an out-of-range top to the new bottom without user input.
-    // Preserve the prior policy for that layout change, including readers who had already stopped following.
+    // A clamp is not an upward gesture; reaching the bottom resumes following.
     const clampedByLayout = position !== null && observedTop > maxTop && Math.abs(container.scrollTop - maxTop) < 0.5;
     const movingUp = container.scrollTop < observedTop - 0.5;
-    if (upwardGesture || (!clampedByLayout && movingUp)) following = false;
+    if (upwardGesture && maxTop > 0) following = false;
+    else if (atBottom) following = true;
+    else if (!clampedByLayout && movingUp) following = false;
     else if (!clampedByLayout) following = maxTop - container.scrollTop < 50;
     const viewportTop = container.getBoundingClientRect().top + container.clientTop;
     const point = liveTouchPoint();
