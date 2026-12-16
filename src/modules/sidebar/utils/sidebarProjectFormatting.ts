@@ -118,33 +118,53 @@ const getProjectLastActivity = (project: Project): Date => {
   }, new Date(0));
 };
 
+const PROJECT_ACTIVITY_REORDER_THRESHOLD_MS = 3 * 60_000;
+
+/** Sidebar activity ordering retains prior neighbours until a three-minute lead warrants promotion. */
 export const sortProjects = (
   projects: Project[],
   projectSortOrder: ProjectSortOrder,
+  previousProjects: Project[] = [],
 ): Project[] => {
-  const byName = [...projects];
+  const previousRanks = new Map(previousProjects.map((project, index) => [project.projectId, index]));
+  const byActivity = projects.map(project => ({
+    project,
+    isStarred: Boolean(project.isStarred),
+    activity: projectSortOrder === 'date' ? getProjectLastActivity(project).getTime() : 0,
+    previousRank: previousRanks.get(project.projectId) ?? previousProjects.length,
+  }));
 
-  byName.sort((projectA, projectB) => {
-    // Star order now comes from backend `projects.isStarred`.
-    const aStarred = Boolean(projectA.isStarred);
-    const bStarred = Boolean(projectB.isStarred);
-
-    if (aStarred && !bStarred) {
-      return -1;
+  byActivity.sort((a, b) => {
+    // Star priority is immediate; the history only stabilizes each star group.
+    const starOrder = Number(b.isStarred) - Number(a.isStarred);
+    if (starOrder) return starOrder;
+    if (projectSortOrder === 'name') {
+      return (a.project.displayName || a.project.projectId).localeCompare(b.project.displayName || b.project.projectId);
     }
-
-    if (!aStarred && bStarred) {
-      return 1;
-    }
-
-    if (projectSortOrder === 'date') {
-      return getProjectLastActivity(projectB).getTime() - getProjectLastActivity(projectA).getTime();
-    }
-
-    return (projectA.displayName || projectA.projectId).localeCompare(projectB.displayName || projectB.projectId);
+    const previousOrder = a.previousRank - b.previousRank;
+    // Newly discovered rows have no history, so seed them newest first after retained rows.
+    return previousOrder || b.activity - a.activity;
   });
 
-  return byName;
+  if (projectSortOrder === 'date' && previousProjects.length > 0) {
+    // A pairwise "close timestamps are equal" comparator is not transitive.
+    // Instead, explicitly promote a row past each adjacent older neighbour.
+    // Close neighbours stay together, even in a chain spanning three minutes.
+    for (let index = 1; index < byActivity.length; index += 1) {
+      const candidate = byActivity[index];
+      let destination = index;
+      while (destination > 0) {
+        const preceding = byActivity[destination - 1];
+        if (candidate.isStarred !== preceding.isStarred
+          || candidate.activity - preceding.activity < PROJECT_ACTIVITY_REORDER_THRESHOLD_MS) break;
+        byActivity[destination] = preceding;
+        destination -= 1;
+      }
+      byActivity[destination] = candidate;
+    }
+  }
+
+  return byActivity.map(row => row.project);
 };
 
 export const filterProjects = (projects: Project[], searchFilter: string): Project[] => {

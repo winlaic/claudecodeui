@@ -6,11 +6,11 @@ import { subscribeToUserPreferences } from '@/shared/userSettings';
 import { usePaletteOps } from '@/modules/command-palette';
 import { mergeRecentConversationMetadata } from '@/modules/sidebar/utils/recentConversationMetadata';
 import { useProjectPresentationOrder } from '@/modules/sidebar/hooks/useProjectPresentationOrder';
+import { useProjectActivityOrder } from '@/modules/sidebar/hooks/useProjectActivityOrder';
 import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationProjectResult, ConversationSearchResults, LLMProvider, Project, ProjectSession, ProjectSortOrder, RecentConversationListItem, SearchProgress, ActiveSidebarRename, PendingSidebarDeletion, SessionTitleSearchResult, SessionWithProvider, SidebarSearchMode, SidebarSessionSelection } from '@/shared/types';
 import {
   filterProjects,
   getAllSessions,
-  sortProjects,
 } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import {
   clearLegacyStarredProjectIds,
@@ -753,9 +753,10 @@ export function useSidebarController({
     });
   }, [optimisticStarByProjectId, projects]);
 
+  const projectsByActivity = useProjectActivityOrder(projectsWithResolvedStarState, projectSortOrder);
   const sortedProjects = useMemo(
-    () => applyPresentationOrder(sortProjects(projectsWithResolvedStarState, projectSortOrder)),
-    [applyPresentationOrder, projectSortOrder, projectsWithResolvedStarState],
+    () => applyPresentationOrder(projectsByActivity),
+    [applyPresentationOrder, projectsByActivity],
   );
 
   const runningProjects = useMemo(() => {
