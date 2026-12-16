@@ -75,6 +75,18 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
     expect(material.scrollWidth).toBeLessThanOrEqual(material.clientWidth + 1);
     expect(material.corners).toEqual(['18px', '18px', '18px', '18px']);
   }
+  const backdropRoots = await latest.evaluate(element => {
+    const roots = [];
+    for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor);
+      if (style.filter !== 'none' || style.maskImage !== 'none' || Number(style.opacity) < 1) {
+        roots.push({ className: ancestor.className, filter: style.filter, mask: style.maskImage, opacity: style.opacity });
+      }
+    }
+    return roots;
+  });
+  console.log(JSON.stringify({ event: 'question-glass-backdrop-roots', theme, backdropRoots }));
+  expect(backdropRoots).toEqual([]);
   await expect(older.getByRole('textbox')).toBeHidden();
   await latest.getByRole('button', { name: 'Collapse', exact: true }).click();
   await expect(latest.getByRole('textbox')).toBeHidden();

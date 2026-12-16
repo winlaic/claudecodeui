@@ -229,31 +229,35 @@ for (const [width, height] of [[1440, 1000], [820, 900], [390, 600]]) test(`ques
   const toggleRect = (await toggle.boundingBox())!;
   expect(lastRect.y + lastRect.height).toBeLessThanOrEqual(toggleRect.y - 8);
   expect(Math.abs(lastRect.y + lastRect.height - toggleRect.y + 20)).toBeLessThan(1);
-  await expect.poll(() => page.locator('.composer-question-visuals').evaluate(element => getComputedStyle(element).filter)).not.toBe('none');
+  // Programmatic scrollTop changes precede native scroll delivery; inspect the mask after that event updates its paint offset.
+  await expect.poll(() => list.evaluate(element => Math.abs(element.scrollTop - Number.parseFloat(
+    (element.closest('.composer-question-stack') as HTMLElement).style.getPropertyValue('--question-scroll-offset'))))).toBeLessThan(1);
   const materials = await toggle.evaluate(element => {
     const style = getComputedStyle(element);
     const visuals = document.querySelector('.composer-question-visuals')!;
     const stack = document.querySelector('.composer-question-stack')!;
-    const filter = stack.querySelector('filter')!;
+    const cards = Array.from(stack.querySelectorAll<HTMLElement>('[data-question-id]'));
     const composer = document.querySelector('.composer-input-frame')!.getBoundingClientRect();
     const header = document.querySelector('[data-scroll-overlay-header]')!.getBoundingClientRect();
     return { shadow: style.boxShadow, background: style.backgroundColor,
       cardFilter: getComputedStyle(visuals).filter, stackBackdrop: getComputedStyle(stack).backdropFilter,
-      sources: Array.from(filter.children).map(primitive => primitive.getAttribute('in')).filter(Boolean),
-      blur: filter.querySelector('feGaussianBlur')!.getAttribute('stdDeviation'),
-      masks: Array.from(filter.querySelectorAll('feImage')).map(image => decodeURIComponent(image.getAttribute('href')!)),
+      cardBackdrops: cards.map(card => getComputedStyle(card).backdropFilter),
+      masks: cards.map(card => getComputedStyle(card).maskImage), filterCount: stack.querySelectorAll('filter').length,
+      fadeBoundaries: cards.map(card => card.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(card).maskImage.match(/-?[\d.]+px/)![0])),
       filtersExcludeActions: !visuals.contains(element), filtersExcludeTranscript: !visuals.contains(document.querySelector('.chat-messages-pane')),
       transcriptFilter: getComputedStyle(document.querySelector('.chat-messages-pane')!).filter,
       inputHit: Boolean(document.elementFromPoint(composer.x + composer.width / 2, composer.y + 12)?.closest('.composer-input-frame')),
       headerHit: Boolean(document.elementFromPoint(header.x + header.width / 2, header.y + header.height / 2)?.closest('[data-scroll-overlay-header]')) };
   });
-  console.log(JSON.stringify({ event: 'question-edge-materials', width, ...materials, masks: materials.masks.length }));
+  console.log(JSON.stringify({ event: 'question-edge-materials', width, ...materials, masks: materials.masks.length,
+    cardBackdrops: [...new Set(materials.cardBackdrops)], fadeBoundaries: [...new Set(materials.fadeBoundaries)] }));
   expect(materials.shadow).toContain('0px 0px');
-  expect(materials.blur).toBe('6');
-  expect(materials.masks).toHaveLength(2);
-  expect(materials.masks.every(mask => mask.includes('linearGradient'))).toBe(true);
-  expect(materials.sources).toContain('SourceGraphic');
-  expect(materials.sources).not.toContain('BackgroundImage');
+  expect(materials.cardFilter).toBe('none');
+  expect(materials.filterCount).toBe(0);
+  expect(materials.cardBackdrops.every(backdrop => backdrop.includes('blur(12px)'))).toBe(true);
+  expect(materials.masks).toHaveLength(16);
+  expect(materials.masks.every(mask => mask.includes('linear-gradient'))).toBe(true);
+  for (const boundary of materials.fadeBoundaries) expect(Math.abs(boundary - geometry.pageBottom + geometry.paddingBottom)).toBeLessThan(1);
   expect(materials.stackBackdrop).toBe('none');
   expect(materials.transcriptFilter).toBe('none');
   expect(materials.filtersExcludeActions).toBe(true);

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 
 type Props = {
@@ -8,58 +8,63 @@ type Props = {
   children: ReactNode;
 };
 
-function gradientImage(height: number, start: number, end: number) {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1" height="${height}" viewBox="0 0 1 ${height}"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${start}" y2="${end}"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white" stop-opacity="1"/></linearGradient></defs><rect width="1" height="${height}" fill="url(#fade)"/></svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-/** ComposerTranscriptOverlay dissolves only question pixels while leaving the transcript and floating actions untouched. */
+/** ComposerTranscriptOverlay fades each card at the measured edge without isolating its glass backdrop from the transcript. */
 export function QuestionCardViewport({ id, hidden, containerRef, children }: Props) {
-  const filterId = useId();
   const frameRef = useRef<HTMLDivElement>(null);
-  // The compositing mask follows measured workspace edges, including resizing and keyboard-driven input changes.
-  const [geometry, setGeometry] = useState<{ width: number; height: number; bottomInset: number } | null>(null);
   useLayoutEffect(() => {
     const frame = frameRef.current;
     const container = containerRef.current;
-    if (hidden || !frame || !container) return;
+    const content = container?.querySelector<HTMLElement>('.async-question-cards-content');
+    if (hidden || !frame || !container || !content) return;
+    let observedCards = new Set<HTMLElement>();
+    let resizeObserver: ResizeObserver | undefined;
+    const write = (element: HTMLElement, property: string, value: number) => {
+      const pixels = `${value}px`;
+      if (element.style.getPropertyValue(property) !== pixels) element.style.setProperty(property, pixels);
+    };
+    // Scrolling changes one inherited paint variable; it neither measures nor re-renders individual cards.
+    const syncScroll = () => write(frame, '--question-scroll-offset', container.scrollTop);
     const measure = () => {
-      const { width, height } = frame.getBoundingClientRect();
-      if (width <= 0 || height <= 0) return;
-      const bottomInset = Number.parseFloat(getComputedStyle(container).scrollPaddingBottom) || 0;
-      setGeometry(previous => previous?.width === width && previous.height === height && previous.bottomInset === bottomInset
-        ? previous : { width, height, bottomInset });
+      const { height } = frame.getBoundingClientRect();
+      if (height <= 0) return;
+      const style = getComputedStyle(container);
+      const topInset = Number.parseFloat(style.paddingTop) || 0;
+      const bottomInset = Number.parseFloat(style.scrollPaddingBottom) || 0;
+      const contentTop = content.getBoundingClientRect().top;
+      const cards = Array.from(content.querySelectorAll<HTMLElement>('[data-question-id]'));
+      const positions = cards.map(card => ({ card, offset: card.getBoundingClientRect().top - contentTop }));
+      // Measure before writing paint-only masks, retaining each card's normal backdrop-filter sampling.
+      write(frame, '--question-fade-content-origin', height - bottomInset - topInset);
+      write(frame, '--question-fade-distance', Math.min(144, bottomInset));
+      syncScroll();
+      for (const { card, offset } of positions) write(card, '--question-card-offset', offset);
+      const nextCards = new Set(cards);
+      for (const card of observedCards) if (!nextCards.has(card)) resizeObserver?.unobserve(card);
+      for (const card of nextCards) if (!observedCards.has(card)) resizeObserver?.observe(card);
+      observedCards = nextCards;
     };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    // The content box changes when the inherited composer inset changes, even if the full-page border box does not.
-    observer.observe(container);
-    return () => observer.disconnect();
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(measure);
+      resizeObserver.observe(frame);
+      // The content box catches inherited edge padding; card sizes catch disclosure and answer edits.
+      resizeObserver.observe(container);
+      resizeObserver.observe(content);
+      for (const card of observedCards) resizeObserver.observe(card);
+    }
+    const mutationObserver = new MutationObserver(measure);
+    mutationObserver.observe(content, { childList: true });
+    container.addEventListener('scroll', syncScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', syncScroll);
+      mutationObserver.disconnect();
+      resizeObserver?.disconnect();
+    };
   }, [hidden, containerRef]);
 
-  const clearBottom = geometry ? Math.max(0, geometry.height - geometry.bottomInset) : 0;
   return <div id={id} ref={frameRef} hidden={hidden} className="composer-question-stack pointer-events-none absolute inset-0">
-    <div className="composer-question-visuals absolute inset-0" style={geometry ? { filter: `url("#${filterId}")` } : undefined}>
+    <div className="composer-question-visuals absolute inset-0">
       {children}
     </div>
-    {geometry && <svg className="pointer-events-none absolute h-0 w-0" aria-hidden focusable="false">
-      <defs>
-        <filter id={filterId} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse"
-          x="0" y="0" width={geometry.width} height={geometry.height} colorInterpolationFilters="sRGB">
-          {/* SourceGraphic contains only the mounted question cards, never backdrop pixels from the conversation. */}
-          <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="softCards" />
-          <feImage href={gradientImage(geometry.height, clearBottom, clearBottom + 80)}
-            x="0" y="0" width={geometry.width} height={geometry.height} preserveAspectRatio="none" result="blurAmount" />
-          <feComposite in="SourceGraphic" in2="blurAmount" operator="out" result="clearCards" />
-          <feComposite in="softCards" in2="blurAmount" operator="in" result="blurredCards" />
-          <feComposite in="clearCards" in2="blurredCards" operator="arithmetic" k2="1" k3="1" result="blendedCards" />
-          <feImage href={gradientImage(geometry.height, clearBottom, clearBottom + Math.min(144, geometry.bottomInset))}
-            x="0" y="0" width={geometry.width} height={geometry.height} preserveAspectRatio="none" result="fadeAmount" />
-          <feComposite in="blendedCards" in2="fadeAmount" operator="out" />
-        </filter>
-      </defs>
-    </svg>}
   </div>;
 }
