@@ -1,5 +1,6 @@
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
+import { codexPersistedSettingsReader } from '@/modules/providers/list/codex/codex-persisted-settings.reader.js';
 import type { IProviderSessionMetadata, CodexAppServerConnection, ProviderHistoryReference, ProviderSessionMetadata, ProviderSessionSettings, ProviderPermissionProfile, ProviderSubmissionReceipt } from '@/shared/index.js';
 import { AppError } from '@/shared/index.js';
 
@@ -13,12 +14,16 @@ const sourceKinds: ThreadSourceKind[] = ['cli', 'vscode', 'exec', 'appServer', '
 
 class CodexSessionMetadata implements IProviderSessionMetadata {
   private readonly observed = new WeakMap<CodexAppServerConnection, Map<string, ProviderSessionSettings>>();
+  // Concurrent metadata consumers share one native hydration per thread and connection.
+  private readonly settingsLoads = new WeakMap<CodexAppServerConnection, Map<string, Promise<ProviderSessionSettings | undefined>>>();
 
   /** Main runtime registers before resume so native settings notifications are not missed. */
   observe(connection: CodexAppServerConnection): void {
     if (this.observed.has(connection)) return;
     const settings = new Map<string, ProviderSessionSettings>();
+    const loads = new Map<string, Promise<ProviderSessionSettings | undefined>>();
     this.observed.set(connection, settings);
+    this.settingsLoads.set(connection, loads);
     connection.onNotification((method, raw) => {
       if (method === 'thread/closed' || method === 'thread/deleted') { settings.delete((raw as { threadId: string }).threadId); return; }
       if (method !== 'thread/settings/updated') return;
@@ -31,7 +36,23 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
         permissions: native.activePermissionProfile?.id,
       });
     });
-    connection.onExit(() => settings.clear());
+    connection.onExit(() => { settings.clear(); loads.clear(); });
+  }
+
+  private async loadSettings(connection: CodexAppServerConnection, threadId: string, filePath: string | null): Promise<ProviderSessionSettings | undefined> {
+    const observed = this.observed.get(connection)?.get(threadId);
+    if (observed) return observed;
+    const loads = this.settingsLoads.get(connection)!;
+    let load = loads.get(threadId);
+    if (!load) {
+      // thread/read omits settings; thread/resume cannot inspect archived
+      // threads and can activate queued work. Read the native checkpoint instead.
+      load = codexPersistedSettingsReader.read(filePath, threadId).finally(() => { loads.delete(threadId); });
+      loads.set(threadId, load);
+    }
+    const persisted = await load;
+    // Live notifications received during the file read remain authoritative.
+    return this.observed.get(connection)?.get(threadId) ?? persisted;
   }
 
   /** Resume results expose settings even when the asynchronous update notification has not arrived. */
@@ -64,11 +85,11 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
       const rpc = new CodexProtocolClient(connection);
       const { thread } = await rpc.call('thread/read', { threadId: reference.nativeSessionId });
       const archived = await rpc.call('thread/list', { includedThreadIds: [thread.id], archived: true, limit: 1, sourceKinds });
-      const known = this.observed.get(connection)?.get(thread.id);
+      const known = await this.loadSettings(connection, thread.id, thread.path);
       return { nativeSessionId: thread.id, forkedFromId: thread.forkedFromId, title: thread.name, path: thread.path, archived: archived.data.some((entry) => entry.id === thread.id),
         historyMode: thread.historyMode, active: thread.status.type === 'active', modelProvider: thread.modelProvider,
         // Native thread summaries use null for unavailable values; a full observed resume remains authoritative.
-        settings: { ...known, model: thread.model ?? known?.model, effort: thread.reasoningEffort ?? known?.effort }, settingsKnown: Boolean(known) };
+        settings: { ...known, model: thread.model ?? known?.model, effort: thread.reasoningEffort ?? known?.effort }, settingsKnown: Boolean(known?.mode) };
     });
   }
 

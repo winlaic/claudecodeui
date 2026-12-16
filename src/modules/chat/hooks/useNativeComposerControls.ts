@@ -4,11 +4,12 @@ import { api, readApiJson } from '@/shared/api';
 import type { LLMProvider, NativeComposerControls, ProviderSessionSettings, SessionMetadataSnapshot } from '@/shared/types';
 
 /** ChatInterface integrates native settings and compaction with the existing composer, scoped to its current conversation. */
-export function useNativeComposerControls({ provider, sessionId, draftScope, snapshot, onRefresh }: {
+export function useNativeComposerControls({ provider, sessionId, draftScope, snapshot, metadataError, onRefresh }: {
   provider: LLMProvider;
   sessionId: string | null;
   draftScope: string;
   snapshot: SessionMetadataSnapshot | null;
+  metadataError?: string | null;
   onRefresh: () => Promise<void>;
 }): { controls: NativeComposerControls | undefined; startupSettings: ProviderSessionSettings | undefined } {
   const scope = sessionId ?? draftScope;
@@ -59,6 +60,8 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
     controls: {
       settings: sessionId ? snapshot?.native?.settings ?? {} : { mode: 'default', ...startupSettings },
       settingsDisabled: pending || Boolean(sessionId && !snapshot?.capabilities.metadata.available),
+      settingsStatus: !sessionId ? 'ready' : metadataError ? 'error' : !snapshot ? 'loading' : snapshot.native?.settings.mode ? 'ready' : 'unavailable',
+      settingsReadError: sessionId ? metadataError ?? undefined : undefined,
       onSelectApprovalPolicy: (approvalPolicy) => updateSettings({ approvalPolicy }),
       onSelectMode: (mode) => updateSettings({ mode }),
       onSelectServiceTier: (serviceTier) => updateSettings({ serviceTier }),

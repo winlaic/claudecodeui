@@ -261,6 +261,9 @@
       "never": "Do not request approval; deny actions outside the permission boundary."
     },
     "conversationMode": "Conversation mode",
+    "conversationModeLoading": "Loading mode…",
+    "conversationModeReadFailed": "Could not load mode",
+    "conversationModeUnavailable": "Mode unavailable",
     "conversationModes": {
       "default": "Default",
       "plan": "Plan"

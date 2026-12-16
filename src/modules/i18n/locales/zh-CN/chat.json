@@ -364,6 +364,9 @@
       "never": "不发起审批请求，受权限限制的操作直接拒绝。"
     },
     "conversationMode": "对话模式",
+    "conversationModeLoading": "正在读取模式…",
+    "conversationModeReadFailed": "模式读取失败",
+    "conversationModeUnavailable": "模式信息不可用",
     "conversationModes": {
       "default": "默认",
       "plan": "计划"

@@ -2056,7 +2056,7 @@ export type ProviderPermissionProfile = { id: string; description: string | null
 export type SessionMetadataOperation = { operationId: string; sessionId: string; kind: 'rename' | 'archive' | 'restore' | 'settings' | 'delete';
   title?: string; settings?: ProviderSessionSettings; origin?: 'native' | 'manual'; historyVersion?: number;
   status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
-/** Native metadata snapshot; settings are unknown until the current connection has observed them. */
+/** Native metadata snapshot; settings come from the live runtime or native checkpoints and may be incomplete on older servers. */
 export type ProviderSessionMetadata = {
   nativeSessionId: string;
   /** Native fork lineage used only for explicit association of a lost creation response. */

@@ -272,6 +272,7 @@ function ChatInterface({
     sessionId: selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null,
     draftScope: `${provider}:${selectedProject?.projectId ?? ''}:${newSessionTrigger ?? 0}`,
     snapshot: sessionMetadata.data,
+    metadataError: sessionMetadata.error,
     onRefresh: refreshSessionMetadata,
   });
   useEffect(() => {

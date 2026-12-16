@@ -548,6 +548,8 @@ export default function ChatComposer({
 
             {nativeControls && <ComposerConversationModeMenu
               mode={nativeControls.settings.mode}
+              status={nativeControls.settingsStatus}
+              error={nativeControls.settingsReadError}
               onSelectMode={nativeControls.onSelectMode}
               disabled={nativeControls.settingsDisabled}
             />}

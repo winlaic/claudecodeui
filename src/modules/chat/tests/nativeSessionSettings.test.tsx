@@ -1,10 +1,11 @@
-import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import '@/modules/i18n';
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import ComposerConversationModeMenu from '@/modules/chat/composer/ComposerConversationModeMenu';
 import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeComposerControls';
+import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
 import { api } from '@/shared/api';
 import type { NativeComposerControls, ProviderSessionSettings, SessionMetadataSnapshot } from '@/shared/types';
 
@@ -74,8 +75,36 @@ it('compaction uses the current history revision and cannot be submitted twice w
 it('unknown native settings are preserved and providers without this capability have no extra controls', () => {
   const hook = renderHook(() => useNativeComposerControls({ provider: 'codex', sessionId: 'session-a', draftScope: 'draft', snapshot: snapshot(), onRefresh: vi.fn() }));
   expect(hook.result.current.controls!.settings).toEqual({});
+  expect(hook.result.current.controls!.settingsStatus).toBe('unavailable');
   const unsupported = renderHook(() => useNativeComposerControls({ provider: 'claude', sessionId: null, draftScope: 'draft', snapshot: null, onRefresh: vi.fn() }));
   expect(unsupported.result.current.controls).toBeUndefined();
+});
+
+it('existing conversations distinguish loading, read errors and effective native modes', () => {
+  const hook = renderHook(({ metadata, error }: { metadata: SessionMetadataSnapshot | null; error: string | null }) =>
+    useNativeComposerControls({ provider: 'codex', sessionId: 'session-a', draftScope: 'draft', snapshot: metadata, metadataError: error, onRefresh: vi.fn() }),
+  { initialProps: { metadata: null as SessionMetadataSnapshot | null, error: null as string | null } });
+  expect(hook.result.current.controls!.settingsStatus).toBe('loading');
+  hook.rerender({ metadata: null, error: 'Native resume failed' });
+  expect(hook.result.current.controls!.settingsStatus).toBe('error');
+  expect(hook.result.current.controls!.settingsReadError).toBe('Native resume failed');
+  hook.rerender({ metadata: snapshot({ mode: 'plan' }), error: null });
+  expect(hook.result.current.controls!.settingsStatus).toBe('ready');
+  expect(hook.result.current.controls!.settings.mode).toBe('plan');
+  expect(hook.result.current.controls!.settingsReadError).toBeUndefined();
+});
+
+it('metadata read failures stay with their conversation and a refresh recovers the native snapshot', async () => {
+  vi.spyOn(api.sessionMetadata, 'read').mockResolvedValueOnce(response({}, 503)).mockImplementation(async () => response(snapshot({ mode: 'plan' })));
+  const subscribe = vi.fn(() => () => {});
+  const hook = renderHook(({ sessionId }) => useSessionMetadata(sessionId, subscribe), { initialProps: { sessionId: 'session-a' } });
+  await waitFor(() => expect(hook.result.current.error).toBe('Native settings rejected'));
+  hook.rerender({ sessionId: 'session-b' });
+  expect(hook.result.current.error).toBeNull();
+  expect(hook.result.current.data).toBeNull();
+  await waitFor(() => expect(hook.result.current.data?.native?.settings.mode).toBe('plan'));
+  await act(() => hook.result.current.refresh());
+  expect(hook.result.current.error).toBeNull();
 });
 
 const controls = (settings: ProviderSessionSettings): NativeComposerControls => ({ settings, settingsDisabled: false, onSelectApprovalPolicy: vi.fn(), onSelectMode: vi.fn(), onSelectServiceTier: vi.fn(), canCompact: true, onCompact: vi.fn() });
@@ -104,8 +133,20 @@ it('the existing model menu exposes approval policy alongside reasoning and reta
 it('conversation mode uses the composer menu surface and preserves unknown native choices', () => {
   const select = vi.fn();
   render(<ComposerConversationModeMenu mode={undefined} onSelectMode={select} disabled={false} />);
+  expect(screen.getByRole('button', { name: 'Conversation mode: Mode unavailable' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Conversation mode/ }));
   expect(screen.getAllByRole('menuitemradio').every((item) => item.getAttribute('aria-checked') === 'false')).toBe(true);
   fireEvent.click(screen.getByRole('menuitemradio', { name: /^Plan/ }));
   expect(select).toHaveBeenCalledWith('plan');
+});
+
+it.each([
+  ['loading', 'Loading mode…'],
+  ['error', 'Could not load mode'],
+] as const)('conversation mode renders %s without implying a configuration choice', (status, label) => {
+  render(<ComposerConversationModeMenu mode={undefined} status={status} error={status === 'error' ? 'Native read failed' : undefined}
+    onSelectMode={vi.fn()} disabled />);
+  const button = screen.getByRole('button', { name: `Conversation mode: ${label}` });
+  expect(button.getAttribute('aria-busy')).toBe(String(status === 'loading'));
+  if (status === 'error') expect(button.getAttribute('title')).toBe('Native read failed');
 });

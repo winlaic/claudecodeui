@@ -2160,6 +2160,10 @@ export type ProviderSessionSettings = { model?: string | null; effort?: string |
 export type NativeComposerControls = {
   settings: ProviderSessionSettings;
   settingsDisabled: boolean;
+  /** Distinguishes initial hydration, read failures and unavailable native modes from an effective selection. */
+  settingsStatus?: 'loading' | 'ready' | 'error' | 'unavailable';
+  /** Native metadata read failure shown with the mode status, independently of mutation errors. */
+  settingsReadError?: string;
   onSelectApprovalPolicy: (policy: NonNullable<ProviderSessionSettings['approvalPolicy']>) => void;
   onSelectMode: (mode: NonNullable<ProviderSessionSettings['mode']>) => void;
   onSelectServiceTier: (tier: string | null) => void;
