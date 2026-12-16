@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import test from 'node:test';
+
+type Client = { url: string; focus: () => Promise<void>; postMessage: (message: unknown) => void };
+
+function createWorker(scope: string, clients: Client[] = []) {
+  const handlers = new Map<string, (event: Record<string, unknown>) => void>();
+  const installedUrls: string[] = [];
+  const deletedCaches: string[] = [];
+  const openedWindows: string[] = [];
+  const notifications: Array<{ title: string; options: Record<string, unknown> }> = [];
+  const cacheNames = ['cloudcli-%2Fapps%2Fchat%2F-v2', 'cloudcli-%2Fapps%2Fother%2F-v2', 'unrelated-app'];
+  const context = vm.createContext({
+    URL, Response,
+    fetch: async () => new Response('network'),
+    caches: {
+      open: async () => ({ addAll: async (urls: string[]) => { installedUrls.push(...urls); }, match: async () => undefined, put: async () => undefined }),
+      keys: async () => cacheNames,
+      delete: async (name: string) => { deletedCaches.push(name); return true; },
+    },
+    self: {
+      registration: { scope, showNotification: async (title: string, options: Record<string, unknown>) => { notifications.push({ title, options }); } },
+      addEventListener: (name: string, handler: (event: Record<string, unknown>) => void) => handlers.set(name, handler),
+      skipWaiting: () => undefined,
+      clients: {
+        claim: async () => undefined,
+        matchAll: async () => clients,
+        openWindow: async (url: string) => { openedWindows.push(url); },
+      },
+    },
+  });
+  vm.runInContext(fs.readFileSync('public/sw.js', 'utf8'), context);
+  const dispatch = async (name: string, data: Record<string, unknown> = {}) => {
+    const pending: Promise<unknown>[] = [];
+    let intercepted = false;
+    handlers.get(name)!({ ...data,
+      waitUntil: (promise: Promise<unknown>) => pending.push(promise),
+      respondWith: (promise: Promise<unknown>) => { intercepted = true; pending.push(promise); },
+    });
+    while (pending.length) await Promise.all(pending.splice(0));
+    return intercepted;
+  };
+  return { dispatch, installedUrls, deletedCaches, openedWindows, notifications };
+}
+
+test('PWA installs its scoped manifest and only removes caches owned by that deployment', async () => {
+  const worker = createWorker('https://example.test/apps/chat/');
+  await worker.dispatch('install');
+  assert.deepEqual(worker.installedUrls, ['https://example.test/apps/chat/manifest.json']);
+  await worker.dispatch('activate');
+  assert.deepEqual(worker.deletedCaches, ['cloudcli-%2Fapps%2Fchat%2F-v2']);
+});
+
+test('PWA leaves other deployments and API requests outside its fetch handler', async () => {
+  const worker = createWorker('https://example.test/apps/chat/');
+  for (const url of ['https://example.test/apps/other/assets/main.js', 'https://cdn.test/assets/main.js', 'https://example.test/apps/chat/api/projects']) {
+    assert.equal(await worker.dispatch('fetch', { request: new Request(url) }), false);
+  }
+  assert.equal(await worker.dispatch('fetch', { request: new Request('https://example.test/apps/chat/assets/main.js') }), true);
+});
+
+test('notification assets and newly opened session windows stay inside the deployment', async () => {
+  const worker = createWorker('https://example.test/apps/chat/');
+  await worker.dispatch('push', { data: { json: () => ({ title: 'Done', data: { sessionId: 'one/two' } }) } });
+  assert.equal(worker.notifications[0].options.icon, 'https://example.test/apps/chat/logo-256.png');
+  assert.equal(worker.notifications[0].options.badge, 'https://example.test/apps/chat/logo-128.png');
+  await worker.dispatch('notificationclick', { notification: { data: { sessionId: 'one/two' }, close: () => undefined } });
+  assert.deepEqual(worker.openedWindows, ['https://example.test/apps/chat/session/one%2Ftwo']);
+});
+
+test('notifications focus only a matching deployment and pass its UI a logical route', async () => {
+  const focused: string[] = [];
+  const messages: unknown[] = [];
+  const client = (url: string): Client => ({ url, focus: async () => { focused.push(url); }, postMessage: message => messages.push(message) });
+  const worker = createWorker('https://example.test/apps/chat/', [client('https://example.test/apps/other/'), client('https://example.test/apps/chat/session/old')]);
+  await worker.dispatch('notificationclick', { notification: { data: { sessionId: 'new' }, close: () => undefined } });
+  assert.deepEqual(focused, ['https://example.test/apps/chat/session/old']);
+  const message = messages[0] as { urlPath: string; sessionId: string };
+  assert.equal(message.urlPath, '/session/new');
+  assert.equal(message.sessionId, 'new');
+  assert.deepEqual(worker.openedWindows, []);
+});

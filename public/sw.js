@@ -1,124 +1,80 @@
-// Service Worker for CloudCLI PWA
-// Cache only manifest (needed for PWA install). HTML and JS are never pre-cached
-// so a rebuild + refresh always picks up the latest assets.
-const CACHE_NAME = 'claude-ui-v2';
-const urlsToCache = [
-  '/manifest.json'
-];
+// Each deployment owns its cache and notification windows through the registration scope.
+const APP_BASE_URL = new URL(self.registration.scope);
+const CACHE_PREFIX = `cloudcli-${encodeURIComponent(APP_BASE_URL.pathname)}-`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
+const appUrl = path => new URL(path.replace(/^\//, ''), APP_BASE_URL).href;
+const isAppUrl = url => url.origin === APP_BASE_URL.origin && url.pathname.startsWith(APP_BASE_URL.pathname);
 
-// Install event
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(urlsToCache))
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll([appUrl('/manifest.json')])));
   self.skipWaiting();
 });
 
-// Fetch event — network-first for everything except hashed assets
 self.addEventListener('fetch', event => {
-  const url = event.request.url;
+  const url = new URL(event.request.url);
+  if (!isAppUrl(url)) return;
+  const pathname = `/${url.pathname.slice(APP_BASE_URL.pathname.length)}`;
+  // APIs and upgrades stay under their existing network/authentication owners.
+  if (pathname === '/api' || pathname.startsWith('/api/') || pathname === '/ws') return;
 
-  // Never intercept API requests or WebSocket upgrades
-  if (url.includes('/api/') || url.includes('/ws')) {
-    return;
-  }
-
-  // Navigation requests (HTML) — always go to network, no caching
   if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request).catch(() => caches.match('/manifest.json').then(() =>
-        new Response('<h1>Offline</h1><p>Please check your connection.</p>', {
-          headers: { 'Content-Type': 'text/html' }
-        })
-      ))
-    );
+    event.respondWith(fetch(event.request).catch(() => new Response(
+      '<h1>Offline</h1><p>Please check your connection.</p>',
+      { headers: { 'Content-Type': 'text/html' } },
+    )));
     return;
   }
-
-  // Hashed assets (JS/CSS in /assets/) — cache-first since filenames change per build
-  if (url.includes('/assets/')) {
-    event.respondWith(
-      caches.match(event.request).then(cached => {
-        if (cached) return cached;
-        return fetch(event.request).then(response => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-          return response;
-        });
-      })
-    );
+  if (pathname.startsWith('/assets/')) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const cached = await cache.match(event.request);
+      if (cached) return cached;
+      const response = await fetch(event.request);
+      if (response.ok) event.waitUntil(cache.put(event.request, response.clone()));
+      return response;
+    }));
     return;
   }
-
-  // Everything else — network-first
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  event.respondWith(fetch(event.request).catch(() =>
+    caches.open(CACHE_NAME).then(cache => cache.match(event.request)),
+  ));
 });
 
-// Activate event — purge old caches
 self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(cacheNames =>
-      Promise.all(
-        cacheNames
-          .filter(name => name !== CACHE_NAME)
-          .map(name => caches.delete(name))
-      )
-    )
-  );
+  event.waitUntil(caches.keys().then(names => Promise.all(
+    names.filter(name => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME).map(name => caches.delete(name)),
+  )));
   self.clients.claim();
 });
 
-// Push notification event
 self.addEventListener('push', event => {
   if (!event.data) return;
-
   let payload;
-  try {
-    payload = event.data.json();
-  } catch {
-    payload = { title: 'CloudCLI', body: event.data.text() };
-  }
-
-  const options = {
+  try { payload = event.data.json(); }
+  catch { payload = { title: 'CloudCLI', body: event.data.text() }; }
+  event.waitUntil(self.registration.showNotification(payload.title || 'CloudCLI', {
     body: payload.body || '',
-    icon: '/logo-256.png',
-    badge: '/logo-128.png',
+    icon: appUrl('/logo-256.png'),
+    badge: appUrl('/logo-128.png'),
     data: payload.data || {},
     tag: payload.data?.tag || `${payload.data?.sessionId || 'global'}:${payload.data?.code || 'default'}`,
-    renotify: true
-  };
-
-  event.waitUntil(
-    self.registration.showNotification(payload.title || 'CloudCLI', options)
-  );
+    renotify: true,
+  }));
 });
 
-// Notification click event
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-
   const sessionId = event.notification.data?.sessionId;
   const provider = event.notification.data?.provider || null;
-  const urlPath = sessionId ? `/session/${sessionId}` : '/';
-
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clientList => {
-      for (const client of clientList) {
-        if (client.url.includes(self.location.origin)) {
-          await client.focus();
-          client.postMessage({
-            type: 'notification:navigate',
-            sessionId: sessionId || null,
-            provider,
-            urlPath
-          });
-          return;
-        }
+  const urlPath = sessionId ? `/session/${encodeURIComponent(sessionId)}` : '/';
+  event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
+    for (const client of clients) {
+      if (isAppUrl(new URL(client.url))) {
+        await client.focus();
+        // The UI's React Router owns basename handling; send it the logical route.
+        client.postMessage({ type: 'notification:navigate', sessionId: sessionId || null, provider, urlPath });
+        return;
       }
-      return self.clients.openWindow(urlPath);
-    })
-  );
+    }
+    return self.clients.openWindow(appUrl(urlPath));
+  }));
 });

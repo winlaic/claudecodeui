@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { scan } from 'react-scan'
 
 import App from '@/App'
+import { appPath } from '@/shared/utils'
 import '@/index.css'
 import 'katex/dist/katex.min.css'
 
@@ -18,7 +19,7 @@ scan({ enabled: import.meta.env.DEV && localStorage.getItem('react-scan') === 'o
 
 // Register service worker for PWA + Web Push support
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(err => {
+  navigator.serviceWorker.register(appPath('/sw.js'), { scope: appPath('/') }).catch(err => {
     console.warn('Service worker registration failed:', err);
   });
 }

@@ -707,6 +707,7 @@ export const api = {
   },
 
   system: {
+    health: () => fetch(appPath('/health')),
     update: () => post('/api/system/update'),
   },
 };

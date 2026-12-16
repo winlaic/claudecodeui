@@ -18,6 +18,8 @@ import {
 import { chatRunRegistry, createWebSocketServer } from '@/modules/websocket/index.js';
 
 import './load-env.js';
+import { normalizeApplicationPrefix } from '@/modules/deployment/index.js';
+import { createApplicationPrefixMiddleware, createWebAppRouter } from '@/modules/web-app/index.js';
 import { getConnectableHost } from '../shared/networkHosts.js';
 import { createGitModule } from './modules/git/index.js';
 import {
@@ -60,6 +62,7 @@ const __dirname = getModuleDirectory(import.meta.url);
 // The server source runs from /server, while the compiled output runs from /dist-server/server.
 // Resolving the app root once keeps every repo-level lookup below aligned across both layouts.
 const APP_ROOT = findApplicationRoot(__dirname);
+const APPLICATION_PREFIX = normalizeApplicationPrefix(process.env.CLOUDCLI_PREFIX);
 const installMode = fs.existsSync(path.join(APP_ROOT, '.git')) ? 'git' : 'npm';
 // Version of the code that is actually running, captured once at process
 // startup. This intentionally does NOT re-read package.json per request: after
@@ -104,6 +107,7 @@ const agentRoutes = createAgentModule({
 chatRunRegistry.setRetentionGuard((sessionId) => providerRuntimeService.hasBackgroundWork(sessionId));
 
 createWebSocketServer(server, {
+    applicationPrefix: APPLICATION_PREFIX,
     verifyClient: {
         isPlatform: IS_PLATFORM,
         authenticateWebSocket,
@@ -123,6 +127,8 @@ createWebSocketServer(server, {
     },
     getPluginPort,
 });
+
+app.use(createApplicationPrefixMiddleware(APPLICATION_PREFIX));
 
 app.use(cors({ exposedHeaders: ['X-Refreshed-Token', 'X-Auth-Error'] }));
 
@@ -214,56 +220,12 @@ app.use('/api/agent', parsePublicBody, agentRoutes);
 
 app.use('/api/voice', authenticateToken, parseAuthenticatedBody, voiceRoutes);
 
-// Serve public files (like api-docs.html)
-app.use(express.static(path.join(APP_ROOT, 'public')));
-
-// Static files served after API routes
-// Add cache control: HTML files should not be cached, but assets can be cached
-app.use(express.static(path.join(APP_ROOT, 'dist'), {
-    setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
-            // Prevent HTML caching to avoid service worker issues after builds
-            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-            res.setHeader('Pragma', 'no-cache');
-            res.setHeader('Expires', '0');
-        } else if (filePath.match(/\.(js|css|woff2?|ttf|eot|svg|png|jpg|jpeg|gif|ico)$/)) {
-            // Cache static assets for 1 year (they have hashed names)
-            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        }
-    }
+// Static resources and SPA deployment configuration belong to the web-app module.
+app.use(createWebAppRouter({
+    applicationRoot: APP_ROOT,
+    prefix: APPLICATION_PREFIX,
+    developmentUrl: hostname => `http://${getConnectableHost(hostname)}:${process.env.VITE_PORT || 5173}`,
 }));
-
-// API Routes (protected)
-// /api/config endpoint removed - no longer needed
-// Frontend now uses window.location for WebSocket URLs
-
-// Chat uploads live under /api/assets (server/modules/assets), which stores
-// images and general files in the global ~/.cloudcli/assets folder.
-
-// Serve React app for all other routes (excluding static files)
-app.get('*', (req, res) => {
-    // Skip requests for static assets (files with extensions)
-    if (path.extname(req.path)) {
-        return res.status(404).send('Not found');
-    }
-
-    // Only serve index.html for HTML routes, not for static assets
-    // Static assets should already be handled by express.static middleware above
-    const indexPath = path.join(APP_ROOT, 'dist', 'index.html');
-
-    // Check if dist/index.html exists (production build available)
-    if (fs.existsSync(indexPath)) {
-        // Set no-cache headers for HTML to prevent service worker issues
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-        res.setHeader('Pragma', 'no-cache');
-        res.setHeader('Expires', '0');
-        res.sendFile(indexPath);
-    } else {
-        // In development, redirect to Vite dev server only if dist doesn't exist
-        const redirectHost = getConnectableHost(req.hostname);
-        res.redirect(`${req.protocol}://${redirectHost}:${VITE_PORT}`);
-    }
-});
 
 // global error middleware must be last
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
@@ -308,6 +270,7 @@ app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
 const SERVER_PORT = Number.parseInt(process.env.SERVER_PORT || '3001', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const DISPLAY_HOST = getConnectableHost(HOST);
+const PUBLIC_SERVER_URL = `http://${DISPLAY_HOST}:${SERVER_PORT}${APPLICATION_PREFIX ? `${APPLICATION_PREFIX}/` : ''}`;
 const VITE_PORT = process.env.VITE_PORT || 5173;
 const LOCAL_SERVER_MARKER_PATH = path.join(os.homedir(), '.cloudcli', 'local-server.json');
 
@@ -327,7 +290,7 @@ async function writeLocalServerMarker() {
         pid: process.pid,
         host: HOST,
         port: Number.parseInt(String(SERVER_PORT), 10),
-        url: `http://${DISPLAY_HOST}:${SERVER_PORT}`,
+        url: PUBLIC_SERVER_URL,
         installMode,
         appRoot: APP_ROOT,
         updatedAt: new Date().toISOString(),
@@ -379,7 +342,7 @@ async function startServer() {
         console.log('');
 
         if (isProduction) {
-            console.log(`${terminalTextStyles.info('[INFO]')} To run in production mode, go to http://${DISPLAY_HOST}:${SERVER_PORT}`);
+            console.log(`${terminalTextStyles.info('[INFO]')} To run in production mode, go to ${PUBLIC_SERVER_URL}`);
         }
 
         console.log(`${terminalTextStyles.info('[INFO]')} To run in development mode with hot-module replacement, go to http://${DISPLAY_HOST}:${VITE_PORT}`);
@@ -395,7 +358,7 @@ async function startServer() {
             console.log(`  ${terminalTextStyles.bright('CloudCLI Server - Ready')}`);
             console.log(terminalTextStyles.dim('═'.repeat(63)));
             console.log('');
-            console.log(`${terminalTextStyles.info('[INFO]')} Server URL:  ${terminalTextStyles.bright('http://' + DISPLAY_HOST + ':' + SERVER_PORT)}`);
+            console.log(`${terminalTextStyles.info('[INFO]')} Server URL:  ${terminalTextStyles.bright(PUBLIC_SERVER_URL)}`);
             console.log(`${terminalTextStyles.info('[INFO]')} Installed at: ${terminalTextStyles.dim(appInstallPath)}`);
             console.log(`${terminalTextStyles.tip('[TIP]')}  Run "cloudcli status" for full configuration details`);
             console.log('');

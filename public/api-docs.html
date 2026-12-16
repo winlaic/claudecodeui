@@ -840,7 +840,7 @@ data: {"type":"done"}</code></pre>
 
     <script>
         // Dynamic URL replacement
-        const apiUrl = window.location.origin;
+        const apiUrl = window.location.origin + (window.__ROUTER_BASENAME__ || '');
         document.querySelectorAll('.api-url').forEach(el => {
             el.textContent = apiUrl;
         });
@@ -862,7 +862,7 @@ data: {"type":"done"}</code></pre>
 
             const results = await Promise.allSettled(
                 PROVIDER_ORDER.map(({ id }) =>
-                    fetch(`/api/providers/${id}/models`, { headers }).then(r => r.json())
+                    fetch(`${apiUrl}/api/providers/${id}/models`, { headers }).then(r => r.json())
                 )
             );
 

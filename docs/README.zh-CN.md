@@ -91,6 +91,19 @@ cloudcli
 
 更多配置选项、PM2、远程服务器设置等，请参阅 **[文档 →](https://cloudcli.ai/docs)**。
 
+#### 部署到子路径
+
+支持运行时 `--prefix`，页面和后端由同一个 Node 服务提供，无需另外启动 Nginx：
+
+```bash
+npm run build
+node dist-server/server/modules/cli/cli.js --port 3001 --prefix /cloudcli
+```
+
+访问 `http://localhost:3001/cloudcli/`。构建只需执行一次，同一份产物可以使用不同前缀。也可以通过 `CLOUDCLI_PREFIX` 设置；显式 `--prefix` 优先，不传参数时维持根路径部署。
+
+HTTP 与 WebSocket 统一兼容网关保留前缀和提前剥离前缀两种转发方式。页面路由、静态资源、API 和 PWA 使用配置的公共前缀；网关需转发 WebSocket Upgrade 和外部 Host。对提前剥离前缀的网关，外部入口要保留结尾 `/`，并转发 `X-Original-URI`，以便区分与业务路由重合的前缀。
+
 #### Docker Sandboxes（实验性）
 
 在隔离的沙箱中运行代理，具有虚拟机管理程序级别的隔离。默认启动 Claude Code。需要 [`sbx` CLI](https://docs.docker.com/ai/sandboxes/get-started/)。

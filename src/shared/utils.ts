@@ -13,11 +13,11 @@ import type { NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsT
  */
 export const IS_PLATFORM = import.meta.env?.VITE_IS_PLATFORM === 'true';
 
-/** Resolves application HTTP paths under the explicit router deployment prefix; root deployments and external URLs remain unchanged. */
+/** Builds public URLs from logical application paths at the transport/link boundary. Already public URLs use an absolute URL; root deployments and external URLs remain unchanged. */
 export function appPath(url: string): string {
   const configured = typeof window === 'undefined' ? undefined : Reflect.get(window, '__ROUTER_BASENAME__');
   const base = typeof configured === 'string' ? configured.replace(/\/+$/, '') : '';
-  if (!base || !url.startsWith('/') || url.startsWith('//') || url === base || url.startsWith(`${base}/`)) return url;
+  if (!base || !url.startsWith('/') || url.startsWith('//')) return url;
   return `${base}${url}`;
 }
 

@@ -9,6 +9,7 @@ import type {
   SandboxCommandService,
 } from '@/shared/types.js';
 import { terminalTextStyles } from '@/shared/utils.js';
+import { normalizeApplicationPrefix } from '@/modules/deployment/index.js';
 
 type CliServiceDependencies = {
   applicationRoot: string;
@@ -30,6 +31,7 @@ type ParsedCliArguments = {
   options: {
     serverPort?: string;
     databasePath?: string;
+    prefix?: string;
   };
   remainingArguments: string[];
 };
@@ -47,6 +49,12 @@ function parseCliArguments(argumentsList: string[]): ParsedCliArguments {
       parsedArguments.options.serverPort = argumentsList[++argumentIndex];
     } else if (argument.startsWith('--port=')) {
       parsedArguments.options.serverPort = argument.slice('--port='.length);
+    } else if (argument === '--prefix') {
+      const value = argumentsList[++argumentIndex];
+      if (value === undefined || value.startsWith('--')) throw new Error('--prefix requires a URL path, for example /cloudcli.');
+      parsedArguments.options.prefix = value;
+    } else if (argument.startsWith('--prefix=')) {
+      parsedArguments.options.prefix = argument.slice('--prefix='.length);
     } else if (argument === '--database-path') {
       parsedArguments.options.databasePath = argumentsList[++argumentIndex];
     } else if (argument.startsWith('--database-path=')) {
@@ -104,6 +112,7 @@ function showStatus(dependencies: CliServiceDependencies): void {
   output.log(`\n${terminalTextStyles.info('[INFO]')} Configuration:`);
   output.log(`       SERVER_PORT: ${terminalTextStyles.bright(environment.SERVER_PORT || environment.PORT || '3001')} ${terminalTextStyles.dim(environment.SERVER_PORT || environment.PORT ? '' : '(default)')}`);
   output.log(`       DATABASE_PATH: ${terminalTextStyles.dim(environment.DATABASE_PATH || '(using default location)')}`);
+  output.log(`       CLOUDCLI_PREFIX: ${terminalTextStyles.dim(environment.CLOUDCLI_PREFIX || '/ (default)')}`);
   output.log(`       CLAUDE_CLI_PATH: ${terminalTextStyles.dim(environment.CLAUDE_CLI_PATH || 'claude (default)')}`);
   output.log(`       CONTEXT_WINDOW: ${terminalTextStyles.dim(environment.CONTEXT_WINDOW || '160000 (default)')}`);
   output.log(`\n${terminalTextStyles.info('[INFO]')} Claude Projects Folder:`);
@@ -146,12 +155,14 @@ Commands:
 Options:
   -p, --port <port>           Set server port (default: 3001)
   --database-path <path>      Set custom database location
+  --prefix <path>             Set public URL prefix (default: /)
   -h, --help                  Show this help information
   -v, --version               Show version information
 
 Examples:
   $ cloudcli                        # Start with defaults
   $ cloudcli --port 8080            # Start on port 8080
+  $ cloudcli --prefix /cloudcli     # Serve the page under /cloudcli/
   $ cloudcli sandbox ~/my-project   # Run in a Docker sandbox
   $ cloudcli status                 # Show configuration
 
@@ -159,6 +170,7 @@ Environment Variables:
   SERVER_PORT         Set server port (default: 3001)
   PORT                Set server port (default: 3001) (LEGACY)
   DATABASE_PATH       Set custom database location
+  CLOUDCLI_PREFIX     Public URL prefix (CLI --prefix takes precedence)
   CLAUDE_CLI_PATH     Set custom Claude CLI path
   CONTEXT_WINDOW      Fallback context window size (default: 160000)
 
@@ -218,7 +230,15 @@ export function createCliService(dependencies: CliServiceDependencies): CliAppli
 
   return {
     async run(argumentsList) {
-      const parsedArguments = parseCliArguments(argumentsList);
+      let parsedArguments: ParsedCliArguments;
+      try {
+        parsedArguments = parseCliArguments(argumentsList);
+        const prefix = parsedArguments.options.prefix ?? dependencies.environment.CLOUDCLI_PREFIX;
+        if (prefix !== undefined) dependencies.environment.CLOUDCLI_PREFIX = normalizeApplicationPrefix(prefix);
+      } catch (error) {
+        dependencies.output.error(error instanceof Error ? error.message : String(error));
+        return 1;
+      }
       if (parsedArguments.options.serverPort) {
         dependencies.environment.SERVER_PORT = parsedArguments.options.serverPort;
       } else if (!dependencies.environment.SERVER_PORT && dependencies.environment.PORT) {

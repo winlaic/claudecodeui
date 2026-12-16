@@ -95,6 +95,19 @@ Open `http://localhost:3001` — all your existing sessions are discovered autom
 
 Visit the **[documentation →](https://cloudcli.ai/docs)** for full configuration options, PM2, remote server setup and more.
 
+#### Subpath deployment
+
+Build once, then start one Node server with a public URL prefix; no additional Nginx process is needed:
+
+```bash
+npm run build
+node dist-server/server/modules/cli/cli.js --port 3001 --prefix /cloudcli
+```
+
+Open `http://localhost:3001/cloudcli/`. The same build supports other prefixes. `CLOUDCLI_PREFIX` is the environment equivalent; explicit `--prefix` takes precedence. Omitting both preserves root deployment.
+
+HTTP and WebSocket entry points accept both prefixed requests and requests whose prefix was stripped by a gateway. SPA routes, assets, API URLs and PWA scope use the configured public prefix. Forward WebSocket upgrades and the external Host through any gateway. A path-stripping gateway's public entry must retain its trailing slash. Forward `X-Original-URI` when stripping paths so prefixes that overlap logical routes remain distinguishable.
+
 #### Docker Sandboxes (Experimental)
 
 Run agents in isolated sandboxes with hypervisor-level isolation. Starts Claude Code by default. Requires the [`sbx` CLI](https://docs.docker.com/ai/sandboxes/get-started/).

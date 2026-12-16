@@ -86,3 +86,39 @@ test('returns a failure code for an unknown command without exiting the process'
   assert.equal(exitCode, 1);
   assert.match(harness.errorMessages[0], /Unknown command: unknown/);
 });
+
+test('supports both prefix option syntaxes and passes a canonical prefix to startup', async () => {
+  for (const argumentsList of [['--prefix', '/apps/chat/'], ['--prefix=/apps/chat/']]) {
+    const harness = createHarness();
+    assert.equal(await harness.service.run(argumentsList), 0);
+    assert.equal(harness.environment.CLOUDCLI_PREFIX, '/apps/chat');
+    assert.equal(harness.getServerStarts(), 1);
+  }
+});
+
+test('the optional prefix preserves root startup and explicit root overrides the environment', async () => {
+  const harness = createHarness();
+  assert.equal(await harness.service.run([]), 0);
+  assert.equal(harness.environment.CLOUDCLI_PREFIX, undefined);
+  harness.environment.CLOUDCLI_PREFIX = '/old';
+  assert.equal(await harness.service.run(['--prefix=/']), 0);
+  assert.equal(harness.environment.CLOUDCLI_PREFIX, '');
+});
+
+test('prefix environment is canonicalized and CLI values take precedence', async () => {
+  const harness = createHarness();
+  harness.environment.CLOUDCLI_PREFIX = '/configured/';
+  assert.equal(await harness.service.run([]), 0);
+  assert.equal(harness.environment.CLOUDCLI_PREFIX, '/configured');
+  assert.equal(await harness.service.run(['--prefix', '/override']), 0);
+  assert.equal(harness.environment.CLOUDCLI_PREFIX, '/override');
+});
+
+test('missing or invalid prefix fails before starting the server', async () => {
+  for (const argumentsList of [['--prefix'], ['--prefix', '--port', '8080'], ['--prefix', 'relative'], ['--prefix=/a/../b']]) {
+    const harness = createHarness();
+    assert.equal(await harness.service.run(argumentsList), 1);
+    assert.equal(harness.getServerStarts(), 0);
+    assert.ok(harness.errorMessages.length > 0);
+  }
+});

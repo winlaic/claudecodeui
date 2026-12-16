@@ -8,8 +8,10 @@ import { handlePluginWsProxy } from '@/modules/websocket/services/plugin-websock
 import { handleShellConnection } from '@/modules/websocket/services/shell-websocket.service.js';
 import { handleDesktopNotificationsConnection } from '@/modules/notifications/index.js';
 import type { AuthenticatedWebSocketRequest } from '@/shared/types.js';
+import { stripApplicationPrefix } from '@/modules/deployment/index.js';
 
 type WebSocketServerDependencies = {
+  applicationPrefix?: string;
   verifyClient: Parameters<typeof verifyWebSocketClient>[1];
   chat: Parameters<typeof handleChatConnection>[2];
   shell: Parameters<typeof handleShellConnection>[1];
@@ -88,7 +90,12 @@ export function createWebSocketServer(
     server,
     verifyClient: ((
       info: Parameters<VerifyClientCallbackSync<AuthenticatedWebSocketRequest>>[0]
-    ) => verifyWebSocketClient(info, dependencies.verifyClient)),
+    ) => {
+      // Upgrade requests bypass Express middleware; normalize once before auth and dispatch.
+      const originalUri = info.req.headers['x-original-uri'];
+      info.req.url = stripApplicationPrefix(info.req.url ?? '/', dependencies.applicationPrefix ?? '', typeof originalUri === 'string' ? originalUri : undefined);
+      return verifyWebSocketClient(info, dependencies.verifyClient);
+    }),
   });
 
   wss.on('connection', (ws, request) => {

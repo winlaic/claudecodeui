@@ -26,6 +26,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // Relative chunks allow one build to run at any runtime-configured public prefix.
+    base: './',
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version)
     },
