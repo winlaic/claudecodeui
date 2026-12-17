@@ -192,7 +192,7 @@ const fileContentPath = (projectId: string, filePath: string) =>
   `/api/file-tree/projects/${projectId}/files/content${query({ path: filePath })}`;
 
 const pluginAssetPath = (pluginName: string, assetFile: string) =>
-  appPath(`/api/plugins/${encodeURIComponent(pluginName)}/assets/${encodeURIComponent(assetFile)}`);
+  `/api/plugins/${encodeURIComponent(pluginName)}/assets/${encodeURIComponent(assetFile)}`;
 
 // ─── API endpoints ──────────────────────────────────────────────────────────
 // Every `/api/...` path the frontend talks to is declared here; components
@@ -389,7 +389,7 @@ export const api = {
 
   // Uploads with a progress bar go through XMLHttpRequest, which needs the URL.
   uploadFilesUrl: (projectId: string) =>
-    `/api/file-tree/projects/${encodeURIComponent(projectId)}/files/upload`,
+    appPath(`/api/file-tree/projects/${encodeURIComponent(projectId)}/files/upload`),
 
   // Browse filesystem for project suggestions
   browseFilesystem: (dirPath: string | null = null) =>
@@ -673,7 +673,15 @@ export const api = {
     // browser as blobs, so a bare asset URL is never requested unauthenticated.
     asset: (pluginName: string, assetFile: string) => get(pluginAssetPath(pluginName, assetFile)),
     // Exposed so the icon cache can key on the resolved asset path.
-    assetUrl: pluginAssetPath,
+    assetUrl: (pluginName: string, assetFile: string) => appPath(pluginAssetPath(pluginName, assetFile)),
+    // Plugins receive a public URL at connect time, including the current token.
+    websocketUrl: (pluginName: string) => {
+      const url = new URL(appPath(`/plugin-ws/${encodeURIComponent(pluginName)}`), window.location.href);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      const token = getStoredAuthToken();
+      if (!IS_PLATFORM && token) url.searchParams.set('token', token);
+      return url.href;
+    },
     rpc: (pluginName: string, method: string, path: string, body?: unknown) =>
       authenticatedFetch(
         `/api/plugins/${encodeURIComponent(pluginName)}/rpc/${String(path).replace(/^\//, '')}`,

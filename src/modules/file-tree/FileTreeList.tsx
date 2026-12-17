@@ -26,7 +26,7 @@ type FileTreeListProps = {
   renamingItem?: FileTreeNodeType | null;
   renameValue?: string;
   setRenameValue?: (value: string) => void;
-  handleConfirmRename?: () => void;
+  handleConfirmRename?: () => Promise<boolean>;
   handleCancelRename?: () => void;
   renameInputRef?: RefObject<HTMLInputElement | null>;
   operationLoading?: boolean;

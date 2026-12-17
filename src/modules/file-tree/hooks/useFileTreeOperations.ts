@@ -27,7 +27,7 @@ export type UseFileTreeOperationsResult = {
   renameValue: string;
   handleStartRename: (item: FileTreeNode) => void;
   handleCancelRename: () => void;
-  handleConfirmRename: () => Promise<void>;
+  handleConfirmRename: () => Promise<boolean>;
   setRenameValue: (value: string) => void;
 
   // Delete operations
@@ -43,7 +43,7 @@ export type UseFileTreeOperationsResult = {
   newItemName: string;
   handleStartCreate: (parentPath: string, type: 'file' | 'directory') => void;
   handleCancelCreate: () => void;
-  handleConfirmCreate: () => Promise<void>;
+  handleConfirmCreate: () => Promise<boolean>;
   setNewItemName: (name: string) => void;
 
   // Other operations
@@ -106,17 +106,17 @@ export function useFileTreeOperations({
   }, []);
 
   const handleConfirmRename = useCallback(async () => {
-    if (!renamingItem || !selectedProject) return;
+    if (!renamingItem || !selectedProject) return false;
 
     const error = validateFilename(renameValue);
     if (error) {
       showToast(error, 'error');
-      return;
+      return false;
     }
 
     if (renameValue === renamingItem.name) {
       handleCancelRename();
-      return;
+      return true;
     }
 
     setOperationLoading(true);
@@ -134,8 +134,10 @@ export function useFileTreeOperations({
       showToast(t('fileTree.toast.renamed', 'Renamed successfully'), 'success');
       onRefresh();
       handleCancelRename();
+      return true;
     } catch (err) {
       showToast((err as Error).message, 'error');
+      return false;
     } finally {
       setOperationLoading(false);
     }
@@ -197,12 +199,12 @@ export function useFileTreeOperations({
   }, []);
 
   const handleConfirmCreate = useCallback(async () => {
-    if (!selectedProject) return;
+    if (!selectedProject) return false;
 
     const error = validateFilename(newItemName);
     if (error) {
       showToast(error, 'error');
-      return;
+      return false;
     }
 
     setOperationLoading(true);
@@ -226,8 +228,10 @@ export function useFileTreeOperations({
       );
       onRefresh();
       handleCancelCreate();
+      return true;
     } catch (err) {
       showToast((err as Error).message, 'error');
+      return false;
     } finally {
       setOperationLoading(false);
     }

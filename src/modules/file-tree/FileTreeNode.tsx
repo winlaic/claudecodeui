@@ -4,7 +4,7 @@ import { ChevronRight, Folder, FolderOpen, Upload } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
 import type { FileTreeNode as FileTreeNodeType, FileTreeViewMode } from '@/shared/types';
-import { Input } from '@/shared/ui';
+import { FileEntryNameInput } from '@/modules/file-tree/FileEntryNameInput';
 import FileContextMenu from '@/modules/file-tree/FileContextMenu';
 
 type FileTreeNodeProps = {
@@ -31,7 +31,7 @@ type FileTreeNodeProps = {
   renamingItem?: FileTreeNodeType | null;
   renameValue?: string;
   setRenameValue?: (value: string) => void;
-  handleConfirmRename?: () => void;
+  handleConfirmRename?: () => Promise<boolean>;
   handleCancelRename?: () => void;
   renameInputRef?: RefObject<HTMLInputElement | null>;
   operationLoading?: boolean;
@@ -135,22 +135,12 @@ export default function FileTreeNode({
         onClick={(e) => e.stopPropagation()}
       >
         <TreeItemIcon item={item} isOpen={isOpen} renderFileIcon={renderFileIcon} />
-        <Input
+        <FileEntryNameInput
           ref={renameInputRef}
-          type="text"
           value={renameValue || ''}
-          onChange={(e) => setRenameValue(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Enter') handleConfirmRename();
-            if (e.key === 'Escape') handleCancelRename();
-          }}
-          onBlur={() => {
-            setTimeout(() => {
-              handleConfirmRename();
-            }, 100);
-          }}
-          className="h-6 flex-1 text-sm"
+          onChange={setRenameValue}
+          onConfirm={handleConfirmRename}
+          onCancel={handleCancelRename}
           disabled={operationLoading}
         />
       </div>

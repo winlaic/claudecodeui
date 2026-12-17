@@ -132,6 +132,9 @@ export default function PluginTabContent({
             return res.json();
           },
 
+          // Plugins should use this on every connection rather than infer deployment or auth details.
+          websocketUrl: () => api.plugins.websocketUrl(pluginName),
+
           // Archive (hide, keep sessions) or delete (also sessions and transcripts) a project by its path, as the
           // sidebar does. Plugins feature-detect these; hosts without them simply lack the functions.
           archiveProject: (projectPath: string) => runProjectAction(projectPath, 'archive'),

@@ -14,7 +14,8 @@ import { useFileTreeUpload } from '@/modules/file-tree/hooks/useFileTreeUpload';
 import type { DirectoryRevealRequest, FileTreeImageSelection, FileTreeNode,Project } from '@/shared/types';
 import { formatFileSize, formatRelativeTime, isImageFile } from '@/modules/file-tree/utils/fileTreeUtils';
 import { directoryRevealPaths } from '@/modules/file-tree/utils/revealDirectory';
-import { ScrollArea, Input, Toast } from '@/shared/ui';
+import { ScrollArea, Toast } from '@/shared/ui';
+import { FileEntryNameInput } from '@/modules/file-tree/FileEntryNameInput';
 import { useToast } from '@/shared/hooks/useToast';
 import FileTreeBody from '@/modules/file-tree/FileTreeBody';
 import FileTreeDetailedColumns from '@/modules/file-tree/FileTreeDetailedColumns';
@@ -229,22 +230,12 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
             ) : (
               <span className="ml-[18px]">{renderFileIcon(operations.newItemName)}</span>
             )}
-            <Input
+            <FileEntryNameInput
               ref={newItemInputRef}
-              type="text"
               value={operations.newItemName}
-              onChange={(e) => operations.setNewItemName(e.target.value)}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                if (e.key === 'Enter') operations.handleConfirmCreate();
-                if (e.key === 'Escape') operations.handleCancelCreate();
-              }}
-              onBlur={() => {
-                setTimeout(() => {
-                  if (operations.isCreating) operations.handleConfirmCreate();
-                }, 100);
-              }}
-              className="h-6 flex-1 text-sm"
+              onChange={operations.setNewItemName}
+              onConfirm={operations.handleConfirmCreate}
+              onCancel={operations.handleCancelCreate}
               disabled={operationLoading}
             />
           </div>

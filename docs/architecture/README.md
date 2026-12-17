@@ -50,6 +50,8 @@ one of those two paths disagreeing with the other.
 | 5 | [Scrolling](./05-scrolling.md) | The transcript's single scroll owner, reading anchors, and native touch/momentum handoff. |
 | 6 | [Tool views](./06-tool-view.md) | How a tool call becomes UI. Last, because it needs the message model from 2 and 4. |
 
+Plugin authors: see [Plugin transport](./07-plugin-transport.md) for prefix-aware HTTP and WebSocket access.
+
 **In a hurry?** Read 1 and 2.
 **Debugging something a user can see?** Start at 5 or 6.
 **Chasing a duplicated or vanishing message?** Start at 3, then 4.
