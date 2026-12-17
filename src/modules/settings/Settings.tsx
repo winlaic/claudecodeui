@@ -75,21 +75,22 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     permission: pushPermission,
     isSubscribed: isPushSubscribed,
     isLoading: isPushLoading,
+    error: pushError,
     subscribe: pushSubscribe,
     unsubscribe: pushUnsubscribe,
   } = useWebPush();
 
   const handleEnablePush = async () => {
-    await pushSubscribe();
+    if (!await pushSubscribe()) return;
     // Server sets webPush: true in preferences on subscribe; sync local state
     setNotificationPreferences({
       ...notificationPreferences,
-      channels: { ...notificationPreferences.channels, webPush: true },
+      channels: { ...notificationPreferences.channels, browser: true, webPush: true },
     });
   };
 
   const handleDisablePush = async () => {
-    await pushUnsubscribe();
+    if (!await pushUnsubscribe()) return;
     // Server sets webPush: false in preferences on unsubscribe; sync local state
     setNotificationPreferences({
       ...notificationPreferences,
@@ -262,6 +263,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                   pushPermission={pushPermission}
                   isPushSubscribed={isPushSubscribed}
                   isPushLoading={isPushLoading}
+                  pushError={pushError}
                   onEnablePush={handleEnablePush}
                   onDisablePush={handleDisablePush}
                   isDesktop={Boolean(desktopNotificationsBridge)}

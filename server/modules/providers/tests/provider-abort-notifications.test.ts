@@ -27,7 +27,7 @@ import {
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
 import { cursorRuntime } from '@/modules/providers/list/cursor/cursor-runtime.provider.js';
 import { opencodeRuntime } from '@/modules/providers/list/opencode/opencode-runtime.provider.js';
-import type { ProviderRuntimeContext } from '@/shared/index.js';
+import type { ProviderRuntimeContext, SessionNotificationPayload } from '@/shared/index.js';
 
 /**
  * A run the user cancels must be reported as stopped/aborted, never as a
@@ -36,7 +36,7 @@ import type { ProviderRuntimeContext } from '@/shared/index.js';
  * channel: a registered fake desktop client records each payload it is sent.
  */
 
-type DesktopPayload = { body: string; data: { code: string; provider: string; sessionId: string | null } };
+type DesktopPayload = SessionNotificationPayload;
 
 const findEnvKey = (name: string) =>
   Object.keys(process.env).find((key) => key.toLowerCase() === name.toLowerCase()) || name;
@@ -152,7 +152,7 @@ test('cursor: a cancelled run is reported as stopped/aborted, not as a failure',
 
     const codes = payloads.map((payload) => payload.data.code);
     assert.deepEqual(codes, ['run.stopped'], `notifications sent: ${JSON.stringify(payloads)}`);
-    assert.match(payloads[0].body, /aborted$/);
+    assert.equal(payloads[0].data.notice?.event, 'stopped');
     assert.equal(payloads[0].data.sessionId, sessionId);
   });
 });
@@ -245,7 +245,7 @@ test('opencode: a stopped turn is reported as stopped/aborted', async () => {
     await run;
 
     assert.deepEqual(payloads.map((payload) => payload.data.code), ['run.stopped'], `notifications sent: ${JSON.stringify(payloads)}`);
-    assert.match(payloads[0].body, /aborted$/);
+    assert.equal(payloads[0].data.notice?.event, 'stopped');
     assert.equal(payloads[0].data.sessionId, sessionId);
   }));
 });
@@ -299,7 +299,7 @@ for (const mode of ['throws', 'yields'] as const) {
       await run;
 
       assert.deepEqual(payloads.map((payload) => payload.data.code), ['run.stopped'], `notifications sent: ${JSON.stringify(payloads)}`);
-      assert.match(payloads[0].body, /aborted$/);
+      assert.equal(payloads[0].data.notice?.event, 'stopped');
       assert.equal(payloads[0].data.sessionId, sessionId);
     });
   });
@@ -374,7 +374,7 @@ for (const mode of ['throws', 'ends'] as const) {
       await run;
 
       assert.deepEqual(payloads.map((payload) => payload.data.code), ['run.stopped'], `notifications sent: ${JSON.stringify(payloads)}`);
-      assert.match(payloads[0].body, /aborted$/);
+      assert.equal(payloads[0].data.notice?.event, 'stopped');
       assert.equal(payloads[0].data.sessionId, sessionId);
     });
   });
@@ -395,6 +395,6 @@ test('claude: cancelling the post-turn hold of a completed turn sends no second 
     await run;
 
     assert.deepEqual(payloads.map((payload) => payload.data.code), ['run.stopped'], `notifications sent: ${JSON.stringify(payloads)}`);
-    assert.match(payloads[0].body, /completed$/);
+    assert.equal(payloads[0].data.notice?.event, 'finished');
   });
 });

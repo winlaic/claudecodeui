@@ -146,16 +146,6 @@
   "notifications": {
     "title": "通知",
     "description": "控制你希望接收的通知事件。",
-    "webPush": {
-      "title": "后台推送",
-      "enable": "启用通知",
-      "disable": "关闭通知",
-      "enabled": "此浏览器已启用通知",
-      "loading": "更新中...",
-      "unsupported": "此浏览器不支持推送通知。",
-      "denied": "推送通知已被阻止，请在浏览器设置中允许。",
-      "description": "用于在页面关闭后接收后台推送通知。"
-    },
     "desktop": {
       "title": "通知此桌面应用",
       "enable": "启用通知",
@@ -172,7 +162,7 @@
     "events": {
       "title": "事件类型",
       "actionRequired": "需要处理",
-      "stop": "运行已停止",
+      "stop": "运行完成或停止",
       "error": "运行失败"
     },
     "webhook": {
@@ -233,15 +223,20 @@
     "sessionCards": {
       "title": "会话通知",
       "inApp": "页面内通知",
-      "inAppDescription": "对话完成或发出问题时，在右上角显示玻璃卡片，10 秒后自动消失。",
+      "inAppDescription": "需要处理、运行完成或停止、运行失败时，在右上角显示通知卡片，10 秒后自动消失。",
       "system": "系统通知",
-      "systemDescription": "CloudCLI 保持打开时，通过此浏览器发送系统通知；点击可打开对应对话。",
+      "systemDescription": "通过浏览器显示系统通知；点击可打开对应对话。",
       "unsupported": "当前浏览器或连接不支持系统通知。",
       "denied": "通知已被阻止，请在浏览器设置中允许此站点发送通知。",
       "allow": "允许通知",
-      "question": "有未答问题",
+      "question": "需要处理",
       "finished": "Agent 工作完成",
-      "close": "关闭通知"
+      "close": "关闭通知",
+      "background": "页面关闭后继续接收",
+      "backgroundDescription": "通过浏览器后台推送接收同样的通知，需要浏览器及服务器能连接推送服务。",
+      "backgroundFailed": "后台接收更新失败：",
+      "stopped": "Agent 已停止",
+      "failed": "运行失败"
     }
   },
   "appearanceSettings": {

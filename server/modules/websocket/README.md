@@ -281,4 +281,4 @@ To add a new websocket route:
 
 ## Workspace notification events
 
-`session_completed` announces a confirmed successful run to every connected workspace, beyond that run's own subscribers. `session_questioned` announces a live question or approval/input request. Both carry the canonical `sessionId` and a stable `notificationId`; clients deduplicate global and local question events by that identity. History hydration never emits new question notifications. Delivery preferences and UI belong to the frontend notification module.
+The notifications module broadcasts fresh `session_notification` frames with one canonical `notice`: occurrence ID, application session ID, provider, project/session names and question/completed/stopped/failed outcome. Page cards and background Web Push consume that same projection. Transcript handlers deliberately ignore notification frames. History hydration never emits notifications. Event preferences are filtered once by the orchestrator and again against the page's saved preferences during live delivery.

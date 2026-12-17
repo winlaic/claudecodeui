@@ -146,16 +146,6 @@
   "notifications": {
     "title": "Notifications",
     "description": "Control which notification events you receive.",
-    "webPush": {
-      "title": "Background push",
-      "enable": "Enable notifications",
-      "disable": "Disable notifications",
-      "enabled": "Notifications are enabled for this browser",
-      "loading": "Updating...",
-      "unsupported": "Push notifications are not supported in this browser.",
-      "denied": "Push notifications are blocked. Please allow them in your browser settings.",
-      "description": "Receive push notifications when this page is closed."
-    },
     "desktop": {
       "title": "Notify this desktop app",
       "enable": "Enable notifications",
@@ -175,7 +165,7 @@
     "events": {
       "title": "Event Types",
       "actionRequired": "Action required",
-      "stop": "Run stopped",
+      "stop": "Run completed or stopped",
       "error": "Run failed"
     },
     "webhook": {
@@ -236,15 +226,20 @@
     "sessionCards": {
       "title": "Session notifications",
       "inApp": "In-page notifications",
-      "inAppDescription": "Show glass cards at the top right for new questions and completed runs. Cards disappear after 10 seconds.",
+      "inAppDescription": "Show a ten-second card for action required, completed or stopped runs, and failures.",
       "system": "System notifications",
-      "systemDescription": "Notify through this browser while CloudCLI stays open. Click a notification to open its conversation.",
+      "systemDescription": "Show browser system notifications; clicking opens the corresponding conversation.",
       "unsupported": "System notifications are unavailable in this browser or connection.",
       "denied": "Notifications are blocked. Allow this site in your browser settings.",
       "allow": "Allow notifications",
-      "question": "Unanswered question",
+      "question": "Action required",
       "finished": "Agent finished",
-      "close": "Dismiss notification"
+      "close": "Dismiss notification",
+      "background": "Keep receiving after closing the page",
+      "backgroundDescription": "Receive the same notifications through browser push while the page is closed. The browser and server must reach the push service.",
+      "backgroundFailed": "Could not update background delivery:",
+      "stopped": "Agent stopped",
+      "failed": "Run failed"
     }
   },
   "appearanceSettings": {

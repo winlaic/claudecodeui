@@ -641,6 +641,8 @@ export function createWebhookNotificationsService(overrides: Partial<WebhookNoti
 
     /** Resolves once every delivery started so far has finished. Used by tests. */
     async waitForIdle(): Promise<void> {
+      // Include orchestration enqueued in the same event turn before observing active deliveries.
+      await Promise.resolve();
       while (inFlight.size > 0) {
         await Promise.allSettled([...inFlight]);
       }

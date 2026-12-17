@@ -9,8 +9,10 @@ import { Button } from '@/shared/ui';
 import type { NotificationPreferencesState } from '@/shared/types';
 
 /** Used by NotificationsSettingsTab to configure live page cards and this browser's native notification permission. */
-export default function SessionNotificationSettings({ preferences, onChange }: {
+export default function SessionNotificationSettings({ preferences, onChange, isDesktop = false, push }: {
   preferences: NotificationPreferencesState; onChange: (preferences: NotificationPreferencesState) => void;
+  isDesktop?: boolean;
+  push?: { permission: NotificationPermission | 'unsupported'; subscribed: boolean; loading: boolean; error?: string | null; onEnable: () => void; onDisable: () => void };
 }) {
   const { t } = useTranslation('settings');
   // Browser permissions are local to this device, independently of the user's saved channel choices.
@@ -23,7 +25,7 @@ export default function SessionNotificationSettings({ preferences, onChange }: {
     return () => window.removeEventListener('focus', refresh);
   }, []);
   const enableSystem = async (enabled: boolean) => {
-    if (!enabled) { onChange({ ...preferences, channels: { ...preferences.channels, browser: false } }); return; }
+    if (!enabled) { onChange({ ...preferences, channels: { ...preferences.channels, browser: false, webPush: false } }); return; }
     setRequesting(true);
     try {
       const next = await requestSystemNotificationPermission();
@@ -39,14 +41,19 @@ export default function SessionNotificationSettings({ preferences, onChange }: {
         <SettingsToggle checked={preferences.channels.inApp} ariaLabel={t('notifications.sessionCards.inApp')}
           onChange={inApp => onChange({ ...preferences, channels: { ...preferences.channels, inApp } })} />
       </SettingsRow>
-      <SettingsRow label={t('notifications.sessionCards.system')} description={t('notifications.sessionCards.systemDescription')}>
+      {!isDesktop && <SettingsRow label={t('notifications.sessionCards.system')} description={t('notifications.sessionCards.systemDescription')}>
         <SettingsToggle checked={preferences.channels.browser === true} ariaLabel={t('notifications.sessionCards.system')}
           disabled={requesting || (permission === 'unsupported' && !preferences.channels.browser)}
           onChange={value => { void enableSystem(value); }} />
-      </SettingsRow>
+      </SettingsRow>}
+      {!isDesktop && preferences.channels.browser && push && <SettingsRow label={t('notifications.sessionCards.background')} description={t('notifications.sessionCards.backgroundDescription')}>
+        <SettingsToggle checked={preferences.channels.webPush && push.subscribed} ariaLabel={t('notifications.sessionCards.background')}
+          disabled={push.loading || push.permission === 'unsupported'} onChange={value => value ? push.onEnable() : push.onDisable()} />
+      </SettingsRow>}
     </SettingsCard>
     {permission === 'unsupported' && <p className="text-sm text-muted-foreground">{t('notifications.sessionCards.unsupported')}</p>}
     {permission === 'denied' && <p className="text-sm text-muted-foreground">{t('notifications.sessionCards.denied')}</p>}
+    {push?.error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{t('notifications.sessionCards.backgroundFailed')} {push.error}</p>}
     {preferences.channels.browser && permission === 'default' && <Button type="button" variant="outline" size="sm"
       disabled={requesting} onClick={() => { void enableSystem(true); }}>{t('notifications.sessionCards.allow')}</Button>}
   </div>;

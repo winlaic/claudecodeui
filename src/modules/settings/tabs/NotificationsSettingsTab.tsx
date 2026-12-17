@@ -1,4 +1,4 @@
-import { Bell, BellOff, BellRing, Loader2, Play, Volume2 } from 'lucide-react';
+import { Bell, BellOff, BellRing, Play, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import SessionNotificationSettings from '@/modules/settings/tabs/SessionNotificationSettings';
@@ -15,6 +15,7 @@ type NotificationsSettingsTabProps = {
   pushPermission: NotificationPermission | 'unsupported';
   isPushSubscribed: boolean;
   isPushLoading: boolean;
+  pushError?: string | null;
   onEnablePush: () => void;
   onDisablePush: () => void;
   isDesktop?: boolean;
@@ -36,6 +37,7 @@ export default function NotificationsSettingsTab({
   pushPermission,
   isPushSubscribed,
   isPushLoading,
+  pushError,
   onEnablePush,
   onDisablePush,
   isDesktop = false,
@@ -47,8 +49,6 @@ export default function NotificationsSettingsTab({
   const { speakSessionNames } = useUiPreferences();
   const setUiPreference = useSetUiPreference();
 
-  const pushSupported = pushPermission !== 'unsupported';
-  const pushDenied = pushPermission === 'denied';
 
   return (
     <div className="space-y-6 md:space-y-8">
@@ -60,7 +60,8 @@ export default function NotificationsSettingsTab({
         <p className="text-sm text-muted-foreground">{t('notifications.description')}</p>
       </div>
 
-      <SessionNotificationSettings preferences={notificationPreferences} onChange={onNotificationPreferencesChange} />
+      <SessionNotificationSettings preferences={notificationPreferences} onChange={onNotificationPreferencesChange} isDesktop={isDesktop}
+        push={{ permission: pushPermission, subscribed: isPushSubscribed, loading: isPushLoading, error: pushError, onEnable: onEnablePush, onDisable: onDisablePush }} />
 
       {isDesktop ? (
         <div className="space-y-4 rounded-lg border border-border bg-card p-4">
@@ -110,54 +111,7 @@ export default function NotificationsSettingsTab({
             </div>
           )}
         </div>
-      ) : (
-        <div className="space-y-4 rounded-lg border border-border bg-card p-4">
-          <h4 className="font-medium text-foreground">{t('notifications.webPush.title')}</h4>
-          <p className="text-sm text-muted-foreground">{t('notifications.webPush.description', { defaultValue: 'Receive push notifications when this page is closed.' })}</p>
-          {!pushSupported ? (
-            <p className="text-sm text-muted-foreground">{t('notifications.webPush.unsupported')}</p>
-          ) : pushDenied ? (
-            <p className="text-sm text-muted-foreground">{t('notifications.webPush.denied')}</p>
-          ) : (
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                disabled={isPushLoading}
-                onClick={() => {
-                  if (isPushSubscribed) {
-                    onDisablePush();
-                  } else {
-                    onEnablePush();
-                  }
-                }}
-                className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
-                  isPushSubscribed
-                    ? 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50'
-                    : 'bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600'
-                }`}
-              >
-                {isPushLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : isPushSubscribed ? (
-                  <BellOff className="h-4 w-4" />
-                ) : (
-                  <BellRing className="h-4 w-4" />
-                )}
-                {isPushLoading
-                  ? t('notifications.webPush.loading')
-                  : isPushSubscribed
-                    ? t('notifications.webPush.disable')
-                    : t('notifications.webPush.enable')}
-              </button>
-              {isPushSubscribed && (
-                <span className="text-sm text-green-600 dark:text-green-400">
-                  {t('notifications.webPush.enabled')}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      ) : null}
 
       <div className="space-y-4 rounded-lg border border-border bg-card p-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

@@ -45,7 +45,7 @@ test('constructor fallback preserves title, two body lines and click target', as
   const notification = FakeNotification.created[0];
   expect(notification.title).toBe('Project');
   expect(notification.options?.body).toBe('Conversation\nAgent finished');
-  expect(notification.options?.tag).toBe('codex:session:run.stopped');
+  expect(notification.options?.tag).toBe('cloudcli:run-id');
   notification.onclick?.();
   expect(open).toHaveBeenCalledTimes(1);
   close();
@@ -61,7 +61,7 @@ test('service-worker delivery supports mobile browsers and stores the canonical 
   expect(FakeNotification.created).toHaveLength(0);
   close();
   await Promise.resolve();
-  expect(registration.getNotifications).toHaveBeenCalledWith({ tag: 'codex:session:run.stopped' });
+  expect(registration.getNotifications).toHaveBeenCalledWith({ tag: 'cloudcli:run-id' });
   expect(notifications[0].close).toHaveBeenCalled();
 });
 
@@ -81,4 +81,18 @@ test('an older notice timeout cannot close a newer notice in the same system gro
   close();
   await Promise.resolve();
   expect(latest.close).not.toHaveBeenCalled();
+});
+
+test('an active worker owns foreground delivery instead of a second direct showNotification call', async () => {
+  class Channel {
+    port1 = { onmessage: null as ((event: { data: unknown }) => void) | null, close: vi.fn() };
+    port2 = { postMessage: (data: unknown) => { this.port1.onmessage?.({ data }); } };
+  }
+  vi.stubGlobal('MessageChannel', Channel);
+  const postMessage = vi.fn((_message: unknown, ports: Array<{ postMessage: (value: unknown) => void }>) => ports[0].postMessage({ success: true }));
+  const registration = { active: { postMessage }, showNotification: vi.fn(), getNotifications: vi.fn(async () => []) };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: vi.fn(async () => registration) } });
+  await showSystemNotification(notice, 'Agent finished', vi.fn());
+  expect(registration.showNotification).not.toHaveBeenCalled();
+  expect(postMessage.mock.calls[0][0]).toEqual(expect.objectContaining({ type: 'notification:show', payload: expect.objectContaining({ data: expect.objectContaining({ notice }) }) }));
 });

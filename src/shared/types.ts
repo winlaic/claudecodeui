@@ -1585,7 +1585,7 @@ export type ClaudeSettingsPermissionSource = {
 export type NotificationPreferencesState = {
   channels: {
     inApp: boolean;
-    /** Browser system notifications for live session events; absent means disabled. */
+    /** Master browser system channel; missing legacy values inherit the existing background-push opt-in. */
     browser?: boolean;
     webPush: boolean;
     desktop: boolean;
@@ -1605,7 +1605,7 @@ export type SessionNotificationNotice = {
   provider?: LLMProvider;
   projectName: string;
   sessionName: string;
-  event: 'finished' | 'question';
+  event: 'finished' | 'question' | 'stopped' | 'failed';
 };
 
 /** Cursor's persisted permission settings: the allowed and disallowed command patterns and whether permission prompts are skipped; read and written as one unit by the settings controller. */

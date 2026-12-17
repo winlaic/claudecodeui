@@ -37,3 +37,6 @@ export type { IProvider, IProviderAuth, IProviderFork, IProviderHistoryMigration
 
 // Providers, Database, WebSocket and scheduled commands consume these shared session contracts.
 export { IS_PLATFORM, SIDE_CONVERSATION_BOUNDARY_PROMPT, SIDE_CONVERSATION_DEVELOPER_INSTRUCTIONS, SIDE_QUESTION_ANSWER_SEPARATOR, areSessionInputsEquivalent, errorMessage, isClientMessageId, parseIncomingJsonObject, readAuthenticatedUserId, readLinuxProcessStartToken, readQueuedChatMessage } from './utils.js';
+
+// Notifications shares its occurrence and presentation contracts across channel services.
+export type { NotificationEvent, SessionNotificationNotice, SessionNotificationPayload } from './types.js';

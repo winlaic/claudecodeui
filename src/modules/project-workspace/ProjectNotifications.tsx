@@ -40,5 +40,5 @@ export function ProjectNotifications({ children, navigate }: { children: ReactNo
     worker.addEventListener('message', receive);
     return () => worker.removeEventListener('message', receive);
   }, []);
-  return <SessionNotificationsProvider projects={sidebarSharedProps.projects} subscribe={subscribe} onOpen={open}>{children}</SessionNotificationsProvider>;
+  return <SessionNotificationsProvider subscribe={subscribe} onOpen={open}>{children}</SessionNotificationsProvider>;
 }

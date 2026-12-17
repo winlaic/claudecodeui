@@ -51,17 +51,7 @@ self.addEventListener('push', event => {
   let payload;
   try { payload = event.data.json(); }
   catch { payload = { title: 'CloudCLI', body: event.data.text() }; }
-  const tag = payload.data?.tag || `${payload.data?.sessionId || 'global'}:${payload.data?.code || 'default'}`;
-  event.waitUntil((async () => {
-    // A richer live notice owns the same completion tag while the page is open.
-    // Retain it instead of replacing it with the background push's generic body.
-    const existing = await self.registration.getNotifications({ tag });
-    if (existing.some(notification => notification.data?.sessionNotice)) return;
-    await self.registration.showNotification(payload.title || 'CloudCLI', {
-      body: payload.body || '', icon: appUrl('/logo-256.png'), badge: appUrl('/logo-128.png'),
-      data: payload.data || {}, tag, renotify: true,
-    });
-  })());
+  event.waitUntil(enqueueNotification(() => displaySessionNotification(payload)));
 });
 
 self.addEventListener('notificationclick', event => {
@@ -80,4 +70,62 @@ self.addEventListener('notificationclick', event => {
     }
     return self.clients.openWindow(appUrl(urlPath));
   }));
+});
+
+// One serial delivery owner handles foreground messages and background push alike.
+// Persist occurrence receipts so a delayed push cannot redisplay a card that already closed.
+const NOTIFICATION_STATE_URL = appUrl('/__notification_state__');
+let notificationDelivery = Promise.resolve();
+let notificationState;
+async function readNotificationState() {
+  if (notificationState) return notificationState;
+  const cache = await caches.open(CACHE_NAME);
+  const stored = await cache.match(NOTIFICATION_STATE_URL);
+  notificationState = stored ? await stored.json() : { seen: [], labels: {} };
+  return notificationState;
+}
+async function saveNotificationState(state) {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.put(NOTIFICATION_STATE_URL, new Response(JSON.stringify(state), { headers: { 'Content-Type': 'application/json' } }));
+}
+function enqueueNotification(operation) {
+  const next = notificationDelivery.then(operation);
+  notificationDelivery = next.catch(() => {});
+  return next;
+}
+async function displaySessionNotification(payload) {
+  const notice = payload.data?.notice;
+  const state = await readNotificationState();
+  const tag = notice ? `cloudcli:${notice.id}` : payload.data?.tag;
+  if (notice && state.seen.includes(notice.id)) return;
+  const existing = tag ? await self.registration.getNotifications({ tag }) : [];
+  if (!existing.length) {
+    const name = notice && Array.from(notice.sessionName);
+    const titleLine = name && (name.length > 100 ? name.slice(0, 99).join('') + '…' : notice.sessionName);
+    const label = notice && state.labels[notice.event];
+    await self.registration.showNotification(notice?.projectName || payload.title || 'CloudCLI', {
+      body: notice && label ? `${titleLine}\n${label}` : payload.body || '',
+      icon: appUrl('/logo-256.png'), badge: appUrl('/logo-128.png'), silent: true, tag,
+      data: { ...payload.data, ...(notice ? { sessionId: notice.sessionId, provider: notice.provider, sessionNotice: true, noticeId: notice.id } : {}) },
+    });
+  }
+  if (notice) {
+    state.seen.push(notice.id);
+    state.seen = state.seen.slice(-512);
+    await saveNotificationState(state);
+  }
+}
+self.addEventListener('message', event => {
+  if (event.data?.type === 'notification:configure') {
+    event.waitUntil(enqueueNotification(async () => {
+      const state = await readNotificationState();
+      state.labels = event.data.labels;
+      await saveNotificationState(state);
+    }));
+  } else if (event.data?.type === 'notification:show') {
+    event.waitUntil(enqueueNotification(() => displaySessionNotification(event.data.payload)).then(
+      () => event.ports[0]?.postMessage({ success: true }),
+      error => event.ports[0]?.postMessage({ success: false, error: String(error) }),
+    ));
+  }
 });

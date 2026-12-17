@@ -1,6 +1,5 @@
 import { sessionsDb } from '@/modules/database/index.js';
 import { ChatSessionWriter } from '@/modules/websocket/services/chat-session-writer.service.js';
-import { publishSessionCompletionNotification, publishSessionPermissionNotification } from '@/modules/websocket/services/session-notification-broadcast.service.js';
 import { broadcastSessionUpserted } from '@/modules/websocket/services/session-upsert-broadcast.service.js';
 import type { LLMProvider, NormalizedMessage, RealtimeClientConnection } from '@/shared/index.js';
 
@@ -144,12 +143,9 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
     run.status = 'completed';
     notifyRunChanged(run.appSessionId);
     run.completedAt = Date.now();
-    publishSessionCompletionNotification(outbound);
     evictRunLater(run);
     notifyRunSettled(run.appSessionId);
   }
-
-  if (message.kind === 'permission_request') publishSessionPermissionNotification(outbound);
 
   run.events.push(outbound);
   if (run.events.length > MAX_BUFFERED_EVENTS_PER_RUN) {

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
+
 import type { AnyRecord, CodexAppServerConnection, ProviderPermissionDecision, ProviderRuntimeWriter } from '@/shared/index.js';
 import { createNormalizedMessage } from '@/shared/index.js';
 
@@ -30,6 +32,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
       return;
     }
     const requestId = randomUUID();
+    notifyUserIfEnabled({ userId: writer.userId, event: createNotificationEvent({ provider: 'codex', sessionId, kind: 'action_required', code: 'permission.required', dedupeKey: `permission:${sessionId}:${requestId}`, requiresUserAction: true }) });
     const questions = isQuestion ? (params.questions ?? []).map((question: AnyRecord) => ({
       question: question.question, header: question.header, options: question.options ?? [], custom: !question.options?.length || question.isOther !== false,
     })) : undefined;

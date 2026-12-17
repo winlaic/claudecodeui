@@ -2147,3 +2147,37 @@ export type ProviderSessionSearchPage = { matches: ProviderSessionSearchMatch[];
 export type NativeSubagentHistoryAnchor = { sourceThreadId: string; sourceTurnId: string; sourceItemId: string; childThreadId: string };
 /** Bounded child timeline read; cursors are opaque at the application boundary and old pages precede the current timeline. */
 export type NativeSubagentHistoryPage = { activity: SubagentActivity[]; cursor: string | null; status?: SubagentInfo['status'] };
+
+// ---------------------------
+//----------------- SESSION NOTIFICATION DELIVERY ------------
+
+/** Canonical notification event shared by provider reporting, channel orchestration and session presentation. Identity belongs to one occurrence, never a time bucket. */
+export type NotificationEvent = {
+  id: string;
+  provider: string;
+  sessionId: string | null;
+  kind: string;
+  code: string;
+  meta: AnyRecord;
+  severity: string;
+  dedupeKey: string | null;
+  requiresUserAction: boolean;
+  createdAt: string;
+};
+
+/** A session notice projected once on the server and reused by page cards, foreground system delivery and background Web Push. */
+export type SessionNotificationNotice = {
+  id: string;
+  sessionId: string;
+  provider: string;
+  projectName: string;
+  sessionName: string;
+  event: 'question' | 'finished' | 'stopped' | 'failed';
+};
+
+/** System-channel payload retains the existing routing fields while carrying the same rich notice used by realtime cards. */
+export type SessionNotificationPayload = {
+  title: string;
+  body: string;
+  data: { sessionId: string | null; code: string; provider: string; sessionName: string | null; tag: string; notice?: SessionNotificationNotice };
+};

@@ -1,6 +1,8 @@
 export {
   // Used by notification tests and delivery workflows to create channel payloads.
   buildNotificationPayload,
+  // Used by the live Codex projection to include async questions in every enabled channel.
+  notifySessionQuestion,
   // Used by provider runtimes and Settings to create normalized notification events.
   createNotificationEvent,
   // Used by provider runtimes and Settings to deliver events through enabled channels.

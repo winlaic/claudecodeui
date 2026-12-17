@@ -9,5 +9,3 @@ export { broadcastSessionUpserted, broadcastSessionUpsertedBatch } from './servi
 // from a timer, with no socket to stream to or report errors on.
 export { runDetachedChatTurn } from './services/chat-websocket.service.js';
 export type { ProviderRuntimeGateway } from './services/chat-websocket.service.js';
-// Providers' live Codex events announce newly generated questions without replaying hydrated history.
-export { publishSessionQuestionNotification } from './services/session-notification-broadcast.service.js';

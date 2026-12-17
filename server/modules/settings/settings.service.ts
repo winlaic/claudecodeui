@@ -160,10 +160,10 @@ export function createSettingsService(dependencies: SettingsDependencies) {
       dependencies.pushSubscriptions.save(userId, endpoint, p256dh, auth);
 
       const currentPreferences = dependencies.notifications.getPreferences(userId);
-      if (!currentPreferences?.channels?.webPush) {
+      if (!currentPreferences?.channels?.webPush || currentPreferences?.channels?.browser !== true) {
         dependencies.notifications.updatePreferences(userId, {
           ...currentPreferences,
-          channels: { ...currentPreferences?.channels, webPush: true },
+          channels: { ...currentPreferences?.channels, browser: true, webPush: true },
         });
       }
       const event = dependencies.notifications.createEnabledEvent();

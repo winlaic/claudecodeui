@@ -440,7 +440,7 @@ export const normalizeNotificationPreferences = (
   return {
     channels: {
       inApp: preferences?.channels?.inApp ?? defaults.channels.inApp,
-      browser: preferences?.channels?.browser ?? false,
+      browser: preferences?.channels?.browser ?? preferences?.channels?.webPush ?? false,
       webPush: preferences?.channels?.webPush ?? defaults.channels.webPush,
       desktop: preferences?.channels?.desktop ?? defaults.channels.desktop,
       sound: preferences?.channels?.sound ?? defaults.channels.sound,

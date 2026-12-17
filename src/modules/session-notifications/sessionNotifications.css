@@ -40,3 +40,6 @@
 @media (prefers-reduced-motion: reduce) {
   .session-notification-card, .session-notification-card.is-closing { animation: none; }
 }
+.session-notification-icon.failed { background: rgb(239 68 68 / .12); color: #ce3434; }
+.dark .session-notification-icon.failed { color: #fca5a5; }
+.session-notification-icon.stopped { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }

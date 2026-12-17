@@ -5,7 +5,7 @@ import test from 'node:test';
 
 type Client = { url: string; focus: () => Promise<void>; postMessage: (message: unknown) => void };
 
-function createWorker(scope: string, clients: Client[] = [], existingNotifications: Array<{ data?: { sessionNotice?: boolean } }> = []) {
+function createWorker(scope: string, clients: Client[] = [], existingNotifications: Array<{ data?: { sessionNotice?: boolean } }> = [], stored = new Map<string, Response>()) {
   const handlers = new Map<string, (event: Record<string, unknown>) => void>();
   const installedUrls: string[] = [];
   const deletedCaches: string[] = [];
@@ -16,7 +16,7 @@ function createWorker(scope: string, clients: Client[] = [], existingNotificatio
     URL, Response,
     fetch: async () => new Response('network'),
     caches: {
-      open: async () => ({ addAll: async (urls: string[]) => { installedUrls.push(...urls); }, match: async () => undefined, put: async () => undefined }),
+      open: async () => ({ addAll: async (urls: string[]) => { installedUrls.push(...urls); }, match: async (url: string) => stored.get(url)?.clone(), put: async (url: string, response: Response) => { stored.set(url, response.clone()); } }),
       keys: async () => cacheNames,
       delete: async (name: string) => { deletedCaches.push(name); return true; },
     },
@@ -42,7 +42,7 @@ function createWorker(scope: string, clients: Client[] = [], existingNotificatio
     while (pending.length) await Promise.all(pending.splice(0));
     return intercepted;
   };
-  return { dispatch, installedUrls, deletedCaches, openedWindows, notifications };
+  return { dispatch, installedUrls, deletedCaches, openedWindows, notifications, stored };
 }
 
 test('PWA installs its scoped manifest and only removes caches owned by that deployment', async () => {
@@ -87,4 +87,31 @@ test('a background push does not replace an existing live session notification',
   const worker = createWorker('https://example.test/apps/chat/', [], [{ data: { sessionNotice: true } }]);
   await worker.dispatch('push', { data: { json: () => ({ title: 'Old generic title', data: { tag: 'codex:session:run.stopped' } }) } });
   assert.equal(worker.notifications.length, 0);
+});
+
+test('foreground and background delivery race through one worker queue and show one occurrence', async () => {
+  const worker = createWorker('https://example.test/apps/chat/');
+  const notice = { id: 'run1', sessionId: 'session', provider: 'codex', projectName: 'Project A', sessionName: 'Conversation', event: 'finished' };
+  const payload = { title: 'Project A', body: 'Conversation\nAgent finished', data: { notice } };
+  await worker.dispatch('message', { data: { type: 'notification:configure', labels: { finished: 'Agent 工作完成' } } });
+  await Promise.all([
+    worker.dispatch('message', { data: { type: 'notification:show', payload }, ports: [] }),
+    worker.dispatch('push', { data: { json: () => payload } }),
+  ]);
+  assert.equal(worker.notifications.length, 1);
+  assert.equal(worker.notifications[0].title, 'Project A');
+  assert.equal(worker.notifications[0].options.body, 'Conversation\nAgent 工作完成');
+  assert.equal(worker.notifications[0].options.tag, 'cloudcli:run1');
+});
+
+test('a dismissed occurrence stays deduplicated after worker restart, and the next run still notifies', async () => {
+  const stored = new Map<string, Response>();
+  const first = createWorker('https://example.test/apps/chat/', [], [], stored);
+  const payload = (id: string) => ({ title: 'Project A', body: 'Conversation\nRun failed', data: { notice: { id, sessionId: 'session', provider: 'codex', projectName: 'Project A', sessionName: 'Conversation', event: 'failed' } } });
+  await first.dispatch('push', { data: { json: () => payload('failed1') } });
+  const resumed = createWorker('https://example.test/apps/chat/', [], [], stored);
+  await resumed.dispatch('push', { data: { json: () => payload('failed1') } });
+  await resumed.dispatch('push', { data: { json: () => payload('failed2') } });
+  assert.equal(resumed.notifications.length, 1);
+  assert.equal(resumed.notifications[0].options.tag, 'cloudcli:failed2');
 });

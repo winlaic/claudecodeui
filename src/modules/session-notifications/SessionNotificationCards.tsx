@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, MessageCircleQuestion, X } from 'lucide-react';
+import { Check, CircleAlert, MessageCircleQuestion, Square, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { SessionNotificationNotice } from '@/shared/types';
@@ -22,8 +22,8 @@ function NotificationCard({ notice, onDismiss, onOpen }: {
     const timer = window.setTimeout(() => onDismiss(notice.id), 240);
     return () => window.clearTimeout(timer);
   }, [closing, notice.id, onDismiss]);
-  const label = t(notice.event === 'question' ? 'notifications.sessionCards.question' : 'notifications.sessionCards.finished');
-  const Icon = notice.event === 'question' ? MessageCircleQuestion : Check;
+  const label = t(`notifications.sessionCards.${notice.event}`);
+  const Icon = notice.event === 'question' ? MessageCircleQuestion : notice.event === 'failed' ? CircleAlert : notice.event === 'stopped' ? Square : Check;
   return (
     <div role="listitem" className={`session-notification-card${closing ? ' is-closing' : ''}`}>
       <button type="button" className="session-notification-open" onClick={() => { onOpen(notice); setClosing(true); }}

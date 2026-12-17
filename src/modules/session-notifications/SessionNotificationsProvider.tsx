@@ -4,17 +4,25 @@ import { useTranslation } from 'react-i18next';
 
 import { api } from '@/shared/api';
 import { createDefaultNotificationPreferences, normalizeNotificationPreferences } from '@/shared/utils';
-import type { NotificationPreferencesState, Project, SessionNotificationNotice, SubscribeServerEvents } from '@/shared/types';
+import type { NotificationPreferencesState, SessionNotificationNotice, SubscribeServerEvents } from '@/shared/types';
 import { SessionNotificationCards } from '@/modules/session-notifications/SessionNotificationCards';
 import { useSessionNotificationEvents } from '@/modules/session-notifications/hooks/useSessionNotificationEvents';
 import { SessionNotificationActionsContext } from '@/modules/session-notifications/context/SessionNotificationActionsContext';
-import { showSystemNotification } from '@/modules/session-notifications/browserNotifications';
+import { showSystemNotification, syncSystemNotificationLabels } from '@/modules/session-notifications/browserNotifications';
+
+function isEventEnabled(preferences: NotificationPreferencesState, event: SessionNotificationNotice['event']) {
+  return event === 'question' ? preferences.events.actionRequired : event === 'failed' ? preferences.events.error : preferences.events.stop;
+}
 
 /** Mounted by project-workspace to own global live notifications independently of the selected chat. */
-export function SessionNotificationsProvider({ children, projects, subscribe, onOpen }: {
-  children: ReactNode; projects: Project[]; subscribe: SubscribeServerEvents; onOpen: (notice: SessionNotificationNotice) => void;
+export function SessionNotificationsProvider({ children, subscribe, onOpen }: {
+  children: ReactNode; subscribe: SubscribeServerEvents; onOpen: (notice: SessionNotificationNotice) => void;
 }) {
   const { t } = useTranslation('settings');
+  useEffect(() => {
+    void syncSystemNotificationLabels({ question: t('notifications.sessionCards.question'), finished: t('notifications.sessionCards.finished'),
+      stopped: t('notifications.sessionCards.stopped'), failed: t('notifications.sessionCards.failed') }).catch(() => {});
+  }, [t]);
   // Only visible notices are retained; each card owns its ten-second lifetime and exit animation.
   const [notices, setNotices] = useState<SessionNotificationNotice[]>([]);
   // Synchronous delivery reads the last saved preferences before React has committed their state.
@@ -57,10 +65,10 @@ export function SessionNotificationsProvider({ children, projects, subscribe, on
   }, [finishPreferenceLoad]);
   const receive = useCallback((notice: SessionNotificationNotice) => {
     const current = preferenceRef.current;
-    if (!(notice.event === 'finished' ? current.events.stop : current.events.actionRequired)) return;
+    if (!isEventEnabled(current, notice.event)) return;
     if (current.channels.inApp) setNotices(items => [...items, notice]);
     if (current.channels.browser) {
-      const label = t(notice.event === 'question' ? 'notifications.sessionCards.question' : 'notifications.sessionCards.finished');
+      const label = t(`notifications.sessionCards.${notice.event}`);
       void showSystemNotification(notice, label, () => onOpen(notice)).then(close => {
         if (!alive.current || !preferenceRef.current.channels.browser) { close(); return; }
         const timer = window.setTimeout(() => cleanup(), 10_000);
@@ -73,9 +81,9 @@ export function SessionNotificationsProvider({ children, projects, subscribe, on
     if (!preferenceLoad.current.ready) await new Promise<void>(resolve => preferenceLoad.current.waiters.add(resolve));
     const current = preferenceRef.current;
     return alive.current && Boolean(current.channels.inApp || current.channels.browser)
-      && (event === 'finished' ? current.events.stop : current.events.actionRequired);
+      && isEventEnabled(current, event);
   }, []);
-  useSessionNotificationEvents(subscribe, projects, receive, shouldNotify);
+  useSessionNotificationEvents(subscribe, receive, shouldNotify);
   const dismiss = useCallback((id: string) => setNotices(items => items.filter(item => item.id !== id)), []);
   const actions = useMemo(() => ({ updatePreferences }), [updatePreferences]);
   return <SessionNotificationActionsContext.Provider value={actions}>
