@@ -79,19 +79,19 @@
     font-weight: 500;
   }
 
-  /* Project headings have their own sky tint while retaining the sticky glass material. */
+  /* Project headings share New Session's theme hue while retaining the sticky glass material. */
   .sidebar-material .sidebar-project-surface {
-    --project-surface-idle-opacity: 0.16;
-    --project-surface-selected-opacity: 0.22;
+    --project-surface-idle-opacity: 0.28;
+    --project-surface-selected-opacity: 0.36;
     --project-surface-opacity: var(--project-surface-idle-opacity);
-    background-color: rgb(56 189 248 / var(--project-surface-opacity));
+    background-color: hsl(var(--primary) / var(--project-surface-opacity));
     backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
     -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
   }
 
   .dark .sidebar-project-surface {
-    --project-surface-idle-opacity: 0.14;
-    --project-surface-selected-opacity: 0.2;
+    --project-surface-idle-opacity: 0.24;
+    --project-surface-selected-opacity: 0.32;
   }
 
   .sidebar-project-surface[data-project-selected='true'] {
@@ -99,7 +99,7 @@
   }
 
   .sidebar-material .sidebar-project-surface:is(:hover, :active) {
-    background-color: rgb(56 189 248 / var(--project-surface-opacity));
+    background-color: hsl(var(--primary) / var(--project-surface-opacity));
   }
 
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
