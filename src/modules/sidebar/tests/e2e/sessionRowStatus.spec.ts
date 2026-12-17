@@ -50,6 +50,11 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
     const title = sidebar.locator('.sidebar-project-surface').first();
     if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
+    const selectedProject = await title.getAttribute('data-project-selected') === 'true';
+    const projectOpacity = theme === 'dark' ? selectedProject ? 0.2 : 0.14 : selectedProject ? 0.22 : 0.16;
+    await expect.poll(() => title.evaluate(element => getComputedStyle(element).backgroundColor))
+      .toBe(`rgba(56, 189, 248, ${projectOpacity})`);
+    expect(await title.evaluate(element => getComputedStyle(element).backdropFilter)).toContain('blur(12px)');
     const project = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(project).toBeVisible();
     if (scenario.unread) sendUnread();
@@ -125,6 +130,8 @@ for (const width of [390, 820]) for (const theme of ['light', 'dark'] as const) 
     const title = sidebar.locator('.sidebar-project-surface').first();
     if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
     const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
+    await expect.poll(() => title.evaluate(element => getComputedStyle(element).backgroundColor))
+      .toBe(`rgba(56, 189, 248, ${theme === 'dark' ? 0.2 : 0.22})`);
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('data-session-tone', 'orange');
     await expect(row).toHaveAttribute('aria-current', 'page');

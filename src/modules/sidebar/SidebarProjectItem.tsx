@@ -164,12 +164,13 @@ function SidebarProjectItem({
         {isCompact && (
         <div>
           <div
+            data-project-selected={isSelected}
             className={cn(
-              'sidebar-glass-item sidebar-project-surface p-3 mx-3 my-1 rounded-lg bg-muted/40 border border-border/50 active:scale-[0.98] transition-all duration-150',
-              isSelected && 'bg-primary/5 border-primary/20',
+              'sidebar-glass-item sidebar-project-surface p-3 mx-3 my-1 rounded-lg border border-border/50 active:scale-[0.98] transition-all duration-150',
+              isSelected && 'border-primary/20',
               isStarred &&
                 !isSelected &&
-                'bg-yellow-50/50 dark:bg-yellow-900/5 border-yellow-200/30 dark:border-yellow-800/30',
+                'border-yellow-200/30 dark:border-yellow-800/30',
             )}
             onClick={toggleProject}
           >
@@ -307,16 +308,10 @@ function SidebarProjectItem({
         {!isCompact && (
         <Button
           variant="ghost"
+          data-project-selected={isSelected}
           className={cn(
-            'sidebar-glass-item sidebar-project-surface sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal hover:bg-accent/50',
-            isSelected
-              ? 'bg-primary/10 text-accent-foreground'
-              : isStarred
-                ? 'bg-muted/40 hover:bg-accent/50'
-                : 'bg-muted/40',
-            isStarred &&
-              !isSelected &&
-              'bg-yellow-50/50 dark:bg-yellow-900/10 hover:bg-yellow-100/50 dark:hover:bg-yellow-900/20',
+            'sidebar-glass-item sidebar-project-surface sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal',
+            isSelected && 'text-accent-foreground',
           )}
           onClick={selectAndToggleProject}
         >

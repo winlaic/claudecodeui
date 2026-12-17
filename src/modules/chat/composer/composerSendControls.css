@@ -79,7 +79,8 @@
 
 .composer-send-menu-trigger > svg {
   transform: translateY(-6px);
-  transition: transform 220ms ease;
+  rotate: 0deg;
+  transition: transform 220ms ease, rotate 180ms ease;
 }
 
 .composer-send-controls .composer-send-menu-trigger[data-available='true'] {
@@ -95,6 +96,10 @@
 
 .composer-send-menu-trigger[data-available='true'] > svg {
   transform: none;
+}
+
+.composer-send-menu-trigger[aria-expanded='true'] > svg {
+  rotate: 180deg;
 }
 
 @media (prefers-reduced-motion: reduce) {

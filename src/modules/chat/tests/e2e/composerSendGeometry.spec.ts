@@ -36,6 +36,17 @@ async function sampleTransition(group: Locator) {
   });
 }
 
+async function sampleRotation(arrow: Locator) {
+  return arrow.evaluate(async element => {
+    const frames = [];
+    for (let frame = 0; frame < 20; frame++) {
+      frames.push(parseFloat(getComputedStyle(element).rotate));
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    }
+    return frames;
+  });
+}
+
 test('send group keeps its width through send, stop, steer and idle at phone, tablet and desktop widths', async ({ page, request, context }) => {
   test.setTimeout(120_000);
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
@@ -92,10 +103,17 @@ test('send group keeps its width through send, stop, steer and idle at phone, ta
     await composer.fill('A follow-up');
     await expect(group.getByRole('button', { name: 'Steer', exact: true })).toBeVisible();
     const steer = (await group.boundingBox())!;
+    const arrow = group.locator('.composer-send-menu-trigger > svg');
+    const openingRotation = sampleRotation(arrow);
     await group.getByRole('button', { name: 'Send options', exact: true }).click();
     await expect(page.getByRole('menu', { name: 'Send options', exact: true })).toBeVisible();
+    const opening = await openingRotation;
+    await expect.poll(() => arrow.evaluate(element => getComputedStyle(element).rotate)).toBe('180deg');
     const menu = (await group.boundingBox())!;
+    const closingRotation = sampleRotation(arrow);
     await page.keyboard.press('Escape');
+    const closing = await closingRotation;
+    await expect.poll(() => arrow.evaluate(element => getComputedStyle(element).rotate)).toBe('0deg');
     await composer.clear();
     const leavingFrames = sampleTransition(group);
     await group.getByRole('button', { name: 'Stop', exact: true }).click();
@@ -103,7 +121,9 @@ test('send group keeps its width through send, stop, steer and idle at phone, ta
     await expect(group.getByRole('button', { name: 'Send options', exact: true })).toHaveCount(0);
     await expect.poll(() => group.locator('.composer-send-primary').evaluate(element => element.getBoundingClientRect().width)).toBe(120);
     const restored = (await group.boundingBox())!;
-    console.log(JSON.stringify({ event: 'send-group-geometry', width, idle, stop, steer, menu, restored, entering, leaving }));
+    console.log(JSON.stringify({ event: 'send-group-geometry', width, idle, stop, steer, menu, restored, entering, leaving, opening, closing }));
+    expect(opening.some(angle => angle > 0 && angle < 180)).toBe(true);
+    expect(closing.some(angle => angle > 0 && angle < 180)).toBe(true);
     expect([...entering, ...leaving].every(frame => frame.width === idle.width)).toBe(true);
     expect([...entering, ...leaving].every(frame => frame.primaryColor === frame.menuColor)).toBe(true);
     expect([...entering, ...leaving].every(frame => frame.primaryColor.startsWith('oklch(0.55 0.2 '))).toBe(true);
