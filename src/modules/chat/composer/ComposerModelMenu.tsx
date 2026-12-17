@@ -107,7 +107,7 @@ function ComposerModelMenu({
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={ariaLabel}>
           {nativeControls && <>
             <ComposerMenuHeading>{t('composer.approvalPolicy')}</ComposerMenuHeading>
-            {!nativeControls.settings.approvalPolicy && <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('composer.keepNative')}</p>}
+            {!nativeControls.settings.approvalPolicy && <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('composer.settingsUnknown', { defaultValue: 'Unknown' })}</p>}
             {(['on-request', 'untrusted', 'never'] as const).map((policy) => <ComposerMenuItem key={policy}
               label={t(`composer.approvalPolicies.${policy}`)}
               description={t(`composer.approvalPolicyDescriptions.${policy}`)}

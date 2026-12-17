@@ -249,7 +249,7 @@
     },
     "codexModelMenu": "Select model, approval policy and reasoning effort",
     "approvalPolicy": "Approval policy",
-    "keepNative": "Keep current Codex settings",
+    "settingsUnknown": "Unknown",
     "approvalPolicies": {
       "on-request": "On request",
       "untrusted": "Untrusted actions",
@@ -263,7 +263,7 @@
     "conversationMode": "Conversation mode",
     "conversationModeLoading": "Loading mode…",
     "conversationModeReadFailed": "Could not load mode",
-    "conversationModeUnavailable": "Mode unavailable",
+    "conversationModeUnavailable": "Unknown",
     "conversationModes": {
       "default": "Default",
       "plan": "Plan"

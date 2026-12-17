@@ -25,7 +25,7 @@ function ComposerConversationModeMenu({ mode, status, error, onSelectMode, disab
   const label = status === 'loading' ? t('composer.conversationModeLoading', { defaultValue: 'Loading mode…' })
     : status === 'error' ? t('composer.conversationModeReadFailed', { defaultValue: 'Could not load mode' })
     : mode ? t(`composer.conversationModes.${mode}`)
-    : t('composer.conversationModeUnavailable', { defaultValue: 'Mode unavailable' });
+    : t('composer.conversationModeUnavailable', { defaultValue: 'Unknown' });
   const heading = t('composer.conversationMode');
 
   return <>

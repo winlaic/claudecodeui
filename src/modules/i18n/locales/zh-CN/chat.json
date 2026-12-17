@@ -352,7 +352,7 @@
     },
     "codexModelMenu": "选择模型、审批策略和推理强度",
     "approvalPolicy": "审批策略",
-    "keepNative": "沿用 Codex 当前配置",
+    "settingsUnknown": "未知",
     "approvalPolicies": {
       "on-request": "按需确认",
       "untrusted": "不信任的操作需确认",
@@ -366,7 +366,7 @@
     "conversationMode": "对话模式",
     "conversationModeLoading": "正在读取模式…",
     "conversationModeReadFailed": "模式读取失败",
-    "conversationModeUnavailable": "模式信息不可用",
+    "conversationModeUnavailable": "未知",
     "conversationModes": {
       "default": "默认",
       "plan": "计划"

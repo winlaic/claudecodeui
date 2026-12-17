@@ -133,7 +133,7 @@ it('the existing model menu exposes approval policy alongside reasoning and reta
 it('conversation mode uses the composer menu surface and preserves unknown native choices', () => {
   const select = vi.fn();
   render(<ComposerConversationModeMenu mode={undefined} onSelectMode={select} disabled={false} />);
-  expect(screen.getByRole('button', { name: 'Conversation mode: Mode unavailable' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Conversation mode: Unknown' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Conversation mode/ }));
   expect(screen.getAllByRole('menuitemradio').every((item) => item.getAttribute('aria-checked') === 'false')).toBe(true);
   fireEvent.click(screen.getByRole('menuitemradio', { name: /^Plan/ }));
