@@ -32,23 +32,27 @@ function row(kind: 'project' | 'conversation', unread: boolean, working: boolean
 }
 beforeEach(() => { state.pending.clear(); state.options.length = 0; });
 
-for (const color of ['orange', 'green', 'neutral'] as const) for (const working of [false, true]) {
-  test(`${color} halo, working=${working}, agrees across both lists and selection states`, () => {
-    if (color === 'orange') state.pending.add(session.id);
-    const unread = color !== 'neutral';
+for (const pending of [false, true]) for (const unread of [false, true]) for (const working of [false, true]) {
+  test(`pending=${pending}, unread=${unread}, working=${working} agree across both lists and selection states`, () => {
+    if (pending) state.pending.add(session.id);
+    const tone = pending ? 'orange' : working || unread ? 'green' : 'neutral';
     for (const compact of [false, true]) for (const kind of ['project', 'conversation'] as const) {
       state.compact = compact;
       const view = render(row(kind, unread, working, false));
-      const surface = view.container.querySelector<HTMLElement>('.sidebar-session-glow')!;
-      expect(surface.dataset.sessionGlow).toBe(color);
+      const surface = view.container.querySelector<HTMLElement>('.sidebar-session-surface')!;
+      expect(surface.dataset.sessionTone).toBe(tone);
       expect(surface.dataset.sessionWorking).toBe(String(working));
+      expect(surface.dataset.sessionSelected).toBe('false');
+      expect(surface.getAttribute('aria-current')).toBeNull();
       expect(view.container.querySelector('.animate-spin')).toBeNull();
       expect(view.container.querySelector('[role="status"]:not(.sr-only)')).toBeNull();
       expect(surface.className).not.toContain('border-green');
       view.rerender(row(kind, unread, working, true));
-      expect(view.container.querySelector('.sidebar-session-glow')).toBe(surface);
-      expect(surface.className).toContain('bg-primary/');
-      expect(surface.dataset.sessionGlow).toBe(color);
+      expect(view.container.querySelector('.sidebar-session-surface')).toBe(surface);
+      expect(surface.dataset.sessionSelected).toBe('true');
+      expect(surface.getAttribute('aria-current')).toBe('page');
+      expect(surface.className).not.toContain('bg-primary/');
+      expect(surface.dataset.sessionTone).toBe(tone);
       expect(surface.dataset.sessionWorking).toBe(String(working));
       view.unmount();
     }
@@ -59,7 +63,7 @@ test('background tasks breathe while keeping foreground-only menu guards disable
   for (const kind of ['project', 'conversation'] as const) {
     state.compact = false;
     const view = render(row(kind, false, true, false, true));
-    expect(view.container.querySelector<HTMLElement>('.sidebar-session-glow')!.dataset.sessionWorking).toBe('true');
+    expect(view.container.querySelector<HTMLElement>('.sidebar-session-surface')!.dataset.sessionWorking).toBe('true');
     expect(state.options.at(-1)?.isProcessing).toBe(false);
     view.unmount();
   }

@@ -1,39 +1,38 @@
 @layer components {
-  .sidebar-session-glow {
+  .sidebar-session-surface[data-session-tone] {
     position: relative;
     isolation: isolate;
-    --session-glow-rgb: 255 255 255;
-    /* A neutral backing gives white light contrast against the pale sidebar. */
-    --session-glow-support: 71 85 105 / 0.18;
+    --session-row-background: hsl(var(--muted) / 0.4);
+    --session-tint-opacity: 0.1;
+    --session-selection-opacity: 0.22;
+    background-color: var(--session-row-background);
   }
 
-  .dark .sidebar-session-glow {
-    --session-glow-support: 0 0 0 / 0;
+  .dark .sidebar-session-surface {
+    --session-tint-opacity: 0.14;
+    --session-selection-opacity: 0.3;
   }
 
-  .sidebar-session-glow[data-session-glow='orange'] {
-    --session-glow-rgb: 245 158 11;
-    --session-glow-support: 0 0 0 / 0;
+  .sidebar-session-surface[data-session-tone='orange'] {
+    --session-tone-rgb: 245 158 11;
+    --session-row-background: rgb(var(--session-tone-rgb) / var(--session-tint-opacity));
   }
 
-  .sidebar-session-glow[data-session-glow='green'] {
-    --session-glow-rgb: 34 197 94;
-    --session-glow-support: 0 0 0 / 0;
+  .sidebar-session-surface[data-session-tone='green'] {
+    --session-tone-rgb: 34 197 94;
+    --session-row-background: rgb(var(--session-tone-rgb) / var(--session-tint-opacity));
   }
 
-  /* Outer box shadows exclude their own border box, so neither halo tints the row's interior. */
-  .sidebar-session-glow::before {
+  /* Only active work paints an external halo; idle tinted rows have no glow. */
+  .sidebar-session-surface[data-session-working='true']::before {
     position: absolute;
     inset: 0;
     z-index: -1;
     border-radius: inherit;
     background: transparent;
-    box-shadow: 0 0 7px 1px rgb(var(--session-glow-rgb) / 0.42), 0 0 10px 2px rgb(var(--session-glow-support)), 0 0 15px 2px rgb(var(--session-glow-rgb) / 0.16);
+    box-shadow: 0 0 6px 1px rgb(var(--session-tone-rgb) / 0.4), 0 0 13px 1px rgb(var(--session-tone-rgb) / 0.16);
     content: '';
     pointer-events: none;
-  }
-
-  .sidebar-session-glow[data-session-working='true']::before {
     animation: sidebar-session-breath 2s ease-in-out infinite;
   }
 
@@ -43,7 +42,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .sidebar-session-glow[data-session-working='true']::before {
+    .sidebar-session-surface[data-session-working='true']::before {
       animation: none;
     }
   }
@@ -61,6 +60,25 @@
     background-color: hsl(var(--muted) / 0.4);
   }
 
+  /* The native ghost hover/press states must not replace the status tint. */
+  .sidebar-session-surface[data-session-tone]:is(:hover, :active) {
+    background-color: var(--session-row-background);
+    background-image: linear-gradient(rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.06)), var(--glass-control-highlight);
+  }
+
+  /* Selection is an inset neutral contour, separate from the external status halo. */
+  .sidebar-session-surface:is([data-session-selected='true'], [data-session-checked='true']) {
+    box-shadow: inset 0 0 0 1px hsl(var(--foreground) / var(--session-selection-opacity)), var(--glass-control-shadow);
+  }
+
+  .sidebar-session-title {
+    font-weight: 400;
+  }
+
+  .sidebar-session-surface[data-session-selected='true'] .sidebar-session-title {
+    font-weight: 500;
+  }
+
   /* Sticky project titles blur the session content moving underneath them inside the sidebar. */
   .sidebar-project-surface {
     backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
@@ -70,6 +88,10 @@
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
     .sidebar-list-material :is(button, a),
     .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
+      background-image: none;
+    }
+
+    .sidebar-session-surface[data-session-tone]:is(:hover, :active) {
       background-image: none;
     }
 

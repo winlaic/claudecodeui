@@ -6,7 +6,7 @@ import { appPath, cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
 import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
-import { useSessionRowGlow } from '@/modules/sidebar/hooks/useSessionRowGlow';
+import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 
 type Props = {
@@ -18,7 +18,7 @@ type Props = {
   t: TFunction;
 };
 
-/** Recent and pinned sidebar lists render one navigation row with the same status glow as project sessions. */
+/** Recent and pinned sidebar lists render the same status material and selection contour as project sessions. */
 export default function SidebarConversationItem({ conversation, selectedSession, currentTime, sessionActions, onConversationSelect, t }: Props) {
   const pins = useSessionPins();
   const isSelected = String(selectedSession?.id ?? '') === conversation.sessionId;
@@ -26,7 +26,7 @@ export default function SidebarConversationItem({ conversation, selectedSession,
   const background = sessionActions.backgroundSessionIds.has(conversation.sessionId);
   const busy = sessionActions.activeSessions.has(conversation.sessionId);
   const isProcessing = busy && !background;
-  const glow = useSessionRowGlow(conversation.sessionId, sessionActions.attentionSessionIds.has(conversation.sessionId), busy || background, t);
+  const status = useSessionRowStatus(conversation.sessionId, sessionActions.attentionSessionIds.has(conversation.sessionId), busy || background, t);
   const rename = sessionActions.activeRename;
   const sessionRename = rename?.target === 'session' && rename.id === conversation.sessionId ? rename : null;
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -35,16 +35,17 @@ export default function SidebarConversationItem({ conversation, selectedSession,
     onConversationSelect(conversation.projectId, conversation.sessionId, conversation.provider);
   };
   return <div className="group relative">
-    <span id={glow.statusId} role="status" className="sr-only">{glow.statusLabel}</span>
-    <a href={appPath(`/session/${conversation.sessionId}`)} onClick={handleClick} aria-describedby={glow.statusId}
-      data-testid="recent-conversation-row" data-session-glow={glow.color} data-session-working={glow.working}
-      className={cn('sidebar-session-glow sidebar-glass-item flex min-w-0 items-center gap-2 rounded-lg bg-muted/40 px-2 py-2 text-left transition-colors',
-        pins ? 'pr-[4.5rem]' : 'pr-11', isSelected ? 'bg-primary/10 text-foreground' : 'text-foreground hover:bg-accent/60')}>
-      <span className={cn('flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md', isSelected ? 'bg-primary/10' : 'bg-muted/60')}>
+    <span id={status.statusId} role="status" className="sr-only">{status.statusLabel}</span>
+    <a href={appPath(`/session/${conversation.sessionId}`)} onClick={handleClick} aria-describedby={status.statusId}
+      data-testid="recent-conversation-row" data-session-tone={status.tone} data-session-working={status.working}
+      data-session-selected={isSelected} aria-current={isSelected ? 'page' : undefined}
+      className={cn('sidebar-session-surface sidebar-glass-item flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left text-foreground transition-colors',
+        pins ? 'pr-[4.5rem]' : 'pr-11')}>
+      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-muted/60">
         <LLMProviderLogo provider={conversation.provider} className="h-3.5 w-3.5" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-normal leading-4">{conversation.sessionTitle}</span>
+        <span className="sidebar-session-title block truncate text-[13px] leading-4">{conversation.sessionTitle}</span>
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
           <span className="truncate">{conversation.projectDisplayName}</span>
           {age && <><span className="flex-shrink-0 text-muted-foreground/40">·</span>

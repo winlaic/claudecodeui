@@ -14,8 +14,11 @@ function controls(overrides: Partial<ComponentProps<typeof ComposerSendControls>
     supportsSteering: false, supportsSideQuestions: false, canAbortSession: true,
     sendByCtrlEnter: false, onSubmit, onAbortSession, onStopRecording, onSelect, ...overrides,
   };
-  render(<PromptInput onSubmit={onSubmit}><ComposerSendControls {...props} /></PromptInput>);
-  return { onSubmit, onAbortSession, onStopRecording, onSelect };
+  const view = render(<PromptInput onSubmit={onSubmit}><ComposerSendControls {...props} /></PromptInput>);
+  return { onSubmit, onAbortSession, onStopRecording, onSelect,
+    rerender: (next: Partial<ComponentProps<typeof ComposerSendControls>>) => view.rerender(
+      <PromptInput onSubmit={onSubmit}><ComposerSendControls {...props} {...next} /></PromptInput>),
+  };
 }
 
 it('idle has one labelled button and submits through the existing form', () => {
@@ -24,6 +27,20 @@ it('idle has one labelled button and submits through the existing form', () => {
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
   expect(screen.queryByRole('menu')).toBeNull();
+});
+
+it('a completed turn hides the retained animation trigger and closes its menu before the next turn', () => {
+  const view = controls({ state: 'responding', hasInput: false, hasText: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Send options' }));
+  expect(screen.getByRole('menu')).toBeTruthy();
+  view.rerender({ state: 'idle', hasInput: true, hasText: true });
+  expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
+  view.rerender({ state: 'responding', hasInput: false, hasText: false });
+  expect(screen.getByRole('button', { name: 'Send options' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
 });
 
 it('the primary steering button submits directly while the right half only opens the menu', () => {

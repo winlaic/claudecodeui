@@ -13,7 +13,7 @@ import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSes
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
-import { useSessionRowGlow } from '@/modules/sidebar/hooks/useSessionRowGlow';
+import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
 
 type SidebarSessionItemProps = {
   project: Project;
@@ -78,7 +78,7 @@ function SidebarSessionItem({
   const isSelected = selectedSession?.id === session.id;
   const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
-  const glow = useSessionRowGlow(session.id, needsAttention, isProcessing || hasBackgroundWork, t);
+  const status = useSessionRowStatus(session.id, needsAttention, isProcessing || hasBackgroundWork, t);
   const providerLabel = PROVIDER_LABELS[session.__provider];
 
   // The desktop controls live in SessionOptions, which owns the rename panel and
@@ -153,7 +153,7 @@ function SidebarSessionItem({
 
   return (
     <div className="group relative">
-      <span id={glow.statusId} role="status" className="sr-only">{glow.statusLabel}</span>
+      <span id={status.statusId} role="status" className="sr-only">{status.statusLabel}</span>
 
       {isCompact && (
       <div>
@@ -161,25 +161,21 @@ function SidebarSessionItem({
           role={isSelecting ? 'checkbox' : undefined}
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
-          aria-describedby={glow.statusId}
-          data-session-glow={glow.color}
-          data-session-working={glow.working}
+          aria-describedby={status.statusId}
+          data-session-tone={status.tone}
+          data-session-working={status.working}
+          data-session-selected={isSelected}
+          data-session-checked={isChecked}
+          aria-current={isSelected ? 'page' : undefined}
           tabIndex={isSelecting ? 0 : undefined}
-          className={cn(
-            'sidebar-session-glow sidebar-glass-item relative rounded-md border border-border/30 bg-muted/40 p-2 transition-all duration-150 active:scale-[0.98]',
-            isSelected ? 'bg-primary/5' : '',
-            isChecked && 'border-primary/40 bg-primary/10',
-          )}
+          className="sidebar-session-surface sidebar-glass-item relative rounded-md border border-border/30 p-2 transition-colors duration-150"
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
         >
           <div className="flex items-center gap-2">
             {selectionIcon}
             <div
-              className={cn(
-                'w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0',
-                isSelected ? 'bg-primary/10' : 'bg-muted/50',
-              )}
+              className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 bg-muted/50"
             >
               <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
             </div>
@@ -187,7 +183,7 @@ function SidebarSessionItem({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <div
-                  className="min-w-0 flex-1 truncate text-sm font-normal text-foreground"
+                  className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground"
                   title={sessionView.sessionName}
                 >
                   {sessionView.sessionName}
@@ -397,16 +393,16 @@ function SidebarSessionItem({
           role={isSelecting ? 'checkbox' : undefined}
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
-          aria-describedby={glow.statusId}
-          data-session-glow={glow.color}
-          data-session-working={glow.working}
+          aria-describedby={status.statusId}
+          data-session-tone={status.tone}
+          data-session-working={status.working}
+          data-session-selected={isSelected}
+          data-session-checked={isChecked}
+          aria-current={isSelected ? 'page' : undefined}
           className={cn(
             buttonVariants({ variant: 'ghost' }),
-            'sidebar-session-glow sidebar-glass-item h-auto w-full justify-start rounded-md border bg-muted/40 p-2 text-left font-normal transition-all duration-150',
+            'sidebar-session-surface sidebar-glass-item h-auto w-full justify-start rounded-md border border-border/30 p-2 text-left font-normal transition-colors duration-150',
             isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
-            isSelected ? 'border-primary/20 bg-primary/5' : 'border-border/30',
-            'hover:bg-accent/50',
-            isChecked && 'border-primary/40 bg-primary/10',
           )}
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
           // native right-click menu use the href to open a new tab/window.
@@ -429,17 +425,14 @@ function SidebarSessionItem({
           <div className="flex w-full min-w-0 items-center gap-2">
             {selectionIcon}
             <div
-              className={cn(
-                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
-                isSelected ? 'bg-primary/10' : 'bg-muted/50',
-              )}
+              className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md bg-muted/50"
             >
               <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <div
-                  className="min-w-0 flex-1 truncate text-sm font-normal text-foreground"
+                  className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground"
                   title={sessionView.sessionName}
                   onDoubleClick={(event) => {
                     if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

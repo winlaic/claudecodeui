@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +22,8 @@ export type ComposerSendMenuState = 'responding' | 'background';
 export type ComposerSendMenuChoice = 'queue' | 'steer' | 'sideQuestion' | 'stop' | 'send';
 
 type ComposerSendMenuProps = {
+  /** Keep the trigger mounted during its exit animation while removing it from interaction. */
+  isAvailable?: boolean;
   /** Matches the direct-submit half's native button appearance. */
   variant?: ComponentProps<typeof Button>['variant'];
   /** Whether a turn is still being written, or only background work runs. */
@@ -55,11 +57,14 @@ function ShortcutHint({ children }: { children: string }) {
 }
 
 /** ComposerSendControls uses this menu for explicit delivery choices. Stop remains the last destructive action during a response. */
-export default function ComposerSendMenu({ state, variant = 'default', hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
+export default function ComposerSendMenu({ state, variant = 'default', isAvailable = true, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
-  const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen, close);
+  const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen && isAvailable, close);
+  useEffect(() => {
+    if (!isAvailable) setIsOpen(false);
+  }, [isAvailable]);
 
   const triggerLabel = t('sendMenu.trigger', { defaultValue: 'Send options' });
   const select = (choice: ComposerSendMenuChoice) => {
@@ -96,15 +101,19 @@ export default function ComposerSendMenu({ state, variant = 'default', hasInput,
           setIsOpen((current) => !current);
         }}
         aria-haspopup="menu"
-        aria-expanded={isOpen}
+        aria-expanded={isAvailable && isOpen}
         aria-label={triggerLabel}
         title={triggerLabel}
-        className="h-8 w-8 shrink-0 rounded-l-none rounded-r-lg border-l border-primary-foreground/20 shadow-none"
+        data-available={isAvailable}
+        aria-hidden={!isAvailable || undefined}
+        disabled={!isAvailable}
+        tabIndex={isAvailable ? undefined : -1}
+        className="composer-send-menu-trigger h-8 w-8 shrink-0 rounded-l-none rounded-r-lg shadow-none"
       >
         <ChevronUpIcon className="h-4 w-4" />
       </Button>
 
-      {isOpen && anchor && createPortal(
+      {isOpen && isAvailable && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={triggerLabel}>
           {defaultsToSteer && <ComposerMenuItem disabled={!hasInput} isSelected={false} role="menuitem"
             label={t('sendMenu.steer.label', { defaultValue: 'Steer' })}
