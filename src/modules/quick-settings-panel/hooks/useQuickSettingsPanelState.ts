@@ -4,7 +4,7 @@ import type { QuickSettingsTab } from '@/shared/types';
 
 const PANEL_STATE_STORAGE_KEY = 'quickSettingsPanel';
 
-const QUICK_SETTINGS_TABS: QuickSettingsTab[] = ['settings', 'commands'];
+const QUICK_SETTINGS_TABS: QuickSettingsTab[] = ['notifications', 'settings', 'commands'];
 
 /** The part of the panel state that survives a reload. */
 type StoredQuickSettingsPanelState = {
@@ -31,7 +31,7 @@ type QuickSettingsPanelAction =
 
 const DEFAULT_STORED_STATE: StoredQuickSettingsPanelState = {
   pinned: false,
-  tab: 'settings',
+  tab: 'notifications',
 };
 
 const isQuickSettingsTab = (value: unknown): value is QuickSettingsTab => (
@@ -100,7 +100,7 @@ export function quickSettingsPanelReducer(
       }
       return { ...state, isOpen: false };
     case 'toggle':
-      return { ...state, isOpen: !state.isOpen };
+      return { ...state, isOpen: !state.isOpen, tab: state.isOpen ? state.tab : 'notifications' };
     case 'selectTab':
       return state.tab === action.tab ? state : { ...state, tab: action.tab };
     case 'togglePin':
@@ -129,7 +129,7 @@ export function quickSettingsPanelReducer(
  */
 const initializeQuickSettingsPanelState = (canPin: boolean): QuickSettingsPanelState => {
   const stored = readStoredQuickSettingsPanelState();
-  return { ...stored, isOpen: stored.pinned && canPin };
+  return { ...stored, isOpen: stored.pinned && canPin, tab: stored.pinned && canPin ? 'notifications' : stored.tab };
 };
 
 type UseQuickSettingsPanelStateOptions = {

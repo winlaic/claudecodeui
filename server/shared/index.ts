@@ -40,3 +40,5 @@ export { IS_PLATFORM, SIDE_CONVERSATION_BOUNDARY_PROMPT, SIDE_CONVERSATION_DEVEL
 
 // Notifications shares its occurrence and presentation contracts across channel services.
 export type { NotificationEvent, SessionNotificationNotice, SessionNotificationPayload } from './types.js';
+// Notifications and Database share durable history records and their cursor page contract.
+export type { SessionNotificationRecord, SessionNotificationHistoryPage } from './types.js';

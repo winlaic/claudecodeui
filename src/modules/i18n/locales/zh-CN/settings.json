@@ -111,7 +111,8 @@
         "skills": "技能"
       },
       "insertTitle": "将 {{command}} 插入聊天"
-    }
+    },
+    "panelLabel": "侧面板"
   },
   "terminalShortcuts": {
     "title": "终端快捷键",
@@ -237,6 +238,18 @@
       "backgroundFailed": "后台接收更新失败：",
       "stopped": "Agent 已停止",
       "failed": "运行失败"
+    },
+    "center": {
+      "title": "通知中心",
+      "recent": "通知记录",
+      "clearAll": "清除所有通知",
+      "empty": "暂无通知",
+      "emptyDescription": "对话需要处理、工作结束或运行失败时，通知会保存在这里。",
+      "loading": "正在载入通知",
+      "more": "加载更多通知",
+      "loadFailed": "暂时无法读取通知。",
+      "clearFailed": "通知清除失败，请重试。",
+      "retry": "重试"
     }
   },
   "appearanceSettings": {

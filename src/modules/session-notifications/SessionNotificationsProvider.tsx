@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -15,10 +15,12 @@ function isEventEnabled(preferences: NotificationPreferencesState, event: Sessio
 }
 
 /** Mounted by project-workspace to own global live notifications independently of the selected chat. */
-export function SessionNotificationsProvider({ children, subscribe, onOpen }: {
-  children: ReactNode; subscribe: SubscribeServerEvents; onOpen: (notice: SessionNotificationNotice) => void;
+export function SessionNotificationsProvider({ children, subscribe, onOpen, activeSessionId = null }: {
+  activeSessionId?: string | null; children: ReactNode; subscribe: SubscribeServerEvents; onOpen: (notice: SessionNotificationNotice) => void;
 }) {
   const { t } = useTranslation('settings');
+  const viewed = useRef(activeSessionId);
+  useLayoutEffect(() => { viewed.current = activeSessionId; }, [activeSessionId]);
   useEffect(() => {
     void syncSystemNotificationLabels({ question: t('notifications.sessionCards.question'), finished: t('notifications.sessionCards.finished'),
       stopped: t('notifications.sessionCards.stopped'), failed: t('notifications.sessionCards.failed') }).catch(() => {});
@@ -66,7 +68,8 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen }: {
   const receive = useCallback((notice: SessionNotificationNotice) => {
     const current = preferenceRef.current;
     if (!isEventEnabled(current, notice.event)) return;
-    if (current.channels.inApp) setNotices(items => [...items, notice]);
+    const isViewed = viewed.current === notice.sessionId && document.visibilityState === 'visible' && document.hasFocus();
+    if (current.channels.inApp && !isViewed) setNotices(items => [...items, notice]);
     if (current.channels.browser) {
       const label = t(`notifications.sessionCards.${notice.event}`);
       void showSystemNotification(notice, label, () => onOpen(notice)).then(close => {
@@ -85,7 +88,13 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen }: {
   }, []);
   useSessionNotificationEvents(subscribe, receive, shouldNotify);
   const dismiss = useCallback((id: string) => setNotices(items => items.filter(item => item.id !== id)), []);
-  const actions = useMemo(() => ({ updatePreferences }), [updatePreferences]);
+  useEffect(() => {
+    if (activeSessionId && document.hasFocus() && document.visibilityState === 'visible') {
+      setNotices(items => items.some(item => item.sessionId === activeSessionId) ? items.filter(item => item.sessionId !== activeSessionId) : items);
+    }
+  }, [activeSessionId]);
+  const clearPopups = useCallback((through: number) => setNotices(items => items.filter(item => item.sequence !== undefined && item.sequence > through)), []);
+  const actions = useMemo(() => ({ subscribe, updatePreferences, openNotice: onOpen, dismissPopup: dismiss, clearPopups }), [subscribe, updatePreferences, onOpen, dismiss, clearPopups]);
   return <SessionNotificationActionsContext.Provider value={actions}>
     {children}
     <SessionNotificationCards notices={notices} onDismiss={dismiss} onOpen={onOpen} />

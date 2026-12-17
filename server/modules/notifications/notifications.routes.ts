@@ -8,6 +8,8 @@ import {
 } from '@/modules/notifications/services/webhook-notifications.service.js';
 import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
 
+import { notificationHistoryService } from '@/modules/notifications/services/notification-history.service.js';
+
 const router = express.Router();
 
 function readText(value: unknown): string {
@@ -66,6 +68,25 @@ function updateChannelPreference(userId: number, channel: string): unknown {
     channels: { ...currentPrefs.channels, [channel]: hasEnabledEndpoint },
   });
 }
+
+function readPositiveInteger(value: unknown, name: string, fallback?: number): number | undefined {
+  if (value === undefined) return fallback;
+  const number = Number(value);
+  if (typeof value !== 'string' || !Number.isSafeInteger(number) || number <= 0) throw new AppError(`${name} must be a positive integer.`, { code: 'INVALID_NOTIFICATION_CURSOR', statusCode: 400 });
+  return number;
+}
+
+router.get('/history', asyncHandler(async (req: Request, res: Response) => {
+  const limit = readPositiveInteger(req.query.limit, 'limit', 50)!;
+  if (limit > 100) throw new AppError('limit must not exceed 100.', { code: 'INVALID_NOTIFICATION_LIMIT', statusCode: 400 });
+  res.json(createApiSuccessResponse(notificationHistoryService.list(readUserId(req), limit, readPositiveInteger(req.query.cursor, 'cursor'))));
+}));
+router.delete('/history', asyncHandler(async (req: Request, res: Response) => {
+  res.json(createApiSuccessResponse(notificationHistoryService.clear(readUserId(req))));
+}));
+router.delete('/history/:sequence', asyncHandler(async (req: Request, res: Response) => {
+  res.json(createApiSuccessResponse(notificationHistoryService.remove(readUserId(req), readPositiveInteger(req.params.sequence, 'sequence')!)));
+}));
 
 router.get('/endpoints', (req, res) => {
   try {

@@ -2181,3 +2181,9 @@ export type SessionNotificationPayload = {
   body: string;
   data: { sessionId: string | null; code: string; provider: string; sessionName: string | null; tag: string; notice?: SessionNotificationNotice };
 };
+
+/** A persisted notification occurrence. Sequence is monotonic and supports stable newest-first pagination and clear watermarks. */
+export type SessionNotificationRecord = SessionNotificationNotice & { sequence: number; createdAt: string };
+
+/** One bounded history page; a cursor addresses the oldest returned occurrence instead of a shifting offset. */
+export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; hasMore: boolean; nextCursor?: number };

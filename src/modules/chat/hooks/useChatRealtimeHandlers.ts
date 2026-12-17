@@ -300,6 +300,7 @@ export function useChatRealtimeHandlers({
         case 'session_completed':
         case 'session_questioned':
         case 'session_notification':
+        case 'notification_history_changed':
         // Owned by useScheduledMessages, which reads the composer banner's
         // list again. Not a transcript row.
         case 'scheduled_messages_changed':

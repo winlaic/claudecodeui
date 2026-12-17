@@ -1,6 +1,6 @@
 /* The drawer's width and the handle's travel share one motion policy. */
 .quick-settings-slide {
-  --quick-settings-slide-distance: 16rem;
+  --quick-settings-slide-distance: min(22rem, calc(100vw - 24px));
   --quick-settings-slide-duration: 150ms;
   --quick-settings-slide-easing: cubic-bezier(0, 0, 0.2, 1);
 }

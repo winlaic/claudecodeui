@@ -662,6 +662,12 @@ export const api = {
     },
   },
 
+  notifications: {
+    history: (cursor?: number) => get(`/api/notifications/history${query({ cursor })}`),
+    clear: () => del('/api/notifications/history'),
+    remove: (sequence: number) => del(`/api/notifications/history/${sequence}`),
+  },
+
   plugins: {
     list: () => get('/api/plugins'),
     install: (url: string) => post('/api/plugins/install', { url }),

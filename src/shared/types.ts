@@ -1526,7 +1526,7 @@ export type PreferenceToggleKey =
 export type QuickSettingsPreferences = Record<PreferenceToggleKey, boolean>;
 
 /** Which content area the quick settings panel is showing: 'settings' (preference toggles) or 'commands' (slash-command list); persisted with the pin state and used by the tab bar and the panel view. */
-export type QuickSettingsTab = 'settings' | 'commands';
+export type QuickSettingsTab = 'notifications' | 'settings' | 'commands';
 
 /** Inline style for the quick settings drag handle, produced by the drag hook from the stored handle position and applied by the handle component. */
 export type QuickSettingsHandleStyle = CSSProperties;
@@ -1606,6 +1606,9 @@ export type SessionNotificationNotice = {
   projectName: string;
   sessionName: string;
   event: 'finished' | 'question' | 'stopped' | 'failed';
+  /** Persisted occurrence metadata is supplied by the backend on live events. */
+  sequence?: number;
+  createdAt?: string;
 };
 
 /** Cursor's persisted permission settings: the allowed and disallowed command patterns and whether permission prompts are skipped; read and written as one unit by the settings controller. */
@@ -2309,3 +2312,8 @@ export type ComposerEditorKeyEvent = Pick<ReactKeyboardEvent<HTMLElement>,
 
 /** A pasted fragment's stable identity and UTF-16 document range; the full text stays in the document. */
 export type ComposerPasteFragment = { id: string; from: number; to: number };
+
+/** A durable notification with its monotonic history cursor and creation time. */
+export type SessionNotificationRecord = SessionNotificationNotice & { sequence: number; createdAt: string };
+/** One authenticated newest-first notification history page. */
+export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; hasMore: boolean; nextCursor?: number };

@@ -111,7 +111,8 @@
         "skills": "Skills"
       },
       "insertTitle": "Insert {{command}} into the chat"
-    }
+    },
+    "panelLabel": "Side panel"
   },
   "terminalShortcuts": {
     "title": "Terminal Shortcuts",
@@ -240,6 +241,18 @@
       "backgroundFailed": "Could not update background delivery:",
       "stopped": "Agent stopped",
       "failed": "Run failed"
+    },
+    "center": {
+      "title": "Notifications",
+      "recent": "Activity history",
+      "clearAll": "Clear all notifications",
+      "empty": "All caught up",
+      "emptyDescription": "Action requests, completed runs and failures will stay here.",
+      "loading": "Loading notifications",
+      "more": "Load more notifications",
+      "loadFailed": "Notifications could not be loaded.",
+      "clearFailed": "Notifications could not be cleared. Please retry.",
+      "retry": "Retry"
     }
   },
   "appearanceSettings": {

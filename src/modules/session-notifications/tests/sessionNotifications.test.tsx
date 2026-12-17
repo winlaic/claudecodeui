@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { SessionNotificationsProvider, useOptionalSessionNotificationActions } from '@/modules/session-notifications';
+import * as browserNotifications from '@/modules/session-notifications/browserNotifications';
 import { normalizeNotificationPreferences } from '@/shared/utils';
 import type { NotificationPreferencesState, ServerEvent, SessionNotificationNotice } from '@/shared/types';
 
@@ -76,4 +77,49 @@ test('an early live event waits for initial saved preferences', async () => {
   await app.emit(notice()); expect(screen.queryAllByRole('listitem')).toHaveLength(0);
   await act(async () => resolve({ ok: true, json: async () => ({ success: true, preferences: prefs(true) }) }));
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
+});
+
+test('hover pauses the lifetime, and leaving starts a complete new ten-second interval', async () => {
+  vi.useFakeTimers(); const app = await mount(prefs(true)); await app.emit(notice());
+  await act(async () => { vi.advanceTimersByTime(9000); });
+  fireEvent.mouseEnter(screen.getByRole('listitem'));
+  await act(async () => { vi.advanceTimersByTime(30_000); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(false);
+  fireEvent.mouseLeave(screen.getByRole('listitem'));
+  await act(async () => { vi.advanceTimersByTime(9999); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(false);
+  await act(async () => { vi.advanceTimersByTime(1); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(true);
+});
+
+test('a focused viewed conversation suppresses only its own popup', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  mocks.preferences.mockResolvedValue({ ok: true, json: async () => ({ success: true, preferences: prefs(true) }) });
+  let receive: ((event: ServerEvent) => void) | undefined;
+  const subscribe = (listener: (event: ServerEvent) => void) => { receive = listener; return () => {}; };
+  render(<SessionNotificationsProvider activeSessionId="s1" subscribe={subscribe} onOpen={vi.fn()}>Workspace</SessionNotificationsProvider>);
+  await act(async () => {});
+  await act(async () => { receive?.(notice()); });
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  await act(async () => { receive?.(notice('s2', 'different')); });
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+});
+
+test('focus suppression leaves system delivery enabled and opening a notified session hides its popup', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const native = vi.spyOn(browserNotifications, 'showSystemNotification').mockResolvedValue(() => {});
+  mocks.preferences.mockResolvedValue({ ok: true, json: async () => ({ success: true, preferences: prefs(true, true) }) });
+  let receive: ((event: ServerEvent) => void) | undefined;
+  const subscribe = (listener: (event: ServerEvent) => void) => { receive = listener; return () => {}; };
+  const open = vi.fn();
+  const view = render(<SessionNotificationsProvider activeSessionId="s1" subscribe={subscribe} onOpen={open}>Workspace</SessionNotificationsProvider>);
+  await act(async () => {});
+  await act(async () => receive?.(notice()));
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0); expect(native).toHaveBeenCalledTimes(1);
+  await act(async () => receive?.(notice('s2', 'other')));
+  expect(screen.getAllByRole('listitem')).toHaveLength(1); expect(native).toHaveBeenCalledTimes(2);
+  view.rerender(<SessionNotificationsProvider activeSessionId="s2" subscribe={subscribe} onOpen={open}>Workspace</SessionNotificationsProvider>);
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0); expect(native).toHaveBeenCalledTimes(2);
 });

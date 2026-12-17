@@ -44,3 +44,6 @@ export { sessionNativeRunOperationsDb } from '@/modules/database/repositories/se
 
 // Providers retain explicit official format migration results.
 export { sessionMigrationOperationsDb } from '@/modules/database/repositories/session-migration-operations.db.js';
+
+// Notifications stores durable user-scoped history and cleared occurrence receipts.
+export { sessionNotificationsDb } from '@/modules/database/repositories/session-notifications.db.js';

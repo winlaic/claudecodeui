@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 
+import { NotificationCenter } from '@/modules/session-notifications';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useProjectSlashCommands } from '@/shared/hooks/useProjectSlashCommands';
 import { useSelectedProvider } from '@/shared/hooks/useSelectedProvider';
@@ -134,20 +135,24 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
 
   const panelBody = (
     <div className="flex h-full flex-col">
-      <QuickSettingsPanelHeader
-        isPinned={isPinned}
-        canPin={canPin}
-        onTogglePin={togglePin}
-        onClose={close}
-      />
-      <QuickSettingsTabs activeTab={activeTab} onSelectTab={selectTab} />
+      <div className="flex items-center gap-1.5 border-b border-border/50 px-2 py-2">
+        <QuickSettingsTabs activeTab={activeTab} onSelectTab={selectTab} />
+        <QuickSettingsPanelHeader
+          isPinned={isPinned}
+          canPin={canPin}
+          onTogglePin={togglePin}
+          onClose={close}
+        />
+      </div>
       <div
         role="tabpanel"
         id={getQuickSettingsTabPanelId(activeTab)}
         aria-labelledby={getQuickSettingsTabId(activeTab)}
         className="flex min-h-0 flex-1 flex-col"
       >
-        {activeTab === 'settings' ? (
+        {activeTab === 'notifications' ? (
+          isOpen && <NotificationCenter onOpen={close} />
+        ) : activeTab === 'settings' ? (
           <QuickSettingsContent
             isDarkMode={isDarkMode}
             preferences={quickSettingsPreferences}

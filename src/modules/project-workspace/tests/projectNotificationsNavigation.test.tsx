@@ -8,6 +8,7 @@ import type { SessionNotificationNotice } from '@/shared/types';
 const mocks = vi.hoisted(() => ({ close: vi.fn(), tab: vi.fn(), sidebar: vi.fn(), refresh: vi.fn(), provider: vi.fn() }));
 vi.mock('@/modules/project-workspace/context/ProjectsStateContext', () => ({
   useProjectSidebarState: () => ({ sidebarSharedProps: { projects: [], onCloseSettings: mocks.close } }),
+  useProjectMainState: () => ({ activeTab: 'chat', selectedSession: null, routeSessionId: null }),
   useProjectEffectsState: () => ({ setActiveTab: mocks.tab, setSidebarOpen: mocks.sidebar, refreshProjectsSilently: mocks.refresh }),
 }));
 vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => ({ subscribe: () => () => {} }) }));

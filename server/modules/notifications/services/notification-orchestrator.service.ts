@@ -10,6 +10,7 @@ import type { AsyncQuestionMessage, NotificationEvent, SessionNotificationPayloa
 import { readObjectRecord } from '@/shared/index.js';
 import { sendDesktopNotification } from '@/modules/notifications/services/desktop-notification-clients.service.js';
 import { webhookNotificationsService } from '@/modules/notifications/services/webhook-notifications.service.js';
+import { notificationHistoryService } from '@/modules/notifications/services/notification-history.service.js';
 import { normalizeNotificationSession, projectSessionNotification } from '@/modules/notifications/services/session-notification.service.js';
 
 // A bounded occurrence ledger replaces time-window filtering. Repeated delivery of the same
@@ -85,6 +86,9 @@ function dispatchNotification(numericUserId: number, source: NotificationEvent):
   const payload = buildNotificationPayload(event);
   // Realtime cards and background delivery consume this same projection, never transcript events.
   if (payload.data.notice) {
+    const record = notificationHistoryService.record(numericUserId, payload.data.notice, event.createdAt);
+    if (!record) return;
+    payload.data.notice = record;
     try { broadcastToConnectedClients(JSON.stringify({ kind: 'session_notification', sessionId: event.sessionId, provider: event.provider, notice: payload.data.notice })); }
     catch (error) { console.error('[Notifications] Live delivery failed', error); }
   }

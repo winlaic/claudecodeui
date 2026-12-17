@@ -320,6 +320,19 @@ CREATE TABLE IF NOT EXISTS session_pins (
 CREATE INDEX IF NOT EXISTS idx_session_pins_user_order ON session_pins(user_id, pin_id DESC);
 `;
 
+/** User-scoped notification history keeps minimal delivery receipts after content is cleared. */
+const SESSION_NOTIFICATIONS_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS session_notifications (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  occurrence_id TEXT NOT NULL,
+  payload TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(user_id, occurrence_id)
+);
+CREATE INDEX IF NOT EXISTS idx_session_notifications_history ON session_notifications(user_id, sequence DESC) WHERE payload IS NOT NULL;
+`;
+
 export const INIT_SCHEMA_SQL = `
 -- Initialize authentication database
 PRAGMA foreign_keys = ON;
@@ -338,6 +351,8 @@ ${USER_CREDENTIALS_TABLE_SCHEMA_SQL}
 CREATE INDEX IF NOT EXISTS idx_user_credentials_user_id ON user_credentials(user_id);
 CREATE INDEX IF NOT EXISTS idx_user_credentials_type ON user_credentials(credential_type);
 CREATE INDEX IF NOT EXISTS idx_user_credentials_active ON user_credentials(is_active);
+
+${SESSION_NOTIFICATIONS_SCHEMA_SQL}
 
 ${USER_NOTIFICATION_PREFERENCES_TABLE_SCHEMA_SQL}
 CREATE INDEX IF NOT EXISTS idx_user_notification_preferences_user_id ON user_notification_preferences(user_id);

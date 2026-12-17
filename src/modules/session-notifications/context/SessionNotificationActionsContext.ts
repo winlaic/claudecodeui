@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react';
 
-import type { NotificationPreferencesState } from '@/shared/types';
+import type { NotificationPreferencesState, SessionNotificationNotice, SubscribeServerEvents } from '@/shared/types';
 
-type NotificationActions = { updatePreferences: (preferences: NotificationPreferencesState) => void };
+type NotificationActions = { subscribe: SubscribeServerEvents; updatePreferences: (preferences: NotificationPreferencesState) => void;
+  openNotice: (notice: SessionNotificationNotice) => void; dismissPopup: (id: string) => void; clearPopups: (through: number) => void };
 
-/** Used by this module's provider to share accepted preference updates with settings drafts. */
+/** This module's provider shares accepted preferences, live subscription and navigation with Settings and NotificationCenter. */
 export const SessionNotificationActionsContext = createContext<NotificationActions | null>(null);
 
-/** Settings publishes successfully saved preferences; standalone settings/tests may have no live workspace. */
+/** Settings saves preferences and the center uses shared navigation; standalone settings/tests may have no live workspace. */
 export function useOptionalSessionNotificationActions() { return useContext(SessionNotificationActionsContext); }

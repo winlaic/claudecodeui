@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 
 test('no stored entry yields the defaults', () => {
-  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: false, tab: 'settings' });
+  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: false, tab: 'notifications' });
 });
 
 test('a stored pin and tab are read back', () => {
@@ -40,19 +40,19 @@ test('a stored pin and tab are read back', () => {
 test('corrupt JSON falls back to the defaults', () => {
   localStorage.setItem(STORAGE_KEY, '{not json');
 
-  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: false, tab: 'settings' });
+  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: false, tab: 'notifications' });
 });
 
 test('a non-object entry falls back to the defaults', () => {
   localStorage.setItem(STORAGE_KEY, 'null');
 
-  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: false, tab: 'settings' });
+  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: false, tab: 'notifications' });
 });
 
 test('an unknown tab is ignored while a valid pin is kept', () => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ pinned: true, tab: 'plugins' }));
 
-  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: true, tab: 'settings' });
+  assert.deepEqual(readStoredQuickSettingsPanelState(), { pinned: true, tab: 'notifications' });
 });
 
 test('a non-boolean pin is treated as unpinned', () => {
@@ -89,7 +89,7 @@ test('close cannot hide a docked panel', () => {
 test('the handle collapses a docked panel without discarding the pin', () => {
   const hidden = quickSettingsPanelReducer(docked, { type: 'toggle' });
   assert.deepEqual(hidden, { isOpen: false, pinned: true, tab: 'commands' });
-  assert.deepEqual(quickSettingsPanelReducer(hidden, { type: 'toggle' }), docked);
+  assert.deepEqual(quickSettingsPanelReducer(hidden, { type: 'toggle' }), { ...docked, tab: 'notifications' });
 });
 
 test('selecting a tab changes only the tab', () => {
@@ -124,7 +124,7 @@ test('the hook starts a pinned panel open and docked on desktop', () => {
 
   assert.equal(result.current.isOpen, true);
   assert.equal(result.current.isPinned, true);
-  assert.equal(result.current.activeTab, 'commands');
+  assert.equal(result.current.activeTab, 'notifications');
 });
 
 test('the hook starts a pinned panel closed and unpinned on mobile without erasing the pin', () => {
@@ -138,7 +138,7 @@ test('the hook starts a pinned panel closed and unpinned on mobile without erasi
 });
 
 test('the hook keeps a docked panel and its handle in step across a viewport change', () => {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ pinned: true, tab: 'settings' }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ pinned: true, tab: 'notifications' }));
 
   const { result, rerender } = renderHook(
     ({ canPin }: { canPin: boolean }) => useQuickSettingsPanelState({ canPin }),
@@ -170,7 +170,7 @@ test('the hook persists pin and tab changes but not open/closed', () => {
   act(() => {
     result.current.toggle();
   });
-  assert.deepEqual(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? ''), { pinned: false, tab: 'settings' });
+  assert.deepEqual(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? ''), { pinned: false, tab: 'notifications' });
 
   act(() => {
     result.current.selectTab('commands');
@@ -178,4 +178,13 @@ test('the hook persists pin and tab changes but not open/closed', () => {
   });
   assert.equal(result.current.isPinned, true);
   assert.deepEqual(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? ''), { pinned: true, tab: 'commands' });
+});
+
+test('opening the side panel always selects notifications, including after using commands', () => {
+  const opened = quickSettingsPanelReducer({ isOpen: false, pinned: true, tab: 'commands' }, { type: 'toggle' });
+  assert.equal(opened.tab, 'notifications');
+  const selected = quickSettingsPanelReducer(opened, { type: 'selectTab', tab: 'settings' });
+  assert.equal(selected.tab, 'settings');
+  const closed = quickSettingsPanelReducer(selected, { type: 'toggle' });
+  assert.equal(quickSettingsPanelReducer(closed, { type: 'toggle' }).tab, 'notifications');
 });

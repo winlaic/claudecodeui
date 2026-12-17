@@ -20,7 +20,7 @@ test('global session notices never enter transcript history or block later user 
     });
     return store;
   });
-  for (const kind of ['session_completed', 'session_questioned', 'session_notification']) {
+  for (const kind of ['session_completed', 'session_questioned', 'session_notification', 'notification_history_changed']) {
     act(() => receive?.({ kind, sessionId: 'session', notificationId: 'notice' }));
   }
   let failure: unknown;

@@ -1,5 +1,4 @@
 import type { KeyboardEvent } from 'react';
-import { Settings2, Terminal, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { QuickSettingsTab } from '@/shared/types';
@@ -8,12 +7,12 @@ import { getQuickSettingsTabId, getQuickSettingsTabPanelId } from '@/shared/util
 type TabDefinition = {
   id: QuickSettingsTab;
   labelKey: string;
-  icon: LucideIcon;
 };
 
 const TABS: TabDefinition[] = [
-  { id: 'settings', labelKey: 'quickSettings.tabs.settings', icon: Settings2 },
-  { id: 'commands', labelKey: 'quickSettings.tabs.commands', icon: Terminal },
+  { id: 'notifications', labelKey: 'notifications.center.title' },
+  { id: 'settings', labelKey: 'quickSettings.tabs.settings' },
+  { id: 'commands', labelKey: 'quickSettings.tabs.commands' },
 ];
 
 type QuickSettingsTabsProps = {
@@ -21,7 +20,7 @@ type QuickSettingsTabsProps = {
   onSelectTab: (tab: QuickSettingsTab) => void;
 };
 
-/** Rendered by QuickSettingsPanelView under the header to switch between the Settings and Commands areas. */
+/** Rendered by QuickSettingsPanelView beside the controls to switch between Notifications, Settings and Commands. */
 export default function QuickSettingsTabs({ activeTab, onSelectTab }: QuickSettingsTabsProps) {
   const { t } = useTranslation('settings');
 
@@ -41,8 +40,8 @@ export default function QuickSettingsTabs({ activeTab, onSelectTab }: QuickSetti
   };
 
   return (
-    <div role="tablist" aria-label={t('quickSettings.title')} className="flex border-b border-border">
-      {TABS.map(({ id, labelKey, icon: Icon }) => {
+    <div role="tablist" aria-label={t('quickSettings.panelLabel')} className="flex min-w-0 flex-1 gap-1 rounded-xl bg-muted/45 p-1">
+      {TABS.map(({ id, labelKey }) => {
         const isActive = id === activeTab;
         return (
           <button
@@ -56,13 +55,12 @@ export default function QuickSettingsTabs({ activeTab, onSelectTab }: QuickSetti
             tabIndex={isActive ? 0 : -1}
             onClick={() => onSelectTab(id)}
             onKeyDown={handleKeyDown}
-            className={`-mb-px flex flex-1 items-center justify-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+            className={`flex min-w-0 flex-auto items-center justify-center rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
               isActive
-                ? 'border-primary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-background/80 text-primary shadow-sm'
+                : 'text-muted-foreground hover:bg-background/40 hover:text-foreground'
             }`}
           >
-            <Icon className="h-4 w-4" />
             {t(labelKey)}
           </button>
         );

@@ -6,7 +6,7 @@ import { SessionNotificationsProvider } from '@/modules/session-notifications';
 import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { writeSelectedProvider } from '@/shared/selectedProvider';
 import type { LLMProvider, SessionNotificationNotice } from '@/shared/types';
-import { useProjectEffectsState, useProjectSidebarState } from '@/modules/project-workspace/context/ProjectsStateContext';
+import { useProjectEffectsState, useProjectSidebarState, useProjectMainState } from '@/modules/project-workspace/context/ProjectsStateContext';
 
 /** Used within project-workspace to bind page/system notifications to project names and one navigation path. */
 export function ProjectNotifications({ children, navigate }: { children: ReactNode; navigate: NavigateFunction }) {
@@ -14,6 +14,8 @@ export function ProjectNotifications({ children, navigate }: { children: ReactNo
   const { onCloseSettings } = sidebarSharedProps;
   const { setActiveTab, setSidebarOpen, refreshProjectsSilently } = useProjectEffectsState();
   const { subscribe } = useWebSocket();
+  const { activeTab, selectedSession, routeSessionId } = useProjectMainState();
+  const viewedSession = activeTab === 'chat' && !sidebarSharedProps.showSettings ? selectedSession?.id ?? routeSessionId : null;
   const openSession = useCallback((sessionId?: string, provider?: LLMProvider) => {
     if (provider) writeSelectedProvider(provider);
     onCloseSettings();
@@ -40,5 +42,5 @@ export function ProjectNotifications({ children, navigate }: { children: ReactNo
     worker.addEventListener('message', receive);
     return () => worker.removeEventListener('message', receive);
   }, []);
-  return <SessionNotificationsProvider subscribe={subscribe} onOpen={open}>{children}</SessionNotificationsProvider>;
+  return <SessionNotificationsProvider activeSessionId={viewedSession} subscribe={subscribe} onOpen={open}>{children}</SessionNotificationsProvider>;
 }
