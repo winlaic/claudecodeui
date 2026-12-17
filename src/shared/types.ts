@@ -273,7 +273,7 @@ export type SessionActivitySnapshot = {
 /**
  * One frame received from the chat websocket. The server guarantees every
  * frame carries a `kind` (provider message kinds plus gateway kinds such as
- * `chat_subscribed`, `session_upserted`, `loading_progress`,
+ * `chat_subscribed`, `session_upserted`, `session_completed`, `session_questioned`, `loading_progress`,
  * `protocol_error`). The synthetic `websocket_reconnected` kind is injected
  * client-side when the socket re-opens after a drop.
  */
@@ -1581,10 +1581,12 @@ export type ClaudeSettingsPermissionSource = {
   ask: string[];
 };
 
-/** The user's notification settings, grouped into delivery channels (in-app, web push, desktop, sound) and the events that trigger them; mirrors the payload of the notification preferences API. */
+/** The user's notification settings, grouped into delivery channels (in-app, browser system, web push, desktop, sound) and the events that trigger them; mirrors the payload of the notification preferences API. */
 export type NotificationPreferencesState = {
   channels: {
     inApp: boolean;
+    /** Browser system notifications for live session events; absent means disabled. */
+    browser?: boolean;
     webPush: boolean;
     desktop: boolean;
     sound: boolean;
@@ -1594,6 +1596,16 @@ export type NotificationPreferencesState = {
     stop: boolean;
     error: boolean;
   };
+};
+
+/** One live session notice shared by the notification queue, cards and browser delivery channel. */
+export type SessionNotificationNotice = {
+  id: string;
+  sessionId: string;
+  provider?: LLMProvider;
+  projectName: string;
+  sessionName: string;
+  event: 'finished' | 'question';
 };
 
 /** Cursor's persisted permission settings: the allowed and disallowed command patterns and whether permission prompts are skipped; read and written as one unit by the settings controller. */

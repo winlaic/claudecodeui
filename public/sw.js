@@ -51,14 +51,17 @@ self.addEventListener('push', event => {
   let payload;
   try { payload = event.data.json(); }
   catch { payload = { title: 'CloudCLI', body: event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(payload.title || 'CloudCLI', {
-    body: payload.body || '',
-    icon: appUrl('/logo-256.png'),
-    badge: appUrl('/logo-128.png'),
-    data: payload.data || {},
-    tag: payload.data?.tag || `${payload.data?.sessionId || 'global'}:${payload.data?.code || 'default'}`,
-    renotify: true,
-  }));
+  const tag = payload.data?.tag || `${payload.data?.sessionId || 'global'}:${payload.data?.code || 'default'}`;
+  event.waitUntil((async () => {
+    // A richer live notice owns the same completion tag while the page is open.
+    // Retain it instead of replacing it with the background push's generic body.
+    const existing = await self.registration.getNotifications({ tag });
+    if (existing.some(notification => notification.data?.sessionNotice)) return;
+    await self.registration.showNotification(payload.title || 'CloudCLI', {
+      body: payload.body || '', icon: appUrl('/logo-256.png'), badge: appUrl('/logo-128.png'),
+      data: payload.data || {}, tag, renotify: true,
+    });
+  })());
 });
 
 self.addEventListener('notificationclick', event => {

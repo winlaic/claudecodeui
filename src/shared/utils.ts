@@ -3,7 +3,7 @@ import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { AsyncQuestionMessage, ChatAttachment, NormalizedMessage, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import type { AsyncQuestionMessage, ChatAttachment, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
 
 //----------------- DEPLOYMENT MODE ------------
 
@@ -410,3 +410,45 @@ export function countTextCharacters(text: string): number {
   for (const _character of text) count++;
   return count;
 }
+
+// ---------------------------
+
+//----------------- SESSION NOTIFICATION PREFERENCES ------------
+
+/** Factory notification choices shared by settings drafts and live delivery; new visual channels start disabled. */
+export const createDefaultNotificationPreferences = (): NotificationPreferencesState => ({
+  channels: {
+    inApp: false,
+    browser: false,
+    webPush: false,
+    desktop: false,
+    sound: true,
+  },
+  events: {
+    actionRequired: true,
+    stop: true,
+    error: true,
+  },
+});
+
+/** Hydrates older preference payloads without enabling missing delivery channels. */
+export const normalizeNotificationPreferences = (
+  preferences?: Partial<NotificationPreferencesState> | null,
+): NotificationPreferencesState => {
+  const defaults = createDefaultNotificationPreferences();
+
+  return {
+    channels: {
+      inApp: preferences?.channels?.inApp ?? defaults.channels.inApp,
+      browser: preferences?.channels?.browser ?? false,
+      webPush: preferences?.channels?.webPush ?? defaults.channels.webPush,
+      desktop: preferences?.channels?.desktop ?? defaults.channels.desktop,
+      sound: preferences?.channels?.sound ?? defaults.channels.sound,
+    },
+    events: {
+      actionRequired: preferences?.events?.actionRequired ?? defaults.events.actionRequired,
+      stop: preferences?.events?.stop ?? defaults.events.stop,
+      error: preferences?.events?.error ?? defaults.events.error,
+    },
+  };
+};

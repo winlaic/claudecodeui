@@ -1,6 +1,7 @@
 import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import type { AnyRecord, NormalizedMessage, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/index.js';
 import { createNormalizedMessage } from '@/shared/index.js';
+import { publishSessionQuestionNotification } from '@/modules/websocket/index.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
@@ -24,6 +25,7 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
     })) send(message);
     if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
       const questionMessage = asyncQuestionsService.record(sessionId, questionOrigin?.targetThreadId ?? threadId, item.id, item.questions, questionOrigin?.sourceTurnId ?? currentTurnId, historyVersion);
+      if (questionMessage) publishSessionQuestionNotification(questionMessage);
       if (questionMessage) send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
     }
   };

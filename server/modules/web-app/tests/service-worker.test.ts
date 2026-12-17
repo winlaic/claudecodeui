@@ -5,7 +5,7 @@ import test from 'node:test';
 
 type Client = { url: string; focus: () => Promise<void>; postMessage: (message: unknown) => void };
 
-function createWorker(scope: string, clients: Client[] = []) {
+function createWorker(scope: string, clients: Client[] = [], existingNotifications: Array<{ data?: { sessionNotice?: boolean } }> = []) {
   const handlers = new Map<string, (event: Record<string, unknown>) => void>();
   const installedUrls: string[] = [];
   const deletedCaches: string[] = [];
@@ -21,7 +21,7 @@ function createWorker(scope: string, clients: Client[] = []) {
       delete: async (name: string) => { deletedCaches.push(name); return true; },
     },
     self: {
-      registration: { scope, showNotification: async (title: string, options: Record<string, unknown>) => { notifications.push({ title, options }); } },
+      registration: { scope, getNotifications: async () => existingNotifications, showNotification: async (title: string, options: Record<string, unknown>) => { notifications.push({ title, options }); } },
       addEventListener: (name: string, handler: (event: Record<string, unknown>) => void) => handlers.set(name, handler),
       skipWaiting: () => undefined,
       clients: {
@@ -81,4 +81,10 @@ test('notifications focus only a matching deployment and pass its UI a logical r
   assert.equal(message.urlPath, '/session/new');
   assert.equal(message.sessionId, 'new');
   assert.deepEqual(worker.openedWindows, []);
+});
+
+test('a background push does not replace an existing live session notification', async () => {
+  const worker = createWorker('https://example.test/apps/chat/', [], [{ data: { sessionNotice: true } }]);
+  await worker.dispatch('push', { data: { json: () => ({ title: 'Old generic title', data: { tag: 'codex:session:run.stopped' } }) } });
+  assert.equal(worker.notifications.length, 0);
 });

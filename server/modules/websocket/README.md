@@ -278,3 +278,7 @@ To add a new websocket route:
 3. Add a new pathname branch in the router.
 4. Wire dependency injection from `server/index.ts`.
 5. Keep `index.ts` as barrel-only export surface.
+
+## Workspace notification events
+
+`session_completed` announces a confirmed successful run to every connected workspace, beyond that run's own subscribers. `session_questioned` announces a live question or approval/input request. Both carry the canonical `sessionId` and a stable `notificationId`; clients deduplicate global and local question events by that identity. History hydration never emits new question notifications. Delivery preferences and UI belong to the frontend notification module.

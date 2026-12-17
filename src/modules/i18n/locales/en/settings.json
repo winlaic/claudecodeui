@@ -147,13 +147,14 @@
     "title": "Notifications",
     "description": "Control which notification events you receive.",
     "webPush": {
-      "title": "Notify this browser",
+      "title": "Background push",
       "enable": "Enable notifications",
       "disable": "Disable notifications",
       "enabled": "Notifications are enabled for this browser",
       "loading": "Updating...",
       "unsupported": "Push notifications are not supported in this browser.",
-      "denied": "Push notifications are blocked. Please allow them in your browser settings."
+      "denied": "Push notifications are blocked. Please allow them in your browser settings.",
+      "description": "Receive push notifications when this page is closed."
     },
     "desktop": {
       "title": "Notify this desktop app",
@@ -231,6 +232,19 @@
         "notConfigured": "Save a webhook URL first.",
         "requestFailed": "The request failed. Please try again."
       }
+    },
+    "sessionCards": {
+      "title": "Session notifications",
+      "inApp": "In-page notifications",
+      "inAppDescription": "Show glass cards at the top right for new questions and completed runs. Cards disappear after 10 seconds.",
+      "system": "System notifications",
+      "systemDescription": "Notify through this browser while CloudCLI stays open. Click a notification to open its conversation.",
+      "unsupported": "System notifications are unavailable in this browser or connection.",
+      "denied": "Notifications are blocked. Allow this site in your browser settings.",
+      "allow": "Allow notifications",
+      "question": "Unanswered question",
+      "finished": "Agent finished",
+      "close": "Dismiss notification"
     }
   },
   "appearanceSettings": {

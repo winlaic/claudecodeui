@@ -369,3 +369,27 @@ test('confirmed stop releases the exact run admission before completion, while u
   assert.equal(releases, 1, 'an old stop cannot release the next run');
   chatRunRegistry.clearAll();
 });
+
+test('successful completion is announced once to other sessions without replaying history', async () => {
+  await withIsolatedDatabase(() => {
+    sessionsDb.createAppSession('app-notice', 'codex', '/workspace/demo');
+    const observer = new FakeConnection();
+    connectedClients.add(observer);
+    const start = () => chatRunRegistry.startRun({ appSessionId: 'app-notice', provider: 'codex', providerSessionId: null, connection: null, userId: 'user-1' })!;
+    const first = start();
+    first.writer.send({ kind: 'complete', provider: 'codex', sessionId: 'native-1', success: true, exitCode: 0 });
+    first.writer.send({ kind: 'complete', provider: 'codex', sessionId: 'native-1', success: true, exitCode: 0 });
+    assert.equal(observer.frames.length, 1);
+    assert.equal(observer.frames[0].kind, 'session_completed');
+    assert.equal(observer.frames[0].sessionId, 'app-notice');
+    const second = start();
+    second.writer.send({ kind: 'complete', provider: 'codex', sessionId: 'native-1', success: true, exitCode: 0 });
+    assert.equal(observer.frames.length, 2);
+    assert.notEqual(observer.frames[0].notificationId, observer.frames[1].notificationId);
+    const failed = start();
+    failed.writer.send({ kind: 'complete', provider: 'codex', sessionId: 'native-1', success: false, exitCode: 1 });
+    const aborted = start();
+    aborted.writer.send({ kind: 'complete', provider: 'codex', sessionId: 'native-1', success: true, aborted: true, exitCode: 0 });
+    assert.equal(observer.frames.length, 2);
+  });
+});

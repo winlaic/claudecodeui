@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { api } from '@/shared/api';
+import { createDefaultNotificationPreferences, normalizeNotificationPreferences } from '@/shared/utils';
+import type { NotificationPreferencesState, Project, SessionNotificationNotice, SubscribeServerEvents } from '@/shared/types';
+import { SessionNotificationCards } from '@/modules/session-notifications/SessionNotificationCards';
+import { useSessionNotificationEvents } from '@/modules/session-notifications/hooks/useSessionNotificationEvents';
+import { SessionNotificationActionsContext } from '@/modules/session-notifications/context/SessionNotificationActionsContext';
+import { showSystemNotification } from '@/modules/session-notifications/browserNotifications';
+
+/** Mounted by project-workspace to own global live notifications independently of the selected chat. */
+export function SessionNotificationsProvider({ children, projects, subscribe, onOpen }: {
+  children: ReactNode; projects: Project[]; subscribe: SubscribeServerEvents; onOpen: (notice: SessionNotificationNotice) => void;
+}) {
+  const { t } = useTranslation('settings');
+  // Only visible notices are retained; each card owns its ten-second lifetime and exit animation.
+  const [notices, setNotices] = useState<SessionNotificationNotice[]>([]);
+  // Synchronous delivery reads the last saved preferences before React has committed their state.
+  const preferenceRef = useRef(createDefaultNotificationPreferences());
+  // Prevent an older initial fetch from replacing a preference save that completed while it was in flight.
+  const revision = useRef(0);
+  // Native notification cleanup survives asynchronous browser delivery and is released on disable/unmount.
+  const nativeCleanups = useRef(new Set<() => void>());
+  // An asynchronous native delivery may finish after the workspace has unmounted.
+  const alive = useRef(true);
+  // Fresh events wait for the initial preference read; default-off must not discard a saved opt-in.
+  const preferenceLoad = useRef({ ready: false, waiters: new Set<() => void>() });
+  const finishPreferenceLoad = useCallback(() => {
+    preferenceLoad.current.ready = true;
+    preferenceLoad.current.waiters.forEach(resolve => resolve());
+    preferenceLoad.current.waiters.clear();
+  }, []);
+  const updatePreferences = useCallback((value: NotificationPreferencesState) => {
+    revision.current++;
+    preferenceRef.current = normalizeNotificationPreferences(value);
+    finishPreferenceLoad();
+    if (!preferenceRef.current.channels.inApp) setNotices([]);
+    if (!preferenceRef.current.channels.browser) { nativeCleanups.current.forEach(close => close()); nativeCleanups.current.clear(); }
+  }, [finishPreferenceLoad]);
+  useEffect(() => {
+    let active = true;
+    const requestedRevision = revision.current;
+    void api.settings.notificationPreferences().then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (active && revision.current === requestedRevision && data.success) updatePreferences(data.preferences);
+    }).catch(error => console.error('[SessionNotifications] Preferences unavailable', error))
+      .finally(() => { if (active) finishPreferenceLoad(); });
+    return () => { active = false; };
+  }, [updatePreferences, finishPreferenceLoad]);
+  useEffect(() => {
+    alive.current = true;
+    const cleanups = nativeCleanups.current;
+    return () => { alive.current = false; finishPreferenceLoad(); cleanups.forEach(close => close()); cleanups.clear(); };
+  }, [finishPreferenceLoad]);
+  const receive = useCallback((notice: SessionNotificationNotice) => {
+    const current = preferenceRef.current;
+    if (!(notice.event === 'finished' ? current.events.stop : current.events.actionRequired)) return;
+    if (current.channels.inApp) setNotices(items => [...items, notice]);
+    if (current.channels.browser) {
+      const label = t(notice.event === 'question' ? 'notifications.sessionCards.question' : 'notifications.sessionCards.finished');
+      void showSystemNotification(notice, label, () => onOpen(notice)).then(close => {
+        if (!alive.current || !preferenceRef.current.channels.browser) { close(); return; }
+        const timer = window.setTimeout(() => cleanup(), 10_000);
+        const cleanup = () => { window.clearTimeout(timer); close(); nativeCleanups.current.delete(cleanup); };
+        nativeCleanups.current.add(cleanup);
+      }).catch(error => console.error('[SessionNotifications] System notification unavailable', error));
+    }
+  }, [onOpen, t]);
+  const shouldNotify = useCallback(async (event: SessionNotificationNotice['event']) => {
+    if (!preferenceLoad.current.ready) await new Promise<void>(resolve => preferenceLoad.current.waiters.add(resolve));
+    const current = preferenceRef.current;
+    return alive.current && Boolean(current.channels.inApp || current.channels.browser)
+      && (event === 'finished' ? current.events.stop : current.events.actionRequired);
+  }, []);
+  useSessionNotificationEvents(subscribe, projects, receive, shouldNotify);
+  const dismiss = useCallback((id: string) => setNotices(items => items.filter(item => item.id !== id)), []);
+  const actions = useMemo(() => ({ updatePreferences }), [updatePreferences]);
+  return <SessionNotificationActionsContext.Provider value={actions}>
+    {children}
+    <SessionNotificationCards notices={notices} onDismiss={dismiss} onOpen={onOpen} />
+  </SessionNotificationActionsContext.Provider>;
+}

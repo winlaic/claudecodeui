@@ -1,6 +1,7 @@
 import { Bell, BellOff, BellRing, Loader2, Play, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import SessionNotificationSettings from '@/modules/settings/tabs/SessionNotificationSettings';
 import NotificationWebhookCard from '@/modules/settings/tabs/NotificationWebhookCard';
 import { Button } from '@/shared/ui';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
@@ -59,6 +60,8 @@ export default function NotificationsSettingsTab({
         <p className="text-sm text-muted-foreground">{t('notifications.description')}</p>
       </div>
 
+      <SessionNotificationSettings preferences={notificationPreferences} onChange={onNotificationPreferencesChange} />
+
       {isDesktop ? (
         <div className="space-y-4 rounded-lg border border-border bg-card p-4">
           <h4 className="font-medium text-foreground">
@@ -110,6 +113,7 @@ export default function NotificationsSettingsTab({
       ) : (
         <div className="space-y-4 rounded-lg border border-border bg-card p-4">
           <h4 className="font-medium text-foreground">{t('notifications.webPush.title')}</h4>
+          <p className="text-sm text-muted-foreground">{t('notifications.webPush.description', { defaultValue: 'Receive push notifications when this page is closed.' })}</p>
           {!pushSupported ? (
             <p className="text-sm text-muted-foreground">{t('notifications.webPush.unsupported')}</p>
           ) : pushDenied ? (

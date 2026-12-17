@@ -1,5 +1,6 @@
 import { memo } from 'react';
 
+import { ProjectNotifications } from '@/modules/project-workspace/ProjectNotifications';
 import ProjectEffects from '@/modules/project-workspace/controllers/ProjectEffects';
 import type { ProjectWorkspaceShellProps } from '@/shared/types';
 import ProjectCommandPalette from '@/modules/project-workspace/ProjectCommandPalette';
@@ -15,12 +16,13 @@ function ProjectWorkspaceShell({
   navigate,
 }: ProjectWorkspaceShellProps) {
   return (
+    <ProjectNotifications navigate={navigate}>
     <div
       // Non-scrolling controls must not pan the visual viewport when the keyboard reduces its bounds; scroll containers opt into panning.
       className="liquid-workspace fixed inset-0 flex touch-none bg-background"
       style={{ bottom: 'var(--keyboard-height, 0px)' }}
     >
-      <ProjectEffects navigate={navigate} />
+      <ProjectEffects />
       <ProjectSidebarRegion isMobile={isMobile} />
 
       <div className="liquid-main flex min-w-0 flex-1 flex-col">
@@ -36,6 +38,7 @@ function ProjectWorkspaceShell({
       {/* Last flex child on purpose: when pinned it docks to the right of the main region. */}
       <ProjectQuickSettingsRegion />
     </div>
+    </ProjectNotifications>
   );
 }
 
