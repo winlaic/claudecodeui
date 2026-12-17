@@ -40,7 +40,7 @@ export const PromptInput = React.forwardRef<HTMLFormElement, PromptInputProps>(
           ref={ref}
           data-slot="prompt-input"
           className={cn(
-            'liquid-input relative overflow-hidden rounded-[var(--composer-input-radius,1.25rem)] border border-border/50 transition-all duration-200 focus-within:ring-1 focus-within:ring-primary/15',
+            'liquid-input relative overflow-hidden rounded-[var(--composer-input-radius,1.25rem)] border border-border/50 transition-all duration-200',
             className
           )}
           {...props}
