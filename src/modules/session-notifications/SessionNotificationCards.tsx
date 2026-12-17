@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { SessionNotificationNotice } from '@/shared/types';
 import { SessionNotificationCard } from '@/modules/session-notifications/SessionNotificationCard';
+import { useNotificationStackMotion } from '@/modules/session-notifications/hooks/useNotificationStackMotion';
 
 function TransientCard({ notice, onDismiss, onOpen }: {
   notice: SessionNotificationNotice; onDismiss: (id: string) => void; onOpen: (notice: SessionNotificationNotice) => void;
@@ -32,8 +33,11 @@ export function SessionNotificationCards({ notices, onDismiss, onOpen }: {
   notices: SessionNotificationNotice[]; onDismiss: (id: string) => void; onOpen: (notice: SessionNotificationNotice) => void;
 }) {
   const { t } = useTranslation('settings');
+  const stackRef = useNotificationStackMotion();
   if (!notices.length) return null;
-  return createPortal(<div className="session-notifications" role="list" aria-label={t('notifications.sessionCards.title')} aria-live="polite">
-    {notices.map(notice => <TransientCard key={notice.id} notice={notice} onDismiss={onDismiss} onOpen={onOpen} />)}
+  return createPortal(<div ref={stackRef} className="session-notifications" role="list" aria-label={t('notifications.sessionCards.title')} aria-live="polite">
+    {notices.map(notice => <div key={notice.id} className="notification-stack-item" role="presentation" data-notification-id={notice.id}>
+      <TransientCard notice={notice} onDismiss={onDismiss} onOpen={onOpen} />
+    </div>)}
   </div>, document.body);
 }

@@ -1675,16 +1675,6 @@ export function useChatComposerState({
     ],
   );
 
-  const handleClearInput = useCallback(() => {
-    setInput('');
-    inputValueRef.current = '';
-    resetCommandMenuState();
-    if (editorRef.current) {
-      editorRef.current.focus();
-    }
-    setIsInputExpanded(false);
-  }, [resetCommandMenuState]);
-
   const handleAbortSession = useCallback(() => {
     if (!canAbortSession) {
       return;
@@ -1789,7 +1779,6 @@ export function useChatComposerState({
     handlePaste,
     handleEditorCursorChange: setCursorPosition,
     handleInputExpandedChange: setIsInputExpanded,
-    handleClearInput,
     handleAbortSession,
     handlePermissionDecision,
     handleGrantToolPermission,

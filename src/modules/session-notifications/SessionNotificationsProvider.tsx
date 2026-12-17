@@ -69,7 +69,7 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
     const current = preferenceRef.current;
     if (!isEventEnabled(current, notice.event)) return;
     const isViewed = viewed.current === notice.sessionId && document.visibilityState === 'visible' && document.hasFocus();
-    if (current.channels.inApp && !isViewed) setNotices(items => [...items, notice]);
+    if (current.channels.inApp && !isViewed) setNotices(items => [notice, ...items]);
     if (current.channels.browser) {
       const label = t(`notifications.sessionCards.${notice.event}`);
       void showSystemNotification(notice, label, () => onOpen(notice)).then(close => {

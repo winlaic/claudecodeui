@@ -35,3 +35,11 @@ test('failed clearing leaves the displayed cards and reports an error', async ()
   const view = harness(); await waitFor(() => expect(view.result.current.items).toHaveLength(1));
   await act(async () => view.result.current.clearAll()); expect(view.result.current.items).toHaveLength(1); expect(view.result.current.error).toBe('clearFailed');
 });
+
+test('live refresh merges newly arrived records at the top without dropping older pages', async () => {
+  requests.history.mockResolvedValueOnce(response([item(2), item(1)])).mockResolvedValueOnce(response([item(3), item(2)]));
+  const view = harness();
+  await waitFor(() => expect(view.result.current.items).toHaveLength(2));
+  await view.emit({ kind: 'session_notification' });
+  await waitFor(() => expect(view.result.current.items.map(record => record.sequence)).toEqual([3, 2, 1]));
+});

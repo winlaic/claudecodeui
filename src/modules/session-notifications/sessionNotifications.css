@@ -1,11 +1,13 @@
 .session-notifications {
-  position: fixed; z-index: 100; top: max(16px, env(safe-area-inset-top));
-  right: max(16px, env(safe-area-inset-right)); width: min(360px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px); display: flex; flex-direction: column; gap: 10px;
-  padding: 4px; overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
+  position: fixed; z-index: 100; top: 0; right: 0; width: min(424px, 100vw);
+  max-height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+  /* Keep the shadow gutter inside the scrollport; only the screen edges clip the top/right shadow. */
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 48px 48px;
+  overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain;
   pointer-events: none;
 }
 .session-notifications::-webkit-scrollbar { display: none; }
+.notification-stack-item { flex-shrink: 0; min-width: 0; }
 .session-notification-card {
   position: relative; flex-shrink: 0; border-radius: 18px; pointer-events: auto;
   border: 1px solid rgb(var(--glass-stroke)); background: rgb(var(--glass-surface));
@@ -26,11 +28,13 @@
 .session-notification-icon.question { background: rgb(245 158 11 / .12); color: #c4770b; }
 .dark .session-notification-icon.finished { color: #75dbac; }
 .dark .session-notification-icon.question { color: #f5c372; }
-.session-notification-text { display: flex; flex-direction: column; min-width: 0; gap: 3px; }
+.session-notification-text { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 3px; }
 .session-notification-project, .session-notification-session { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-notification-project { font-size: 13px; font-weight: 650; padding-right: 2px; }
 .session-notification-session { font-size: 13px; line-height: 20px; opacity: .85; }
 .session-notification-event { font-size: 12px; line-height: 18px; color: hsl(var(--muted-foreground)); }
+.session-notification-meta { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 10px; }
+.session-notification-time { color: hsl(var(--muted-foreground)); font-size: 11px; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .session-notification-close {
   position: absolute; top: 9px; right: 8px; display: grid; place-items: center;
   width: 24px; height: 24px; border-radius: 8px; color: hsl(var(--muted-foreground));

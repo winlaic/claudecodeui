@@ -62,8 +62,6 @@ const props = (overrides: Partial<Props>): Props => ({
   onShowTokenUsage: () => undefined,
   slashCommandsCount: 0,
   onToggleCommandMenu: () => undefined,
-  hasInput: false,
-  onClearInput: () => undefined,
   onSubmit: () => undefined,
   isDragActive: false,
   queuedDraft: null,

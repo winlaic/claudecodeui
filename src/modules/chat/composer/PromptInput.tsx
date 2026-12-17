@@ -3,6 +3,7 @@ import { SendHorizonalIcon, SquareIcon } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
 import { Button, Tooltip } from '@/shared/ui';
+import { useComposerHeightMotion } from '@/modules/chat/hooks/useComposerHeightMotion';
 
 /* ─── Context ────────────────────────────────────────────────────── */
 
@@ -33,11 +34,13 @@ export type PromptInputProps = {
 export const PromptInput = React.forwardRef<HTMLFormElement, PromptInputProps>(
   ({ className, status = 'ready', children, ...props }, ref) => {
     const contextValue = React.useMemo(() => ({ status }), [status]);
+    const { formRef, contentRef } = useComposerHeightMotion();
+    React.useImperativeHandle(ref, () => formRef.current!, [formRef]);
 
     return (
       <PromptInputContext.Provider value={contextValue}>
         <form
-          ref={ref}
+          ref={formRef}
           data-slot="prompt-input"
           className={cn(
             'liquid-input relative overflow-hidden rounded-[var(--composer-input-radius,1.25rem)] border border-border/50 transition-all duration-200',
@@ -45,7 +48,7 @@ export const PromptInput = React.forwardRef<HTMLFormElement, PromptInputProps>(
           )}
           {...props}
         >
-          {children}
+          <div ref={contentRef} data-slot="prompt-input-content">{children}</div>
         </form>
       </PromptInputContext.Provider>
     );

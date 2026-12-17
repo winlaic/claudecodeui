@@ -9,8 +9,11 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss, transient =
   notice: SessionNotificationNotice; onOpen: (notice: SessionNotificationNotice) => void; onDismiss: () => void;
   transient?: boolean; closing?: boolean; onMouseEnter?: () => void; onMouseLeave?: () => void;
 }) {
-  const { t } = useTranslation('settings');
+  const { t, i18n } = useTranslation('settings');
   const label = t(`notifications.sessionCards.${notice.event}`);
+  const date = notice.createdAt ? new Date(notice.createdAt) : null;
+  const hasTime = date !== null && Number.isFinite(date.getTime());
+  const locale = i18n?.resolvedLanguage ?? i18n?.language;
   const Icon = notice.event === 'question' ? MessageCircleQuestion : notice.event === 'failed' ? CircleAlert : notice.event === 'stopped' ? Square : Check;
   return <div role="listitem" className={`session-notification-card${transient ? ' is-transient' : ''}${closing ? ' is-closing' : ''}`}
     onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
@@ -19,7 +22,12 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss, transient =
       <span className="session-notification-text">
         <span className="session-notification-project" title={notice.projectName}>{notice.projectName}</span>
         <span className="session-notification-session" title={notice.sessionName}>{notice.sessionName}</span>
-        <span className={`session-notification-event ${notice.event}`}>{label}</span>
+        <span className="session-notification-meta">
+          <span className={`session-notification-event ${notice.event}`}>{label}</span>
+          {hasTime && <time className="session-notification-time" dateTime={notice.createdAt} title={date.toLocaleString(locale)}>
+            {date.toLocaleString(locale, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })}
+          </time>}
+        </span>
       </span>
     </button>
     <button type="button" className="session-notification-close" aria-label={t('notifications.sessionCards.close')} onClick={onDismiss}><X size={14} /></button>

@@ -123,3 +123,10 @@ test('focus suppression leaves system delivery enabled and opening a notified se
   view.rerender(<SessionNotificationsProvider activeSessionId="s2" subscribe={subscribe} onOpen={open}>Workspace</SessionNotificationsProvider>);
   expect(screen.queryAllByRole('listitem')).toHaveLength(0); expect(native).toHaveBeenCalledTimes(2);
 });
+
+test('new popups appear above existing notifications', async () => {
+  const app = await mount(prefs(true));
+  await app.emit(notice('s1', 'older', 'finished'));
+  await app.emit(notice('s2', 'newer', 'question'));
+  expect(screen.getAllByRole('listitem').map(node => node.querySelector('.session-notification-project')?.textContent)).toEqual(['Project B', 'Project A']);
+});

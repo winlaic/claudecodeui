@@ -18,7 +18,7 @@ import * as useVoiceInputModule from '@/modules/chat/hooks/useVoiceInput';
  * menu is the existing abort.
  *
  * Every prop below is a stub of the composer's current interface; only
- * `isLoading`, `activity`, `input`/`hasInput` and `onAbortSession` matter here.
+ * `isLoading`, `activity`, `input` and `onAbortSession` matter here.
  */
 
 type Props = ComponentProps<typeof ChatComposer>;
@@ -47,8 +47,6 @@ const props = (overrides: Partial<Props>): Props => ({
   onShowTokenUsage: () => undefined,
   slashCommandsCount: 0,
   onToggleCommandMenu: () => undefined,
-  hasInput: true,
-  onClearInput: () => undefined,
   onSubmit: () => undefined,
   isDragActive: false,
   queuedDraft: null,
@@ -110,7 +108,7 @@ test('idle: the plain send button, and no send menu', () => {
 
 test('turn running, composer empty: the primary Stop button aborts once without opening the menu', () => {
   const onAbortSession = vi.fn();
-  render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, activity: { statusText: 'Thinking', canInterrupt: true, startedAt: Date.now() }, onAbortSession, input: '', hasInput: false, attachedFiles: [] })} /></UiPreferencesProvider>);
+  render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, activity: { statusText: 'Thinking', canInterrupt: true, startedAt: Date.now() }, onAbortSession, input: '', attachedFiles: [] })} /></UiPreferencesProvider>);
 
   assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
   const stop = screen.getByRole('button', { name: 'Stop' });
@@ -128,7 +126,7 @@ test('turn running, composer empty: the primary Stop button aborts once without 
 // that reaches the handler and does nothing.
 test('turn running, composer empty, cannot be interrupted: the one-tap Stop button is disabled', () => {
   const onAbortSession = vi.fn();
-  render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession, input: '', hasInput: false, attachedFiles: [], canAbortSession: false })} /></UiPreferencesProvider>);
+  render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession, input: '', attachedFiles: [], canAbortSession: false })} /></UiPreferencesProvider>);
 
   assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
   const stop = screen.getByRole('button', { name: 'Stop' });
@@ -140,7 +138,7 @@ test('turn running, composer empty, cannot be interrupted: the one-tap Stop butt
 });
 
 test('background work, composer empty: the submit button is disabled', () => {
-  render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, input: '', hasInput: false, attachedFiles: [] })} /></UiPreferencesProvider>);
+  render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, input: '', attachedFiles: [] })} /></UiPreferencesProvider>);
 
   assert.ok(hasMenuTrigger(), 'background work exposes options even when the primary Send button is disabled');
   const submit = screen.getByRole('button', { name: 'Send' });
