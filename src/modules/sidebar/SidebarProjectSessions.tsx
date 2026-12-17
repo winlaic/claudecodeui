@@ -276,7 +276,7 @@ export default function SidebarProjectSessions({
         </div>
       ) : (
         <>
-          <div data-testid="project-session-tree">
+          <div data-testid="project-session-tree" className={isCompact ? 'pl-3' : undefined}>
             {/* Put spacing inside each row so the fork rails reach the next row. */}
             {visibleRows.map(({ session, parentId, depth, hasChildren, isLastSibling, continuationDepths }) => (
               <div
@@ -293,7 +293,7 @@ export default function SidebarProjectSessions({
                     aria-hidden="true"
                     data-fork-connector={isLastSibling ? 'last' : 'branch'}
                     className="pointer-events-none absolute inset-y-0"
-                    style={{ left: `${(Math.min(depth, MAX_FORK_INDENT_DEPTH) - 1) * FORK_INDENT_PX + FORK_INDENT_PX / 2}px`, width: `${FORK_INDENT_PX}px` }}
+                    style={{ left: `${(Math.min(depth, MAX_FORK_INDENT_DEPTH) - 1) * FORK_INDENT_PX - FORK_INDENT_PX / 2}px`, width: `${FORK_INDENT_PX}px` }}
                   >
                     <span className={cn('absolute left-0 top-0 border-l border-muted-foreground/50', isLastSibling ? 'bottom-1/2' : 'bottom-0')} />
                     <span className="absolute left-0 top-1/2 border-t border-muted-foreground/50" style={{ width: hasChildren ? '6px' : '12px' }} />
@@ -305,7 +305,7 @@ export default function SidebarProjectSessions({
                     aria-hidden="true"
                     data-fork-continuation={ancestorDepth}
                     className="pointer-events-none absolute inset-y-0 border-l border-muted-foreground/50"
-                    style={{ left: `${(ancestorDepth - 1) * FORK_INDENT_PX + FORK_INDENT_PX / 2}px` }}
+                    style={{ left: `${(ancestorDepth - 1) * FORK_INDENT_PX - FORK_INDENT_PX / 2}px` }}
                   />
                 ))}
                 {hasChildren && !collapsedForks.has(session.id) && (
@@ -313,30 +313,29 @@ export default function SidebarProjectSessions({
                     aria-hidden="true"
                     data-fork-stem=""
                     className="pointer-events-none absolute bottom-0 border-l border-muted-foreground/50"
-                    style={{ left: `${Math.min(depth, MAX_FORK_INDENT_DEPTH - 1) * FORK_INDENT_PX + FORK_INDENT_PX / 2}px`, top: 'calc(50% + 7px)' }}
+                    style={{ left: `${Math.min(depth, MAX_FORK_INDENT_DEPTH - 1) * FORK_INDENT_PX - FORK_INDENT_PX / 2}px`, top: 'calc(50% + 7px)' }}
                   />
                 )}
-                {/* Keep the same gutter before each card when branches are added or removed. */}
-                <div className="w-4 flex-shrink-0">
-                  {hasChildren && (
-                    <button
-                      type="button"
-                      className="relative flex h-full w-3 items-center justify-center rounded text-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-expanded={!collapsedForks.has(session.id)}
-                      aria-label={collapsedForks.has(session.id)
-                        ? t('sessions.expandForks', { session: session.summary || session.name || t('projects.newSession') })
-                        : t('sessions.collapseForks', { session: session.summary || session.name || t('projects.newSession') })}
-                      onClick={() => setForkTreeState((previous) => {
-                        const next = new Set(previous.collapsedForks);
-                        if (next.has(session.id)) next.delete(session.id);
-                        else next.add(session.id);
-                        return { ...previous, collapsedForks: next };
-                      })}
-                    >
-                      <ChevronRight className={cn('h-3 w-3 transition-transform', !collapsedForks.has(session.id) && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
+                {/* Branch controls sit outside the card, so every root aligns with New Session without reserving a column. */}
+                {hasChildren && (
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 flex w-3 items-center justify-center rounded text-foreground/70 hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ left: `${(Math.min(depth, MAX_FORK_INDENT_DEPTH) - 1) * FORK_INDENT_PX}px` }}
+                    aria-expanded={!collapsedForks.has(session.id)}
+                    aria-label={collapsedForks.has(session.id)
+                      ? t('sessions.expandForks', { session: session.summary || session.name || t('projects.newSession') })
+                      : t('sessions.collapseForks', { session: session.summary || session.name || t('projects.newSession') })}
+                    onClick={() => setForkTreeState((previous) => {
+                      const next = new Set(previous.collapsedForks);
+                      if (next.has(session.id)) next.delete(session.id);
+                      else next.add(session.id);
+                      return { ...previous, collapsedForks: next };
+                    })}
+                  >
+                    <ChevronRight className={cn('h-3 w-3 transition-transform', !collapsedForks.has(session.id) && 'rotate-90')} strokeWidth={2.5} aria-hidden="true" />
+                  </button>
+                )}
                 <div className={cn('min-w-0 flex-1', isCompact && 'mr-3')}>
                   <SidebarSessionItem
                     project={project}
