@@ -1,4 +1,29 @@
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
+import type { Locator, Page } from '@playwright/test';
+
+// Compare actual painted pixels outside the row with its halo temporarily hidden.
+// Computed box-shadow alone cannot detect white light disappearing on a pale surface.
+async function measureExternalHalo(page: Page, row: Locator) {
+  const bounds = (await row.boundingBox())!;
+  const clip = { x: Math.floor(bounds.x - 6), y: Math.floor(bounds.y - 6),
+    width: Math.ceil(bounds.width + 12), height: Math.ceil(bounds.height + 12) };
+  const visible = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer();
+  const hidden = await page.addStyleTag({ content:
+    '[data-testid="recent-conversation-row"][href$="/session/e2e-main"]::before { visibility: hidden !important; }' });
+  const baseline = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer();
+  await hidden.evaluate(element => element.remove());
+  let totalDifference = 0;
+  let pixelCount = 0;
+  for (let y = 0; y < clip.height; y++) for (let x = 0; x < clip.width; x++) {
+    if (x + clip.x >= bounds.x && x + clip.x < bounds.x + bounds.width
+      && y + clip.y >= bounds.y && y + clip.y < bounds.y + bounds.height) continue;
+    const offset = (y * clip.width + x) * 3;
+    totalDifference += Math.max(...[0, 1, 2].map(channel => Math.abs(visible[offset + channel] - baseline[offset + channel])));
+    pixelCount++;
+  }
+  return totalDifference / pixelCount;
+}
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
 test.setTimeout(120_000);
@@ -96,3 +121,35 @@ test('mobile selected project row retains its blue tint and orange background-wo
   await expect(row).toHaveAttribute('data-session-working', 'true');
   expect(await row.evaluate(element => getComputedStyle(element, '::before').animationName)).toBe('sidebar-session-breath');
 });
+
+for (const theme of ['light', 'dark'] as const) for (const working of [false, true]) {
+  test(`${theme} selected read row has visible white light even at the breathing minimum, working=${working}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
+      sessions: working ? [{ sessionId: 'e2e-main', provider: 'codex', background: true, startedAt: Date.now() - 30_000 }] : [],
+      pendingQuestionSessionIds: [],
+    } } }));
+    await page.goto(`${prefix}/session/e2e-main`, { waitUntil: 'domcontentloaded' });
+    const sidebar = page.locator('.sidebar-material');
+    await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
+    const row = sidebar.locator('[data-testid="recent-conversation-row"][href$="/session/e2e-main"]');
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/bg-primary\/10/);
+    await expect(row).toHaveAttribute('data-session-glow', 'neutral');
+    await expect(row).toHaveAttribute('data-session-working', String(working));
+    await page.mouse.move(1200, 500);
+    // Freeze the existing animation at its dimmest frame; do not strengthen it for the test.
+    await row.evaluate(element => {
+      for (const animation of element.getAnimations({ subtree: true })) {
+        if (animation instanceof CSSAnimation && animation.animationName === 'sidebar-session-breath') {
+          animation.pause();
+          animation.currentTime = 0;
+        }
+      }
+    });
+    const contrast = await measureExternalHalo(page, row);
+    console.log(JSON.stringify({ event: 'selected-white-halo-contrast', theme, working, contrast }));
+    expect(contrast).toBeGreaterThan(working ? 2 : 5);
+  });
+}

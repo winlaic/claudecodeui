@@ -3,14 +3,22 @@
     position: relative;
     isolation: isolate;
     --session-glow-rgb: 255 255 255;
+    /* A neutral backing gives white light contrast against the pale sidebar. */
+    --session-glow-support: 71 85 105 / 0.18;
+  }
+
+  .dark .sidebar-session-glow {
+    --session-glow-support: 0 0 0 / 0;
   }
 
   .sidebar-session-glow[data-session-glow='orange'] {
     --session-glow-rgb: 245 158 11;
+    --session-glow-support: 0 0 0 / 0;
   }
 
   .sidebar-session-glow[data-session-glow='green'] {
     --session-glow-rgb: 34 197 94;
+    --session-glow-support: 0 0 0 / 0;
   }
 
   /* Outer box shadows exclude their own border box, so neither halo tints the row's interior. */
@@ -20,7 +28,7 @@
     z-index: -1;
     border-radius: inherit;
     background: transparent;
-    box-shadow: 0 0 7px 1px rgb(var(--session-glow-rgb) / 0.42), 0 0 15px 2px rgb(var(--session-glow-rgb) / 0.16);
+    box-shadow: 0 0 7px 1px rgb(var(--session-glow-rgb) / 0.42), 0 0 10px 2px rgb(var(--session-glow-support)), 0 0 15px 2px rgb(var(--session-glow-rgb) / 0.16);
     content: '';
     pointer-events: none;
   }
