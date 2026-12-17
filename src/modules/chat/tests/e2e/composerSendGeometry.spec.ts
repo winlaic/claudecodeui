@@ -6,10 +6,25 @@ const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
 async function sampleTransition(group: Locator) {
   return group.evaluate(async element => {
     const frames = [];
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const paint = canvas.getContext('2d', { willReadFrequently: true })!;
     for (let frame = 0; frame < 24; frame++) {
       const trigger = element.querySelector('.composer-send-menu-trigger')!;
+      const primary = element.querySelector('.composer-send-primary')!;
+      const primaryColor = getComputedStyle(primary).backgroundColor;
+      paint.fillStyle = primaryColor;
+      paint.fillRect(0, 0, 1, 1);
+      const rgb = Array.from(paint.getImageData(0, 0, 1, 1).data).slice(0, 3).map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
       frames.push({ width: element.getBoundingClientRect().width,
-        primaryWidth: element.querySelector('.composer-send-primary')!.getBoundingClientRect().width,
+        primaryWidth: primary.getBoundingClientRect().width,
+        hue: Number(getComputedStyle(element).getPropertyValue('--composer-send-hue')),
+        primaryColor,
+        menuColor: getComputedStyle(trigger).backgroundColor,
+        whiteTextContrast: 1.05 / (0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] + 0.05),
         planeOpacity: Number(getComputedStyle(element.querySelector('[data-action="send"]')!).opacity),
         stopOpacity: Number(getComputedStyle(element.querySelector('[data-action="stop"]')!).opacity),
         menuOpacity: Number(getComputedStyle(trigger).opacity),
@@ -64,6 +79,7 @@ test('send group keeps its width through send, stop, steer and idle at phone, ta
     const entering = await enteringFrames;
     await expect(group.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect.poll(() => group.locator('.composer-send-primary').evaluate(element => element.getBoundingClientRect().width)).toBe(88);
+    await expect.poll(() => group.evaluate(element => Number(getComputedStyle(element).getPropertyValue('--composer-send-hue')))).toBe(385);
     const stop = (await group.boundingBox())!;
     if (width < 768) {
       const rows = await page.locator('[data-slot="prompt-input-footer"]').evaluate(footer => {
@@ -89,6 +105,12 @@ test('send group keeps its width through send, stop, steer and idle at phone, ta
     const restored = (await group.boundingBox())!;
     console.log(JSON.stringify({ event: 'send-group-geometry', width, idle, stop, steer, menu, restored, entering, leaving }));
     expect([...entering, ...leaving].every(frame => frame.width === idle.width)).toBe(true);
+    expect([...entering, ...leaving].every(frame => frame.primaryColor === frame.menuColor)).toBe(true);
+    expect([...entering, ...leaving].every(frame => frame.primaryColor.startsWith('oklch(0.55 0.2 '))).toBe(true);
+    expect([...entering, ...leaving].every(frame => frame.whiteTextContrast >= 4.5)).toBe(true);
+    expect(entering.some(frame => frame.hue > 280 && frame.hue < 350)).toBe(true);
+    expect(entering.at(-1)!.hue).toBe(385);
+    expect(leaving.at(-1)!.hue).toBe(264);
     expect(entering.some(frame => frame.primaryWidth > 88 && frame.primaryWidth < 120)).toBe(true);
     expect(leaving.some(frame => frame.primaryWidth > 88 && frame.primaryWidth < 120)).toBe(true);
     expect(entering.some(frame => frame.planeOpacity > 0 && frame.planeOpacity < 1 && frame.stopOpacity > 0)).toBe(true);

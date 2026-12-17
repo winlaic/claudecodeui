@@ -1,6 +1,28 @@
+@property --composer-send-hue {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 264;
+}
+
+.composer-send-controls[data-action] {
+  --composer-send-hue: 264;
+  /* Constant perceptual lightness/chroma keep the hue change from washing out. */
+  --composer-send-color: oklch(0.55 0.2 var(--composer-send-hue));
+  transition: --composer-send-hue 240ms ease-in-out;
+}
+
+.composer-send-controls[data-action='stop'] {
+  /* 385deg is 25deg red: +121deg takes the shorter route through purple. */
+  --composer-send-hue: 385;
+}
+
+.composer-send-controls[data-action] :is(.composer-send-primary, .composer-send-menu-trigger) {
+  background-color: var(--composer-send-color);
+}
+
 .composer-send-controls .composer-send-primary {
   width: 100%;
-  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 240ms ease, background-color 150ms ease;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 240ms ease;
 }
 
 .composer-send-controls[data-has-menu='true'] .composer-send-primary {
@@ -76,6 +98,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .composer-send-controls[data-action],
   .composer-send-controls .composer-send-primary,
   .composer-send-action,
   .composer-send-controls .composer-send-menu-trigger,
