@@ -1,23 +1,25 @@
 import { expect, test } from '@playwright/test';
 import type { Locator } from '@playwright/test';
 
+const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
+
 async function readMaterial(row: Locator) {
   return row.evaluate(element => {
     const style = getComputedStyle(element);
-    return { background: style.backgroundColor, gradient: style.backgroundImage, shadow: style.boxShadow,
+    return { background: style.backgroundColor, foreground: style.color, gradient: style.backgroundImage, shadow: style.boxShadow,
       filter: style.filter, blur: style.backdropFilter, transform: style.transform,
       width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
   });
 }
 
 for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }, { width: 1440, height: 900, sidebarWidth: 220 }]) {
-  for (const theme of ['light', 'dark'] as const) test(`static sidebar glass keeps lists and controls native at ${viewport.width}px/sidebar ${'sidebarWidth' in viewport ? viewport.sidebarWidth : 'default'} in ${theme}`, async ({ page, request, context }) => {
+  for (const theme of ['light', 'dark'] as const) test(`solid project headers and glass session lists keep controls native at ${viewport.width}px/sidebar ${'sidebarWidth' in viewport ? viewport.sidebarWidth : 'default'} in ${theme}`, async ({ page, request, context }) => {
     test.setTimeout(120_000);
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-    let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
-    if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+    let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+    if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
     expect(account.success).toBe(true);
-    await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+    await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
     await context.addInitScript(({ token, width }) => {
       localStorage.setItem('auth-token', token);
       if (width) localStorage.setItem('sidebar-width', String(width));
@@ -44,7 +46,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
         lastActivity: new Date(Date.UTC(2026, 11, 15, 0, 0, index)).toISOString() })),
       total: 100, hasMore: false,
     } } }));
-    await page.goto('/session/e2e-main');
+    await page.goto(`${prefix}/session/e2e-main`);
     await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
     if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     const sidebar = page.locator('.sidebar-material');
@@ -54,8 +56,9 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect(project).toBeVisible();
     const projectMaterial = await readMaterial(project);
     expect(projectMaterial.shadow).not.toBe('none');
-    expect(projectMaterial.gradient).toContain('linear-gradient');
-    expect(projectMaterial.blur).toContain('blur(12px)');
+    expect(projectMaterial.gradient).toBe('none');
+    expect(projectMaterial.blur).toBe('none');
+    expect(projectMaterial.foreground).toBe('rgb(255, 255, 255)');
     const newSession = sidebar.getByRole('button', { name: 'New Session', exact: true });
     if (!await newSession.isVisible()) await project.click();
     await expect(newSession).toBeVisible();
@@ -70,7 +73,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     const coveredAction = (await newSession.boundingBox())!;
     expect(coveredAction.y).toBeLessThan(stickyTitle.y + stickyTitle.height);
     expect(coveredAction.y + coveredAction.height).toBeGreaterThan(stickyTitle.y);
-    expect((await readMaterial(project)).blur).toContain('blur(12px)');
+    expect((await readMaterial(project)).blur).toBe('none');
     await scroller.evaluate(element => { element.scrollTop = 0; });
     const sessionMaterial = await readMaterial(session);
     expect(sessionMaterial.shadow).not.toBe('none');

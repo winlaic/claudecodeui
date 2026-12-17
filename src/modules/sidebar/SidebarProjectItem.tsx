@@ -180,8 +180,8 @@ function SidebarProjectItem({
                   className={cn(
                     'w-8 h-8 rounded-lg flex items-center justify-center active:scale-90 transition-all duration-150 border',
                     isStarred
-                      ? 'bg-yellow-500/10 dark:bg-yellow-900/30 border-yellow-200 dark:border-yellow-800'
-                      : 'bg-gray-500/10 dark:bg-gray-900/30 border-gray-200 dark:border-gray-800',
+                      ? 'bg-white/20 border-white/40'
+                      : 'bg-white/10 border-white/20',
                   )}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -191,10 +191,8 @@ function SidebarProjectItem({
                 >
                   <Star
                     className={cn(
-                      'w-4 h-4 transition-colors',
-                      isStarred
-                        ? 'text-yellow-600 dark:text-yellow-400 fill-current'
-                        : 'text-gray-600 dark:text-gray-400',
+                      'w-4 h-4 text-white transition-colors',
+                      isStarred && 'fill-current',
                     )}
                   />
                 </button>
@@ -231,7 +229,7 @@ function SidebarProjectItem({
                   ) : (
                     <>
                       <div className="flex min-w-0 flex-1 items-center justify-between">
-                        <h3 className="truncate text-sm font-normal text-foreground">{project.displayName}</h3>
+                        <h3 className="truncate text-sm font-normal text-white">{project.displayName}</h3>
                         {tasksEnabled && (
                           <TaskIndicator
                             status={taskStatus}
@@ -240,7 +238,7 @@ function SidebarProjectItem({
                           />
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground">{sessionCountLabel}</p>
+                      <p className="text-xs text-white">{sessionCountLabel}</p>
                     </>
                   )}
                 </div>
@@ -277,24 +275,24 @@ function SidebarProjectItem({
                         onDeleteProject(project);
                       }}
                     >
-                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                      <Trash2 className="h-4 w-4 text-white" />
                     </button>
 
                     <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 active:scale-90 dark:border-primary/30 dark:bg-primary/20"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/20 bg-white/10 active:scale-90"
                       onClick={(event) => {
                         event.stopPropagation();
                         onStartEditingProject(project);
                       }}
                     >
-                      <Edit3 className="h-4 w-4 text-primary" />
+                      <Edit3 className="h-4 w-4 text-white" />
                     </button>
 
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-muted/30">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-white/10">
                       {isExpanded ? (
-                        <ChevronDown className="h-3 w-3 text-muted-foreground" />
+                        <ChevronDown className="h-3 w-3 text-white" />
                       ) : (
-                        <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                        <ChevronRight className="h-3 w-3 text-white" />
                       )}
                     </div>
                   </>
@@ -309,10 +307,7 @@ function SidebarProjectItem({
         <Button
           variant="ghost"
           data-project-selected={isSelected}
-          className={cn(
-            'sidebar-glass-item sidebar-project-surface sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal',
-            isSelected && 'text-accent-foreground',
-          )}
+          className="sidebar-glass-item sidebar-project-surface sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal text-white"
           onClick={selectAndToggleProject}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -320,8 +315,8 @@ function SidebarProjectItem({
               className={cn(
                 'sidebar-glass-action w-6 h-6 flex items-center justify-center rounded cursor-pointer transition-all duration-200',
                 isStarred
-                  ? 'hover:bg-yellow-50 dark:hover:bg-yellow-900/20'
-                  : 'opacity-40 hover:opacity-100 hover:bg-accent',
+                  ? 'hover:bg-white/15'
+                  : 'opacity-70 hover:opacity-100 hover:bg-white/15',
               )}
               onClick={(event) => {
                 event.stopPropagation();
@@ -331,10 +326,8 @@ function SidebarProjectItem({
             >
               <Star
                 className={cn(
-                  'w-3 h-3 transition-colors',
-                  isStarred
-                    ? 'text-yellow-600 dark:text-yellow-400 fill-current'
-                    : 'text-muted-foreground',
+                  'w-3 h-3 text-white transition-colors',
+                  isStarred && 'fill-current',
                 )}
               />
             </div>
@@ -359,16 +352,16 @@ function SidebarProjectItem({
                       }
                     }}
                   />
-                  <div className="truncate text-xs text-muted-foreground" title={project.fullPath}>
+                  <div className="truncate text-xs text-white" title={project.fullPath}>
                     {project.fullPath}
                   </div>
                 </div>
               ) : (
                 <div>
-                  <div className="truncate text-sm font-normal text-foreground" title={project.displayName}>
+                  <div className="truncate text-sm font-normal text-white" title={project.displayName}>
                     {project.displayName}
                   </div>
-                  <div className="text-xs text-muted-foreground">
+                  <div className="text-xs text-white">
                     {sessionCountDisplay}
                     {project.fullPath !== project.displayName && (
                       <span className="ml-1 opacity-60" title={project.fullPath}>
@@ -386,7 +379,7 @@ function SidebarProjectItem({
             {isEditing ? (
               <>
                 <div
-                  className="sidebar-glass-action flex h-6 w-6 cursor-pointer items-center justify-center rounded text-green-600 transition-colors hover:bg-green-50 hover:text-green-700 dark:hover:bg-green-900/20"
+                  className="sidebar-glass-action flex h-6 w-6 cursor-pointer items-center justify-center rounded bg-green-600 text-white transition-colors hover:bg-green-700"
                   onClick={(event) => {
                     event.stopPropagation();
                     saveProjectName();
@@ -395,7 +388,7 @@ function SidebarProjectItem({
                   <Check className="h-3 w-3" />
                 </div>
                 <div
-                  className="sidebar-glass-action flex h-6 w-6 cursor-pointer items-center justify-center rounded text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-700 dark:hover:bg-gray-800"
+                  className="sidebar-glass-action flex h-6 w-6 cursor-pointer items-center justify-center rounded text-white transition-colors hover:bg-white/15"
                   onClick={(event) => {
                     event.stopPropagation();
                     onCancelEditingProject();
@@ -407,7 +400,7 @@ function SidebarProjectItem({
             ) : (
               <>
                 <div
-                  className="sidebar-glass-action touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-accent group-hover:opacity-100"
+                  className="sidebar-glass-action touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 text-white transition-all duration-200 hover:bg-white/15 group-hover:opacity-100"
                   onClick={(event) => {
                     event.stopPropagation();
                     onStartEditingProject(project);
@@ -417,19 +410,19 @@ function SidebarProjectItem({
                   <Edit3 className="h-3 w-3" />
                 </div>
                 <div
-                  className="sidebar-glass-action touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 transition-all duration-200 hover:bg-red-50 group-hover:opacity-100 dark:hover:bg-red-900/20"
+                  className="sidebar-glass-action touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 text-white transition-all duration-200 hover:bg-red-600 group-hover:opacity-100"
                   onClick={(event) => {
                     event.stopPropagation();
                     onDeleteProject(project);
                   }}
                   title={t('tooltips.deleteProject')}
                 >
-                  <Trash2 className="h-3 w-3 text-red-600 dark:text-red-400" />
+                  <Trash2 className="h-3 w-3 text-white" />
                 </div>
                 {isExpanded ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <ChevronDown className="h-4 w-4 text-white transition-colors" />
                 ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
+                  <ChevronRight className="h-4 w-4 text-white transition-colors" />
                 )}
               </>
             )}
