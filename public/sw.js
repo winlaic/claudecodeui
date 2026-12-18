@@ -58,17 +58,21 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const sessionId = event.notification.data?.sessionId;
   const provider = event.notification.data?.provider || null;
+  const notificationSequence = event.notification.data?.notice?.sequence;
+  const noticeId = event.notification.data?.noticeId || event.notification.data?.notice?.id;
   const urlPath = sessionId ? `/session/${encodeURIComponent(sessionId)}` : '/';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async clients => {
     for (const client of clients) {
       if (isAppUrl(new URL(client.url))) {
         await client.focus();
         // The UI's React Router owns basename handling; send it the logical route.
-        client.postMessage({ type: 'notification:navigate', sessionId: sessionId || null, provider, urlPath });
+        client.postMessage({ type: 'notification:navigate', sessionId: sessionId || null, provider, urlPath, noticeId, notificationSequence });
         return;
       }
     }
-    return self.clients.openWindow(appUrl(urlPath));
+    const destination = new URL(appUrl(urlPath));
+    if (Number.isSafeInteger(notificationSequence) && notificationSequence > 0) destination.searchParams.set('notification', notificationSequence);
+    return self.clients.openWindow(destination.href);
   }));
 });
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import type { ToastMessage } from '@/shared/types';
 
-/** FileTree and Sidebar share the existing three-second transient-feedback lifecycle. */
+/** FileTree, Sidebar and session-notifications share the existing three-second transient-feedback lifecycle. */
 export function useToast() {
   // The latest status stays visible independently of the modal or operation that produced it.
   const [toast, setToast] = useState<ToastMessage | null>(null);

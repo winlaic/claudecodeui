@@ -4,7 +4,7 @@ import { AlertTriangle, Check, X } from 'lucide-react';
 import type { ToastMessage } from '@/shared/types';
 import { cn } from '@/shared/utils';
 
-/** Sidebar and FileTree use the same viewport-level toast, including warning feedback for existing projects. */
+/** Sidebar, FileTree and session-notifications share viewport-level status and error feedback. */
 export function Toast({ toast }: { toast: ToastMessage | null }) {
   if (!toast) return null;
   const Icon = toast.type === 'success' ? Check : toast.type === 'warning' ? AlertTriangle : X;

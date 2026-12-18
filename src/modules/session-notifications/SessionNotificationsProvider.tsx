@@ -3,10 +3,12 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '@/shared/api';
+import { Toast } from '@/shared/ui';
 import { createDefaultNotificationPreferences, normalizeNotificationPreferences } from '@/shared/utils';
 import type { NotificationPreferencesState, SessionNotificationNotice, SubscribeServerEvents } from '@/shared/types';
 import { SessionNotificationCards } from '@/modules/session-notifications/SessionNotificationCards';
 import { useSessionNotificationEvents } from '@/modules/session-notifications/hooks/useSessionNotificationEvents';
+import { useNotificationActivation } from '@/modules/session-notifications/hooks/useNotificationActivation';
 import { SessionNotificationActionsContext } from '@/modules/session-notifications/context/SessionNotificationActionsContext';
 import { showSystemNotification, syncSystemNotificationLabels } from '@/modules/session-notifications/browserNotifications';
 
@@ -70,6 +72,8 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
     const cleanups = nativeCleanups.current;
     return () => { alive.current = false; finishPreferenceLoad(); cleanups.forEach(close => close()); cleanups.clear(); };
   }, [finishPreferenceLoad]);
+  const dismiss = useCallback((id: string) => setNotices(items => items.filter(item => item.id !== id)), []);
+  const { openNotice, toast } = useNotificationActivation(onOpen, dismiss);
   const receive = useCallback((notice: SessionNotificationNotice) => {
     const current = preferenceRef.current;
     if (!isEventEnabled(current, notice.event)) return;
@@ -78,14 +82,14 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
     if (current.channels.inApp && !isViewed) setNotices(items => [notice, ...items]);
     if (current.channels.browser) {
       const label = t(`notifications.sessionCards.${notice.event}`);
-      void showSystemNotification(notice, label, () => onOpen(notice)).then(close => {
+      void showSystemNotification(notice, label, () => openNotice(notice)).then(close => {
         if (!alive.current || !preferenceRef.current.channels.browser) { close(); return; }
         const timer = window.setTimeout(() => cleanup(), 10_000);
         const cleanup = () => { window.clearTimeout(timer); close(); nativeCleanups.current.delete(cleanup); };
         nativeCleanups.current.add(cleanup);
       }).catch(error => console.error('[SessionNotifications] System notification unavailable', error));
     }
-  }, [onOpen, t]);
+  }, [openNotice, t]);
   const shouldNotify = useCallback(async (event: SessionNotificationNotice['event']) => {
     if (!preferenceLoad.current.ready) await new Promise<void>(resolve => preferenceLoad.current.waiters.add(resolve));
     const current = preferenceRef.current;
@@ -93,11 +97,11 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
       && isEventEnabled(current, event);
   }, []);
   useSessionNotificationEvents(subscribe, receive, shouldNotify);
-  const dismiss = useCallback((id: string) => setNotices(items => items.filter(item => item.id !== id)), []);
   const clearPopups = useCallback((through: number) => setNotices(items => items.filter(item => item.sequence !== undefined && item.sequence > through)), []);
-  const actions = useMemo(() => ({ subscribe, updatePreferences, openNotice: onOpen, dismissPopup: dismiss, clearPopups }), [subscribe, updatePreferences, onOpen, dismiss, clearPopups]);
+  const actions = useMemo(() => ({ subscribe, updatePreferences, openNotice, dismissPopup: dismiss, clearPopups }), [subscribe, updatePreferences, openNotice, dismiss, clearPopups]);
   return <SessionNotificationActionsContext.Provider value={actions}>
     {children}
-    <SessionNotificationCards notices={notices} onDismiss={dismiss} onOpen={onOpen} />
+    <SessionNotificationCards notices={notices} onDismiss={dismiss} onOpen={openNotice} />
+    <Toast toast={toast} />
   </SessionNotificationActionsContext.Provider>;
 }

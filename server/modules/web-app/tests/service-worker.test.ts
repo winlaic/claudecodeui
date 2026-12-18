@@ -83,6 +83,29 @@ test('notifications focus only a matching deployment and pass its UI a logical r
   assert.deepEqual(worker.openedWindows, []);
 });
 
+test('a native click identifies the one durable notification to consume in an existing window', async () => {
+  const messages: unknown[] = [];
+  let closed = false;
+  const worker = createWorker('https://example.test/apps/chat/', [{ url: 'https://example.test/apps/chat/session/old',
+    focus: async () => {}, postMessage: message => messages.push(message) }]);
+  await worker.dispatch('notificationclick', { notification: {
+    data: { sessionId: 'target', provider: 'codex', notice: { id: 'run-102', sequence: 102 } }, close: () => { closed = true; },
+  } });
+  assert.equal(closed, true);
+  const message = messages[0] as { notificationSequence: number; noticeId: string; sessionId: string };
+  assert.equal(message.notificationSequence, 102);
+  assert.equal(message.noticeId, 'run-102');
+  assert.equal(message.sessionId, 'target');
+});
+
+test('a native click without an existing window carries only its occurrence cursor in the scoped deep link', async () => {
+  const worker = createWorker('https://example.test/apps/chat/');
+  await worker.dispatch('notificationclick', { notification: {
+    data: { sessionId: 'one/two', notice: { id: 'run-102', sequence: 102 } }, close: () => {},
+  } });
+  assert.deepEqual(worker.openedWindows, ['https://example.test/apps/chat/session/one%2Ftwo?notification=102']);
+});
+
 test('a background push does not replace an existing live session notification', async () => {
   const worker = createWorker('https://example.test/apps/chat/', [], [{ data: { sessionNotice: true } }]);
   await worker.dispatch('push', { data: { json: () => ({ title: 'Old generic title', data: { tag: 'codex:session:run.stopped' } }) } });
