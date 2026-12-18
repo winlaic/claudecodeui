@@ -739,6 +739,7 @@ async function handleChatStopTask(
  */
 function handleChatSubscribe(
   ws: WebSocket,
+  subscriptions: Set<string>,
   data: AnyRecord,
   dependencies: ChatWebSocketDependencies
 ): void {
@@ -756,6 +757,7 @@ function handleChatSubscribe(
       continue;
     }
 
+    subscriptions.add(sessionId);
     const lastSeqRaw = (target as AnyRecord).lastSeq;
     const lastSeq = typeof lastSeqRaw === 'number' && Number.isFinite(lastSeqRaw)
       ? Math.max(0, Math.floor(lastSeqRaw))
@@ -797,6 +799,8 @@ function handleChatSubscribe(
     // 0) would duplicate messages the history fetch already returned.
     if (isProcessing) {
       for (const event of chatRunRegistry.replayEvents(sessionId, lastSeq)) {
+        // The subscription snapshot already contains authoritative question state.
+        if (event.kind === 'async_question') continue;
         sendJson(ws, event);
       }
     }
@@ -911,7 +915,10 @@ export function handleChatConnection(
 ): void {
   console.log('[INFO] Chat WebSocket connected');
   connectedClients.add(ws);
+  // Only explicit session subscriptions may receive private answer payloads.
+  const subscriptions = new Set<string>();
   const stopQuestionEvents = asyncQuestionsService.subscribe((questionMessage) => {
+    if (!subscriptions.has(questionMessage.sessionId)) return;
     sendJson(ws, { kind: 'async_question', sessionId: questionMessage.sessionId, questionMessage });
   });
 
@@ -956,7 +963,7 @@ export function handleChatConnection(
           await handleChatStopTask(ws, data, dependencies);
           return;
         case 'chat.subscribe':
-          handleChatSubscribe(ws, data, dependencies);
+          handleChatSubscribe(ws, subscriptions, data, dependencies);
           return;
         case 'chat.permission-response':
           handlePermissionResponse(data, dependencies);

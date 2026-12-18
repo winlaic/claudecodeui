@@ -6,6 +6,7 @@ import path from 'node:path';
 import test, { mock } from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { asyncQuestionsService } from '@/modules/providers/index.js';
 import { handleChatConnection } from '@/modules/websocket/services/chat-websocket.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
@@ -164,4 +165,20 @@ test('a retained run\'s eviction timer cannot evict the session\'s next run earl
   } finally {
     mock.timers.reset();
   }
+});
+
+test('question answers are scoped to subscribed sockets including multiple tabs', async () => {
+  await withIsolatedDatabase(async () => {
+    const tabs = [createFakeSocket(), createFakeSocket(), createFakeSocket()];
+    try {
+      for (const tab of tabs) {
+        handleChatConnection(tab as never, { user: { id: 1 } } as never,
+          { runtime: { hasBackgroundWork: () => false, getPendingApprovalsForSession: () => [] } as never });
+        tab.emit('message', JSON.stringify({ type: 'chat.subscribe', sessions: [{ sessionId: tab === tabs[2] ? 'other' : SESSION_ID }] }));
+      }
+      asyncQuestionsService.publish({ sessionId: SESSION_ID, messageId: 'q', threadId: 't', status: 'answered',
+        questions: [], answers: ['private answer'], createdAt: new Date().toISOString() });
+      assert.deepEqual(tabs.map(tab => tab.frames.some(frame => frame.kind === 'async_question')), [true, true, false]);
+    } finally { for (const tab of tabs) tab.emit('close'); }
+  });
 });

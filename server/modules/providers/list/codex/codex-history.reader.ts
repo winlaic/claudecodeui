@@ -16,6 +16,9 @@ type HistoryPosition = {
   sessionId: string; threadId: string; version: number;
   nativeCursor: string | null; buffered: NormalizedMessage[]; exhausted: boolean;
   loaded: number; createdAt: number;
+  // Descending pagination can encounter answers before their questions. Keep
+  // only reply envelopes, scoped to this cursor's thread and history revision.
+  replies: Map<string, { envelope: string; turnId: string }>;
 };
 
 /** Sessions use a bounded metadata read to select the native or legacy contract, without parsing full history. */
@@ -46,8 +49,8 @@ export class CodexHistoryReader {
     if (options.cursor && (!requested || requested.threadId !== threadId || requested.sessionId !== sessionId || requested.version !== version)) {
       throw new AppError('History changed or the page cursor expired. Reload the conversation.', { code: 'HISTORY_CURSOR_STALE', statusCode: 409 });
     }
-    const position: HistoryPosition = requested ? { ...requested, buffered: [...requested.buffered] } : {
-      sessionId, threadId, version, nativeCursor: null, buffered: [], exhausted: false, loaded: 0, createdAt: Date.now(),
+    const position: HistoryPosition = requested ? { ...requested, replies: new Map(requested.replies), buffered: [...requested.buffered] } : {
+      sessionId, threadId, version, replies: new Map(), nativeCursor: null, buffered: [], exhausted: false, loaded: 0, createdAt: Date.now(),
     };
     return codexAppServer.withConnection(async (connection) => {
       const rpc = new CodexProtocolClient(connection);
@@ -75,8 +78,23 @@ export class CodexHistoryReader {
               primaryUsers.set(entry.turnId, first);
             }
             for (const { item, turnId } of entries) {
-              if (item.type === 'agentMessage' && item.delivery === 'async' && item.questions?.length) asyncQuestionsService.record(sessionId, threadId, item.id, item.questions, turnId, version);
-              if (item.type === 'userMessage') for (const part of item.content) if (part.type === 'text') asyncQuestionsService.observeReply(sessionId, part.text, turnId, version);
+              if (item.type === 'agentMessage' && item.delivery === 'async' && item.questions?.length) {
+                const group = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions, turnId, version);
+                if (!group) continue;
+                const reply = position.replies.get(group.questions[0].id);
+                if (reply) {
+                  asyncQuestionsService.observeReply(sessionId, reply.envelope, reply.turnId, version);
+                  for (const question of group.questions) position.replies.delete(question.id);
+                }
+              }
+              if (item.type === 'userMessage') {
+                for (const part of item.content) {
+                  if (part.type !== 'text') continue;
+                  asyncQuestionsService.observeReply(sessionId, part.text, turnId, version, (id, envelope) => {
+                    if (!position.replies.has(id)) position.replies.set(id, { envelope, turnId });
+                  });
+                }
+              }
             }
             position.buffered = prepareTranscriptMessages(entries.flatMap((entry) => projectCodexItem(entry.item, {
               sessionId, threadId, turnId: entry.turnId, primaryInput: primaryUsers.get(entry.turnId) === entry.item.id,

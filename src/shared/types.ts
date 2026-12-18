@@ -923,6 +923,8 @@ export type SessionMessagesRequestOptions = { limit?: number | null; offset?: nu
 //----------------- ASYNCHRONOUS CODEX QUESTIONS ------------
 /** Durable question group from the backend; submitting means acceptance is still being checked and must not be retried. */
 export type AsyncQuestionMessage = {
+  /** Monotonic state changes within a history epoch. Legacy pending snapshots start at zero. */
+  revision?: number;
   sessionId: string;
   threadId: string;
   messageId: string;

@@ -3,6 +3,8 @@ import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
 
+import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import { CodexHistoryPageCache } from '@/modules/providers/list/codex/codex-history-page-cache.js';
 import { CodexHistoryReader } from '@/modules/providers/list/codex/codex-history.reader.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
@@ -54,4 +56,35 @@ test('a changing or unreadable source and an evicted cursor cannot produce a reu
   await cache.read({ ...input, filePath: path.join(root, 'missing.jsonl') }, load);
   await cache.read({ ...input, filePath: path.join(root, 'missing.jsonl') }, load);
   assert.equal(reads, 6);
+});
+
+test('a newer reply remains available when its question appears on an older native page', async (t) => {
+  await mkdir('tmp/runtime', { recursive: true });
+  const root = await mkdtemp(path.resolve('tmp/runtime/question-pages-'));
+  const previous = process.env.DATABASE_PATH;
+  closeConnection();
+  process.env.DATABASE_PATH = path.join(root, 'test.db');
+  t.after(async () => {
+    closeConnection();
+    if (previous) process.env.DATABASE_PATH = previous;
+    else delete process.env.DATABASE_PATH;
+    await rm(root, { recursive: true, force: true });
+  });
+  await initializeDatabase();
+  sessionsDb.createAppSession('app', 'codex', root);
+  sessionsDb.assignProviderSessionId('app', 'thread');
+  const questionItemId = JSON.stringify(['request_user_input_async', 'q', 0]);
+  const text = '<send_user_message_question_reply>' + JSON.stringify([{ questionItemId, question: 'Q', answer: 'A' }]) + '</send_user_message_question_reply>';
+  const answer = { turnId: 'two', item: { type: 'userMessage', id: 'a', content: [{ type: 'text', text }] } };
+  const question = { turnId: 'one', item: { type: 'agentMessage', id: 'q', text: 'Q', delivery: 'async', questions: [{ title: 'Q' }] } };
+  const connection = { async call(method: string, params: { turnId?: string; cursor?: string }) {
+    if (method === 'thread/read') return { thread: { historyMode: 'paginated', createdAt: 1 } };
+    return { data: [params.cursor ? question : answer], nextCursor: params.turnId || params.cursor ? null : 'older' };
+  } } as unknown as CodexAppServerConnection;
+  t.mock.method(codexAppServer, 'withConnection', async (run: (connection: CodexAppServerConnection) => unknown) => run(connection));
+  const reader = new CodexHistoryReader();
+  const page = await reader.read('app', 'thread', 0, { limit: 1 });
+  await reader.read('app', 'thread', 0, { limit: 1, cursor: page.cursor! });
+  assert.equal(asyncQuestionsService.list('app')[0].status, 'answered');
+  assert.equal(asyncQuestionsService.list('app')[0].answerSourceTurnId, 'two');
 });

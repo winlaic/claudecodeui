@@ -49,3 +49,14 @@ describe('same-thread history revisions', () => {
     expect(store.snapshot(sid).questions).toEqual([]);
   });
 });
+
+it('replay and stale HTTP snapshots cannot undo a claim, but a newer refusal allows retry', () => {
+  const sid = 'claim-replay';
+  store.replaceQuestions(sid, [{ ...question(sid, 1, 'submitting'), revision: 1, answers: ['A'] }]);
+  store.upsert(question(sid, 1, 'pending'));
+  store.replaceQuestions(sid, [question(sid, 1, 'pending')]);
+  expect(store.snapshot(sid).questions[0]).toMatchObject({ status: 'submitting', answers: ['A'] });
+  store.upsert({ ...question(sid, 1, 'pending'), revision: 2, error: 'retry' });
+  store.upsert({ ...question(sid, 1, 'submitting'), revision: 1 });
+  expect(store.snapshot(sid).questions[0].status).toBe('pending');
+});

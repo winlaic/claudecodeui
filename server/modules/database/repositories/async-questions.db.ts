@@ -33,7 +33,7 @@ export const asyncQuestionsDb = {
     return getConnection().transaction(() => {
       const current = asyncQuestionsDb.get(sessionId, threadId, messageId);
       if (!current || current.status !== 'pending') return undefined;
-      const next: AsyncQuestionMessage = { ...current, submissionId, answers, status: 'submitting', error: undefined };
+      const next: AsyncQuestionMessage = { ...current, revision: (current.revision ?? 0) + 1, submissionId, answers, status: 'submitting', error: undefined };
       asyncQuestionsDb.update(next);
       return next;
     })();

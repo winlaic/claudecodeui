@@ -14,6 +14,17 @@ function update(sessionId: string, next: SessionInteractions): void {
   for (const listener of listeners) listener();
 }
 
+function preserveCurrent(current: AsyncQuestionMessage | undefined, incoming: AsyncQuestionMessage): boolean {
+  if (!current) return false;
+  const epoch = (current.historyVersion ?? 0) - (incoming.historyVersion ?? 0);
+  if (epoch !== 0) return epoch > 0;
+  if ((current.revision ?? 0) > (incoming.revision ?? 0)) return true;
+  // Old replay frames have no revision. An explicit retry carries an error or a newer revision.
+  return incoming.status !== 'revoked' && (current.status === 'answered' && incoming.status !== 'answered'
+    || current.status === 'submitting' && incoming.status === 'pending' && !incoming.error
+      && (incoming.revision ?? 0) <= (current.revision ?? 0));
+}
+
 /** History and realtime handlers feed native turn preconditions and durable question groups into chat. */
 export const codexInteractionsStore = {
   snapshot,
@@ -42,7 +53,7 @@ export const codexInteractionsStore = {
     if (previous.threadId && threadId && previous.threadId !== threadId) return;
     const merged = questions.filter((question) => (!previous.threadId || question.threadId === previous.threadId) && (question.historyVersion ?? 0) >= (previous.historyVersion ?? 0)).map((question) => {
       const current = previous.questions.find((item) => item.messageId === question.messageId);
-      return current?.status === 'answered' && (current.historyVersion ?? 0) >= (question.historyVersion ?? 0) ? current : question;
+      return current && preserveCurrent(current, question) ? current : question;
     });
     const ids = new Set(merged.map((question) => question.messageId));
     update(sessionId, { ...previous, threadId: previous.threadId ?? threadId, questions: [...merged, ...previous.questions.filter((question) => !ids.has(question.messageId))] });
@@ -52,7 +63,7 @@ export const codexInteractionsStore = {
     if (previous.threadId && question.threadId !== previous.threadId) return;
     if ((question.historyVersion ?? 0) < (previous.historyVersion ?? 0)) return;
     const current = previous.questions.find((item) => item.messageId === question.messageId);
-    if (current?.status === 'answered' && question.status !== 'answered' && (current.historyVersion ?? 0) >= (question.historyVersion ?? 0)) return;
+    if (preserveCurrent(current, question)) return;
     update(question.sessionId, { ...previous, historyVersion: Math.max(previous.historyVersion ?? 0, question.historyVersion ?? 0), questions: [...previous.questions.filter((item) => item.messageId !== question.messageId), ...(question.status === 'revoked' ? [] : [question])].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
   },
 };

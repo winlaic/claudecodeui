@@ -83,17 +83,22 @@ export const asyncQuestionsService = {
   },
   /** Message pages return persisted questions immediately; repair publishes later changes through the existing stream. */
   refreshInBackground(sessionId: string): void { historyRecovery.schedule(sessionId); },
-  observeReply(sessionId: string, content: string, sourceTurnId?: string, historyVersion?: number): void {
+  observeReply(sessionId: string, content: string, sourceTurnId?: string, historyVersion?: number, unmatched?: (id: string, envelope: string) => void): void {
     const matches = content.matchAll(/<send_user_message_question_reply>([\s\S]*?)<\/send_user_message_question_reply>/g);
     for (const match of matches) {
       if (historyVersion !== undefined && historyVersion !== sessionStateDb.get(sessionId).historyVersion) return;
       let replies: Array<{ questionItemId: string; answer: string }>;
       try { replies = JSON.parse(match[1]); } catch { continue; }
-      if (!Array.isArray(replies)) continue;
-      for (const message of asyncQuestionsService.list(sessionId)) {
+      if (!Array.isArray(replies) || replies.some(reply => typeof reply?.questionItemId !== 'string' || typeof reply.answer !== 'string')) continue;
+      const messages = asyncQuestionsService.list(sessionId);
+      if (unmatched) {
+        const known = new Set(messages.flatMap(message => message.questions.map(question => question.id)));
+        for (const reply of replies) if (!known.has(reply.questionItemId)) unmatched(reply.questionItemId, match[0]);
+      }
+      for (const message of messages) {
         if (message.status === 'answered' && message.answerSourceTurnId) continue;
         if (!message.questions.every((question) => replies.some((reply) => reply.questionItemId === question.id && typeof reply.answer === 'string'))) continue;
-        const next: AsyncQuestionMessage = { ...message, status: 'answered', answerSourceTurnId: sourceTurnId, answers: message.questions.map((question) => replies.find((reply) => reply.questionItemId === question.id)!.answer), error: undefined };
+        const next: AsyncQuestionMessage = { ...message, revision: (message.revision ?? 0) + 1, status: 'answered', answerSourceTurnId: sourceTurnId, answers: message.questions.map((question) => replies.find((reply) => reply.questionItemId === question.id)!.answer), error: undefined };
         asyncQuestionsDb.update(next);
         asyncQuestionsService.publish(next);
       }
@@ -127,7 +132,7 @@ export const asyncQuestionsService = {
   settle(message: AsyncQuestionMessage, status: AsyncQuestionMessage['status'], error?: string): void {
     const current = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
     if (!current || current.submissionId !== message.submissionId || current.status === 'answered' || current.status === 'revoked' || current.historyVersion !== message.historyVersion) return;
-    const next = { ...current, status, error };
+    const next = { ...current, revision: (current.revision ?? 0) + 1, status, error };
     asyncQuestionsDb.update(next);
     asyncQuestionsService.publish(next);
   },
