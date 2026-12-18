@@ -15,14 +15,14 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 const notice = (sessionId = 's1', id = 'run1', event: SessionNotificationNotice['event'] = 'finished'): ServerEvent => ({
   kind: 'session_notification', sessionId, notice: { id, sessionId, provider: 'codex', projectName: sessionId === 's1' ? 'Project A' : 'Project B', sessionName: 'Conversation', event },
 });
-async function mount(preferences = prefs(), delayed?: Promise<unknown>) {
+async function mount(preferences = prefs(), delayed?: Promise<unknown>, activeSessionId: string | null = null) {
   mocks.preferences.mockReturnValue(delayed ?? Promise.resolve({ ok: true, json: async () => ({ success: true, preferences }) }));
   const listeners = new Set<(event: ServerEvent) => void>();
   const subscribe = (listener: (event: ServerEvent) => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
   let actions: ReturnType<typeof useOptionalSessionNotificationActions>;
   function Child() { const value = useOptionalSessionNotificationActions(); useEffect(() => { actions = value; }, [value]); return <div>Workspace</div>; }
   const onOpen = vi.fn();
-  render(<SessionNotificationsProvider subscribe={subscribe} onOpen={onOpen}><Child /></SessionNotificationsProvider>);
+  render(<SessionNotificationsProvider activeSessionId={activeSessionId} subscribe={subscribe} onOpen={onOpen}><Child /></SessionNotificationsProvider>);
   await act(async () => {});
   return { onOpen,
     update: async (value: NotificationPreferencesState) => { await act(async () => { actions!.updatePreferences(value); }); },
@@ -129,4 +129,38 @@ test('new popups appear above existing notifications', async () => {
   await app.emit(notice('s1', 'older', 'finished'));
   await app.emit(notice('s2', 'newer', 'question'));
   expect(screen.getAllByRole('listitem').map(node => node.querySelector('.session-notification-project')?.textContent)).toEqual(['Project B', 'Project A']);
+});
+
+test('a visible selected conversation suppresses all its popup types even when the browser window loses focus', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const native = vi.spyOn(browserNotifications, 'showSystemNotification').mockResolvedValue(() => {});
+  const app = await mount(prefs(true, true), undefined, 's1');
+  for (const event of ['finished', 'question', 'stopped', 'failed'] as const) await app.emit(notice('s1', event, event));
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  expect(native).toHaveBeenCalledTimes(4);
+  await app.emit(notice('s2', 'other'));
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+});
+
+test('returning to a hidden page removes only its selected conversation popup and leaves system delivery intact', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const native = vi.spyOn(browserNotifications, 'showSystemNotification').mockResolvedValue(() => {});
+  const app = await mount(prefs(true, true), undefined, 's1');
+  await app.emit(notice()); await app.emit(notice('s2', 'other'));
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  visibility.mockReturnValue('visible'); fireEvent(document, new Event('visibilitychange'));
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(screen.getByRole('listitem').textContent).toContain('Project B');
+  expect(native).toHaveBeenCalledTimes(2);
+});
+
+test('window focus also resynchronizes the current conversation popup without a route change', async () => {
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const app = await mount(prefs(true), undefined, 's1'); await app.emit(notice());
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  visibility.mockReturnValue('visible'); focus.mockReturnValue(true); fireEvent(window, new Event('focus'));
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
 });

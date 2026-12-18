@@ -20,13 +20,30 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
 }) {
   const { t } = useTranslation('settings');
   const viewed = useRef(activeSessionId);
-  useLayoutEffect(() => { viewed.current = activeSessionId; }, [activeSessionId]);
   useEffect(() => {
     void syncSystemNotificationLabels({ question: t('notifications.sessionCards.question'), finished: t('notifications.sessionCards.finished'),
       stopped: t('notifications.sessionCards.stopped'), failed: t('notifications.sessionCards.failed') }).catch(() => {});
   }, [t]);
   // Only visible notices are retained; each card owns its ten-second lifetime and exit animation.
   const [notices, setNotices] = useState<SessionNotificationNotice[]>([]);
+  const dismissViewedPopups = useCallback(() => {
+    const sessionId = viewed.current;
+    if (!sessionId || document.visibilityState !== 'visible') return;
+    setNotices(items => items.some(item => item.sessionId === sessionId) ? items.filter(item => item.sessionId !== sessionId) : items);
+  }, []);
+  useLayoutEffect(() => {
+    viewed.current = activeSessionId;
+    dismissViewedPopups();
+  }, [activeSessionId, dismissViewedPopups]);
+  useEffect(() => {
+    // A hidden-page notice must not remain when the user returns to the same conversation.
+    document.addEventListener('visibilitychange', dismissViewedPopups);
+    window.addEventListener('focus', dismissViewedPopups);
+    return () => {
+      document.removeEventListener('visibilitychange', dismissViewedPopups);
+      window.removeEventListener('focus', dismissViewedPopups);
+    };
+  }, [dismissViewedPopups]);
   // Synchronous delivery reads the last saved preferences before React has committed their state.
   const preferenceRef = useRef(createDefaultNotificationPreferences());
   // Prevent an older initial fetch from replacing a preference save that completed while it was in flight.
@@ -68,7 +85,8 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
   const receive = useCallback((notice: SessionNotificationNotice) => {
     const current = preferenceRef.current;
     if (!isEventEnabled(current, notice.event)) return;
-    const isViewed = viewed.current === notice.sessionId && document.visibilityState === 'visible' && document.hasFocus();
+    // Window focus can move to browser chrome while the conversation remains visible.
+    const isViewed = viewed.current === notice.sessionId && document.visibilityState === 'visible';
     if (current.channels.inApp && !isViewed) setNotices(items => [notice, ...items]);
     if (current.channels.browser) {
       const label = t(`notifications.sessionCards.${notice.event}`);
@@ -88,11 +106,6 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
   }, []);
   useSessionNotificationEvents(subscribe, receive, shouldNotify);
   const dismiss = useCallback((id: string) => setNotices(items => items.filter(item => item.id !== id)), []);
-  useEffect(() => {
-    if (activeSessionId && document.hasFocus() && document.visibilityState === 'visible') {
-      setNotices(items => items.some(item => item.sessionId === activeSessionId) ? items.filter(item => item.sessionId !== activeSessionId) : items);
-    }
-  }, [activeSessionId]);
   const clearPopups = useCallback((through: number) => setNotices(items => items.filter(item => item.sequence !== undefined && item.sequence > through)), []);
   const actions = useMemo(() => ({ subscribe, updatePreferences, openNotice: onOpen, dismissPopup: dismiss, clearPopups }), [subscribe, updatePreferences, onOpen, dismiss, clearPopups]);
   return <SessionNotificationActionsContext.Provider value={actions}>
