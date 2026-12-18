@@ -4,7 +4,7 @@
  */
 
 import type { ChatMessage, LiveTaskStatus, NormalizedMessage, SubagentActivity } from '@/shared/types';
-import { formatUsageLimitText } from '@/modules/chat/utils/chatFormatting';
+import { formatUsageLimitText, stripBrowserCompletionDirective } from '@/modules/chat/utils/chatFormatting';
 
 function formatToolResultContent(content: unknown): string {
   const text = typeof content === 'string' ? content : JSON.stringify(content);
@@ -442,7 +442,8 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
             });
           }
         } else {
-          const text = formatUsageLimitText(content);
+          const text = stripBrowserCompletionDirective(formatUsageLimitText(content));
+          if (!text.trim()) break;
           converted.push({
             type: 'assistant',
             content: text,
@@ -536,10 +537,10 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
         break;
 
       case 'stream_delta':
-        if (msg.content) {
+        if (msg.content && stripBrowserCompletionDirective(msg.content).trim()) {
           converted.push({
             type: 'assistant',
-            content: msg.content,
+            content: stripBrowserCompletionDirective(msg.content),
             timestamp: msg.timestamp,
             isStreaming: true,
             ...sharedMetadata,
