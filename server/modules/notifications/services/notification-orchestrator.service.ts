@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import webPush from 'web-push';
 
 import { notificationPreferencesDb, pushSubscriptionsDb } from '@/modules/database/index.js';
-import { broadcastToConnectedClients } from '@/modules/websocket/index.js';
+import { broadcastToConnectedClients } from '@/modules/realtime/index.js';
 import type { AsyncQuestionMessage, NotificationEvent, SessionNotificationPayload } from '@/shared/index.js';
 import { readObjectRecord } from '@/shared/index.js';
 import { sendDesktopNotification } from '@/modules/notifications/services/desktop-notification-clients.service.js';

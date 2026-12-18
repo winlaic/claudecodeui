@@ -190,7 +190,7 @@ const isUniqueConstraintError = (error: unknown): boolean => (
  * Tests inject a small custom-model store through the same boundary.
  */
 export const createProviderModelsService = (dependencies: ProviderModelsServiceDependencies = {}) => {
-  const resolveProvider = dependencies.resolveProvider ?? providerRegistry.resolveProvider;
+  const resolveProvider = dependencies.resolveProvider ?? ((id: LLMProvider) => providerRegistry.resolveProvider(id));
   const catalog = dependencies.catalog ?? providerModelsDb;
   const sessions = dependencies.sessions ?? sessionsDb;
   const settings = dependencies.settings ?? appConfigDb;

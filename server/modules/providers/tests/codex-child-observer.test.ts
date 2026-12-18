@@ -79,3 +79,28 @@ test('child follow-ups preserve old turn epochs and background pins, and stopped
   await new Promise((resolve) => setTimeout(resolve, 0)); assert.equal(pins, 0);
   assert.equal(messages.some((event) => event.nativeItemId === 'stale'), false);
 });
+
+test('old transport resolution and teardown cannot decline a replacement connection approval', () => {
+  function open() {
+    let request!: Parameters<CodexAppServerConnection['onRequest']>[0];
+    let notify!: Parameters<CodexAppServerConnection['onNotification']>[0];
+    const replies: unknown[] = [];
+    const stop = attachCodexPermissions({
+      onRequest(handler) { request = handler; return () => {}; },
+      onNotification(handler) { notify = handler; return () => {}; },
+      respond(_id, value) { replies.push(value); },
+    } as CodexAppServerConnection, 'same', 'thread', { send() {} });
+    return { request, notify, replies, stop };
+  }
+  const old = open();
+  const current = open();
+  try {
+    current.request(1, 'item/commandExecution/requestApproval', { threadId: 'thread', turnId: 'new' });
+    old.notify('serverRequest/resolved', { threadId: 'thread', requestId: 1 });
+    old.stop();
+    assert.deepEqual(current.replies, []);
+    const [prompt] = codexPermissionGateway.listPending('same') as AnyRecord[];
+    codexPermissionGateway.resolve(prompt.requestId, { allow: true });
+    assert.deepEqual(current.replies, [{ decision: 'accept' }]);
+  } finally { current.stop(); }
+});

@@ -1,5 +1,5 @@
 import { sessionNotificationsDb } from '@/modules/database/index.js';
-import { broadcastToConnectedClients } from '@/modules/websocket/index.js';
+import { broadcastToConnectedClients } from '@/modules/realtime/index.js';
 import type { SessionNotificationNotice } from '@/shared/index.js';
 
 function announceHistoryChange(): void {
