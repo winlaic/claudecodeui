@@ -47,7 +47,7 @@ type MessageComponentProps = {
 
 const COPY_HIDDEN_TOOL_NAMES = new Set(['Bash', 'Edit', 'Write', 'ApplyPatch']);
 const THINKING_MARKDOWN_CLASS = 'not-prose min-w-0 text-xs font-normal leading-5 text-muted-foreground [&>div]:mb-0 [&>h1]:mb-1 [&>h1]:text-xs [&>h2]:mb-1 [&>h2]:text-xs [&>h3]:mb-1 [&>h3]:text-xs [&>h4]:mb-1 [&>h4]:text-xs [&>h5]:mb-1 [&>h5]:text-xs [&>h6]:mb-1 [&>h6]:text-xs [&_strong]:font-medium';
-const THINKING_SHIMMER_CLASS = '[&>div]:animate-shimmer [&>div]:bg-[length:250%_100%] [&>div]:bg-clip-text [&>div]:text-transparent [&>div]:bg-[linear-gradient(90deg,transparent_33%,hsl(var(--foreground))_50%,transparent_67%),linear-gradient(hsl(var(--muted-foreground)),hsl(var(--muted-foreground)))]';
+const THINKING_SHIMMER_CLASS = '[&>div]:animate-shimmer [&>div]:bg-[length:250%_100%] [&>div]:bg-clip-text [&>div]:text-transparent [&>div]:bg-[linear-gradient(105deg,transparent_24%,hsl(var(--foreground)/0.25)_36%,hsl(var(--foreground))_48%,hsl(var(--foreground))_52%,hsl(var(--foreground)/0.25)_64%,transparent_76%),linear-gradient(hsl(var(--muted-foreground)),hsl(var(--muted-foreground)))]';
 
 /** Used by MessageComponent's side-question header, to dismiss the whole question/answer pair. */
 function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDismiss: () => void }) {
