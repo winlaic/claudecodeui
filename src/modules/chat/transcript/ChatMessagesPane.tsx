@@ -135,6 +135,7 @@ function ChatMessagesPane({
     () => groupConsecutiveTools(visibleMessages, Boolean(showThinking)),
     [visibleMessages, showThinking],
   );
+  const latestVisibleMessage = visibleMessages[visibleMessages.length - 1];
 
   // Stable, deterministic keys for the messages rendered this pass.
   //
@@ -304,6 +305,7 @@ function ChatMessagesPane({
                     onGrantToolPermission={onGrantToolPermission}
                     showRawParameters={showRawParameters}
                     showThinking={showThinking}
+                    isThinkingStreaming={Boolean(isProcessing && item.isThinking && item === latestVisibleMessage)}
                     selectedProject={selectedProject}
                     provider={provider}
                     onRevertFromMessage={onRevertFromMessage}

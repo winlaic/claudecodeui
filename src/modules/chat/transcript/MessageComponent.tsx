@@ -27,6 +27,8 @@ type MessageComponentProps = {
   onGrantToolPermission?: (suggestion: ClaudePermissionSuggestion) => PermissionGrantResult | null | undefined;
   showRawParameters?: boolean;
   showThinking?: boolean;
+  /** True only for the newest thinking row while its provider turn is still running. */
+  isThinkingStreaming?: boolean;
   selectedProject?: Project | null;
   provider: LLMProvider | string;
   /**
@@ -44,6 +46,8 @@ type MessageComponentProps = {
 };
 
 const COPY_HIDDEN_TOOL_NAMES = new Set(['Bash', 'Edit', 'Write', 'ApplyPatch']);
+const THINKING_MARKDOWN_CLASS = 'not-prose min-w-0 text-xs font-normal leading-5 text-muted-foreground [&>div]:mb-0 [&>h1]:mb-1 [&>h1]:text-xs [&>h2]:mb-1 [&>h2]:text-xs [&>h3]:mb-1 [&>h3]:text-xs [&>h4]:mb-1 [&>h4]:text-xs [&>h5]:mb-1 [&>h5]:text-xs [&>h6]:mb-1 [&>h6]:text-xs [&_strong]:font-medium';
+const THINKING_SHIMMER_CLASS = '[&>div]:animate-shimmer [&>div]:bg-[length:250%_100%] [&>div]:bg-clip-text [&>div]:text-transparent [&>div]:bg-[linear-gradient(90deg,transparent_33%,hsl(var(--foreground))_50%,transparent_67%),linear-gradient(hsl(var(--muted-foreground)),hsl(var(--muted-foreground)))]';
 
 /** Used by MessageComponent's side-question header, to dismiss the whole question/answer pair. */
 function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDismiss: () => void }) {
@@ -64,7 +68,7 @@ function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDism
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, selectedProject, provider, onRevertFromMessage, onEditMessage, onForkFromMessage }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, isThinkingStreaming = false, selectedProject, provider, onRevertFromMessage, onEditMessage, onForkFromMessage }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // A side question never groups with its neighbours: it is drawn as its own
   // tinted aside regardless of what came before or after it.
@@ -429,18 +433,22 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               shouldInlineThinking ? (
                 <div className="my-1 flex items-start gap-2 py-0.5 text-xs leading-5 text-muted-foreground">
                   <BrainIcon className="mt-0.5 h-4 w-4 shrink-0 text-violet-500/80 dark:text-violet-400/80" />
-                  <span className="min-w-0 whitespace-pre-wrap break-words">
+                  <Markdown
+                    className={`${THINKING_MARKDOWN_CLASS}${isThinkingStreaming ? ` ${THINKING_SHIMMER_CLASS}` : ''}`}
+                  >
                     {thinkingContent}
-                  </span>
+                  </Markdown>
                 </div>
               ) : (
                 /* Longer reasoning stays available without dominating the transcript. */
-                <Reasoning defaultOpen={isExporting}>
+                <Reasoning isStreaming={isThinkingStreaming} defaultOpen={isExporting}>
                   <ReasoningTrigger />
                   <ReasoningContent>
-                    <div className="whitespace-pre-wrap break-words text-xs leading-5">
+                    <Markdown
+                      className={`${THINKING_MARKDOWN_CLASS}${isThinkingStreaming ? ` ${THINKING_SHIMMER_CLASS}` : ''}`}
+                    >
                       {message.content}
-                    </div>
+                    </Markdown>
                     {!isExporting && (
                       <div className="mt-3 flex items-center text-[11px]">
                         <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
