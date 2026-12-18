@@ -19,7 +19,7 @@ beforeEach(() => {
   FakeNotification.created = [];
   FakeNotification.requestPermission.mockClear();
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'serviceWorker'); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); Reflect.deleteProperty(navigator, 'serviceWorker'); });
 
 test('reading capability does not request permission', () => {
   FakeNotification.permission = 'default';
@@ -86,7 +86,7 @@ test('an older notice timeout cannot close a newer notice in the same system gro
 test('an active worker owns foreground delivery instead of a second direct showNotification call', async () => {
   class Channel {
     port1 = { onmessage: null as ((event: { data: unknown }) => void) | null, close: vi.fn() };
-    port2 = { postMessage: (data: unknown) => { this.port1.onmessage?.({ data }); } };
+    port2 = { close: vi.fn(), postMessage: (data: unknown) => { this.port1.onmessage?.({ data }); } };
   }
   vi.stubGlobal('MessageChannel', Channel);
   const postMessage = vi.fn((_message: unknown, ports: Array<{ postMessage: (value: unknown) => void }>) => ports[0].postMessage({ success: true }));
@@ -95,4 +95,73 @@ test('an active worker owns foreground delivery instead of a second direct showN
   await showSystemNotification(notice, 'Agent finished', vi.fn());
   expect(registration.showNotification).not.toHaveBeenCalled();
   expect(postMessage.mock.calls[0][0]).toEqual(expect.objectContaining({ type: 'notification:show', payload: expect.objectContaining({ data: expect.objectContaining({ notice }) }) }));
+});
+
+function stalledWorker(existing: unknown[] = [], post?: () => void) {
+  const channels: Array<{ port1: { onmessage: ((event: { data: unknown }) => void) | null; onmessageerror: (() => void) | null; close: ReturnType<typeof vi.fn> }; port2: { close: ReturnType<typeof vi.fn> } }> = [];
+  vi.stubGlobal('MessageChannel', class {
+    port1 = { onmessage: null, onmessageerror: null, close: vi.fn() };
+    port2 = { close: vi.fn() };
+    constructor() { channels.push(this); }
+  });
+  const registration = { active: { postMessage: vi.fn(() => post?.()) }, showNotification: vi.fn(async () => {}), getNotifications: vi.fn(async () => existing) };
+  Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: { getRegistration: vi.fn(async () => registration) } });
+  return { registration, channels };
+}
+
+test('a missing worker acknowledgement falls back to the registration instead of losing every subsequent notice', async () => {
+  vi.useFakeTimers();
+  const { registration } = stalledWorker();
+  for (const id of ['after-drop-1', 'after-drop-2']) {
+    const pending = showSystemNotification({ ...notice, id }, 'Agent finished', vi.fn()).then(value => value, error => error);
+    await vi.advanceTimersByTimeAsync(6000);
+    const outcome = await pending;
+    console.log(JSON.stringify({ event: 'worker-ack-timeout', id, error: outcome instanceof Error ? outcome.message : null, fallbackCalls: registration.showNotification.mock.calls.length }));
+    expect(outcome).not.toBeInstanceOf(Error);
+  }
+  expect(registration.showNotification).toHaveBeenCalledTimes(2);
+  expect(FakeNotification.created).toHaveLength(0);
+  vi.useRealTimers();
+});
+
+test('a worker error falls back only if that occurrence has not already been shown', async () => {
+  const { registration, channels } = stalledWorker();
+  const pending = showSystemNotification(notice, 'Agent finished', vi.fn());
+  await vi.waitFor(() => expect(channels).toHaveLength(1));
+  channels[0].port1.onmessage?.({ data: { success: false, error: 'Worker storage unavailable' } });
+  await expect(pending).resolves.toBeTypeOf('function');
+  expect(registration.getNotifications).toHaveBeenCalledWith({ tag: 'cloudcli:run-id' });
+  expect(registration.showNotification).toHaveBeenCalledTimes(1);
+});
+
+test('an acknowledgement lost after display does not create a duplicate system notification', async () => {
+  vi.useFakeTimers();
+  const existing = { close: vi.fn(), data: { noticeId: notice.id } };
+  const { registration } = stalledWorker([existing]);
+  const pending = showSystemNotification(notice, 'Agent finished', vi.fn()).then(value => value, error => error);
+  await vi.advanceTimersByTimeAsync(6000);
+  const close = await pending;
+  expect(close).toBeTypeOf('function');
+  expect(registration.showNotification).not.toHaveBeenCalled();
+  close(); await Promise.resolve(); expect(existing.close).toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
+test('a replaced worker throwing on postMessage releases its ports and timeout before fallback', async () => {
+  vi.useFakeTimers();
+  const { registration, channels } = stalledWorker([], () => { throw new Error('Worker became redundant'); });
+  const outcome = await showSystemNotification(notice, 'Agent finished', vi.fn()).then(value => value, error => error);
+  expect(outcome).toBeTypeOf('function'); expect(registration.showNotification).toHaveBeenCalledTimes(1);
+  expect(channels[0].port1.close).toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
+});
+
+test('a registration display failure is still reported instead of claiming delivery succeeded', async () => {
+  const { registration, channels } = stalledWorker();
+  registration.showNotification.mockRejectedValue(new Error('System notification permission was revoked'));
+  const pending = showSystemNotification(notice, 'Agent finished', vi.fn());
+  const rejected = expect(pending).rejects.toThrow('System notification permission was revoked');
+  await vi.waitFor(() => expect(channels).toHaveLength(1));
+  channels[0].port1.onmessage?.({ data: { success: false, error: 'Worker unavailable' } });
+  await rejected;
 });
