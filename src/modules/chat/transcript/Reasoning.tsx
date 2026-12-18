@@ -115,7 +115,10 @@ export const Reasoning = React.memo<ReasoningProps>(
         <Collapsible
           open={isOpen}
           onOpenChange={setIsOpen}
-          className={cn('not-prose', className)}
+          className={cn(
+            'not-prose rounded-lg border border-violet-500/15 bg-violet-500/[0.04] px-3 py-2 dark:border-violet-400/15 dark:bg-violet-400/[0.06]',
+            className
+          )}
           {...props}
         >
           {children}
@@ -137,9 +140,9 @@ const defaultGetThinkingMessage = (isStreaming: boolean, duration?: number): Rea
     return <Shimmer>Thinking...</Shimmer>;
   }
   if (duration === undefined) {
-    return <p>Thought for a few seconds</p>;
+    return <span>Thought for a few seconds</span>;
   }
-  return <p>Thought for {duration} seconds</p>;
+  return <span>Thought for {duration} seconds</span>;
 };
 
 /** Toggle of Reasoning, used by MessageComponent. */
@@ -155,18 +158,18 @@ export const ReasoningTrigger = React.memo<ReasoningTriggerProps>(
     return (
       <CollapsibleTrigger
         className={cn(
-          'flex w-full items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground',
+          'group flex w-full items-center gap-2 rounded-md text-left text-sm text-muted-foreground transition-colors hover:text-foreground',
           className
         )}
         {...props}
       >
         {children ?? (
           <>
-            <BrainIcon className="h-4 w-4" />
-            {getThinkingMessage(isStreaming, duration)}
+            <BrainIcon className="h-4 w-4 shrink-0 text-violet-500/80 transition-colors group-hover:text-violet-600 dark:text-violet-400/80 dark:group-hover:text-violet-300" />
+            <span className="min-w-0 flex-1">{getThinkingMessage(isStreaming, duration)}</span>
             <ChevronDownIcon
               className={cn(
-                'h-4 w-4 transition-transform',
+                'h-4 w-4 shrink-0 transition-transform',
                 isOpen ? 'rotate-180' : 'rotate-0'
               )}
             />
@@ -188,7 +191,10 @@ export type ReasoningContentProps = {
 export const ReasoningContent = React.memo<ReasoningContentProps>(
   ({ className, children, ...props }) => (
     <CollapsibleContent
-      className={cn('mt-4 text-sm text-muted-foreground', className)}
+      className={cn(
+        'mt-2 border-t border-violet-500/10 pt-2 text-sm text-muted-foreground dark:border-violet-400/10',
+        className
+      )}
       {...props}
     >
       {children}

@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot, RotateCcwIcon, GitBranchIcon, PencilIcon, XIcon } from 'lucide-react';
+import { Bot, BrainIcon, RotateCcwIcon, GitBranchIcon, PencilIcon, XIcon } from 'lucide-react';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
@@ -114,6 +114,12 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
   const shouldHideThinkingMessage = Boolean(message.isThinking && !showThinking);
+  const thinkingContent = String(message.content || '').trim();
+  // Provider reasoning is usually a short status summary. Keep those summaries
+  // readable in the transcript and reserve the accordion for genuinely long notes.
+  const shouldInlineThinking = Boolean(
+    message.isThinking && thinkingContent.length <= 240 && !thinkingContent.includes('\n\n')
+  );
 
   if (shouldHideThinkingMessage) {
     return null;
@@ -420,20 +426,29 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 )}
               </>
             ) : message.isThinking ? (
-              /* Thinking messages — Reasoning component (ai-elements pattern) */
-              <Reasoning defaultOpen={isExporting}>
-                <ReasoningTrigger />
-                <ReasoningContent>
-                  <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
-                    {message.content}
+              shouldInlineThinking ? (
+                <div className="my-1 flex items-start gap-2 rounded-lg border border-violet-500/15 bg-violet-500/[0.04] px-3 py-2 dark:border-violet-400/15 dark:bg-violet-400/[0.06]">
+                  <BrainIcon className="mt-0.5 h-4 w-4 shrink-0 text-violet-500/80 dark:text-violet-400/80" />
+                  <Markdown className="prose prose-sm min-w-0 max-w-none font-serif text-muted-foreground [&>p]:my-0 dark:prose-invert">
+                    {thinkingContent}
                   </Markdown>
-                  {!isExporting && (
-                    <div className="mt-3 flex items-center text-[11px]">
-                      <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
-                    </div>
-                  )}
-                </ReasoningContent>
-              </Reasoning>
+                </div>
+              ) : (
+                /* Longer reasoning stays available without dominating the transcript. */
+                <Reasoning defaultOpen={isExporting}>
+                  <ReasoningTrigger />
+                  <ReasoningContent>
+                    <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                      {message.content}
+                    </Markdown>
+                    {!isExporting && (
+                      <div className="mt-3 flex items-center text-[11px]">
+                        <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
+                      </div>
+                    )}
+                  </ReasoningContent>
+                </Reasoning>
+              )
             ) : (
               <div dir="auto" className="text-sm text-gray-700 dark:text-gray-300">
                 {/* Reasoning accordion */}
