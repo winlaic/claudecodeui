@@ -79,19 +79,38 @@
     font-weight: 500;
   }
 
-  /* Project headings use a solid theme surface, independently of the glass session rows. */
+  /* Project headings use an opaque neutral card, with shared typography in both sidebar layouts. */
   .sidebar-material .sidebar-project-surface,
   .sidebar-material .sidebar-project-surface:is(:hover, :active) {
-    background-color: hsl(var(--primary));
+    --project-card-background: 247 248 250;
+    --project-card-title: 32 37 44;
+    --project-card-detail: 98 105 115;
+    --project-card-contour: 32 37 44 / 0.14;
+    --project-card-shadow: 0 1px 2px rgb(17 24 39 / 0.045), 0 4px 12px rgb(17 24 39 / 0.055);
+    background-color: rgb(var(--project-card-background));
     background-image: none;
-    color: white;
+    border-color: rgb(var(--project-card-title) / 0.08);
+    border-radius: 12px;
+    color: rgb(var(--project-card-title));
+    box-shadow: var(--project-card-shadow);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
 
-  /* The selected project retains a quiet contour on the same opaque surface. */
-  .sidebar-project-surface[data-project-selected='true'] {
-    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), var(--glass-control-shadow);
+  .dark .sidebar-material .sidebar-project-surface {
+    --project-card-background: 40 44 51;
+    --project-card-title: 238 241 245;
+    --project-card-detail: 166 173 183;
+    --project-card-contour: 238 241 245 / 0.18;
+    --project-card-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 4px 12px rgb(0 0 0 / 0.18);
+  }
+
+  .sidebar-project-title { color: rgb(var(--project-card-title)); }
+  .sidebar-project-detail { color: rgb(var(--project-card-detail)); }
+
+  /* Selection adds a quiet contour while keeping the card's neutral palette and shadow. */
+  .sidebar-material .sidebar-project-surface[data-project-selected='true'] {
+    box-shadow: inset 0 0 0 1px rgb(var(--project-card-contour)), var(--project-card-shadow);
   }
 
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {

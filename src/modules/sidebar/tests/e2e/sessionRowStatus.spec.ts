@@ -50,13 +50,11 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
     const title = sidebar.locator('.sidebar-project-surface').first();
     if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
-    const primaryRgb = (await sidebar.getByRole('button', { name: 'New Session', exact: true }).first()
-      .evaluate(element => getComputedStyle(element).backgroundColor)).match(/[\d.]+/g)!.slice(0, 3).join(', ');
     await expect.poll(() => title.evaluate(element => getComputedStyle(element).backgroundColor))
-      .toBe(`rgb(${primaryRgb})`);
+      .toBe(theme === 'dark' ? 'rgb(40, 44, 51)' : 'rgb(247, 248, 250)');
     expect(await title.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
     expect(await title.evaluate(element => getComputedStyle(element).backgroundImage)).toBe('none');
-    expect(await title.locator('.truncate.text-sm').first().evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
+    expect(await title.locator('.truncate.text-sm').first().evaluate(element => getComputedStyle(element).color)).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const project = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(project).toBeVisible();
     if (scenario.unread) sendUnread();
@@ -113,7 +111,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
     await expect(project).toHaveAttribute('data-session-selected', 'true');
     expect((await project.evaluate(readMaterial)).titleWeight).toBe('500');
-    console.log(JSON.stringify({ event: 'session-row-status-material', theme, scenario, primaryRgb,
+    console.log(JSON.stringify({ event: 'session-row-status-material', theme, scenario,
       projectBackground: await title.evaluate(element => getComputedStyle(element).backgroundColor), material, unselected, selected }));
   });
 }
@@ -133,11 +131,9 @@ for (const width of [390, 820]) for (const theme of ['light', 'dark'] as const) 
     const title = sidebar.locator('.sidebar-project-surface').first();
     if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
     const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
-    const primaryRgb = (await sidebar.getByRole('button', { name: 'New Session', exact: true }).first()
-      .evaluate(element => getComputedStyle(element).backgroundColor)).match(/[\d.]+/g)!.slice(0, 3).join(', ');
     await expect.poll(() => title.evaluate(element => getComputedStyle(element).backgroundColor))
-      .toBe(`rgb(${primaryRgb})`);
-    expect(await title.locator('.truncate.text-sm').first().evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
+      .toBe(theme === 'dark' ? 'rgb(40, 44, 51)' : 'rgb(247, 248, 250)');
+    expect(await title.locator('.truncate.text-sm').first().evaluate(element => getComputedStyle(element).color)).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     expect(await title.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('data-session-tone', 'orange');
