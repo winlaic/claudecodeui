@@ -52,8 +52,7 @@ export const asyncQuestionsService = {
     const current = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
     if (!current || current.status === 'retired' || current.status === 'answered') return;
     const retired: AsyncQuestionMessage = { ...current, status: 'retired' };
-    asyncQuestionsDb.update(retired);
-    asyncQuestionsService.publish(retired);
+    asyncQuestionsService.publish(asyncQuestionsDb.update(retired));
   },
   verifyQuestionHistory(message: AsyncQuestionMessage, thread: AnyRecord): void {
     const current = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
@@ -100,8 +99,7 @@ export const asyncQuestionsService = {
         if (message.status === 'answered' || message.status === 'retired') continue;
         if (!message.questions.every((question) => replies.some((reply) => reply.questionItemId === question.id && typeof reply.answer === 'string'))) continue;
         const next: AsyncQuestionMessage = { ...message, status: 'answered', answers: message.questions.map((question) => replies.find((reply) => reply.questionItemId === question.id)!.answer), error: undefined };
-        asyncQuestionsDb.update(next);
-        asyncQuestionsService.publish(next);
+        asyncQuestionsService.publish(asyncQuestionsDb.update(next));
       }
     }
   },
@@ -138,8 +136,7 @@ export const asyncQuestionsService = {
     const current = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
     if (!current || current.submissionId !== message.submissionId || current.status === 'answered' || current.status === 'retired') return;
     const next = { ...current, status, error };
-    asyncQuestionsDb.update(next);
-    asyncQuestionsService.publish(next);
+    asyncQuestionsService.publish(asyncQuestionsDb.update(next));
   },
   encode(message: AsyncQuestionMessage): string {
     const replies = message.questions.map((question, index) => {

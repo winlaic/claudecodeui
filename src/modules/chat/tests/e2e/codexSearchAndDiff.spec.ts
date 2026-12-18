@@ -27,13 +27,15 @@ test('web conversation search excludes internal content and finds inherited and 
   await expect(inherited).toHaveCount(1);
   await inherited.click();
   await expect(page).toHaveURL(/\/session\/e2e-reverted/);
-  await expect(page.getByText('Retained prompt before revert', { exact: true })).toBeVisible();
+  const transcript = page.locator('.chat-messages-pane');
+  await expect(transcript.getByText('Retained prompt before revert', { exact: true })).toBeVisible();
   await search.fill('Canonical user prompt');
   const canonical = page.getByRole('button').filter({ hasText: 'Canonical user prompt for search fixture' });
   await expect(canonical).toHaveCount(1);
   await canonical.click();
   await expect(page).toHaveURL(/\/session\/e2e-search-typed/);
-  await expect(page.getByText('Canonical user prompt for search fixture', { exact: true })).toBeVisible();
+  await expect(transcript.getByText('Canonical user prompt for search fixture', { exact: true })).toBeVisible();
+  fs.mkdirSync(path.resolve('tmp/codex-search-diff-fix'), { recursive: true });
   fs.writeFileSync(path.resolve('tmp/codex-search-diff-fix/browser-search.txt'), await page.locator('body').innerText());
 });
 
@@ -53,8 +55,19 @@ test('live update, add and delete diffs display before the turn finishes and sur
     await expect(page.getByText(text, { exact: true })).toBeVisible();
   }
   await expect(page.getByText('File diff fixture finished', { exact: true })).toHaveCount(0);
+  fs.mkdirSync(path.resolve('tmp/codex-search-diff-fix'), { recursive: true });
   fs.writeFileSync(path.resolve('tmp/codex-search-diff-fix/browser-live-diff.txt'), await page.locator('body').innerText());
+  const persisted = page.waitForResponse(async response => {
+    if (!response.ok() || !response.url().includes('/api/providers/sessions/e2e-main/messages')) return false;
+    const body = await response.json();
+    return body.data?.messages?.some((row: { content?: string }) => row.content === 'File diff fixture finished');
+  });
   await expect(page.getByText('File diff fixture finished', { exact: true })).toBeVisible();
+  await persisted;
+  // A reload clears the live rows and would hide a failed history merge.
+  for (const file of ['e2e-update.txt', 'e2e-added.txt', 'e2e-deleted.txt']) {
+    await expect(page.getByText(file, { exact: true })).toHaveCount(1);
+  }
   await page.reload();
   await expect(page.getByText('File diff fixture finished', { exact: true })).toBeVisible();
   for (const file of ['e2e-update.txt', 'e2e-added.txt', 'e2e-deleted.txt']) {

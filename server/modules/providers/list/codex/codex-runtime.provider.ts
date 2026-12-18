@@ -65,7 +65,6 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       }
       const run: ActiveRun = { connection, threadId, turnId: null, controller, submissions: new Map() };
       activeRuns.set(sessionId, run);
-      const events = createCodexMainEvents(sessionId, threadId, writer, context);
       const disposePermissions = attachCodexPermissions(connection, sessionId, threadId, writer);
       let acceptCalled = false;
       const announceTurn = (turnId: string) => {
@@ -79,6 +78,7 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       let resolveTurn!: (turn: AnyRecord) => void;
       let rejectTurn!: (error: Error) => void;
       const completion = new Promise<AnyRecord>((resolve, reject) => { resolveTurn = resolve; rejectTurn = reject; });
+      const events = createCodexMainEvents(sessionId, threadId, writer, context, rejectTurn);
       // A child exit may reject before turn/start returns. Attach the handler now.
       void completion.catch(() => {});
       const stopExit = connection.onExit((reason) => rejectTurn(new Error(reason)));
@@ -129,6 +129,7 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       } finally {
         stopNotifications();
         stopExit();
+        events.dispose();
         disposePermissions();
       }
     }, controller.signal);

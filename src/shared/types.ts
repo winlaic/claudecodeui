@@ -879,6 +879,8 @@ export type SteerOutcome = 'accepted' | 'refused' | 'delivered' | 'unknown';
 //----------------- ASYNCHRONOUS CODEX QUESTIONS ------------
 /** Durable question group from the backend; submitting means acceptance is still being checked and must not be retried. */
 export type AsyncQuestionMessage = {
+  /** Persisted transition counter. Legacy records and initial questions start at zero. */
+  revision?: number;
   sessionId: string;
   threadId: string;
   messageId: string;

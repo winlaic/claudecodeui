@@ -138,3 +138,17 @@ test('cancel before dispatch releases the group, disconnect after dispatch reser
   asyncQuestionsService.observeReply(sessionId, asyncQuestionsService.encode(uncertain));
   assert.equal(asyncQuestionsService.list(sessionId)[0].status, 'answered');
 }));
+
+test('claim and rejection publish increasing durable question revisions', async () => fixture(async sessionId => {
+  const revisions: number[] = [];
+  const stop = asyncQuestionsService.subscribe(message => revisions.push(message.revision ?? 0));
+  try {
+    const claimed = asyncQuestionsService.claim(sessionId, 'message-1', reply.submissionId, reply.answers);
+    assert.ok(claimed);
+    asyncQuestionsService.settle(claimed, 'pending', 'Retry');
+    assert.deepEqual(revisions, [1, 2]);
+    assert.equal(asyncQuestionsService.list(sessionId)[0].revision, 2);
+  } finally {
+    stop();
+  }
+}));

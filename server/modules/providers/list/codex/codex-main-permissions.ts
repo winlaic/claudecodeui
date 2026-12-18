@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AnyRecord, CodexAppServerConnection, ProviderPermissionDecision, ProviderRuntimeWriter } from '@/shared/types.js';
 import { createNormalizedMessage } from '@/shared/utils.js';
 
-const pending = new Map<string, { sessionId: string; rpcId: string | number; prompt: AnyRecord; resolve(decision: ProviderPermissionDecision, canceled?: boolean): void }>();
+const pending = new Map<string, { connection: CodexAppServerConnection; sessionId: string; rpcId: string | number; prompt: AnyRecord; resolve(decision: ProviderPermissionDecision, canceled?: boolean): void }>();
 
 /** Main runtime exposes native approval and blocking question RPCs through the existing permission UI; side questions never register this handler. */
 export function attachCodexPermissions(connection: CodexAppServerConnection, sessionId: string, threadId: string, writer: ProviderRuntimeWriter): () => void {
@@ -34,7 +34,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
       input: isQuestion ? { questions } : isElicitation ? params : { command: params.command, ...params },
       context: { ...params, ...(isQuestion ? { answerFormat: 'codex-rpc' } : {}), rememberable: false }, reason: params.reason || (isPermissions ? JSON.stringify(params.permissions) : undefined),
     });
-    pending.set(requestId, { sessionId, rpcId, prompt, resolve(decision, canceled = false) {
+    pending.set(requestId, { connection, sessionId, rpcId, prompt, resolve(decision, canceled = false) {
       let result: unknown;
       if (isQuestion) {
         const input = decision.updatedInput as AnyRecord | undefined;
@@ -50,11 +50,13 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
     } });
     writer.send(prompt);
   });
+  // RPC IDs are local to one process. A stopped connection may still be
+  // draining while a queued turn for the same session is already running.
   const stopResolutions = connection.onNotification((method, raw) => {
     const params = raw as AnyRecord;
     if (method !== 'serverRequest/resolved' || params?.threadId !== threadId) return;
     for (const [requestId, entry] of pending) {
-      if (entry.sessionId === sessionId && entry.rpcId === params.requestId) {
+      if (entry.connection === connection && entry.rpcId === params.requestId) {
         pending.delete(requestId);
         writer.send(createNormalizedMessage({ kind: 'permission_cancelled', sessionId, provider: 'codex', requestId }));
       }
@@ -64,7 +66,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
     unsubscribe();
     stopResolutions();
     for (const [requestId, entry] of pending) {
-      if (entry.sessionId === sessionId) {
+      if (entry.connection === connection) {
         pending.delete(requestId);
         entry.resolve({ allow: false }, true);
       }

@@ -821,6 +821,8 @@ export type CodexAppServerConnection = {
 
 /** Durable asynchronous question group. IDs follow the official terminal convention; answers are accepted only after RPC acknowledgement. */
 export type AsyncQuestionMessage = {
+  /** Persisted transition counter. Legacy records and initial questions start at zero. */
+  revision?: number;
   sessionId: string;
   threadId: string;
   messageId: string;

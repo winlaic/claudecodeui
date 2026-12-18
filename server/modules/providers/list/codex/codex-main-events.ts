@@ -2,14 +2,22 @@ import type { AnyRecord, ProviderRuntimeContext, ProviderRuntimeWriter } from '@
 import { createNormalizedMessage } from '@/shared/index.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 
+const COMMAND_PREVIEW_LENGTH = 16 * 1024;
+const COMMAND_PREVIEW_INTERVAL_MS = 80;
+
 /** Main Codex runtime maps app-server items into existing transcript rows with stable native IDs. */
-export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext) {
+export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext, onError?: (error: Error) => void) {
   const items = new Map<string, AnyRecord>();
+  // Keep the wire format self-contained for reconnects. A rolling preview
+  // bounds repeated work, and chunks preserve a fallback for missing finals.
+  const commands = new Map<string, { chunks: string[]; tail: string; timer?: ReturnType<typeof setTimeout> }>();
   const emit = (item: AnyRecord) => {
     items.set(item.id, item);
     if (item.type === 'agentMessage' || item.type === 'reasoning' || item.type === 'plan') {
       const content = item.type === 'reasoning' ? [...(item.summary ?? []), ...(item.content ?? [])].join('\n') : item.text || '';
-      const raw = { uuid: item.id, type: item.type === 'reasoning' ? 'thinking' : 'assistant', message: { role: 'assistant', content } };
+      const raw = item.type === 'reasoning'
+        ? { uuid: item.id, type: 'thinking', message: { role: 'assistant', content } }
+        : { type: 'item', itemType: 'agent_message', itemId: item.id, message: { content } };
       for (const message of context.normalizeMessage(raw, sessionId)) writer.send(message);
       if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
         const questionMessage = asyncQuestionsService.record(sessionId, threadId, item.id, item.questions);
@@ -43,15 +51,53 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
   };
   return {
     item: emit,
+    dispose() {
+      for (const command of commands.values()) clearTimeout(command.timer);
+      commands.clear();
+      items.clear();
+    },
     notification(method: string, params: AnyRecord) {
       if (method === 'item/started' || method === 'item/completed') {
-        if (params.item) emit(params.item);
+        const item = params.item;
+        if (!item) return;
+        if (method === 'item/completed') {
+          const command = commands.get(item.id);
+          if (command) {
+            clearTimeout(command.timer);
+            commands.delete(item.id);
+          }
+          emit(command && !item.aggregatedOutput ? { ...item, aggregatedOutput: command.chunks.join('') } : item);
+          if (item.status !== 'inProgress') items.delete(item.id);
+        } else {
+          emit(item);
+        }
       } else if (method === 'item/agentMessage/delta' || method === 'item/plan/delta') {
         const previous = items.get(params.itemId) ?? { type: method === 'item/plan/delta' ? 'plan' : 'agentMessage', id: params.itemId, text: '' };
         emit({ ...previous, text: (previous.text ?? '') + params.delta });
       } else if (method === 'item/commandExecution/outputDelta') {
         const previous = items.get(params.itemId);
-        if (previous) emit({ ...previous, aggregatedOutput: (previous.aggregatedOutput ?? '') + params.delta });
+        if (previous?.type !== 'commandExecution' || !params.delta) return;
+        let command = commands.get(params.itemId);
+        if (!command) {
+          const initial = previous.aggregatedOutput ?? '';
+          command = { chunks: [initial], tail: initial };
+          commands.set(params.itemId, command);
+        }
+        command.chunks.push(params.delta);
+        command.tail = (command.tail + params.delta).slice(-COMMAND_PREVIEW_LENGTH);
+        if (!command.timer) {
+          const pending = command;
+          pending.timer = setTimeout(() => {
+            pending.timer = undefined;
+            const tail = pending.tail.replace(/^[\uDC00-\uDFFF]/, '');
+            try {
+              emit({ ...previous, aggregatedOutput: tail });
+            } catch (error) {
+              if (!onError) throw error;
+              onError(error instanceof Error ? error : new Error(String(error)));
+            }
+          }, COMMAND_PREVIEW_INTERVAL_MS);
+        }
       } else if (method === 'item/fileChange/patchUpdated') {
         const previous = items.get(params.itemId) ?? { type: 'fileChange', id: params.itemId, status: 'inProgress' };
         emit({ ...previous, changes: params.changes });

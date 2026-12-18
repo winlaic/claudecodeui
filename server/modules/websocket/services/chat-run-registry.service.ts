@@ -30,6 +30,7 @@ type ChatRun = {
   status: ChatRunStatus;
   lastSeq: number;
   events: NormalizedMessage[];
+  replayBytes: number;
   writer: ChatSessionWriter;
   startedAt: number;
   completedAt: number | null;
@@ -49,6 +50,30 @@ const COMPLETED_RUN_RETENTION_MS = 5 * 60 * 1000;
  * REST history refresh, which is always the authoritative source.
  */
 const MAX_BUFFERED_EVENTS_PER_RUN = 5000;
+const MAX_CODEX_REPLAY_BYTES = 8 * 1024 * 1024;
+
+// Codex sends replaceable item snapshots. Keep only their newest sequence
+// for replay. Other providers can send incremental events with the same ID.
+function bufferEvent(run: ChatRun, event: NormalizedMessage): void {
+  if (run.provider === 'codex') {
+    if (event.id && (event.kind === 'tool_use' || event.kind === 'tool_result'
+      || event.kind === 'thinking' || (event.kind === 'text' && event.role === 'assistant'))) {
+      const index = run.events.findIndex(previous => previous.id === event.id);
+      if (index >= 0) {
+        const [removed] = run.events.splice(index, 1);
+        run.replayBytes -= Buffer.byteLength(JSON.stringify(removed));
+      }
+    }
+    const bytes = Buffer.byteLength(JSON.stringify(event));
+    if (bytes > MAX_CODEX_REPLAY_BYTES) return;
+    run.replayBytes += bytes;
+  }
+  run.events.push(event);
+  while (run.events.length > MAX_BUFFERED_EVENTS_PER_RUN || run.replayBytes > MAX_CODEX_REPLAY_BYTES) {
+    const removed = run.events.shift()!;
+    if (run.provider === 'codex') run.replayBytes -= Buffer.byteLength(JSON.stringify(removed));
+  }
+}
 
 /**
  * Active and recently-completed runs keyed by app session id.
@@ -127,10 +152,7 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
     notifyRunSettled(run.appSessionId);
   }
 
-  run.events.push(outbound);
-  if (run.events.length > MAX_BUFFERED_EVENTS_PER_RUN) {
-    run.events.splice(0, run.events.length - MAX_BUFFERED_EVENTS_PER_RUN);
-  }
+  bufferEvent(run, outbound);
 
   return outbound;
 }
@@ -248,6 +270,7 @@ export const chatRunRegistry = {
       status: 'running',
       lastSeq: 0,
       events: [],
+      replayBytes: 0,
       writer: null as unknown as ChatSessionWriter,
       startedAt: Date.now(),
       completedAt: null,

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { attachCodexPermissions } from '@/modules/providers/list/codex/codex-main-permissions.js';
+import { createCodexMainEvents } from '@/modules/providers/list/codex/codex-main-events.js';
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
 import { CodexSessionsProvider } from '@/modules/providers/list/codex/codex-sessions.provider.js';
 import type { AnyRecord, CodexAppServerConnection, ProviderRuntimeContext } from '@/shared/types.js';
@@ -265,4 +267,78 @@ test('active question checks current native history before steering', async t =>
     harness.complete();
     await run;
   }
+});
+
+test('command previews coalesce bursts, replay independently and preserve final output', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const rows: AnyRecord[] = [];
+  const events = createCodexMainEvents('app', 'thread', { send: row => rows.push(row as AnyRecord) }, context);
+  const item = { id: 'cmd', type: 'commandExecution', command: 'test', status: 'inProgress' };
+  events.notification('item/started', { item });
+  const delta = 'x'.repeat(1024);
+  for (let i = 0; i < 1000; i++) {
+    events.notification('item/commandExecution/outputDelta', { itemId: item.id, delta });
+    if (i % 100 === 99) t.mock.timers.tick(100);
+  }
+  const previews = rows.filter(row => row.kind === 'tool_result');
+  assert.equal(previews.length, 10);
+  assert.ok(previews.every(row => row.content === delta.repeat(16)));
+  events.notification('item/commandExecution/outputDelta', { itemId: item.id, delta: 'end' });
+  events.notification('item/completed', { item: { ...item, status: 'completed' } });
+  t.mock.timers.tick(100);
+  assert.equal(rows.at(-1)?.content, delta.repeat(1000) + 'end');
+  assert.ok(Buffer.byteLength(JSON.stringify(rows)) < 2 * 1024 * 1024);
+});
+
+test('terminal command output wins over pending previews and disposal cancels timers', t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const rows: AnyRecord[] = [];
+  const events = createCodexMainEvents('app', 'thread', { send: row => rows.push(row as AnyRecord) }, context);
+  for (const id of ['first', 'second']) {
+    const item = { id, type: 'commandExecution', command: 'test', status: 'inProgress' };
+    events.notification('item/started', { item });
+    events.notification('item/commandExecution/outputDelta', { itemId: id, delta: 'preview' });
+    if (id === 'first') events.notification('item/completed', { item: { ...item, status: 'failed', aggregatedOutput: 'final' } });
+  }
+  events.dispose();
+  t.mock.timers.tick(100);
+  const results = rows.filter(row => row.kind === 'tool_result');
+  assert.deepEqual(results.map(row => [row.content, row.isError]), [['final', true]]);
+});
+
+test('old connection resolution and cleanup cannot decline a successor with reused RPC ids', () => {
+  const first = connectionHarness();
+  const second = connectionHarness();
+  const attach = (harness: ReturnType<typeof connectionHarness>) =>
+    attachCodexPermissions(harness.connection, 'same-session', 'native-thread', { send() {} });
+  const stopFirst = attach(first);
+  const stopSecond = attach(second);
+  try {
+    for (const harness of [first, second]) {
+      harness.request(1, 'item/commandExecution/requestApproval', { command: 'test' });
+    }
+    first.notify('serverRequest/resolved', { requestId: 1 });
+    second.request(2, 'item/commandExecution/requestApproval', { command: 'next' });
+    stopFirst();
+    assert.equal(second.responses.length, 0);
+    const prompts = codexRuntime.permissions.listPending('same-session') as AnyRecord[];
+    assert.equal(prompts.length, 2);
+    for (const prompt of prompts) codexRuntime.permissions.resolve(prompt.requestId, { allow: true });
+    assert.deepEqual(second.responses.map(row => row.id), [1, 2]);
+  } finally {
+    stopFirst();
+    stopSecond();
+  }
+});
+
+test('live plans and memory citations use the same projection as history', () => {
+  const rows: AnyRecord[] = [];
+  const events = createCodexMainEvents('app', 'thread', { send: row => rows.push(row as AnyRecord) }, context);
+  events.notification('item/agentMessage/delta', { itemId: 'plan', delta: '<proposed_plan>Steps</proposed_plan>' });
+  assert.equal(rows[0].toolName, 'ExitPlanMode');
+  assert.deepEqual(rows[0].toolInput, { plan: 'Steps' });
+  const text = 'Done\n<oai-mem-citation><citation_entries>MEMORY.md:1|note=[context]</citation_entries></oai-mem-citation>';
+  events.notification('item/completed', { item: { id: 'reply', type: 'agentMessage', text } });
+  assert.equal(rows[1].content, 'Done');
+  assert.deepEqual(rows[1].memoryCitations, [{ source: 'MEMORY.md:1', note: 'context' }]);
 });

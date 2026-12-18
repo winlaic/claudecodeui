@@ -145,3 +145,16 @@ describe('asynchronous questions beside the real composer controls', () => {
     expect(codexInteractionsStore.snapshot(group.sessionId).questions).toEqual([]);
   });
 });
+
+it('ignores stale replay and history during submission but accepts a newer rejection', () => {
+  const group = { ...message(), sessionId: 'revision-session' };
+  const submitting = { ...group, status: 'submitting' as const, answers: ['A'], revision: 1 };
+  codexInteractionsStore.replaceQuestions(group.sessionId, [submitting]);
+  codexInteractionsStore.upsert(group);
+  codexInteractionsStore.replaceQuestions(group.sessionId, [group]);
+  expect(codexInteractionsStore.snapshot(group.sessionId).questions).toEqual([submitting]);
+  const rejected = { ...group, error: 'Retry', revision: 2 };
+  codexInteractionsStore.upsert(rejected);
+  codexInteractionsStore.upsert(submitting);
+  expect(codexInteractionsStore.snapshot(group.sessionId).questions).toEqual([rejected]);
+});

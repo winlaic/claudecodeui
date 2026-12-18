@@ -34,6 +34,10 @@ test('real web entry steers one turn and restores asynchronous answers across re
   expect(steered.connectionId).toBe(firstTurn.connectionId);
   expect(rpcCalls().filter((call) => call.method === 'initialize' && call.connectionId === firstTurn.connectionId)).toHaveLength(1);
   expect(rpcCalls().some((call) => call.method === 'turn/interrupt')).toBe(false);
+  // The server draft write is debounced. Reload only after this edit is durable.
+  const draftSaved = page.waitForResponse(response => response.ok()
+    && response.url().endsWith('/api/user/drafts') && response.request().method() === 'PUT'
+    && response.request().postDataJSON().text === 'ordinary composer draft must survive answers');
   await composer.fill('ordinary composer draft must survive answers');
   const group = page.locator('[data-question-id="question-turn-1"]');
   await expect(group).toBeVisible();
@@ -44,6 +48,22 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await group.getByRole('textbox', { name: 'Which approach?' }).fill('Suggested A with a custom revision');
   await group.getByRole('button', { name: /Next/ }).click();
   await group.getByRole('textbox', { name: 'Any constraints?' }).fill('Keep modules small');
+  await draftSaved;
+  // Hold the first reply until both tabs have actually submitted. Otherwise
+  // the first acknowledgement can disable the other button mid-click.
+  const replies: Array<() => void> = [];
+  await context.routeWebSocket(url => url.pathname === '/ws', socket => {
+    const server = socket.connectToServer();
+    socket.onMessage(frame => {
+      if (typeof frame === 'string' && frame.includes('chat.answer-question')
+        && JSON.parse(frame).questionMessageId === 'question-turn-1') {
+        replies.push(() => server.send(frame));
+        if (replies.length === 2) replies.forEach(send => send());
+        return;
+      }
+      server.send(frame);
+    });
+  });
   await page.reload();
   await expect(group.getByRole('textbox', { name: 'Which approach?' })).toHaveValue('Suggested A with a custom revision');
   await expect(composer).toHaveValue('ordinary composer draft must survive answers');
@@ -53,9 +73,10 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(secondGroup).toBeVisible();
   await group.getByRole('button', { name: /Next/ }).click();
   await secondGroup.getByRole('button', { name: /Next/ }).click();
-  await Promise.all([group.getByRole('button', { name: /Submit/ }).click(), secondGroup.getByRole('button', { name: /Submit/ }).click({ force: true })]);
+  await Promise.all([group.getByRole('button', { name: /Submit/ }).click(), secondGroup.getByRole('button', { name: /Submit/ }).click()]);
   await expect(group).toHaveCount(0);
   await expect(secondGroup).toHaveCount(0);
+  expect(replies).toHaveLength(2);
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/steer' && call.params.input[0].text.includes('<send_user_message_question_reply>')).length).toBe(1);
   await expect(composer).toHaveValue('ordinary composer draft must survive answers');
   const pureText = page.locator('[data-question-id="text-question-turn-1"]');

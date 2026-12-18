@@ -702,6 +702,7 @@ function rewritePatchRows(
     const replacement = fileChangeToToolMessage(change, String(rows[0]?.timestamp ?? ''), `${callId}#${index}`);
     const existing = rowsByPath.get(change.filePath);
     if (existing) {
+      existing.toolCallId = replacement.toolCallId;
       existing.toolName = replacement.toolName;
       existing.toolInput = replacement.toolInput;
       keptRows.push(existing);
@@ -1861,7 +1862,7 @@ export class CodexSessionsProvider implements IProviderSessions {
       return [];
     }
 
-    if (raw.message?.role) {
+    if (raw.type !== 'item' && raw.message?.role) {
       return this.normalizeHistoryEntry(raw, sessionId);
     }
 
@@ -1878,6 +1879,7 @@ export class CodexSessionsProvider implements IProviderSessions {
           const cited = readCodexMemoryCitations(String(raw.message?.content || ''));
           const text = cited.text;
           const proposedPlan = readCodexProposedPlan(text);
+          if (!text.trim()) return [];
           if (proposedPlan) {
             // Same unification as history: a proposed plan is a plan card, not
             // an assistant paragraph that happens to start with a tag.
@@ -1956,20 +1958,20 @@ export class CodexSessionsProvider implements IProviderSessions {
               : changeType === 'delete' ? { oldText: diff, newText: '' }
                 : unifiedDiffToTexts(diff);
             const toolUse = createNormalizedMessage({
-              id: `${itemId}_${index}`,
+              id: `${itemId}#${index}`,
               sessionId,
               timestamp: ts,
               provider: PROVIDER,
               kind: 'tool_use',
               toolName: changeType === 'add' ? 'Write' : 'Edit',
               toolInput: createCodexFileChangeInput(change?.path, changeType, oldText, newText),
-              toolId: `${itemId}_${index}`,
+              toolId: `${itemId}#${index}`,
               status: raw.status,
             });
             if (raw.status === 'in_progress') return [toolUse];
             return [toolUse, createNormalizedMessage({
-              id: `${itemId}_${index}_result`, sessionId, timestamp: ts, provider: PROVIDER,
-              kind: 'tool_result', toolId: `${itemId}_${index}`, content: raw.output || '',
+              id: `${itemId}#${index}_result`, sessionId, timestamp: ts, provider: PROVIDER,
+              kind: 'tool_result', toolId: `${itemId}#${index}`, content: raw.output || '',
               isError: raw.status === 'failed' || raw.status === 'declined',
             })];
           });

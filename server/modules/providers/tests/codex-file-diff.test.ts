@@ -95,6 +95,12 @@ test('history keeps authoritative native add/delete content and the Write render
     const history = await sessions.fetchHistory('content');
     const tools = history.messages.filter(row => row.kind === 'tool_use');
     assert.equal(tools.length, 2);
+    const live = sessions.normalizeMessage({ type: 'item', itemType: 'file_change', itemId: 'content-patch', status: 'completed',
+      changes: [{ path: '/project/add.txt', kind: 'add', diff: content }, { path: '/project/delete.txt', kind: 'delete', diff: content }],
+    }, 'content');
+    for (const kind of ['tool_use', 'tool_result']) {
+      assert.deepEqual(live.filter(row => row.kind === kind).map(row => row.toolId), tools.map(row => row.toolId));
+    }
     const inputs = new Map(tools.map(row => {
       const input = JSON.parse(String(row.toolInput)) as AnyRecord;
       return [input.file_path, input];

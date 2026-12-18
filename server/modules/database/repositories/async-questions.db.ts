@@ -15,17 +15,18 @@ export const asyncQuestionsDb = {
     getConnection().prepare('INSERT OR IGNORE INTO async_question_messages (session_id, message_id, thread_id, payload) VALUES (?, ?, ?, ?)')
       .run(message.sessionId, message.messageId, message.threadId, JSON.stringify(message));
   },
-  update(message: AsyncQuestionMessage): void {
+  update(message: AsyncQuestionMessage): AsyncQuestionMessage {
+    const next = { ...message, revision: (message.revision ?? 0) + 1 };
     getConnection().prepare('UPDATE async_question_messages SET payload = ? WHERE session_id = ? AND thread_id = ? AND message_id = ?')
-      .run(JSON.stringify(message), message.sessionId, message.threadId, message.messageId);
+      .run(JSON.stringify(next), message.sessionId, message.threadId, message.messageId);
+    return next;
   },
   claim(sessionId: string, threadId: string, messageId: string, submissionId: string, answers: string[]): AsyncQuestionMessage | undefined {
     return getConnection().transaction(() => {
       const current = asyncQuestionsDb.get(sessionId, threadId, messageId);
       if (!current || current.status !== 'pending') return undefined;
       const next: AsyncQuestionMessage = { ...current, submissionId, answers, status: 'submitting', error: undefined };
-      asyncQuestionsDb.update(next);
-      return next;
+      return asyncQuestionsDb.update(next);
     })();
   },
 };

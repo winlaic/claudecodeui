@@ -336,3 +336,22 @@ test('a queued continuation inherits only connected subscribers of its own sessi
     assert.equal(foreignTab.frames.length, 0);
   });
 });
+
+test('Codex replay replaces snapshots and bounds bytes without dropping the live final', () => {
+  const connection = new FakeConnection();
+  const run = chatRunRegistry.startRun({ appSessionId: 'codex-replay', provider: 'codex', providerSessionId: null, connection, userId: null });
+  assert.ok(run);
+  try {
+    const send = (id: string, content: string) => run.writer.send({ kind: 'tool_result', id, toolId: id, content, provider: 'codex' });
+    send('cmd', 'preview');
+    send('cmd', 'final');
+    assert.deepEqual(chatRunRegistry.replayEvents('codex-replay', 0).map(row => [row.seq, row.content]), [[2, 'final']]);
+    for (let i = 0; i < 10; i++) send(String(i), 'x'.repeat(1024 * 1024));
+    const replay = chatRunRegistry.replayEvents('codex-replay', 0);
+    assert.ok(Buffer.byteLength(JSON.stringify(replay)) <= 8 * 1024 * 1024);
+    assert.equal(replay.at(-1)?.id, '9');
+    assert.equal(connection.frames.length, 12);
+  } finally {
+    chatRunRegistry.clearAll();
+  }
+});
