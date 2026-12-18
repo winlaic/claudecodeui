@@ -131,11 +131,25 @@ function ChatMessagesPane({
   const scrollGestures = useTranscriptScrollGestures(onUserScrollUp, scrollController.touchInput);
   const lazyRows = useLazyRowObserver(scrollContainerRef);
   const restorationId = scrollController.restorationTarget()?.messageId;
+  const collapsedVisibleMessages = useMemo(() => {
+    const collapsed: ChatMessage[] = [];
+    for (const message of visibleMessages) {
+      const previous = collapsed[collapsed.length - 1];
+      if (message.isThinking && previous?.isThinking) {
+        // Consecutive provider summaries describe one thinking phase. Keep the
+        // newest summary so the transcript stays compact while it updates.
+        collapsed[collapsed.length - 1] = message;
+      } else {
+        collapsed.push(message);
+      }
+    }
+    return collapsed;
+  }, [visibleMessages]);
   const groupedVisibleMessages = useMemo(
-    () => groupConsecutiveTools(visibleMessages, Boolean(showThinking)),
-    [visibleMessages, showThinking],
+    () => groupConsecutiveTools(collapsedVisibleMessages, Boolean(showThinking)),
+    [collapsedVisibleMessages, showThinking],
   );
-  const latestVisibleMessage = visibleMessages[visibleMessages.length - 1];
+  const latestVisibleMessage = collapsedVisibleMessages[collapsedVisibleMessages.length - 1];
 
   // Stable, deterministic keys for the messages rendered this pass.
   //
