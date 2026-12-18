@@ -24,26 +24,14 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
     void syncSystemNotificationLabels({ question: t('notifications.sessionCards.question'), finished: t('notifications.sessionCards.finished'),
       stopped: t('notifications.sessionCards.stopped'), failed: t('notifications.sessionCards.failed') }).catch(() => {});
   }, [t]);
-  // Only visible notices are retained; each card owns its ten-second lifetime and exit animation.
+  // Only undismissed popup notices are retained; each card owns its lifetime and exit animation.
   const [notices, setNotices] = useState<SessionNotificationNotice[]>([]);
-  const dismissViewedPopups = useCallback(() => {
-    const sessionId = viewed.current;
-    if (!sessionId || document.visibilityState !== 'visible') return;
-    setNotices(items => items.some(item => item.sessionId === sessionId) ? items.filter(item => item.sessionId !== sessionId) : items);
-  }, []);
   useLayoutEffect(() => {
     viewed.current = activeSessionId;
-    dismissViewedPopups();
-  }, [activeSessionId, dismissViewedPopups]);
-  useEffect(() => {
-    // A hidden-page notice must not remain when the user returns to the same conversation.
-    document.addEventListener('visibilitychange', dismissViewedPopups);
-    window.addEventListener('focus', dismissViewedPopups);
-    return () => {
-      document.removeEventListener('visibilitychange', dismissViewedPopups);
-      window.removeEventListener('focus', dismissViewedPopups);
-    };
-  }, [dismissViewedPopups]);
+    if (!activeSessionId) return;
+    // Opening a different conversation dismisses its existing popup, independently of browser focus or visibility.
+    setNotices(items => items.some(item => item.sessionId === activeSessionId) ? items.filter(item => item.sessionId !== activeSessionId) : items);
+  }, [activeSessionId]);
   // Synchronous delivery reads the last saved preferences before React has committed their state.
   const preferenceRef = useRef(createDefaultNotificationPreferences());
   // Prevent an older initial fetch from replacing a preference save that completed while it was in flight.
@@ -85,8 +73,8 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
   const receive = useCallback((notice: SessionNotificationNotice) => {
     const current = preferenceRef.current;
     if (!isEventEnabled(current, notice.event)) return;
-    // Window focus can move to browser chrome while the conversation remains visible.
-    const isViewed = viewed.current === notice.sessionId && document.visibilityState === 'visible';
+    // The conversation selected inside CloudCLI remains selected when the browser tab is in the background.
+    const isViewed = viewed.current === notice.sessionId;
     if (current.channels.inApp && !isViewed) setNotices(items => [notice, ...items]);
     if (current.channels.browser) {
       const label = t(`notifications.sessionCards.${notice.event}`);

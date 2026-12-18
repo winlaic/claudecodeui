@@ -143,24 +143,31 @@ test('a visible selected conversation suppresses all its popup types even when t
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
 });
 
-test('returning to a hidden page removes only its selected conversation popup and leaves system delivery intact', async () => {
+test('the selected conversation has no popup while its browser tab is hidden, and system delivery stays enabled', async () => {
   vi.spyOn(document, 'hasFocus').mockReturnValue(false);
   const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
   const native = vi.spyOn(browserNotifications, 'showSystemNotification').mockResolvedValue(() => {});
   const app = await mount(prefs(true, true), undefined, 's1');
-  await app.emit(notice()); await app.emit(notice('s2', 'other'));
-  expect(screen.getAllByRole('listitem')).toHaveLength(2);
-  visibility.mockReturnValue('visible'); fireEvent(document, new Event('visibilitychange'));
+  for (const event of ['finished', 'question', 'stopped', 'failed'] as const) await app.emit(notice('s1', event, event));
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  expect(native).toHaveBeenCalledTimes(4);
+  await app.emit(notice('s2', 'other')); expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  visibility.mockReturnValue('visible'); fireEvent(document, new Event('visibilitychange')); fireEvent(window, new Event('focus'));
   expect(screen.getAllByRole('listitem')).toHaveLength(1);
   expect(screen.getByRole('listitem').textContent).toContain('Project B');
-  expect(native).toHaveBeenCalledTimes(2);
 });
 
-test('window focus also resynchronizes the current conversation popup without a route change', async () => {
-  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-  const app = await mount(prefs(true), undefined, 's1'); await app.emit(notice());
-  expect(screen.getAllByRole('listitem')).toHaveLength(1);
-  visibility.mockReturnValue('visible'); focus.mockReturnValue(true); fireEvent(window, new Event('focus'));
-  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+test('switching from another conversation dismisses its existing popup even in a hidden browser tab', async () => {
+  vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+  const native = vi.spyOn(browserNotifications, 'showSystemNotification').mockResolvedValue(() => {});
+  mocks.preferences.mockResolvedValue({ ok: true, json: async () => ({ success: true, preferences: prefs(true, true) }) });
+  let receive: ((event: ServerEvent) => void) | undefined;
+  const subscribe = (listener: (event: ServerEvent) => void) => { receive = listener; return () => {}; };
+  const onOpen = vi.fn();
+  const view = render(<SessionNotificationsProvider activeSessionId="s2" subscribe={subscribe} onOpen={onOpen}>Workspace</SessionNotificationsProvider>);
+  await act(async () => {}); await act(async () => receive?.(notice()));
+  expect(screen.getAllByRole('listitem')).toHaveLength(1); expect(native).toHaveBeenCalledTimes(1);
+  view.rerender(<SessionNotificationsProvider activeSessionId="s1" subscribe={subscribe} onOpen={onOpen}>Workspace</SessionNotificationsProvider>);
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0); expect(native).toHaveBeenCalledTimes(1);
 });

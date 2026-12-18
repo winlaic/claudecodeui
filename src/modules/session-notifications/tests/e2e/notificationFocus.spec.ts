@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
-test('a visible selected conversation suppresses popups despite window focus changes', async ({ page, request, context }) => {
+test('the selected conversation suppresses popups even in a background browser tab', async ({ page, request, context }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
   if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
@@ -37,16 +37,18 @@ test('a visible selected conversation suppresses popups despite window focus cha
     inputSelected: document.activeElement?.getAttribute('data-slot') === 'composer-text-input', popups: document.querySelectorAll('.session-notifications .session-notification-card').length }));
   console.log(JSON.stringify({ event: 'visible-chat-window-unfocused', simulatedWindowFocus: true, ...(await state()) }));
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }));
-  await emit('hidden-current'); await expect(cards).toHaveCount(2);
+  await emit('hidden-current'); await expect(cards).toHaveCount(1); await expect(cards).toContainText('Other project');
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' }); document.dispatchEvent(new Event('visibilitychange')); });
   await expect(cards).toHaveCount(1); await expect(cards).toContainText('Other project');
   await page.evaluate(() => Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }));
-  await emit('hidden-before-refocus'); await expect(cards).toHaveCount(2);
+  for (const event of ['finished', 'question', 'stopped', 'failed']) await emit(`hidden-${event}`, 'e2e-main', event);
+  await emit('hidden-other', 'another-conversation'); await expect(cards).toHaveCount(2);
+  await expect(cards.nth(0)).toContainText('Other project'); await expect(cards.nth(1)).toContainText('Other project');
   await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
     Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => true });
     window.dispatchEvent(new Event('focus'));
   });
-  await expect(cards).toHaveCount(1); await expect(cards).toContainText('Other project');
+  await expect(cards).toHaveCount(2);
   console.log(JSON.stringify({ event: 'return-to-visible-chat', simulatedWindowFocus: true, ...(await state()) }));
 });
