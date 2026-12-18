@@ -23,7 +23,6 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
 }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => mocks.compact }));
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
 
 const t = ((key: string, fallback?: string | { defaultValue?: string }) =>
   typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key) as TFunction;
@@ -66,8 +65,7 @@ const contentProps = (mode: 'projects' | 'conversations'): ComponentProps<typeof
   onRestoreArchivedProject: noop, onLoadMoreRecentConversations: noop, onRetryRecentConversations: noop,
   onArchivedSessionClick: noop, onRestoreArchivedSession: noop, onDeleteArchivedSession: noop,
   onConversationResultClick: noop, onRefresh: noop, isRefreshing: false, onCreateProject: noop,
-  onCollapseSidebar: noop, updateAvailable: false, restartRequired: false, releaseInfo: null,
-  latestVersion: null, currentVersion: '1.37.4', onShowVersionModal: noop, onShowSettings: noop,
+  onCollapseSidebar: noop, onShowSettings: noop,
   projectListProps: listProps, t,
 });
 const response = (sessions: RecentConversationListItem[]) => ({ ok: true, json: async () => ({ data: { sessions } }) });

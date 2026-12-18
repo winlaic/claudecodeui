@@ -58,7 +58,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.shadow).not.toBe('none');
     expect(projectMaterial.gradient).toBe('none');
     expect(projectMaterial.blur).toBe('none');
-    expect(projectMaterial.foreground).toBe('rgb(255, 255, 255)');
+    expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const newSession = sidebar.getByRole('button', { name: 'New Session', exact: true });
     if (!await newSession.isVisible()) await project.click();
     await expect(newSession).toBeVisible();
@@ -90,9 +90,10 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect(sidebar.locator('feDisplacementMap')).toHaveCount(0);
     await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
     await expect(rows.last()).toBeInViewport();
-    const footer = (await sidebar.locator('.liquid-sidebar-footer').boundingBox())!;
+    await expect(sidebar.locator('.liquid-sidebar-footer')).toHaveCount(0);
+    const viewportBounds = (await scroller.boundingBox())!;
     const lastRow = (await rows.last().boundingBox())!;
-    expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(footer.y + 1);
+    expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(viewportBounds.y + viewportBounds.height + 1);
     await scroller.evaluate(element => { element.scrollTop = 0; });
     await expect(rows.first()).toBeInViewport();
     const conversationMaterial = await readMaterial(rows.first());
@@ -111,14 +112,11 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(filterBoxes[0]!.x - switchBox.x - switchBox.width).toBe(8);
     const sidebarBox = (await sidebar.boundingBox())!;
     expect(filterBoxes[1]!.x + filterBoxes[1]!.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
-    const footerControls = sidebar.locator('.liquid-sidebar-footer :is(button, a):visible');
-    const footerMaterials = await Promise.all((await footerControls.all()).map(readMaterial));
-    expect(footerMaterials.length).toBeGreaterThanOrEqual(3);
-    expect(footerMaterials.every(material => material.gradient === 'none' && material.shadow === 'none' && material.blur === 'none')).toBe(true);
-    console.log(JSON.stringify({ event: 'sidebar-control-layout', viewport, theme, primaryMaterials, filterMaterials, filterBoxes, switchBox, footerMaterials, stickyTitle, coveredAction }));
+    await expect(sidebar.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
+    console.log(JSON.stringify({ event: 'sidebar-control-layout', viewport, theme, primaryMaterials, filterMaterials, filterBoxes, switchBox, stickyTitle, coveredAction }));
     await rows.first().click();
     await expect(page).toHaveURL(/\/session\/e2e-main$/);
     console.log(JSON.stringify({ event: 'static-sidebar-material', viewport, theme, projectMaterial, sessionMaterial,
-      conversationMaterial, rows: materials.length, rowFilters: 0, rowRefractionLayers: 0, lastRow, footer }));
+      conversationMaterial, rows: materials.length, rowFilters: 0, rowRefractionLayers: 0, lastRow, viewportBounds }));
   });
 }

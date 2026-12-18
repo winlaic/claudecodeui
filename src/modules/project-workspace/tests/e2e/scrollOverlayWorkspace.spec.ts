@@ -1,23 +1,25 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, BrowserContext } from '@playwright/test';
 
+const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
+
 // Native scrollbar tests need the real scrollbar, which Playwright normally hides in headless mode.
 test.use({ hasTouch: true, isMobile: true, launchOptions: { executablePath: process.env.CHROMIUM_EXECUTABLE,
   args: ['--no-sandbox', '--disable-dev-shm-usage'], ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 async function signIn(request: APIRequestContext, context: BrowserContext) {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
-  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+  if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
   expect(account.success).toBe(true);
-  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
 }
 
 test.describe('native sidebar scrollbar bounds', () => {
   test.use({ hasTouch: false, isMobile: false });
   for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
-    for (const theme of ['light', 'dark'] as const) test(`native scrollbar stops above the sidebar overlay at ${viewport.width}px in ${theme}`, async ({ page, context, request }) => {
+    for (const theme of ['light', 'dark'] as const) test(`native scrollbar fills the sidebar list at ${viewport.width}px in ${theme}`, async ({ page, context, request }) => {
       await signIn(request, context);
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: theme });
@@ -27,37 +29,33 @@ test.describe('native sidebar scrollbar bounds', () => {
           projectDisplayName: 'Scrollbar project', sessionTitle: `Scrollbar conversation ${index}`, lastActivity: new Date().toISOString() })),
         total: 80, hasMore: false,
       } } }));
-      await page.goto('/session/e2e-main');
+      await page.goto(`${prefix}/session/e2e-main`);
       await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
       if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
       await page.getByRole('button', { name: 'Conversations', exact: true }).click();
       const rows = page.getByTestId('recent-conversation-row');
       await expect(rows).toHaveCount(80);
       const scroller = page.locator('.liquid-sidebar .overflow-auto');
-      const footer = page.locator('.liquid-sidebar-footer');
+      await expect(page.locator('.liquid-sidebar-footer')).toHaveCount(0);
       const dragToVisibleEnd = async () => {
         await scroller.evaluate(element => { element.scrollTop = 0; });
         const area = (await scroller.boundingBox())!;
-        const footerBounds = (await footer.boundingBox())!;
         const geometry = await scroller.evaluate(element => ({ gutter: (element as HTMLElement).offsetWidth - element.clientWidth,
           trackEndInset: getComputedStyle(element, '::-webkit-scrollbar-track').marginBottom, height: element.clientHeight, total: element.scrollHeight }));
         expect(geometry.gutter).toBeGreaterThan(0);
         const x = area.x + area.width - geometry.gutter / 2;
         await page.mouse.move(x, area.y + 8);
         await page.mouse.down();
-        await page.mouse.move(x, footerBounds.y - 2, { steps: 20 });
+        await page.mouse.move(x, area.y + area.height - 2, { steps: 20 });
         await page.mouse.up();
         const after = await scroller.evaluate(element => ({ top: element.scrollTop, gap: element.scrollHeight - element.clientHeight - element.scrollTop }));
-        console.log(JSON.stringify({ event: 'native-sidebar-scrollbar-drag', viewport, theme, geometry, footerBounds, after }));
-        expect(Number.parseFloat(geometry.trackEndInset)).toBeCloseTo(footerBounds.height, 0);
+        console.log(JSON.stringify({ event: 'native-sidebar-scrollbar-drag', viewport, theme, geometry, area, after }));
+        expect(Number.parseFloat(geometry.trackEndInset)).toBe(0);
         await expect.poll(() => scroller.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
-        expect((await rows.last().boundingBox())!.y + (await rows.last().boundingBox())!.height).toBeLessThanOrEqual(footerBounds.y + 1);
+        expect((await rows.last().boundingBox())!.y + (await rows.last().boundingBox())!.height).toBeLessThanOrEqual(area.y + area.height + 1);
       };
       await dragToVisibleEnd();
-      const previousHeight = (await footer.boundingBox())!.height;
-      await footer.evaluate(element => { element.style.paddingBottom = '40px'; });
-      await expect.poll(async () => Number.parseFloat(await scroller.evaluate(element => getComputedStyle(element, '::-webkit-scrollbar-track').marginBottom)))
-        .toBeGreaterThan(previousHeight);
+      await page.setViewportSize({ ...viewport, height: viewport.height - 80 });
       await dragToVisibleEnd();
     });
   }
@@ -78,7 +76,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         projectDisplayName: 'Overlay project', sessionTitle: `Overlay conversation ${index}`, lastActivity: new Date().toISOString() })),
       total: 40, hasMore: false,
     } } }));
-    await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
+    await page.goto(`${prefix}/session/e2e-main`, { waitUntil: 'domcontentloaded' });
     const pane = page.locator('.chat-messages-pane');
     const input = page.locator('[data-slot="composer-text-input"]');
     await expect(input).toBeVisible();
@@ -152,18 +150,20 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     await page.getByRole('button', { name: 'Conversations', exact: true }).click();
     const sidebarScroller = page.locator('.liquid-sidebar .overflow-auto');
-    const sidebarFooter = page.locator('.liquid-sidebar-footer');
+    const sidebar = page.locator('.liquid-sidebar');
+    await expect(sidebar.locator('.liquid-sidebar-footer')).toHaveCount(0);
     const rows = page.getByTestId('recent-conversation-row');
     await expect(rows).toHaveCount(40);
     await sidebarScroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
-    expect((await rows.last().boundingBox())!.y + (await rows.last().boundingBox())!.height).toBeLessThanOrEqual((await sidebarFooter.boundingBox())!.y + 1);
+    const initialBounds = (await sidebarScroller.boundingBox())!;
+    expect((await rows.last().boundingBox())!.y + (await rows.last().boundingBox())!.height).toBeLessThanOrEqual(initialBounds.y + initialBounds.height + 1);
     await sidebarScroller.evaluate(element => { element.scrollTop = 400; });
-    const before = (await rows.first().boundingBox())!.y;
-    await sidebarFooter.evaluate(element => { element.style.paddingBottom = '40px'; });
-    await expect.poll(async () => Math.abs((await rows.first().boundingBox())!.y - before)).toBeLessThanOrEqual(2);
-    const footerBounds = (await sidebarFooter.boundingBox())!;
+    const before = (await rows.first().boundingBox())!.y - (await sidebarScroller.boundingBox())!.y;
+    await sidebar.locator(':scope > div').first().evaluate(element => { element.style.paddingBottom = '40px'; });
+    await expect.poll(async () => Math.abs((await rows.first().boundingBox())!.y - (await sidebarScroller.boundingBox())!.y - before)).toBeLessThanOrEqual(2);
+    const listBounds = (await sidebarScroller.boundingBox())!;
     expect(await page.evaluate(({ x, y }) => document.elementsFromPoint(x, y).some(element => element.classList.contains('overflow-auto')),
-      { x: footerBounds.x + footerBounds.width / 2, y: footerBounds.y + 12 })).toBe(true);
+      { x: listBounds.x + listBounds.width / 2, y: listBounds.y + listBounds.height - 12 })).toBe(true);
     expect((await sidebarScroller.boundingBox())!.y + (await sidebarScroller.boundingBox())!.height).toBeLessThanOrEqual(viewport.height);
     const sidebarEdge = await sidebarScroller.evaluate(element => {
       const rect = element.getBoundingClientRect();
@@ -173,7 +173,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       const hit = document.elementFromPoint(x, rect.bottom - 48);
       return { reachesViewport: hit === element || element.contains(hit), hitClass: hit?.getAttribute('class') };
     });
-    console.log(JSON.stringify({ event: 'sidebar-overlay-edge-scroll-hit', viewport, sidebarEdge }));
+    console.log(JSON.stringify({ event: 'sidebar-viewport-edge-scroll-hit', viewport, sidebarEdge }));
     expect(sidebarEdge.reachesViewport).toBe(true);
   });
 }

@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-
 import { expect, test } from '@playwright/test';
+
+const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
 
 test.use({ hasTouch: true, isMobile: true });
 
@@ -9,10 +10,10 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
   for (const theme of ['light', 'dark'] as const) {
     test(`glass workspace retains native controls at ${viewport.width}px in ${theme}`, async ({ page, context, request }) => {
       const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-      let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
-      if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+      let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+      if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
       expect(account.success).toBe(true);
-      await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+      await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
       await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
       await page.emulateMedia({ colorScheme: theme });
       await page.setViewportSize(viewport);
@@ -28,7 +29,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       } } }));
       const pageErrors: string[] = [];
       page.on('pageerror', error => pageErrors.push(error.message));
-      await page.goto('/session/e2e-main');
+      await page.goto(`${prefix}/session/e2e-main`);
       await expect(page.locator('.liquid-workspace')).toBeVisible();
       await expect(page.locator('.liquid-input')).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('dark'))).toBe(theme === 'dark');
@@ -45,7 +46,6 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
         const footer = form.querySelector('[data-slot="prompt-input-footer"]')!;
         const sidebar = document.querySelector('.liquid-sidebar')!;
         const sidebarScroller = sidebar.querySelector('.overflow-auto')!;
-        const sidebarFooterStyle = getComputedStyle(sidebar.querySelector('.liquid-sidebar-footer')!);
         const header = document.querySelector('.liquid-header')!;
         const headerStyle = getComputedStyle(header);
         const buttonStyle = getComputedStyle(button);
@@ -61,7 +61,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
           input: { background: material.backgroundColor, blur: material.backdropFilter, opacity: material.opacity,
             editorBackground: getComputedStyle(editor).backgroundColor,
             footerBackground: getComputedStyle(footer).backgroundColor },
-          sidebarFooter: { background: sidebarFooterStyle.backgroundColor, blur: sidebarFooterStyle.backdropFilter },
+          sidebarFooterCount: sidebar.querySelectorAll('.liquid-sidebar-footer').length,
           overlap: { inputBottom: form.getBoundingClientRect().bottom,
             transcriptBottom: document.querySelector('.chat-messages-pane')!.getBoundingClientRect().bottom,
             sidebarBottom: sidebar.getBoundingClientRect().bottom,
@@ -79,8 +79,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(geometry.input.blur).toContain('blur(12px)');
       await expect(page.locator('[data-composer-glass]')).toHaveCount(0);
       await expect(page.locator('feDisplacementMap')).toHaveCount(0);
-      expect(Number(geometry.sidebarFooter.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
-      expect(geometry.sidebarFooter.blur).toContain('blur(12px)');
+      expect(geometry.sidebarFooterCount).toBe(0);
       expect(geometry.input.opacity).toBe('1');
       expect(geometry.input.editorBackground).toBe('rgba(0, 0, 0, 0)');
       expect(geometry.input.footerBackground).toBe('rgba(0, 0, 0, 0)');
@@ -96,7 +95,10 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
       expect(Number.parseFloat(geometry.radius)).toBe(0);
       await handle.click();
       const drawer = page.locator('.liquid-drawer');
-      await expect.poll(async () => Math.abs((await drawer.boundingBox())!.x - (viewport.width - 256))).toBeLessThanOrEqual(1);
+      await expect.poll(async () => {
+        const bounds = (await drawer.boundingBox())!;
+        return Math.abs(bounds.x + bounds.width - viewport.width);
+      }).toBeLessThanOrEqual(1);
       const closeTarget = await handle.evaluate(button => {
         const rect = button.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);

@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+
+const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
+for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
+  test(`sidebar header owns settings and creation at ${width}px in ${theme}`, async ({ page, request, context }) => {
+    const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+    let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+    if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
+    await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
+    await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+    let starRequests = 0;
+    await page.route('https://api.github.com/**', route => {
+      if (new URL(route.request().url()).pathname === '/repos/siteboon/claudecodeui') starRequests++;
+      return route.fulfill({ json: { tag_name: 'v1.37.12', name: 'Current version', stargazers_count: 12345 } });
+    });
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.route('**/api/providers/sessions/recent*', route => route.fulfill({ json: { success: true, data: {
+      conversations: Array.from({ length: 80 }, (_, index) => ({ sessionId: `header-${index}`, provider: 'codex', projectId: null,
+        projectDisplayName: 'Header test', sessionTitle: `Header conversation ${index}`, lastActivity: new Date().toISOString() })), total: 80, hasMore: false,
+    } } }));
+    await page.setViewportSize({ width, height: 1000 }); await page.emulateMedia({ colorScheme: theme });
+    await page.goto(`${prefix}/session/e2e-main`); await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
+    if (width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    const sidebar = page.locator('.sidebar-material');
+    await expect.poll(() => sidebar.evaluate(node => node.getBoundingClientRect().left)).toBe(0);
+    await expect(sidebar.locator('.liquid-sidebar-footer, .scroll-overlay-footer, .scroll-overlay-reserve')).toHaveCount(0);
+    await expect(sidebar.locator('[class*="group/star"]')).toHaveCount(0);
+    const search = sidebar.locator('input.nav-search-input');
+    const create = sidebar.getByRole('button', { name: 'Create new project', exact: true });
+    const settings = sidebar.getByRole('button', { name: 'Settings', exact: true });
+    const actionOrder = await settings.locator('..').getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
+    expect(actionOrder[1]).toBe('Settings');
+    await expect(search).toBeVisible(); await expect(create).toBeVisible();
+    const { inputBox, buttonBox } = await sidebar.evaluate(node => ({
+      inputBox: node.querySelector('input.nav-search-input')!.getBoundingClientRect().toJSON(),
+      buttonBox: node.querySelector('button[aria-label="Create new project"]')!.getBoundingClientRect().toJSON(),
+    }));
+    expect(inputBox.height).toBe(width < 768 ? 40 : 36); expect(buttonBox.height).toBe(inputBox.height);
+    expect(buttonBox.y).toBe(inputBox.y); expect(buttonBox.x - inputBox.x - inputBox.width).toBe(8);
+    const sidebarBox = (await sidebar.boundingBox())!; expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
+    await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
+    const rows = sidebar.getByTestId('recent-conversation-row'); await expect(rows).toHaveCount(80);
+    const viewport = sidebar.locator('.overflow-auto'); await viewport.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const listBox = (await viewport.boundingBox())!; const last = (await rows.last().boundingBox())!;
+    expect(last.y + last.height).toBeLessThanOrEqual(listBox.y + listBox.height + 1);
+    const bottomPadding = await sidebar.evaluate(node => Number.parseFloat(getComputedStyle(node).paddingBottom));
+    expect(Math.abs(listBox.y + listBox.height + bottomPadding - sidebarBox.y - sidebarBox.height)).toBeLessThanOrEqual(1);
+    expect(await viewport.evaluate(node => Number.parseFloat(getComputedStyle(node, '::-webkit-scrollbar-track').marginBottom))).toBe(0);
+    await create.click(); const dialog = page.getByRole('dialog', { name: 'Create New Project', exact: true }); await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await expect(dialog).toHaveCount(0);
+    await settings.click(); await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+    expect(starRequests).toBe(0);
+    console.log(JSON.stringify({ event: 'sidebar-header-layout', width, theme, inputBox, buttonBox, actionOrder, listBox, last, starRequests }));
+  });
+}
+
+test('an empty project list keeps creation beside the search input', async ({ page, request, context }) => {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+  if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
+  await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.route('https://api.github.com/**', route => route.fulfill({ json: { tag_name: 'v1.37.12' } }));
+  await page.route('**/api/projects', route => route.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(`${prefix}/`);
+  const sidebar = page.locator('.sidebar-material'); const create = sidebar.getByRole('button', { name: 'Create new project', exact: true });
+  await expect(create).toBeVisible(); await expect(sidebar.locator('input.nav-search-input')).toBeVisible();
+  await create.click(); await expect(page.getByRole('dialog', { name: 'Create New Project', exact: true })).toBeVisible();
+});

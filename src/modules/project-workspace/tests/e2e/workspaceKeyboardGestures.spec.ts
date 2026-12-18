@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, BrowserContext, Page } from '@playwright/test';
 
+const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
+
 test.use({ hasTouch: true, isMobile: true });
 
 async function signIn(request: APIRequestContext, context: BrowserContext) {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
-  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+  if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
   expect(account.success).toBe(true);
-  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await request.post(`${prefix}/api/user/complete-onboarding`, { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
 }
 
@@ -21,15 +23,16 @@ async function enableNativeViewportPressure(page: Page) {
 }
 
 for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 }, { width: 1024, height: 1366 }]) {
-  for (const mode of ['visual', 'layout']) test(`workspace footer gestures stay put with a ${mode} keyboard at ${viewport.width}x${viewport.height}`, async ({ page, context, request }) => {
+  for (const mode of ['visual', 'layout']) test(`workspace header gestures stay put with a ${mode} keyboard at ${viewport.width}x${viewport.height}`, async ({ page, context, request }) => {
     await signIn(request, context);
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.setViewportSize(viewport);
     if (mode === 'visual') await enableNativeViewportPressure(page);
-    await page.goto('/session/e2e-main');
-    await expect(page.locator('textarea').last()).toBeVisible();
-    await page.locator('textarea').last().fill('Keep the keyboard composer draft');
+    await page.goto(`${prefix}/session/e2e-main`);
+    await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
+    await page.locator('[data-slot="composer-text-input"]').fill('Keep the keyboard composer draft');
     if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await expect.poll(() => page.locator('.sidebar-material').evaluate(element => element.getBoundingClientRect().left)).toBe(0);
     const settings = page.getByRole('button', { name: 'Settings', exact: true });
     await expect(settings).toBeVisible();
     const cdp = await context.newCDPSession(page);
@@ -48,23 +51,33 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 
         }
         await expect.poll(async () => (await metrics()).shell.height).toBeCloseTo(viewport.height - keyboardHeight, 0);
       };
-      for (const label of ['Report Issue', 'Join Community', 'Settings']) {
+      for (const label of ['Settings', 'Create new project']) {
         await shrink();
-        const button = label === 'Settings' ? settings : page.getByRole('link', { name: label, exact: true });
+        const button = label === 'Settings' ? settings : page.getByRole('button', { name: label, exact: true });
         await expect(button).toBeVisible();
         const bounds = (await button.boundingBox())!;
         const before = await metrics();
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(before.shell.bottom);
         const x = bounds.x + bounds.width / 2;
         const y = bounds.y + bounds.height / 2;
+        const target = await button.evaluate(element => {
+          const rect = element.getBoundingClientRect();
+          const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+          return { hit: hit === element || element.contains(hit), className: hit?.getAttribute('class') };
+        });
+        expect(target.hit).toBe(true);
         await button.evaluate(element => {
-          element.addEventListener('touchstart', event => { element.setAttribute('data-touch-origin', (event.target as Element).closest('a,button')?.textContent?.trim() ?? ''); }, { once: true });
+          element.addEventListener('touchstart', event => {
+            const target = (event.target as Element).closest('a,button');
+            element.setAttribute('data-touch-origin', target?.getAttribute('aria-label') ?? target?.textContent?.trim() ?? '');
+          }, { once: true });
         });
         const timestamp = Date.now() / 1000;
+        const travel = Math.min(200, Math.max(20, y - 12));
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', timestamp, touchPoints: [{ x, y, id: 1 }] });
         for (let index = 1; index <= 4; index++) await cdp.send('Input.dispatchTouchEvent', {
           type: 'touchMove', timestamp: timestamp + index * 0.016,
-          touchPoints: [{ x, y: y - index * 50, id: 1 }],
+          touchPoints: [{ x, y: y - index * travel / 4, id: 1 }],
         });
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.08, touchPoints: [] });
         // Wait for the actual native viewport gesture, including its momentum, to settle.
@@ -78,7 +91,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 
           throw new Error('Native viewport gesture did not settle');
         });
         const after = await metrics();
-        console.log(JSON.stringify({ viewport, mode, label, before, after, touchOrigin: await button.getAttribute('data-touch-origin') }));
+        console.log(JSON.stringify({ viewport, mode, label, bounds, target, before, after, touchOrigin: await button.getAttribute('data-touch-origin') }));
         expect(await button.getAttribute('data-touch-origin')).toBe(label);
         expect.soft(after.viewportTop).toBeLessThanOrEqual(0.5);
         expect.soft(after.scrollY).toBe(0);
@@ -86,7 +99,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 
       }
       await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
       await page.setViewportSize(viewport);
-      await expect(page.locator('textarea').last()).toHaveValue('Keep the keyboard composer draft');
+      await expect(page.locator('[data-slot="composer-text-input"]')).toHaveText('Keep the keyboard composer draft');
     } finally { await cdp.detach(); }
   });
 }
@@ -97,9 +110,10 @@ for (const scenario of [{ width: 768, region: 'sidebar' }, { width: 390, region:
     await page.setViewportSize({ width: scenario.width, height: 1024 });
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     await enableNativeViewportPressure(page);
-    await page.goto('/session/e2e-main');
-    await expect(page.locator('textarea').last()).toBeVisible();
+    await page.goto(`${prefix}/session/e2e-main`);
+    await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
     if (scenario.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    if (scenario.region === 'sidebar') await expect.poll(() => page.locator('.sidebar-material').evaluate(element => element.getBoundingClientRect().left)).toBe(0);
     const cdp = await context.newCDPSession(page);
     try {
       await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1024 / 666 });

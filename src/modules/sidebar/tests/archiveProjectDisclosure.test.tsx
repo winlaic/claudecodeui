@@ -7,7 +7,6 @@ import { test, vi } from 'vitest';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
 
 type SidebarProps = ComponentProps<typeof SidebarContent>;
 
@@ -82,12 +81,6 @@ test('archive disclosures hide only their own sessions and keep workspace restor
     isRefreshing: false,
     onCreateProject: noop,
     onCollapseSidebar: noop,
-    updateAvailable: false,
-    restartRequired: false,
-    releaseInfo: null,
-    latestVersion: null,
-    currentVersion: '',
-    onShowVersionModal: noop,
     onShowSettings: noop,
     projectListProps: { activeRename: null, currentTime: new Date() } as SidebarProps['projectListProps'],
     t,

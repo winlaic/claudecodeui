@@ -82,17 +82,6 @@
     -webkit-backdrop-filter: blur(24px) saturate(150%);
   }
 
-  .liquid-workspace .liquid-sidebar-footer {
-    border-top: 1px solid rgb(var(--glass-stroke));
-    background: rgb(var(--glass-overlay-surface));
-    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
-    -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
-  }
-
-  .liquid-sidebar-footer :is(button, a) {
-    pointer-events: auto;
-  }
-
   .liquid-workspace .liquid-input {
     background: var(--glass-control-highlight), rgb(var(--glass-overlay-surface));
     border-color: rgb(var(--glass-stroke));
@@ -131,7 +120,6 @@
   }
 
   @media (prefers-reduced-transparency: reduce) {
-    .liquid-workspace .liquid-sidebar-footer,
     .liquid-workspace .liquid-input,
     .liquid-header,
     .liquid-drawer,

@@ -2,10 +2,9 @@ import { type ReactNode, useId, useState } from 'react';
 import { Activity, Archive, ChevronDown, ChevronRight, Folder, MessageSquare, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { LLMProviderLogo, ScrollArea, ScrollOverlayLayout } from '@/shared/ui';
-import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, ReleaseInfo, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
+import { LLMProviderLogo, ScrollArea } from '@/shared/ui';
+import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sidebarProjectFormatting';
-import SidebarFooter from '@/modules/sidebar/SidebarFooter';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
 import { useProjectPresentationScroll } from '@/modules/sidebar/hooks/useProjectPresentationScroll';
@@ -125,18 +124,12 @@ type SidebarContentProps = {
   isRefreshing: boolean;
   onCreateProject: () => void;
   onCollapseSidebar: () => void;
-  updateAvailable: boolean;
-  restartRequired: boolean;
-  releaseInfo: ReleaseInfo | null;
-  latestVersion: string | null;
-  currentVersion: string;
-  onShowVersionModal: () => void;
   onShowSettings: () => void;
   projectListProps: SidebarProjectListProps;
   t: TFunction;
 };
 
-/** Rendered by Sidebar as the expanded panel body: header, project list, conversation/archive search results, recent conversations and footer. */
+/** Sidebar renders this expanded panel with a fixed header and one list filling the remaining space. */
 export default function SidebarContent({
   createdProjectId,
   presentationRevision,
@@ -174,12 +167,6 @@ export default function SidebarContent({
   isRefreshing,
   onCreateProject,
   onCollapseSidebar,
-  updateAvailable,
-  restartRequired,
-  releaseInfo,
-  latestVersion,
-  currentVersion,
-  onShowVersionModal,
   onShowSettings,
   projectListProps,
   t,
@@ -196,7 +183,6 @@ export default function SidebarContent({
   );
   const groupedArchivedSessions = groupArchivedSessionsByProject(archivedSessions);
   const visibleArchivedItemsCount = archivedProjects.length + archivedSessions.length;
-  const isRenamingOnMobile = isMobile && projectListProps.activeRename !== null;
 
   const archiveSessionsId = (projectKey: string) => `${archiveId}-${encodeURIComponent(projectKey)}`;
 
@@ -234,8 +220,8 @@ export default function SidebarContent({
 
   return (
     <div
-      className="liquid-sidebar sidebar-material flex h-full flex-col md:w-full md:select-none"
-      style={{}}
+      className="liquid-sidebar sidebar-material flex h-full min-h-0 flex-col md:w-full md:select-none"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <SidebarHeader
         isPWA={isPWA}
@@ -253,12 +239,12 @@ export default function SidebarContent({
         onRefresh={onRefresh}
         isRefreshing={isRefreshing}
         onCreateProject={onCreateProject}
+        onShowSettings={onShowSettings}
         onCollapseSidebar={onCollapseSidebar}
         t={t}
       />
 
-      <ScrollOverlayLayout className="flex-1">
-      <ScrollArea ref={projectViewport} className="sidebar-list-material min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-viewport scroll-overlay-scrollbar">
+      <ScrollArea ref={projectViewport} className="sidebar-list-material min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-scrollbar">
       <div className="md:px-1.5 md:pt-2">
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions
@@ -769,22 +755,7 @@ export default function SidebarContent({
           <SidebarProjectList {...projectListProps} includeOffPagePins />
         )}
       </div>
-      <div className="scroll-overlay-reserve" aria-hidden />
       </ScrollArea>
-
-      {!isRenamingOnMobile && (
-        <SidebarFooter
-          updateAvailable={updateAvailable}
-          restartRequired={restartRequired}
-          releaseInfo={releaseInfo}
-          latestVersion={latestVersion}
-          currentVersion={currentVersion}
-          onShowVersionModal={onShowVersionModal}
-          onShowSettings={onShowSettings}
-          t={t}
-        />
-      )}
-      </ScrollOverlayLayout>
     </div>
   );
 }

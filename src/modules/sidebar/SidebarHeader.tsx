@@ -1,15 +1,14 @@
-import { FolderPlus, Plus, RefreshCw, Search, X, PanelLeftClose } from 'lucide-react';
+import { FolderPlus, RefreshCw, Search, Settings, X, PanelLeftClose } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button, Input } from '@/shared/ui';
 import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
-import { IS_PLATFORM } from '@/shared/utils';
+import { cn, IS_PLATFORM } from '@/shared/utils';
 import type { SidebarSearchMode } from '@/shared/types';
-import GitHubStarBadge from '@/modules/sidebar/GitHubStarBadge';
 import SidebarModeTabs from '@/modules/sidebar/SidebarModeTabs';
 
-const MOD_KEY =
-  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const modKey = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const HEADER_ACTION_CLASS = 'sidebar-glass-action h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground md:h-7 md:w-7';
 
 type SidebarHeaderProps = {
   isPWA: boolean;
@@ -27,11 +26,12 @@ type SidebarHeaderProps = {
   onRefresh: () => void;
   isRefreshing: boolean;
   onCreateProject: () => void;
+  onShowSettings: () => void;
   onCollapseSidebar: () => void;
   t: TFunction;
 };
 
-/** Module-level, not a nested render function, so the wordmark is not remounted on every SidebarHeader render. */
+/** Keep the wordmark mounted while search and workspace activity update the header. */
 function LogoBlock({ t }: { t: TFunction }) {
   return (
     <div className="flex min-w-0 items-center gap-2.5">
@@ -40,35 +40,18 @@ function LogoBlock({ t }: { t: TFunction }) {
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
         </svg>
       </div>
-      <h1
-        className="truncate text-sm font-bold tracking-tight text-foreground"
-        style={{ fontFamily: CLOUDCLI_WORDMARK_FONT_FAMILY }}
-      >
+      <h1 className="truncate text-sm font-bold tracking-tight text-foreground" style={{ fontFamily: CLOUDCLI_WORDMARK_FONT_FAMILY }}>
         {t('app.title')}
       </h1>
     </div>
   );
 }
 
-/** Rendered by SidebarContent at the top of the panel for the search box, search-mode tabs, refresh and new-project actions. */
+/** SidebarContent uses one responsive header for settings, search, creation and list filters. */
 export default function SidebarHeader({
-  isPWA,
-  isMobile,
-  isLoading,
-  projectsCount,
-  runningSessionsCount,
-  archivedSessionsCount,
-  isArchivedSessionsLoading,
-  searchFilter,
-  onSearchFilterChange,
-  onClearSearchFilter,
-  searchMode,
-  onSearchModeChange,
-  onRefresh,
-  isRefreshing,
-  onCreateProject,
-  onCollapseSidebar,
-  t,
+  isPWA, isMobile, isLoading, projectsCount, runningSessionsCount, archivedSessionsCount, isArchivedSessionsLoading,
+  searchFilter, onSearchFilterChange, onClearSearchFilter, searchMode, onSearchModeChange, onRefresh, isRefreshing,
+  onCreateProject, onShowSettings, onCollapseSidebar, t,
 }: SidebarHeaderProps) {
   const showSearchTools = (projectsCount > 0 || runningSessionsCount > 0 || archivedSessionsCount > 0 || isArchivedSessionsLoading) && !isLoading;
   const searchPlaceholder = searchMode === 'conversations'
@@ -81,178 +64,58 @@ export default function SidebarHeader({
 
   return (
     <div className="flex-shrink-0">
-      {/* Desktop header */}
-      <div
-        className="hidden px-3 pb-2 pt-3 md:block"
-        style={{}}
-      >
+      <div className={cn('px-3 pb-2', isPWA && isMobile ? 'pt-4 md:pt-3' : 'pt-3')}>
         <div className="flex items-center justify-between gap-2">
           {IS_PLATFORM ? (
-            <a
-              href="https://cloudcli.ai/dashboard"
-              className="flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-80"
-              title={t('tooltips.viewEnvironments')}
-            >
+            <a href="https://cloudcli.ai/dashboard" className="flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-80 active:opacity-70" title={t('tooltips.viewEnvironments')}>
               <LogoBlock t={t} />
             </a>
-          ) : (
-            <LogoBlock t={t} />
-          )}
-
-          <div className="flex flex-shrink-0 items-center gap-0.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="liquid-control h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              title={t('tooltips.refresh')}
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${
-                  isRefreshing ? 'animate-spin' : ''
-                }`}
-              />
+          ) : <LogoBlock t={t} />}
+          <div className="flex flex-shrink-0 items-center gap-1">
+            <Button type="button" variant="ghost" size="icon" className={HEADER_ACTION_CLASS} onClick={onRefresh} disabled={isRefreshing}
+              title={t('tooltips.refresh')} aria-label={t('tooltips.refresh')}>
+              <RefreshCw className={cn('size-4 md:size-3.5', isRefreshing && 'animate-spin')} />
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="sidebar-glass-action h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              onClick={onCreateProject}
-              title={t('tooltips.createProject')}
-            >
-              <Plus className="h-3.5 w-3.5" />
+            <Button type="button" variant="ghost" size="icon" className={HEADER_ACTION_CLASS} onClick={onShowSettings}
+              title={t('actions.settings')} aria-label={t('actions.settings')}>
+              <Settings className="size-4 md:size-3.5" />
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="sidebar-glass-action h-7 w-7 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground"
-              onClick={onCollapseSidebar}
-              title={t('tooltips.hideSidebar')}
-            >
-              <PanelLeftClose className="h-3.5 w-3.5" />
+            <Button type="button" variant="ghost" size="icon" className={cn(HEADER_ACTION_CLASS, 'hidden md:inline-flex')} onClick={onCollapseSidebar}
+              title={t('tooltips.hideSidebar')} aria-label={t('tooltips.hideSidebar')}>
+              <PanelLeftClose className="size-3.5" />
             </Button>
           </div>
         </div>
-
-        <GitHubStarBadge />
-
-        {/* Search bar */}
-        {showSearchTools && (
-          <div className="mt-2.5 space-y-2">
-            {/* Search mode toggle */}
-            <SidebarModeTabs
-              searchMode={searchMode}
-              onSearchModeChange={onSearchModeChange}
-              runningSessionsCount={runningSessionsCount}
-              t={t}
-            />
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/50" />
-              <Input
-                type="text"
-                placeholder={searchPlaceholder}
-                value={searchFilter}
-                onChange={(event) => onSearchFilterChange(event.target.value)}
-                className="nav-search-input h-9 rounded-xl border-0 pl-9 pr-14 text-sm transition-all duration-200 placeholder:text-muted-foreground/40 focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
+        <div className="mt-2.5 space-y-2">
+          {showSearchTools && <SidebarModeTabs searchMode={searchMode} onSearchModeChange={onSearchModeChange}
+            runningSessionsCount={runningSessionsCount} t={t} />}
+          {/* Keep creation reachable before the first project exists; only filters depend on list availability. */}
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50 md:size-3.5" />
+              <Input type="text" placeholder={searchPlaceholder} value={searchFilter} disabled={isLoading}
+                onChange={event => onSearchFilterChange(event.target.value)}
+                className="nav-search-input h-10 rounded-xl border-0 pl-10 pr-9 text-sm transition-all duration-200 placeholder:text-muted-foreground/40 focus-visible:ring-0 focus-visible:ring-offset-0 md:h-9 md:pl-9 md:pr-14" />
               {searchFilter ? (
-                <button
-                  onClick={onClearSearchFilter}
-                  aria-label={t('tooltips.clearSearch')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 hover:bg-accent"
-                >
-                  <X className="h-3 w-3 text-muted-foreground" />
+                <button type="button" onClick={onClearSearchFilter} aria-label={t('tooltips.clearSearch')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-accent md:p-0.5">
+                  <X className="size-3.5 md:size-3" />
                 </button>
               ) : (
-                <kbd
-                  aria-hidden
-                  title={t('tooltips.openCommandPalette')}
-                  className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline-flex"
-                >
-                  {MOD_KEY}
-                  <span>K</span>
+                <kbd aria-hidden title={t('tooltips.openCommandPalette')}
+                  className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline-flex">
+                  {modKey}<span>K</span>
                 </kbd>
               )}
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Desktop divider */}
-      <div className="nav-divider hidden md:block" />
-
-      {/* Mobile header */}
-      <div
-        className="p-3 pb-2 md:hidden"
-        style={isPWA && isMobile ? { paddingTop: '16px' } : {}}
-      >
-        <div className="flex items-center justify-between">
-          {IS_PLATFORM ? (
-            <a
-              href="https://cloudcli.ai/dashboard"
-              className="flex min-w-0 items-center gap-2.5 transition-opacity active:opacity-70"
-              title={t('tooltips.viewEnvironments')}
-            >
-              <LogoBlock t={t} />
-            </a>
-          ) : (
-            <LogoBlock t={t} />
-          )}
-
-          <div className="flex flex-shrink-0 gap-1.5">
-            <button
-              className="sidebar-glass-action flex h-8 w-8 items-center justify-center rounded-lg bg-muted/50 transition-all active:scale-95"
-              onClick={onRefresh}
-              aria-label={t('tooltips.refresh')}
-              disabled={isRefreshing}
-            >
-              <RefreshCw className={`h-4 w-4 text-muted-foreground ${isRefreshing ? 'animate-spin' : ''}`} />
-            </button>
-            <button
-              className="sidebar-glass-action flex h-8 w-8 items-center justify-center rounded-lg bg-primary/90 text-primary-foreground transition-all active:scale-95"
-              onClick={onCreateProject}
-              aria-label={t('tooltips.createProject')}
-            >
-              <FolderPlus className="h-4 w-4" />
-            </button>
+            <Button type="button" size="icon" onClick={onCreateProject} title={t('tooltips.createProject')} aria-label={t('tooltips.createProject')}
+              className="sidebar-glass-action h-10 w-10 flex-shrink-0 rounded-xl p-0 shadow-sm md:h-9 md:w-9">
+              <FolderPlus className="size-4" />
+            </Button>
           </div>
         </div>
-
-        {/* Mobile search */}
-        {showSearchTools && (
-          <div className="mt-2.5 space-y-2">
-            <SidebarModeTabs
-              searchMode={searchMode}
-              onSearchModeChange={onSearchModeChange}
-              runningSessionsCount={runningSessionsCount}
-              t={t}
-            />
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
-              <Input
-                type="text"
-                placeholder={searchPlaceholder}
-                value={searchFilter}
-                onChange={(event) => onSearchFilterChange(event.target.value)}
-                className="nav-search-input h-10 rounded-xl border-0 pl-10 pr-9 text-sm transition-all duration-200 placeholder:text-muted-foreground/40 focus-visible:ring-0 focus-visible:ring-offset-0"
-              />
-              {searchFilter && (
-                <button
-                  onClick={onClearSearchFilter}
-                  aria-label={t('tooltips.clearSearch')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 hover:bg-accent"
-                >
-                  <X className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </div>
-
-      {/* Mobile divider */}
-      <div className="nav-divider md:hidden" />
+      <div className="nav-divider" />
     </div>
   );
 }

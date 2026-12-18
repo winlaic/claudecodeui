@@ -95,9 +95,4 @@
     background-color: hsl(var(--muted-foreground) / 0.55);
   }
 
-  @media (min-width: 768px) {
-    .liquid-sidebar .scroll-overlay-reserve {
-      height: calc(var(--scroll-overlay-height, 0px) + 8px);
-    }
-  }
 }
