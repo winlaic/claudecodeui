@@ -20,7 +20,7 @@ sessionHistoryRoutes.post('/sessions/:sessionId/history/revert', asyncHandler(as
   if (!Number.isSafeInteger(req.body?.historyVersion) || req.body.historyVersion < 0 || !isClientMessageId(req.body?.operationId)) throw new AppError('A preview version and UUID operationId are required.', { code: 'INVALID_HISTORY_OPERATION', statusCode: 400 });
   const operation = await sessionHistoryOperationsService.execute({
     sessionId: requiredId(req.params.sessionId, 'sessionId'), targetTurnId: requiredId(req.body?.targetTurnId, 'targetTurnId'),
-    operationId: req.body.operationId, historyVersion: req.body.historyVersion, kind: 'revert',
+    previewToken: requiredId(req.body?.previewToken, 'previewToken'), operationId: req.body.operationId, historyVersion: req.body.historyVersion, kind: 'revert',
   });
   res.json(createApiSuccessResponse(operation));
 }));

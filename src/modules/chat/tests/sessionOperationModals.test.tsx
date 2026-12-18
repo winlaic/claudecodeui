@@ -13,7 +13,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const response = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { headers: { 'Content-Type': 'application/json' } });
 const confirmation: SessionHistoryConfirmation = { sessionId: 'session-a', kind: 'edit-send', preview: {
-  targetTurnId: 'turn-a', historyVersion: 4, removedTurns: 2, canRevert: true, queuedInputs: [], restoredInput: { content: 'Original prompt' },
+  previewToken: 'token', targetTurnId: 'turn-a', historyVersion: 4, removedTurns: 2, canRevert: true, queuedInputs: [], restoredInput: { content: 'Original prompt' },
 } };
 
 it('the edit confirmation has an accessible visible heading and cancellation never accepts the operation', async () => {

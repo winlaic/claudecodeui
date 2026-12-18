@@ -343,7 +343,7 @@ export const api = {
     attachment: (sessionId: string, source: SessionAttachmentSource, kind: 'images' | 'files', index: number) =>
       get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/attachments${query({ ...source, source: source.type, kind, index })}`),
     preview: (sessionId: string, targetTurnId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/preview`, { targetTurnId }),
-    revert: (sessionId: string, body: { targetTurnId: string; historyVersion: number; operationId: string }) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/revert`, body),
+    revert: (sessionId: string, body: { previewToken: string; targetTurnId: string; historyVersion: number; operationId: string }) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/revert`, body),
     latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations`),
     reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}/reconcile`),
   },

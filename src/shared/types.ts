@@ -2163,7 +2163,7 @@ export type SessionAttachmentSource = { type: 'message'; turnId: string; itemId:
   | { type: 'operation'; operationId: string; input: 'restored' | 'replacement' | 'cancelled'; inputIndex?: number }
   | { type: 'queue'; queuedInputId: string } | { type: 'queue-operation'; operationId: string };
 /** Server preview bound to an application history revision, with explicit queue cancellation impact. */
-export type SessionHistoryPreview = { historyVersion: number; targetTurnId: string; removedTurns: number; canRevert: boolean; reason?: string; restoredInput?: SessionRestoredInput; queuedInputs: Array<{ id: string; input: SessionRestoredInput }> };
+export type SessionHistoryPreview = { previewToken: string; historyVersion: number; targetTurnId: string; removedTurns: number; canRevert: boolean; reason?: string; restoredInput?: SessionRestoredInput; queuedInputs: Array<{ id: string; input: SessionRestoredInput }> };
 /** Two-step edit or native revert receipt; uncertain writes must be reconciled, never retried automatically. */
 export type SessionHistoryOperation = { operationId: string; sessionId: string; kind: 'revert' | 'edit-send'; targetTurnId: string; historyVersion: number; status: 'preparing' | 'submitting' | 'applied' | 'failed' | 'unknown'; restoredInput?: SessionRestoredInput; replacementInput?: SessionRestoredInput; needsReconciliation?: boolean; cancelledQueuedInputs?: SessionRestoredInput[]; error?: string; sendStatus?: 'pending' | 'submitting' | 'accepted' | 'failed' | 'unknown' };
 /** Browser mirror of an edit request that may not yet have reached the server's durable operation journal. */

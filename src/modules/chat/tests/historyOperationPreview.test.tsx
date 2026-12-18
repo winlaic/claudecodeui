@@ -5,7 +5,7 @@ import { api } from '@/shared/api';
 import { useHistoryOperationPreview } from '@/modules/chat/hooks/useHistoryOperationPreview';
 import type { SessionHistoryPreview } from '@/shared/types';
 
-const preview: SessionHistoryPreview = { historyVersion: 4, targetTurnId: 'turn-b', removedTurns: 2, canRevert: true, queuedInputs: [] };
+const preview: SessionHistoryPreview = { previewToken: 'token', historyVersion: 4, targetTurnId: 'turn-b', removedTurns: 2, canRevert: true, queuedInputs: [] };
 const response = (data = preview) => new Response(JSON.stringify({ success: true, data }), { status: 200 });
 afterEach(() => vi.restoreAllMocks());
 

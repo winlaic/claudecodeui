@@ -32,3 +32,10 @@ test('restoring an attached-file prompt preserves the complete original text', (
   const reference = { nativeSessionId: 'native-thread', projectPath: '/workspace' };
   assert.equal(codec.decode(codec.encode(python, { files: [{ path: '/workspace/data.txt', name: 'data.txt' }] }, '/workspace'), reference).content, python);
 });
+
+test('opaque image IDs cannot silently disappear before revert or queue replacement', () => {
+  const reference = { nativeSessionId: 'thread', projectPath: '/tmp' };
+  assert.throws(() => codec.decode([{ type: 'image', fileId: 'native-file' }], reference), { code: 'UNRESTORABLE_NATIVE_INPUT' });
+  assert.deepEqual(codec.decode([{ type: 'localImage', path: '/tmp/a' }, { type: 'image', url: 'data:image/png;base64,AA==' }], reference).images,
+    [{ path: '/tmp/a' }, { data: 'data:image/png;base64,AA==' }]);
+});

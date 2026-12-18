@@ -40,10 +40,10 @@ async function fixture(t: TestContext, run: (state: { snapshot: ProviderHistoryS
   }
 }
 
-const request = (overrides = {}) => ({ sessionId: 'app-history', targetTurnId: 'b', historyVersion: 0, operationId: randomUUID(), kind: 'revert' as const, ...overrides });
+const request = async (overrides = {}) => ({ previewToken: (await service.preview('app-history', 'b')).previewToken, sessionId: 'app-history', targetTurnId: 'b', historyVersion: 0, operationId: randomUUID(), kind: 'revert' as const, ...overrides });
 
 test('native revert keeps both IDs, commits path/version and is idempotent', async (t) => fixture(t, async (state) => {
-  const input = request();
+  const input = await request();
   const result = await service.execute(input);
   assert.equal(result.status, 'applied');
   assert.equal(result.historyVersion, 1);
@@ -57,13 +57,13 @@ test('native revert keeps both IDs, commits path/version and is idempotent', asy
 test('RPC failure after persisted revert is reconciled as applied', async (t) => fixture(t, async (state) => {
   const provider = providerRegistry.resolveProvider('codex');
   t.mock.method(provider.historyOperations!, 'revert', async () => { state.snapshot.turnIds = ['a']; throw new Error('connection closed after commit'); });
-  assert.equal((await service.execute(request())).status, 'applied');
+  assert.equal((await service.execute(await request())).status, 'applied');
   assert.equal(sessionStateDb.get('app-history').historyVersion, 1);
 }));
 
 test('unmodified history after RPC failure is failed without changing version', async (t) => fixture(t, async () => {
   t.mock.method(providerRegistry.resolveProvider('codex').historyOperations!, 'revert', async () => { throw new Error('rejected'); });
-  assert.equal((await service.execute(request())).status, 'failed');
+  assert.equal((await service.execute(await request())).status, 'failed');
   assert.equal(sessionStateDb.get('app-history').historyVersion, 0);
 }));
 
@@ -73,7 +73,7 @@ test('queue partial cancellation is recoverable and never reaches revert', async
     if (id === 'q2') throw new Error('queue delete failed');
     state.calls.push(id); state.snapshot.queuedInputs = state.snapshot.queuedInputs.filter((item) => item.id !== id);
   });
-  const result = await service.execute(request());
+  const result = await service.execute(await request());
   assert.equal(result.status, 'failed');
   assert.deepEqual(result.cancelledQueuedInputs?.map((input) => input.content), ['first queued']);
   assert.deepEqual(state.calls, ['q1']);
@@ -83,8 +83,8 @@ test('unknown outcome blocks runs and read-only recovery clears it', async (t) =
   const native = providerRegistry.resolveProvider('codex').historyOperations!;
   const realInspect = native.inspect;
   let reads = 0;
-  t.mock.method(native, 'inspect', async () => { if (++reads > 2) throw new Error('native offline'); return structuredClone(state.snapshot); });
-  const result = await service.execute(request());
+  t.mock.method(native, 'inspect', async () => { if (++reads > 3) throw new Error('native offline'); return structuredClone(state.snapshot); });
+  const result = await service.execute(await request());
   assert.equal(result.status, 'unknown');
   assert.throws(() => sessionExecutionService.acquire('app-history', 'run'), { code: 'HISTORY_OPERATION_UNRESOLVED' });
   t.mock.method(native, 'inspect', realInspect);
@@ -94,9 +94,9 @@ test('unknown outcome blocks runs and read-only recovery clears it', async (t) =
 }));
 
 test('stale preview and concurrent mutation cannot write native history', async (t) => fixture(t, async (state) => {
-  await assert.rejects(service.execute(request({ historyVersion: 2 })), { code: 'HISTORY_VERSION_CHANGED' });
+  await assert.rejects(service.execute(await request({ historyVersion: 2 })), { code: 'HISTORY_VERSION_CHANGED' });
   const lease = sessionExecutionService.acquire('app-history', 'run');
-  try { await assert.rejects(service.execute(request()), { code: 'SESSION_BUSY' }); }
+  try { await assert.rejects(service.execute(await request()), { code: 'SESSION_BUSY' }); }
   finally { lease.release(); }
   assert.deepEqual(state.calls, []);
 }));
@@ -105,14 +105,14 @@ test('revert revokes removed questions and restores an unanswered surviving ques
   const common = { sessionId: 'app-history', threadId: 'native-history', historyVersion: 0, createdAt: new Date().toISOString(), questions: [{ id: 'q', question: 'Choose', options: [] }] };
   asyncQuestionsDb.record({ ...common, messageId: 'surviving', sourceTurnId: 'a', answerSourceTurnId: 'c', status: 'answered', answers: ['yes'] });
   asyncQuestionsDb.record({ ...common, messageId: 'removed', sourceTurnId: 'b', status: 'pending' });
-  await service.execute(request());
+  await service.execute(await request());
   assert.equal(asyncQuestionsDb.get('app-history', 'native-history', 'removed')!.status, 'revoked');
   const surviving = asyncQuestionsDb.get('app-history', 'native-history', 'surviving')!;
   assert.equal(surviving.status, 'pending'); assert.equal(surviving.answers, undefined); assert.equal(surviving.historyVersion, 1);
 }));
 
 test('edit send reserves one stable receipt and startup recovery never resends', async (t) => fixture(t, async () => {
-  const operation = await service.execute({ ...request(), kind: 'edit-send', replacementInput: { content: 'edited b' } });
+  const operation = await service.execute({ ...await request(), kind: 'edit-send', replacementInput: { content: 'edited b' } });
   const sending = service.beginSend('app-history', operation.operationId);
   assert.equal(sending.sendStatus, 'submitting'); assert.ok(sending.sendClientId);
   assert.throws(() => service.beginSend('app-history', operation.operationId), { code: 'EDIT_SEND_ALREADY_SUBMITTED' });
@@ -132,7 +132,7 @@ test('an unchanged prefix during RPC timeout stays blocked until a late rejectio
     onSubmitted({ id: 'timed-out-revert', payload: {} });
     throw new Error('timeout while the native request continues');
   });
-  const operation = await service.execute(request());
+  const operation = await service.execute(await request());
   assert.equal(operation.status, 'unknown');
   assert.equal((await service.recover('app-history', operation.operationId)).status, 'unknown');
   outcome = 'rejected';
@@ -149,7 +149,7 @@ test('an applied prefix waits for its RPC receipt before an edit may send', asyn
     onSubmitted({ id: 'persisted-pending-revert', payload: {} }); state.snapshot.turnIds = ['a'];
     throw new Error('timeout after history publication');
   });
-  const operation = await service.execute({ ...request(), kind: 'edit-send' });
+  const operation = await service.execute({ ...await request(), kind: 'edit-send' });
   assert.equal(operation.status, 'applied'); assert.equal(operation.needsReconciliation, true);
   assert.throws(() => service.beginSend('app-history', operation.operationId), { code: 'HISTORY_OPERATION_UNRESOLVED' });
   outcome = 'succeeded';
@@ -169,7 +169,7 @@ test('queue cancellation timeout remains blocked and late deletion preserves the
     onSubmitted({ id: 'delete-receipt', payload: {} });
     throw new Error('timeout before native queue deletion');
   });
-  const operation = await service.execute(request());
+  const operation = await service.execute(await request());
   assert.equal(operation.status, 'unknown');
   assert.deepEqual(operation.cancelledQueuedInputs, []);
   assert.throws(() => sessionExecutionService.acquire('app-history', 'run'), { code: 'HISTORY_OPERATION_UNRESOLVED' });
@@ -187,6 +187,17 @@ test('queue cancellation timeout remains blocked and late deletion preserves the
 test('cancelling a browser edit that was never submitted blocks its late frame without changing native history', async (t) => fixture(t, async (state) => {
   const id = randomUUID(); const cancelled = service.cancelUnsubmitted('app-history', id, 'b', 0);
   assert.equal(cancelled.status, 'failed');
-  const late = await service.execute({ sessionId: 'app-history', operationId: id, targetTurnId: 'b', historyVersion: 0, kind: 'edit-send', replacementInput: { content: 'late input' } });
+  const late = await service.execute({ sessionId: 'app-history', operationId: id, previewToken: 'cancelled', targetTurnId: 'b', historyVersion: 0, kind: 'edit-send', replacementInput: { content: 'late input' } });
   assert.equal(late.status, 'failed'); assert.deepEqual(state.calls, []); assert.equal(sessionStateDb.get('app-history').historyVersion, 0);
+}));
+
+test('preview rejects appended turns and changed queue contents before any writes', async (t) => fixture(t, async (state) => {
+  const original = await request();
+  state.snapshot.turnIds.push('new-turn');
+  await assert.rejects(service.execute(original), { code: 'HISTORY_VERSION_CHANGED' });
+  state.snapshot.queuedInputs.push({ id: 'q', clientId: 'client', input: { content: 'before' } });
+  const edit = await request();
+  state.snapshot.queuedInputs[0].input.content = 'after';
+  await assert.rejects(service.execute({ ...edit, kind: 'edit-send' }), { code: 'HISTORY_VERSION_CHANGED' });
+  assert.deepEqual(state.calls, []);
 }));

@@ -1332,7 +1332,7 @@ export function useChatComposerState({
         type: editingAnchorId ? 'chat.edit-send' : 'chat.send',
         sessionId: targetSessionId,
         ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
-        ...(editPreview && pendingEdit ? { historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
+        ...(editPreview && pendingEdit ? { previewToken: editPreview.previewToken, historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
         content: messageContent,
         options: {
           ...sendOptions,

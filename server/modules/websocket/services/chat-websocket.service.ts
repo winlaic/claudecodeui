@@ -515,7 +515,7 @@ async function handleChatEditSend(
     let sendStarted = false;
     await dispatchRun(ws, userId, sessionId, session, data, dependencies, {}, async (_run, lease, options) => {
       const operation = await sessionHistoryOperationsService.execute({ sessionId, targetTurnId: anchorId,
-        historyVersion: data.historyVersion, operationId: data.operationId, kind: 'edit-send',
+        previewToken: data.previewToken, historyVersion: data.historyVersion, operationId: data.operationId, kind: 'edit-send',
         sendClientId: isClientMessageId(options.messageId) ? options.messageId : undefined,
         replacementInput: await verifySessionInput({ content: typeof data.content === 'string' ? data.content : '', images: options.images, files: options.files }),
       }, lease);

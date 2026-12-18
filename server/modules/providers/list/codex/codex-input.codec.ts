@@ -1,24 +1,10 @@
 import path from 'node:path';
 
-import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
+import { AppError, parseFilesInputTag } from '@/shared/index.js';
 import { appendFilesInputTag, normalizeImageDescriptors } from '@/shared/image-attachments.js';
 import type { AnyRecord, ProviderHistoryReference, SessionRestoredInput, SessionInputAttachment } from '@/shared/index.js';
 
 import type { UserInput } from '../../../../../vendor/codex-app-server-protocol/v2/UserInput.js';
-
-function decodeAttachments(value: unknown): SessionInputAttachment[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  return value.map((entry: unknown) => {
-    if (!entry || typeof entry !== 'object') throw new Error('Invalid restored attachment.');
-    const attachment = entry as Record<string, unknown>;
-    if (typeof attachment.path !== 'string' && typeof attachment.data !== 'string') throw new Error('Restored attachment has no reference.');
-    return { path: typeof attachment.path === 'string' ? attachment.path : undefined,
-      data: typeof attachment.data === 'string' ? attachment.data : undefined,
-      name: typeof attachment.name === 'string' ? attachment.name : undefined,
-      mimeType: typeof attachment.mimeType === 'string' ? attachment.mimeType : undefined,
-      size: typeof attachment.size === 'number' ? attachment.size : undefined };
-  });
-}
 
 /** Native runtime, queue and history adapters share one attachment and text input representation. */
 export class CodexInputCodec {
@@ -33,10 +19,20 @@ export class CodexInputCodec {
       ...images.map((image): UserInput => ({ type: 'localImage', path: path.resolve(cwd, image.path) })), ...inline];
   }
 
-  decode(input: UserInput[], reference: ProviderHistoryReference, turnId = ''): SessionRestoredInput {
-    const projected = projectCodexItem({ type: 'userMessage', id: 'restore-input', clientId: null, content: input }, {
-      sessionId: null, threadId: reference.nativeSessionId, turnId, primaryInput: true,
-    })[0];
-    return { content: projected?.content ?? '', images: decodeAttachments(projected?.images), files: decodeAttachments(projected?.files) };
+  decode(input: UserInput[], _reference: ProviderHistoryReference, _turnId = ''): SessionRestoredInput {
+    // A display projection loses opaque references and rewrites question replies.
+    // Fail before any destructive mutation if the composer cannot restore a part.
+    const images: SessionInputAttachment[] = [];
+    const text: string[] = [];
+    for (const part of input) {
+      if (part.type === 'text') text.push(part.text);
+      else if (part.type === 'localImage') images.push({ path: part.path });
+      else if (part.type === 'image' && 'url' in part) images.push({ data: part.url });
+      else throw new AppError('This input contains an attachment or reference that cannot be restored. Keep the original message and reattach it manually.', {
+        code: 'UNRESTORABLE_NATIVE_INPUT', statusCode: 409,
+      });
+    }
+    const parsed = parseFilesInputTag(text.join('\n'));
+    return { content: parsed.text, images: images.length ? images : undefined, files: parsed.attachments.length ? parsed.attachments : undefined };
   }
 }

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { getConnection, sessionsDb, sessionStateDb, sessionHistoryOperationsDb, asyncQuestionsDb } from '@/modules/database/index.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
@@ -9,7 +9,17 @@ import { broadcastToConnectedClients, broadcastSessionUpserted } from '@/modules
 import type { IProvider, ProviderHistoryReference, ProviderHistorySnapshot, SessionExecutionLease, SessionHistoryOperation, SessionRestoredInput, ProviderSubmissionReceipt, ProviderSubmissionOutcome } from '@/shared/index.js';
 import { AppError, errorMessage, areSessionInputsEquivalent } from '@/shared/index.js';
 
+// Bind confirmation to the ordered native history and the exact queue contents,
+// including edits that preserve a queue ID and appends that preserve the epoch.
+function previewToken(sessionId: string, historyVersion: number, targetTurnId: string, snapshot: ProviderHistorySnapshot): string {
+  return createHash('sha256').update(JSON.stringify([
+    sessionId, historyVersion, targetTurnId, snapshot.nativeSessionId, snapshot.turnIds,
+    snapshot.restoredInput, snapshot.queuedInputs,
+  ])).digest('hex');
+}
+
 type OperationRequest = {
+  previewToken: string;
   sessionId: string;
   targetTurnId: string;
   historyVersion: number;
@@ -136,7 +146,7 @@ export const sessionHistoryOperationsService = {
     const historyVersion = sessionStateDb.get(sessionId).historyVersion;
     const snapshot = await provider.historyOperations!.inspect(reference, targetTurnId);
     if (sessionStateDb.get(sessionId).historyVersion !== historyVersion) throw new AppError('History changed during preview.', { code: 'HISTORY_VERSION_CHANGED', statusCode: 409 });
-    return { historyVersion, targetTurnId, removedTurns: snapshot.turnIds.length - snapshot.turnIds.indexOf(targetTurnId),
+    return { historyVersion, targetTurnId, previewToken: previewToken(sessionId, historyVersion, targetTurnId, snapshot), removedTurns: snapshot.turnIds.length - snapshot.turnIds.indexOf(targetTurnId),
       canRevert: snapshot.canRevert && !snapshot.active, reason: snapshot.active ? 'SESSION_BUSY' : snapshot.reason,
       restoredInput: snapshot.restoredInput, queuedInputs: snapshot.queuedInputs };
   },
@@ -178,7 +188,12 @@ export const sessionHistoryOperationsService = {
       if (sessionStateDb.get(request.sessionId).historyVersion !== request.historyVersion) throw new AppError('History changed. Preview the operation again.', { code: 'HISTORY_VERSION_CHANGED', statusCode: 409 });
       const before = await provider.historyOperations!.inspect(reference, request.targetTurnId);
       if (!before.canRevert || before.active) throw new AppError('The session cannot be reverted in its current state.', { code: before.active ? 'SESSION_BUSY' : before.reason ?? 'HISTORY_OPERATION_UNAVAILABLE', statusCode: 409 });
-      let operation: SessionHistoryOperation = { ...request, status: 'preparing', restoredInput: before.restoredInput,
+      if (request.previewToken !== previewToken(request.sessionId, request.historyVersion, request.targetTurnId, before)
+        || sessionStateDb.get(request.sessionId).historyVersion !== request.historyVersion) {
+        throw new AppError('The conversation or queue changed. Preview the operation again.', { code: 'HISTORY_VERSION_CHANGED', statusCode: 409 });
+      }
+      const { previewToken: _token, ...confirmed } = request;
+      let operation: SessionHistoryOperation = { ...confirmed, status: 'preparing', restoredInput: before.restoredInput,
         cancelledQueuedInputs: [], sendStatus: request.kind === 'edit-send' ? 'pending' : undefined,
         sendClientId: request.kind === 'edit-send' ? request.sendClientId ?? randomUUID() : undefined };
       save(operation, before);

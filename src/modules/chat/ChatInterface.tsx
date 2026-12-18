@@ -391,7 +391,7 @@ function ChatInterface({
       const preview = await historyPreview.confirm(sessionId, message.transcriptAnchorId, 'revert');
       if (!preview) return;
       const { data: operation } = await readApiJson<{ data: SessionHistoryOperation }>(await api.sessionHistory.revert(sessionId, {
-        targetTurnId: message.transcriptAnchorId, historyVersion: preview.historyVersion, operationId: crypto.randomUUID(),
+        targetTurnId: message.transcriptAnchorId, previewToken: preview.previewToken, historyVersion: preview.historyVersion, operationId: crypto.randomUUID(),
       }));
       if (operation.status === 'applied') {
         if (operation.restoredInput) await restoreHistoryDraft(operation.restoredInput);

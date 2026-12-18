@@ -42,7 +42,7 @@ test('real application operations: first-turn same-ID edit, versioned history an
   const preview = await service.preview('native-app-test', first);
   assert.equal(preview.removedTurns, 2);
   assert.equal(preview.restoredInput!.content, 'native-test-original');
-  const operation = await service.execute({ operationId: randomUUID(), sessionId: 'native-app-test', targetTurnId: first, historyVersion: preview.historyVersion, kind: 'edit-send', replacementInput: { content: 'native-test-edited' } });
+  const operation = await service.execute({ operationId: randomUUID(), sessionId: 'native-app-test', targetTurnId: first, previewToken: preview.previewToken, historyVersion: preview.historyVersion, kind: 'edit-send', replacementInput: { content: 'native-test-edited' } });
   assert.equal(operation.status, 'applied');
   assert.equal(operation.historyVersion, 1);
   assert.equal(sessionsDb.getSessionById('native-app-test')!.provider_session_id, nativeId);
