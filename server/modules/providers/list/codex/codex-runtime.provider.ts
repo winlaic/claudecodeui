@@ -112,8 +112,11 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
         }
       });
       try {
+        controller.signal.throwIfAborted();
+        if (typeof options.verifyQuestionHistory === 'function') options.verifyQuestionHistory(result.thread);
+        const input = inputItems(command, options, cwd);
         submissionAttempted = true;
-        const started = await connection.call('turn/start', { threadId, input: inputItems(command, options, cwd),
+        const started = await connection.call('turn/start', { threadId, input,
           // A normal prompt needs the same receipt identity as steers and
           // question replies, including rollouts using legacy user events.
           clientUserMessageId: options.messageId || randomUUID(), ...(effort ? { effort } : {}),
@@ -134,6 +137,11 @@ async function queryCodex(command: string, options: AnyRecord, writer: ProviderR
       notifyRunStopped({ userId: writer.userId || null, provider: 'codex', sessionId: options.sessionId || threadId || null, sessionName: options.sessionSummary, stopReason: 'completed' });
     }
   } catch (error) {
+    // Cancellation before dispatch is a definite non-delivery. After dispatch
+    // the native receipt may still arrive, so keep the reservation intact.
+    if (controller.signal.aborted && !submissionAttempted) {
+      if (typeof options.onTurnRejected === 'function') options.onTurnRejected(error, false);
+    }
     if (!controller.signal.aborted) {
       // Once an input may have been accepted, leave its durable reservation in
       // place. Reconcile by clientId before a caller attempts any other path.
@@ -160,6 +168,16 @@ async function steerCodex(sessionId: string, command: string, options: AnyRecord
   if (existing) return existing;
   if (!run.turnId || options.expectedTurnId !== run.turnId) return false;
   const expectedTurnId = run.turnId;
+  // A question from an earlier turn can outlive a same-thread rewind.
+  // Validate on the active connection before dispatch. A read failure here
+  // is a definite non-delivery, never an ambiguous steer receipt.
+  if (typeof options.verifyQuestionHistory === 'function') {
+    const snapshot = await run.connection.call('thread/read', { threadId: run.threadId, includeTurns: true }) as AnyRecord;
+    options.verifyQuestionHistory(snapshot?.thread);
+    if (activeRuns.get(sessionId) !== run || run.turnId !== expectedTurnId) return false;
+    const concurrent = run.submissions.get(messageId);
+    if (concurrent) return concurrent;
+  }
   // The first RPC await yields before native receipt notifications can run.
   let submitted!: Promise<boolean>;
   submitted = (async () => {

@@ -14,6 +14,24 @@ type IndexUpdate = {
   reject: (error: unknown) => void;
 };
 
+// Limit across scans and watchers. Keep the native read pool independent:
+// a slow filesystem operation must not hold a slot needed by an RPC.
+const MAX_CONCURRENCY = 8;
+let activeUpdates = 0;
+const waitingUpdates: Array<() => void> = [];
+
+async function applyBounded(update: IndexUpdate, path: string | undefined): Promise<unknown> {
+  if (activeUpdates < MAX_CONCURRENCY) activeUpdates++;
+  else await new Promise<void>(resolve => waitingUpdates.push(resolve));
+  try {
+    return await update.apply(path);
+  } finally {
+    const next = waitingUpdates.shift();
+    if (next) next();
+    else activeUpdates--;
+  }
+}
+
 const threadUpdates = new Map<string, IndexUpdate[]>();
 const pendingReads: PathRequest[] = [];
 let reading = false;
@@ -26,7 +44,7 @@ async function readPendingPaths(): Promise<void> {
     // It never resumes a thread or takes ownership of a running turn.
     await codexAppServer.withConnection(async ({ call }) => {
       while (pendingReads.length) {
-        const requests = pendingReads.splice(0);
+        const requests = pendingReads.splice(0, MAX_CONCURRENCY);
         await Promise.all(requests.map(async (request) => {
           try {
             const result = readObjectRecord(await call('thread/read', {
@@ -83,7 +101,7 @@ async function applyThreadUpdates(threadId: string, queue: IndexUpdate[]): Promi
         continue;
       }
       for (const update of updates) {
-        try { update.resolve(await update.apply(currentPath)); }
+        try { update.resolve(await applyBounded(update, currentPath)); }
         catch (error) { update.reject(error); }
       }
       // Events arriving during the lookup wait for a fresh lookup after

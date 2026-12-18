@@ -99,3 +99,42 @@ test('foreign thread and partial answers are rejected without sending anything',
   await answerAsyncQuestions(reply, runtime, idle, report);
   assert.equal(errors.length, 2);
 }));
+
+test('malformed reply examples cannot interrupt history or partially answer questions', async () => fixture(async sessionId => {
+  const replies = asyncQuestionsService.list(sessionId)[0].questions.map(({ id }) => ({ questionItemId: id, answer: 'A' }));
+  for (const invalid of [null, 42, {}, { questionItemId: 'id', answer: false }]) {
+    const payload = JSON.stringify([...replies, invalid]);
+    asyncQuestionsService.observeReply(sessionId, `<send_user_message_question_reply>${payload}</send_user_message_question_reply>`);
+    assert.equal(asyncQuestionsService.list(sessionId)[0].status, 'pending');
+  }
+}));
+
+test('idle resume rejects a missing question even before the watcher detects a rewind', async () => fixture(async sessionId => {
+  const runtime: AnswerRuntime = { getActiveTurnId: () => null, steer: async () => false };
+  await answerAsyncQuestions(reply, runtime, async (_id, _command, options) => {
+    assert.throws(() => options.verifyQuestionHistory({ id: 'native-thread', turns: [] }), { code: 'QUESTION_RETIRED' });
+    options.onTurnRejected(new Error('retired'), false);
+    return { started: true, error: null };
+  }, noError);
+  assert.equal(asyncQuestionsService.list(sessionId)[0].status, 'retired');
+}));
+
+test('cancel before dispatch releases the group, disconnect after dispatch reserves it until receipt', async () => fixture(async sessionId => {
+  const runtime: AnswerRuntime = { getActiveTurnId: () => null, steer: async () => false };
+  let attempts = 0;
+  const idle = async (_id: string, _command: string, options: AnyRecord) => {
+    attempts++;
+    options.verifyQuestionHistory({ id: 'native-thread', turns: [{ items: [{ type: 'agentMessage', id: 'message-1' }] }] });
+    options.onTurnRejected(new AppError('disconnected', { code: 'CODEX_APP_SERVER_UNAVAILABLE', statusCode: 502 }), attempts > 1);
+    return { started: true, error: null };
+  };
+  await answerAsyncQuestions(reply, runtime, idle, noError);
+  assert.equal(asyncQuestionsService.list(sessionId)[0].status, 'pending');
+  await answerAsyncQuestions(reply, runtime, idle, noError);
+  await answerAsyncQuestions(reply, runtime, idle, noError);
+  assert.equal(attempts, 2);
+  const uncertain = asyncQuestionsService.list(sessionId)[0];
+  assert.equal(uncertain.status, 'submitting');
+  asyncQuestionsService.observeReply(sessionId, asyncQuestionsService.encode(uncertain));
+  assert.equal(asyncQuestionsService.list(sessionId)[0].status, 'answered');
+}));

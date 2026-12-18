@@ -1,9 +1,10 @@
 import os from 'node:os';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 import { sessionsDb } from '@/modules/database/index.js';
 import { codexThreadIndex } from '@/modules/providers/list/codex/codex-thread-index.js';
+import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
 import {
   AppError,
@@ -14,6 +15,38 @@ import {
   readFileTimestamps,
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
+
+// Assemble complete lines before decoding so a split UTF-8 character is safe.
+async function* readLinesBackwards(filePath: string): AsyncGenerator<string> {
+  const file = await open(filePath, 'r');
+  try {
+    let end = (await file.stat()).size;
+    const fragments: Buffer[] = [];
+    while (end > 0) {
+      const start = Math.max(0, end - 64 * 1024);
+      const block = Buffer.allocUnsafe(end - start);
+      let filled = 0;
+      while (filled < block.length) {
+        const { bytesRead } = await file.read(block, filled, block.length - filled, start + filled);
+        if (!bytesRead) return;
+        filled += bytesRead;
+      }
+      let right = block.length;
+      for (let i = right - 1; i >= 0; i--) {
+        if (block[i] !== 10) continue;
+        fragments.push(block.subarray(i + 1, right));
+        yield Buffer.concat(fragments.reverse()).toString('utf8');
+        fragments.length = 0;
+        right = i;
+      }
+      fragments.push(block.subarray(0, right));
+      end = start;
+    }
+    if (fragments.length) yield Buffer.concat(fragments.reverse()).toString('utf8');
+  } finally {
+    await file.close();
+  }
+}
 
 type ParsedSession = {
   sessionId: string;
@@ -105,6 +138,9 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
           code: 'CODEX_INDEX_METADATA_INVALID', statusCode: 502,
         });
       }
+      const retired = previous?.jsonl_path && previous.jsonl_path !== currentPath
+        ? await asyncQuestionsService.findRetired(previous.session_id, threadId, currentPath)
+        : [];
       const sessionName = await this.resolveSessionName(current, nameMap);
       const timestamps = await readFileTimestamps(currentPath);
       if (!stillMapped() || sessionsDb.isProviderSessionSuperseded(threadId, this.provider)) return null;
@@ -116,6 +152,7 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
       const sessionId = sessionsDb.createSession(threadId, this.provider, current.projectPath,
         sessionName, timestamps.createdAt, timestamps.updatedAt, currentPath);
       if (previous?.jsonl_path !== currentPath) sessionHistoryCache.invalidate(sessionId);
+      for (const question of retired) asyncQuestionsService.retire(question);
       return sessionId;
     });
   }
@@ -200,11 +237,8 @@ export class CodexSessionSynchronizer implements IProviderSessionSynchronizer {
 
   private async extractLastAgentMessageFromEnd(filePath: string): Promise<string | undefined> {
     try {
-      const content = await readFile(filePath, 'utf8');
-      const lines = content.split(/\r?\n/);
-
-      for (let index = lines.length - 1; index >= 0; index -= 1) {
-        const line = lines[index]?.trim();
+      for await (const raw of readLinesBackwards(filePath)) {
+        const line = raw.trim();
         if (!line) {
           continue;
         }

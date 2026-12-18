@@ -22,9 +22,11 @@ export async function answerAsyncQuestions(
     claimed = asyncQuestionsService.claim(sessionId, messageId, data.submissionId, data.answers);
     if (!claimed) return;
     const command = asyncQuestionsService.encode(claimed);
+    const message = claimed;
+    const verifyQuestionHistory = (thread: AnyRecord) => asyncQuestionsService.verifyQuestionHistory(message, thread);
     const turnId = runtime.getActiveTurnId?.('codex', sessionId);
     if (turnId) {
-      const accepted = await runtime.steer('codex', sessionId, command, { messageId: claimed.submissionId, expectedTurnId: turnId, expectedThreadId: claimed.threadId });
+      const accepted = await runtime.steer('codex', sessionId, command, { messageId: claimed.submissionId, expectedTurnId: turnId, expectedThreadId: claimed.threadId, verifyQuestionHistory });
       if (accepted) { asyncQuestionsService.settle(claimed, 'answered'); return; }
       if (runtime.getActiveTurnId?.('codex', sessionId)) {
         asyncQuestionsService.settle(claimed, 'pending', 'The turn changed. Review the conversation before submitting again.');
@@ -39,10 +41,11 @@ export async function answerAsyncQuestions(
       asyncQuestionsService.settle(claimed, 'pending', 'The questions no longer belong to this conversation thread.');
       return;
     }
-    const message = claimed;
     const result = await runIdle(sessionId, command, {
       messageId: message.submissionId,
       expectedThreadId: message.threadId,
+      // The CLI may have rewound this same thread before its watcher ran.
+      verifyQuestionHistory,
       onTurnAccepted: () => asyncQuestionsService.settle(message, 'answered'),
       onTurnRejected: (error: unknown, submissionAttempted: boolean) => {
         const uncertain = submissionAttempted && error instanceof AppError && ['CODEX_APP_SERVER_TIMEOUT', 'CODEX_APP_SERVER_UNAVAILABLE'].includes(error.code);

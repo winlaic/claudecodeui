@@ -70,7 +70,7 @@ export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, rou
   isConnected?: boolean;
 }) {
   const { isSessionBound, isCurrentSession } = useChatSessionBinding(routeSessionId, boundSessionId);
-  return <>{questions.filter((message) => message.status !== 'answered').map((message) => (
+  return <>{questions.filter((message) => message.status !== 'answered' && message.status !== 'retired').map((message) => (
     <QuestionCard key={`${message.sessionId}:${message.threadId}:${message.messageId}`}
       message={message} sendMessage={sendMessage} isConnected={isConnected}
       isSessionBound={isSessionBound && message.sessionId === boundSessionId} isCurrentSession={isCurrentSession} />

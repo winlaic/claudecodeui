@@ -27,6 +27,8 @@ export const codexInteractionsStore = {
     if (previous.threadId && threadId && previous.threadId !== threadId) return;
     const merged = questions.filter((question) => !previous.threadId || question.threadId === previous.threadId).map((question) => {
       const current = previous.questions.find((item) => item.messageId === question.messageId);
+      if (current?.status === 'retired') return current;
+      if (question.status === 'retired') return question;
       return current?.status === 'answered' ? current : question;
     });
     const ids = new Set(merged.map((question) => question.messageId));
@@ -36,7 +38,8 @@ export const codexInteractionsStore = {
     const previous = snapshot(question.sessionId);
     if (previous.threadId && question.threadId !== previous.threadId) return;
     const current = previous.questions.find((item) => item.messageId === question.messageId);
-    if (current?.status === 'answered' && question.status !== 'answered') return;
+    if (current?.status === 'retired') return;
+    if (current?.status === 'answered' && question.status !== 'retired' && question.status !== 'answered') return;
     update(question.sessionId, { ...previous, questions: [...previous.questions.filter((item) => item.messageId !== question.messageId), question].sort((a, b) => a.createdAt.localeCompare(b.createdAt)) });
   },
 };

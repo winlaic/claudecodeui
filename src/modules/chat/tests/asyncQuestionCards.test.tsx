@@ -122,6 +122,19 @@ describe('asynchronous questions beside the real composer controls', () => {
     expect(codexInteractionsStore.snapshot('other-session').turnId).toBeNull();
   });
 
+  it('hides a retired group across stale history and realtime replay on the same thread', () => {
+    const group = { ...message(), sessionId: 'same-thread-rewind' };
+    const retired = { ...group, status: 'retired' as const };
+    codexInteractionsStore.upsert(group);
+    codexInteractionsStore.upsert(retired);
+    codexInteractionsStore.replaceQuestions(group.sessionId, [group]);
+    codexInteractionsStore.upsert(group);
+    const { questions } = codexInteractionsStore.snapshot(group.sessionId);
+    expect(questions[0].status).toBe('retired');
+    const view = render(<AsyncQuestionCards boundSessionId={group.sessionId} questions={questions} sendMessage={vi.fn()} />);
+    expect(view.container.querySelector('[data-question-id]')).toBeNull();
+  });
+
   it('retires questions when the native thread changes and ignores late events from the previous thread', () => {
     const group = { ...message(), sessionId: 'changed-thread-session' };
     codexInteractionsStore.setTurn(group.sessionId, 'turn-1', group.threadId);

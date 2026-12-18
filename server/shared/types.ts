@@ -826,7 +826,8 @@ export type AsyncQuestionMessage = {
   messageId: string;
   createdAt: string;
   questions: Array<{ id: string; question: string; options: string[] }>;
-  status: 'pending' | 'submitting' | 'answered';
+  /** Retired groups are absent from the current rollout and cannot be submitted or replayed. */
+  status: 'pending' | 'submitting' | 'answered' | 'retired';
   submissionId?: string;
   answers?: string[];
   error?: string;

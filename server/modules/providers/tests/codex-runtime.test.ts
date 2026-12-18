@@ -215,3 +215,54 @@ test('idle answer precondition rejects a changed native thread before starting',
   assert.equal(connections, 0);
   assert.ok(rejected instanceof AppError && rejected.code === 'QUESTION_THREAD_CHANGED');
 });
+
+for (const duringStart of [false, true]) {
+  test(`abort releases only unsent answers (turn/start dispatched=${duringStart})`, async t => {
+    const harness = connectionHarness();
+    const sessionId = 'abort-answer';
+    const rejected: boolean[] = [];
+    const original = harness.connection.call.bind(harness.connection);
+    t.mock.method(harness.connection, 'call', async (method: string, params: unknown) => {
+      if (method === (duringStart ? 'turn/start' : 'thread/resume')) {
+        assert.equal(codexRuntime.abort(sessionId), true);
+        throw new Error('connection closed');
+      }
+      return original(method, params);
+    });
+    t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+    await codexRuntime.run('answer', {
+      sessionId, expectedThreadId: 'native-thread',
+      onTurnRejected: (_error: unknown, attempted: boolean) => rejected.push(attempted),
+    }, { send() {} }, context);
+    assert.deepEqual(rejected, duringStart ? [] : [false]);
+  });
+}
+
+test('active question checks current native history before steering', async t => {
+  const harness = connectionHarness();
+  const original = harness.connection.call.bind(harness.connection);
+  t.mock.method(harness.connection, 'call', async (method: string, params: unknown) => {
+    if (method === 'thread/read') {
+      assert.deepEqual(params, { threadId: 'native-thread', includeTurns: true });
+      return { thread: { id: 'native-thread', turns: [] } };
+    }
+    return original(method, params);
+  });
+  t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
+  const sessionId = 'active-rewind';
+  const run = codexRuntime.run('task', { sessionId }, { send() {} }, context);
+  try {
+    await waitFor(() => codexRuntime.getActiveTurnId(sessionId) === 'turn-1');
+    await assert.rejects(codexRuntime.steer(sessionId, 'answer', {
+      messageId: 'submission', expectedTurnId: 'turn-1',
+      verifyQuestionHistory: (thread: AnyRecord) => {
+        assert.deepEqual(thread.turns, []);
+        throw new Error('retired');
+      },
+    }), /retired/);
+    assert.ok(!harness.calls.some(call => call.method === 'turn/steer'));
+  } finally {
+    harness.complete();
+    await run;
+  }
+});

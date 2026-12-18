@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test, { type TestContext } from 'node:test';
 
+import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexSessionSynchronizer } from '@/modules/providers/list/codex/codex-session-synchronizer.provider.js';
@@ -18,6 +19,7 @@ function deferred<T>() {
 }
 
 async function indexFixture(t: TestContext) {
+  await mkdir('tmp', { recursive: true });
   const root = await mkdtemp(path.resolve('tmp/codex-index-'));
   const directory = path.join(root, '.codex/sessions/2026/01/01');
   const workspace = path.join(root, 'workspace');
@@ -36,6 +38,7 @@ async function indexFixture(t: TestContext) {
   });
   const paths = new Map<string, string>();
   const calls: string[] = [];
+  const questionHistory = new Map<string, string[]>();
   let connections = 0;
   let failure = false;
   let beforeReply: ((threadId: string, selectedPath: string) => Promise<void>) | undefined;
@@ -43,7 +46,12 @@ async function indexFixture(t: TestContext) {
     async call(method: string, raw: unknown) {
       assert.equal(method, 'thread/read');
       const params = raw as { threadId: string; includeTurns: boolean };
-      assert.equal(params.includeTurns, false);
+      if (params.includeTurns) {
+        const ids = questionHistory.get(params.threadId);
+        assert.ok(ids);
+        return { thread: { id: params.threadId, path: paths.get(params.threadId),
+          turns: [{ items: ids.map(id => ({ type: 'agentMessage', id })) }] } };
+      }
       calls.push(params.threadId);
       if (failure) throw new Error('metadata temporarily unavailable');
       const selectedPath = paths.get(params.threadId)!;
@@ -69,7 +77,7 @@ async function indexFixture(t: TestContext) {
   };
   const seed = (threadId: string, file: string) => sessionsDb.createSession(threadId, 'codex', workspace,
     'Preserved title', undefined, undefined, file);
-  return { root, workspace, write, seed, paths, calls, get connections() { return connections; },
+  return { root, workspace, write, seed, paths, calls, questionHistory, get connections() { return connections; },
     fail(value: boolean) { failure = value; },
     hold(callback: typeof beforeReply) { beforeReply = callback; } };
 }
@@ -244,4 +252,80 @@ test('a vanished canonical transcript does not replace an existing valid index',
   fixture.paths.set('thread', path.join(fixture.root, 'missing.jsonl'));
   await assert.rejects(new CodexSessionSynchronizer().synchronizeFile(old), { code: 'CODEX_INDEX_METADATA_INVALID' });
   assert.equal(sessionsDb.getSessionById('thread')?.jsonl_path, current);
+});
+
+test('1,000 concurrent thread updates bound both native calls and file work', async t => {
+  const fixture = await indexFixture(t);
+  let reads = 0;
+  let applies = 0;
+  let peakReads = 0;
+  let peakApplies = 0;
+  const tick = () => new Promise<void>(resolve => setImmediate(resolve));
+  fixture.hold(async () => {
+    peakReads = Math.max(peakReads, ++reads);
+    await tick();
+    reads--;
+  });
+  const updates = Array.from({ length: 1000 }, (_, i) => {
+    const id = String(i);
+    fixture.paths.set(id, id);
+    return codexThreadIndex.synchronize(id, () => true, async current => {
+      peakApplies = Math.max(peakApplies, ++applies);
+      await tick();
+      applies--;
+      return current;
+    });
+  });
+  assert.deepEqual(await Promise.all(updates), Array.from({ length: 1000 }, (_, i) => String(i)));
+  assert.ok(peakReads > 0 && peakReads <= 8);
+  assert.ok(peakApplies > 0 && peakApplies <= 8);
+  assert.equal(fixture.connections, 1);
+});
+
+test('title discovery handles a multi-block UTF-8 task row without a final newline', async t => {
+  const fixture = await indexFixture(t);
+  const file = await fixture.write('legacy', 'old', 'legacy');
+  await appendFile(file, JSON.stringify({ type: 'event_msg', payload: {
+    type: 'task_complete', padding: '测'.repeat(50000), last_agent_message: '新的标题',
+  } }));
+  await new CodexSessionSynchronizer().synchronizeFile(file);
+  assert.equal(sessionsDb.getSessionById('legacy')?.custom_name, '新的标题');
+});
+
+test('same-thread rewind keeps inherited questions and rejects only those past the cutoff', async t => {
+  const fixture = await indexFixture(t);
+  const id = 'rewound';
+  const before = await fixture.write(id, 'before');
+  const after = await fixture.write(id, 'after');
+  fixture.seed(id, before);
+  for (const messageId of ['inherited', 'removed']) {
+    asyncQuestionsService.record(id, id, messageId, [{ title: messageId }]);
+  }
+  fixture.paths.set(id, after);
+  fixture.questionHistory.set(id, ['inherited']);
+  const synchronizer = new CodexSessionSynchronizer();
+  await synchronizer.synchronizeFile(before);
+  assert.equal(sessionsDb.getSessionById(id)?.jsonl_path, after);
+  assert.deepEqual(asyncQuestionsService.list(id).map(message => message.status), ['pending', 'retired']);
+  assert.throws(() => asyncQuestionsService.claim(id, 'removed', 'late', ['A']), { code: 'QUESTION_RETIRED' });
+  assert.equal(asyncQuestionsService.claim(id, 'inherited', 'valid', ['B'])?.status, 'submitting');
+});
+
+test('a full scan of 1,000 transcripts caps concurrent thread/read requests', async t => {
+  const fixture = await indexFixture(t);
+  let inflight = 0;
+  let peak = 0;
+  fixture.hold(async () => {
+    peak = Math.max(peak, ++inflight);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    inflight--;
+  });
+  for (let i = 0; i < 1000; i++) {
+    const id = `scan-${i}`;
+    fixture.paths.set(id, await fixture.write(id, 'current'));
+  }
+  assert.equal(await new CodexSessionSynchronizer().synchronize(), 1000);
+  assert.equal(new Set(fixture.calls).size, 1000);
+  assert.ok(peak > 0 && peak <= 8);
+  assert.equal(fixture.connections, 1);
 });
