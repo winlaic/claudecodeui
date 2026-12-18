@@ -6,6 +6,7 @@ import test from 'node:test';
 import { initializeDatabase, closeConnection, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import { createNativeCodexFixture, waitForNative } from '@/modules/providers/tests/fixtures/codex-native.fixture.js';
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { CodexHistoryOperations } from '@/modules/providers/list/codex/codex-history-operations.provider.js';
 import { codexRuntime } from '@/modules/providers/list/codex/codex-runtime.provider.js';
 import { sessionHistoryOperationsService as service } from '@/modules/providers/services/session-history-operations.service.js';
 import type { AnyRecord, ProviderRuntimeContext } from '@/shared/types.js';
@@ -58,4 +59,21 @@ test('real application operations: first-turn same-ID edit, versioned history an
   assert.ok(events.some((event) => event.kind === 'text' && event.role === 'user' && event.historyVersion === 1));
   assert.equal((await service.settleSend('native-app-test', operation.operationId)).sendStatus, 'accepted');
   console.log('[INFO] Verified application journal, cold preview, first-turn ID preservation and native send receipt', { root: fixture.root });
+});
+
+test('native append during resume aborts before thread/revert', async (t) => {
+  let resumed = false;
+  const calls: string[] = [];
+  const connection = { async call(method: string) {
+    calls.push(method);
+    if (method === 'thread/read') return { thread: { historyMode: 'paginated', status: { type: 'idle' } } };
+    if (method === 'thread/turns/list') return { data: [{ id: resumed ? 'newer' : 'original' }], nextCursor: null };
+    if (method === 'thread/resume') resumed = true;
+    return { data: [], nextCursor: null };
+  } };
+  t.mock.method(codexAppServer, 'withConnection', async (run: (conn: typeof connection) => unknown) => run(connection));
+  await assert.rejects(new CodexHistoryOperations().revert({ nativeSessionId: 'native', projectPath: '/tmp' },
+    'original', () => assert.fail('unexpected submission'), ['original']), { code: 'HISTORY_VERSION_CHANGED' });
+  assert.ok(resumed);
+  assert.ok(!calls.includes('thread/revert'));
 });

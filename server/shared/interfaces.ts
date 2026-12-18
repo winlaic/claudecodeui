@@ -151,7 +151,7 @@ export interface IProviderSessionQueue {
 /** Application history coordination consumes this provider-native mutation boundary. */
 export interface IProviderHistoryOperations {
   inspect(reference: ProviderHistoryReference, targetTurnId?: string): Promise<ProviderHistorySnapshot>;
-  revert(reference: ProviderHistoryReference, targetTurnId: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void>;
+  revert(reference: ProviderHistoryReference, targetTurnId: string, onSubmitted: (receipt: ProviderSubmissionReceipt) => void, expectedTurnIds: readonly string[]): Promise<void>;
   hasInput(reference: ProviderHistoryReference, clientId: string): Promise<boolean>;
   readInput(reference: ProviderHistoryReference, turnId: string, itemId: string): Promise<SessionRestoredInput>;
 }

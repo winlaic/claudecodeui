@@ -211,7 +211,7 @@ export const sessionHistoryOperationsService = {
         // Native queue changes outside CloudCLI also invalidate the preview.
         const current = await provider.historyOperations!.inspect(reference, request.targetTurnId);
         if (current.queuedInputs.length || !sameTurns(current.turnIds, before.turnIds) || current.active) throw new Error('The native conversation changed before revert.');
-        await provider.historyOperations!.revert(reference, request.targetTurnId, (receipt) => { sessionHistoryOperationsDb.save(operation, undefined, receipt); });
+        await provider.historyOperations!.revert(reference, request.targetTurnId, (receipt) => { sessionHistoryOperationsDb.save(operation, undefined, receipt); }, before.turnIds);
       } catch (error) {
         operation = { ...operation, error: errorMessage(error) };
       }

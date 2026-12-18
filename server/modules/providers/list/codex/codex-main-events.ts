@@ -60,7 +60,9 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
     if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
       const questionMessage = asyncQuestionsService.record(sessionId, questionOrigin?.targetThreadId ?? threadId, item.id, item.questions, questionOrigin?.sourceTurnId ?? currentTurnId, historyVersion);
       if (questionMessage) notifySessionQuestion(writer.userId, questionMessage);
-      if (questionMessage) send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
+      // Run writers retain background viewers. Only the scoped subscription
+      // channel may carry question state, including a previously saved answer.
+      if (questionMessage) asyncQuestionsService.publish(questionMessage);
     }
   };
   const fragment = (id: string, kind: NormalizedMessage['kind'], content: string) => {

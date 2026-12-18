@@ -744,6 +744,8 @@ function handleChatSubscribe(
   dependencies: ChatWebSocketDependencies
 ): void {
   const targets = Array.isArray(data.sessions) ? data.sessions : [];
+  // The current subscription list supersedes the last view on this socket.
+  subscriptions.clear();
 
   for (const target of targets) {
     if (!target || typeof target !== 'object') {

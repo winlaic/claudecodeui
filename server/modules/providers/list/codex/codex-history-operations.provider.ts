@@ -69,13 +69,25 @@ export class CodexHistoryOperations implements IProviderHistoryOperations {
     return codexAppServer.withConnection((connection) => new CodexInputReceiptsReader(new CodexProtocolClient(connection)).hasInput(reference.nativeSessionId, clientId));
   }
 
-  revert(reference: ProviderHistoryReference, targetTurnId: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<void> {
+  revert(reference: ProviderHistoryReference, targetTurnId: string, onSubmitted: (receipt: ProviderSubmissionReceipt) => void, expectedTurnIds: readonly string[]): Promise<void> {
     return codexAppServer.withConnection(async (connection) => {
       const rpc = new CodexProtocolClient(connection);
       const before = await inspect(rpc, reference, targetTurnId);
       if (before.active) throw new AppError('Stop the running turn before reverting.', { code: 'SESSION_BUSY', statusCode: 409 });
       if (!before.canRevert) throw new AppError('This conversation needs native history migration before reverting.', { code: 'REQUIRES_NATIVE_MIGRATION', statusCode: 409 });
+      if (before.queuedInputs.length || before.turnIds.length !== expectedTurnIds.length
+        || before.turnIds.some((id, index) => id !== expectedTurnIds[index])) {
+        throw new AppError('History changed before resume.', { code: 'HISTORY_VERSION_CHANGED', statusCode: 409 });
+      }
       await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true });
+      // Another native client can append while resume is pending. The RPC has
+      // no compare-and-swap parameter, so check the head immediately before writing.
+      const tail = await rpc.call('thread/turns/list', {
+        threadId: reference.nativeSessionId, sortDirection: 'desc', limit: 1, itemsView: 'notLoaded',
+      });
+      if (tail.data[0]?.id !== expectedTurnIds.at(-1)) {
+        throw new AppError('History changed during resume.', { code: 'HISTORY_VERSION_CHANGED', statusCode: 409 });
+      }
       await rpc.call('thread/revert', { threadId: reference.nativeSessionId, beforeTurnId: targetTurnId }, onSubmitted);
     });
   }

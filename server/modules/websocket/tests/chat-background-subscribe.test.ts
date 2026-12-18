@@ -176,9 +176,14 @@ test('question answers are scoped to subscribed sockets including multiple tabs'
           { runtime: { hasBackgroundWork: () => false, getPendingApprovalsForSession: () => [] } as never });
         tab.emit('message', JSON.stringify({ type: 'chat.subscribe', sessions: [{ sessionId: tab === tabs[2] ? 'other' : SESSION_ID }] }));
       }
+      asyncQuestionsService.publish({ sessionId: SESSION_ID, messageId: 'q', threadId: 't', status: 'pending',
+        questions: [], createdAt: new Date().toISOString() });
+      assert.deepEqual(tabs.map(tab => tab.frames.some(frame => frame.kind === 'async_question')), [true, true, false]);
+      for (const tab of tabs) tab.frames.length = 0;
+      tabs[1].emit('message', JSON.stringify({ type: 'chat.subscribe', sessions: [{ sessionId: 'other' }] }));
       asyncQuestionsService.publish({ sessionId: SESSION_ID, messageId: 'q', threadId: 't', status: 'answered',
         questions: [], answers: ['private answer'], createdAt: new Date().toISOString() });
-      assert.deepEqual(tabs.map(tab => tab.frames.some(frame => frame.kind === 'async_question')), [true, true, false]);
+      assert.deepEqual(tabs.map(tab => tab.frames.some(frame => frame.kind === 'async_question')), [true, false, false]);
     } finally { for (const tab of tabs) tab.emit('close'); }
   });
 });
