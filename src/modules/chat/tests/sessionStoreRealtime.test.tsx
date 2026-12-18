@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
 import type { NormalizedMessage } from '@/shared/types';
@@ -34,4 +34,28 @@ describe('native item snapshots in realtime history', () => {
     ]);
     expect(result.current.getMessages('another-session')[0].content).toBe('another thread');
   });
+});
+
+it('batches interleaved native fragments, ignores duplicate seq and replaces on replay and completion', () => {
+  vi.useFakeTimers();
+  const { result, unmount } = renderHook(() => useSessionStore());
+  try {
+    const send = (row: NormalizedMessage) => result.current.appendRealtime('session', row);
+    const delta = (id: string, content: string, seq: number) => ({ ...message(id, content), itemDelta: true, nativeItemId: id, turnId: 'a', seq });
+    act(() => {
+      send(delta('one', 'hel', 1));
+      send(delta('two', 'second', 2));
+      send(delta('one', 'lo', 3));
+      send(delta('one', 'lo', 3));
+      vi.advanceTimersByTime(60);
+    });
+    expect(result.current.getMessages('session').map(row => row.content)).toEqual(['hello', 'second']);
+    act(() => {
+      send({ ...delta('one', 'hello replay', 4), itemDelta: undefined });
+      send(delta('one', '!', 5));
+      send({ ...delta('two', 'final', 6), itemDelta: undefined });
+      vi.advanceTimersByTime(60);
+    });
+    expect(result.current.getMessages('session').map(row => row.content)).toEqual(['hello replay!', 'final']);
+  } finally { unmount(); vi.useRealTimers(); }
 });

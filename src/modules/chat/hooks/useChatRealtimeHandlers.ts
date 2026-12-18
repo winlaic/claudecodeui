@@ -130,7 +130,7 @@ export function useChatRealtimeHandlers({
       // Record replay progress for every sequenced live event.
       if (sid && typeof msg.seq === 'number') {
         const known = lastSeqRef.current.get(sid) ?? 0;
-        if (msg.seq > known) {
+        if (msg.seq === 1 || msg.seq > known) {
           lastSeqRef.current.set(sid, msg.seq);
         }
       }

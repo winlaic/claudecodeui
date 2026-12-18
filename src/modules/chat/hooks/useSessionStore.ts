@@ -1,4 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { foldCodexDelta } from '@/protocol/codexStream';
 import { ApiRequestError } from '@/shared/api';
 /**
  * Session-keyed message store.
@@ -429,6 +431,17 @@ export function useSessionStore() {
     notify(sessionId);
   }, [notify]);
 
+  // Store fragments immediately, but reconcile and render at most once per
+  // frame interval per session. A final snapshot always bypasses the timer.
+  const pendingRenders = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    const timers = pendingRenders.current;
+    return () => {
+      for (const timer of timers.values()) clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
+
   const appendRealtime = useCallback((sessionId: string, msg: NormalizedMessage) => {
     const slot = getSlot(sessionId);
     if (typeof msg.historyVersion === 'number' && msg.historyVersion < (slot.historyVersion ?? 0)) return;
@@ -447,14 +460,27 @@ export function useSessionStore() {
           const clientId = message.id.slice('local_'.length);
           return normalizedMessage.id !== clientId && !normalizedMessage.id.startsWith(`${clientId}_`);
         }) : slot.realtimeMessages;
-    const index = realtime.findIndex((message) => message.id === normalizedMessage.id);
+    const index = realtime.findIndex(message => message.id === normalizedMessage.id
+      && (!normalizedMessage.nativeItemId || (message.threadId === normalizedMessage.threadId && message.turnId === normalizedMessage.turnId)));
+    const previous = realtime[index];
+    if (msg.itemDelta && previous?.seq !== undefined && msg.seq !== undefined && previous.seq >= msg.seq) return;
+    const next = foldCodexDelta(previous, normalizedMessage);
     let updated = [...realtime];
-    if (index < 0) updated.push(normalizedMessage);
-    else updated[index] = normalizedMessage;
+    if (index < 0) updated.push(next);
+    else updated[index] = next;
     if (updated.length > MAX_REALTIME_MESSAGES) {
       updated = updated.slice(-MAX_REALTIME_MESSAGES);
     }
     slot.realtimeMessages = updated;
+    if (msg.itemDelta) {
+      if (!pendingRenders.current.has(sessionId)) {
+        pendingRenders.current.set(sessionId, setTimeout(() => {
+          pendingRenders.current.delete(sessionId);
+          if (recomputeMergedIfNeeded(slot)) notify(sessionId);
+        }, 60));
+      }
+      return;
+    }
     recomputeMergedIfNeeded(slot);
     notify(sessionId);
   }, [getSlot, notify]);

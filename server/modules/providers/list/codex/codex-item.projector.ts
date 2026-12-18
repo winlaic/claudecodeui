@@ -114,7 +114,7 @@ export function projectCodexItem(item: ThreadItem, context: {
   }
   const projected = item.type === 'reasoning' || raw.type === 'tool_use' ? messages.normalizeHistoryEntry(raw, context.sessionId) : messages.normalizeMessage(raw, context.sessionId);
   return projected.map((message) => ({ ...message,
-    ...(message.kind === 'tool_use' ? { toolResult: projected.find((row) => row.kind === 'tool_result' && row.toolId === message.toolId) } : {}),
+    ...(message.kind === 'tool_use' && !(item.type === 'commandExecution' && context.itemPhase) ? { toolResult: projected.find((row) => row.kind === 'tool_result' && row.toolId === message.toolId) } : {}),
     threadId: context.threadId, turnId: context.turnId,
     nativeItemId: item.id, providerMetadata: metadata,
     ...(item.type === 'agentMessage' ? { delivery: item.delivery } : {}) }));

@@ -798,7 +798,9 @@ function handleChatSubscribe(
     // replaying them (e.g. after a page reload where the client's lastSeq is
     // 0) would duplicate messages the history fetch already returned.
     if (isProcessing) {
-      for (const event of chatRunRegistry.replayEvents(sessionId, lastSeq)) {
+      const cursor = run && lastSeq > run.lastSeq ? 0 : lastSeq;
+      if (run && cursor < run.evictedThrough) sendJson(ws, { kind: 'history_refresh_required', sessionId });
+      for (const event of chatRunRegistry.replayEvents(sessionId, cursor)) {
         // The subscription snapshot already contains authoritative question state.
         if (event.kind === 'async_question') continue;
         sendJson(ws, event);

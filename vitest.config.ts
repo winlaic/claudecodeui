@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: {
       'liquid-glass-react': fileURLToPath(new URL('./vendor/liquid-glass-react/index.tsx', import.meta.url)),
+      '@/protocol': fileURLToPath(new URL('./shared', import.meta.url)),
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },

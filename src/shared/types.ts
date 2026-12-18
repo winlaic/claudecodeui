@@ -573,8 +573,11 @@ export type SideQuestionEvent = {
 
 /** A provider-agnostic transcript event as normalized by the backend adapters, with all kind-specific fields kept flat; it is the shape the session store holds and that chat converts into ChatMessage for rendering, so treat it as the wire contract rather than a view model. */
 export type NormalizedMessage = {
+  /** Append this frame's content to the matching native item. Final and replay snapshots replace it. */
+  itemDelta?: boolean;
   /** Client render identity; protocol IDs can change when a streaming placeholder is finalized. */
   renderId?: string;
+  threadId?: string;
   /** Native source identity retained by history and live item projection. */
   nativeItemId?: string;
   turnId?: string;

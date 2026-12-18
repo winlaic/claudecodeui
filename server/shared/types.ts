@@ -502,6 +502,8 @@ export type CompactionInfo = {
 };
 
 export type NormalizedMessage = {
+  /** Append this frame's content to the matching native item. Final and replay snapshots replace it. */
+  itemDelta?: boolean;
   id: string;
   /** Native source identity retained by item projection and source-turn event filtering. */
   nativeItemId?: string;

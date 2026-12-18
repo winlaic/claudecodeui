@@ -1,3 +1,4 @@
+import { foldCodexDelta } from '../../../../shared/codexStream.js';
 import { sessionsDb } from '@/modules/database/index.js';
 import { ChatSessionWriter } from '@/modules/websocket/services/chat-session-writer.service.js';
 import { broadcastSessionUpserted } from '@/modules/websocket/services/session-upsert-broadcast.service.js';
@@ -30,7 +31,10 @@ type ChatRun = {
   nativeTurnId?: string;
   /** Execution coordinators release this run’s admission after an acknowledged stop, before announcing completion. */
   onStopConfirmed?: () => void;
-  events: NormalizedMessage[];
+  readonly events: NormalizedMessage[];
+  replay: Map<string, { event: NormalizedMessage; bytes: number }>;
+  replayBytes: number;
+  evictedThrough: number;
   writer: ChatSessionWriter;
   startedAt: number;
   completedAt: number | null;
@@ -50,6 +54,37 @@ const COMPLETED_RUN_RETENTION_MS = 5 * 60 * 1000;
  * REST history refresh, which is always the authoritative source.
  */
 const MAX_BUFFERED_EVENTS_PER_RUN = 5000;
+const MAX_REPLAY_BYTES = 8 * 1024 * 1024;
+
+// Only materialize an item's latest value for reconnect. Account for the encoded
+// delta alone so buffering a long stream never reserializes the growing prefix.
+function recordForReplay(run: ChatRun, frame: NormalizedMessage): void {
+  const key = frame.provider === 'codex' && frame.nativeItemId
+    ? JSON.stringify([frame.historyVersion, frame.threadId, frame.turnId, frame.id])
+    : String(frame.seq);
+  const previous = run.replay.get(key);
+  const bytes = frame.itemDelta && previous
+    ? previous.bytes + Buffer.byteLength(JSON.stringify(frame.content ?? '')) - 2 + 1
+    : Buffer.byteLength(JSON.stringify(frame)) + (frame.itemDelta ? 64 : 0);
+  // A too-large replacement must not discard the last usable preview.
+  if (bytes > MAX_REPLAY_BYTES) {
+    run.evictedThrough = frame.seq!;
+    return;
+  }
+  const event = foldCodexDelta(previous?.event, frame);
+  if (previous) {
+    run.replayBytes -= previous.bytes;
+    run.replay.delete(key);
+  }
+  run.replay.set(key, { event, bytes });
+  run.replayBytes += bytes;
+  while (run.replayBytes > MAX_REPLAY_BYTES || run.replay.size > MAX_BUFFERED_EVENTS_PER_RUN) {
+    const [oldest, removed] = run.replay.entries().next().value!;
+    run.replay.delete(oldest);
+    run.replayBytes -= removed.bytes;
+    run.evictedThrough = Math.max(run.evictedThrough, removed.event.seq!);
+  }
+}
 
 /**
  * Active and recently-completed runs keyed by app session id.
@@ -147,10 +182,7 @@ function decorateAndRecordEvent(run: ChatRun, message: NormalizedMessage): Norma
     notifyRunSettled(run.appSessionId);
   }
 
-  run.events.push(outbound);
-  if (run.events.length > MAX_BUFFERED_EVENTS_PER_RUN) {
-    run.events.splice(0, run.events.length - MAX_BUFFERED_EVENTS_PER_RUN);
-  }
+  recordForReplay(run, outbound);
 
   return outbound;
 }
@@ -271,7 +303,10 @@ export const chatRunRegistry = {
       lastSeq: 0,
       historyVersion: undefined,
       onStopConfirmed: input.onStopConfirmed,
-      events: [],
+      replay: new Map(),
+      replayBytes: 0,
+      evictedThrough: 0,
+      get events() { return Array.from(this.replay.values(), entry => entry.event); },
       writer: null as unknown as ChatSessionWriter,
       startedAt: Date.now(),
       completedAt: null,

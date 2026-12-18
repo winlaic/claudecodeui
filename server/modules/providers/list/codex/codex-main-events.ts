@@ -6,15 +6,49 @@ import { asyncQuestionsService } from '@/modules/providers/services/async-questi
 
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 
+// Keep only a bounded UTF-8 prefix for commands lacking an authoritative final result.
+const COMMAND_PREVIEW_BYTES = 64 * 1024;
+const TRUNCATED = '\n… [output truncated]';
+
+function appendPreview(preview: { text: string; bytes: number; truncated: boolean }, delta: string): string {
+  if (preview.truncated) return '';
+  const remaining = COMMAND_PREVIEW_BYTES - preview.bytes;
+  const size = Buffer.byteLength(delta);
+  if (size > remaining) {
+    const bytes = Buffer.from(delta.slice(0, remaining));
+    let end = Math.min(remaining, bytes.length);
+    while (end > 0 && (bytes[end] & 0xc0) === 0x80) end--;
+    delta = bytes.toString('utf8', 0, end) + TRUNCATED;
+    preview.truncated = true;
+  }
+  preview.bytes += Buffer.byteLength(delta);
+  preview.text += delta;
+  return delta;
+}
+
 /** Main Codex runtime maps app-server items into existing transcript rows with stable native IDs. */
 export function createCodexMainEvents(sessionId: string, threadId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext, questionOrigin?: { targetThreadId: string; sourceTurnId: string }) {
   const historyVersion = context.historyVersion ?? 0;
   const send = (message: NormalizedMessage) => writer.send({ ...message, historyVersion });
   const items = new Map<string, AnyRecord>();
   let currentTurnId = '';
+  const commands = new Map<string, { text: string; bytes: number; truncated: boolean }>();
+  const reasoningSections = new Map<string, string>();
   const primaryInputs = new Map<string, string>();
   const emit = (item: AnyRecord, itemPhase?: 'started' | 'completed') => {
-    items.set(item.id, item);
+    if (item.type === 'commandExecution') {
+      const previous = commands.get(item.id);
+      const preview = { text: '', bytes: 0, truncated: false };
+      if (item.aggregatedOutput != null) appendPreview(preview, item.aggregatedOutput);
+      const result = item.aggregatedOutput == null && previous ? previous : preview;
+      item = { ...item, aggregatedOutput: result.text };
+      if (itemPhase === 'completed') commands.delete(item.id);
+      else commands.set(item.id, result);
+    }
+    if (itemPhase === 'completed') {
+      items.delete(item.id);
+      reasoningSections.delete(item.id);
+    } else if (item.type === 'fileChange') items.set(item.id, item);
     if (item.type === 'userMessage') {
       if (!primaryInputs.has(currentTurnId)) primaryInputs.set(currentTurnId, item.id);
       const text = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
@@ -29,6 +63,16 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
       if (questionMessage) send({ kind: 'async_question', id: 'question_' + item.id, sessionId, provider: 'codex', timestamp: questionMessage.createdAt, questionMessage });
     }
   };
+  const fragment = (id: string, kind: NormalizedMessage['kind'], content: string) => {
+    if (!content) return;
+    send(createNormalizedMessage({
+      provider: 'codex', sessionId, threadId, turnId: currentTurnId, nativeItemId: id, kind, content, itemDelta: true,
+      id: kind === 'tool_result' ? `${id}_result` : id,
+      ...(kind === 'tool_result' ? { toolId: id, isError: false } : {}),
+      ...(kind === 'tool_use' ? { toolId: id, toolName: 'ExitPlanMode' } : {}),
+      ...(kind === 'text' ? { role: 'assistant' } : {}),
+    }));
+  };
   return {
     item: emit,
     /** A completed turn retains only items that can still receive background output. */
@@ -39,21 +83,18 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
       if (method === 'item/started' || method === 'item/completed') {
         if (params.item) emit(params.item, method === 'item/started' ? 'started' : 'completed');
       } else if (method === 'item/agentMessage/delta' || method === 'item/plan/delta') {
-        const previous = items.get(params.itemId) ?? { type: method === 'item/plan/delta' ? 'plan' : 'agentMessage', id: params.itemId, text: '' };
-        emit({ ...previous, text: (previous.text ?? '') + params.delta });
+        fragment(params.itemId, method === 'item/plan/delta' ? 'tool_use' : 'text', params.delta);
       } else if (method === 'item/commandExecution/outputDelta') {
-        const previous = items.get(params.itemId);
-        if (previous) emit({ ...previous, aggregatedOutput: (previous.aggregatedOutput ?? '') + params.delta });
+        const preview = commands.get(params.itemId);
+        if (preview) fragment(params.itemId, 'tool_result', appendPreview(preview, params.delta));
       } else if (method === 'item/fileChange/patchUpdated') {
         const previous = items.get(params.itemId) ?? { type: 'fileChange', id: params.itemId, status: 'inProgress' };
         emit({ ...previous, changes: params.changes });
       } else if (method === 'item/reasoning/summaryTextDelta' || method === 'item/reasoning/textDelta') {
-        const previous = items.get(params.itemId) ?? { type: 'reasoning', id: params.itemId, summary: [], content: [] };
-        const field = method.includes('summary') ? 'summary' : 'content';
-        const index = params.summaryIndex ?? params.contentIndex ?? 0;
-        const parts = [...(previous[field] ?? [])];
-        parts[index] = (parts[index] ?? '') + params.delta;
-        emit({ ...previous, [field]: parts });
+        const section = method + ':' + (params.summaryIndex ?? params.contentIndex ?? 0);
+        const previous = reasoningSections.get(params.itemId);
+        reasoningSections.set(params.itemId, section);
+        fragment(params.itemId, 'thinking', (previous && previous !== section ? '\n' : '') + params.delta);
       } else if (method === 'turn/plan/updated') {
         for (const message of context.normalizeMessage({ type: 'item', itemType: 'todo_list', itemId: `plan_${params.turnId}`, items: params.plan?.map((step: AnyRecord) => ({ text: step.step, completed: step.status === 'completed' })) }, sessionId)) writer.send(message);
       } else if (method === 'thread/tokenUsage/updated') {
