@@ -579,6 +579,7 @@ function ChatInterface({
     <PermissionContext.Provider value={permissionContextValue}>
       <ScrollOverlayLayout className="h-full" overlay={<ComposerTranscriptOverlay key={selectedSession?.id ?? currentSessionId ?? 'new'}
         questions={provider === 'codex' ? codexInteractions.questions : []}
+        permissions={{ pendingPermissionRequests, providerLabel: selectedProviderLabel, handlePermissionDecision, handleGrantToolPermission }}
         showJump={isUserScrolledUp && chatMessages.length > 0} onJump={scrollToBottomAndReset} sendMessage={sendMessage}
         boundSessionId={selectedSession?.id ?? currentSessionId ?? null} routeSessionId={routeSessionId} isConnected={isConnected} />}>
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>

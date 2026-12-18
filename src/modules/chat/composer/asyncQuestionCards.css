@@ -4,7 +4,7 @@
   pointer-events: auto;
 }
 
-.async-question-card {
+.pending-interaction-card {
   width: 100%;
   pointer-events: auto;
   min-width: 0;
@@ -44,12 +44,17 @@
   transition: background-color 150ms, color 150ms;
 }
 
-.async-question-card-action:hover {
+.pending-interaction-card-disclosure {
+  width: 100%;
+  text-align: left;
+}
+
+.pending-interaction-card-disclosure:hover .async-question-card-action {
   background: hsl(var(--primary) / 0.08);
   color: hsl(var(--foreground));
 }
 
-.async-question-card-action:focus-visible {
+.pending-interaction-card-disclosure:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: -2px;
 }
@@ -94,7 +99,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .async-question-card {
+  .pending-interaction-card {
     background: hsl(var(--background));
     backdrop-filter: none;
     -webkit-backdrop-filter: none;

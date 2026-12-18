@@ -484,6 +484,9 @@ export type PendingPermissionRequest = {
   receivedAt?: Date;
 };
 
+/** Pending question and permission cards share disclosure preferences while retaining independent response state. */
+export type PendingCardExpansionMode = 'auto' | 'collapsed' | 'expanded';
+
 /** One question asked by the AskUserQuestion tool, with its answer options, whether more than one option may be selected, and whether a typed answer is offered (`custom: false` hides it; OpenCode's questions can set it). */
 export type Question = {
   question: string;

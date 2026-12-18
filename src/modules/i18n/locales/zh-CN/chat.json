@@ -87,7 +87,17 @@
     "needsInput": "{{agent}} 需要你的输入",
     "dismiss": "拒绝",
     "alwaysAllow": "始终允许",
-    "alwaysAllowCovers": "“始终允许”适用于"
+    "alwaysAllowCovers": "“始终允许”适用于",
+    "permissionRequired": "需要权限审批",
+    "directory": "工作目录",
+    "allowRule": "允许规则",
+    "viewToolInput": "查看原始参数",
+    "deny": "拒绝",
+    "allowOnce": "允许一次",
+    "allowRemember": "允许并记住",
+    "allowSaved": "允许（已保存）",
+    "showPending": "显示待处理事项（{{count}}）",
+    "hidePending": "隐藏待处理事项（{{count}}）"
   },
   "permissions": {
     "grant": "授予 {{tool}} 权限",

@@ -94,7 +94,17 @@
     "needsInput": "{{agent}} needs your input",
     "dismiss": "Dismiss",
     "alwaysAllow": "Always allow",
-    "alwaysAllowCovers": "Always allow covers"
+    "alwaysAllowCovers": "Always allow covers",
+    "permissionRequired": "Permission required",
+    "directory": "Directory",
+    "allowRule": "Allow rule",
+    "viewToolInput": "View tool input",
+    "deny": "Deny",
+    "allowOnce": "Allow once",
+    "allowRemember": "Allow & remember",
+    "allowSaved": "Allow (saved)",
+    "showPending": "Show pending requests ({{count}})",
+    "hidePending": "Hide pending requests ({{count}})"
   },
   "mcpElicitation": {
     "asks": "{{server}} asks for your input",

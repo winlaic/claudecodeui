@@ -31,7 +31,7 @@ export function QuestionCardViewport({ id, hidden, containerRef, children }: Pro
       const topInset = Number.parseFloat(style.paddingTop) || 0;
       const bottomInset = Number.parseFloat(style.scrollPaddingBottom) || 0;
       const contentTop = content.getBoundingClientRect().top;
-      const cards = Array.from(content.querySelectorAll<HTMLElement>('[data-question-id]'));
+      const cards = Array.from(content.querySelectorAll<HTMLElement>('[data-question-id], [data-permission-id]'));
       const positions = cards.map(card => ({ card, offset: card.getBoundingClientRect().top - contentTop }));
       // Measure before writing paint-only masks, retaining each card's normal backdrop-filter sampling.
       write(frame, '--question-fade-content-origin', height - bottomInset - topInset);
@@ -53,7 +53,7 @@ export function QuestionCardViewport({ id, hidden, containerRef, children }: Pro
       for (const card of observedCards) resizeObserver.observe(card);
     }
     const mutationObserver = new MutationObserver(measure);
-    mutationObserver.observe(content, { childList: true });
+    mutationObserver.observe(content, { childList: true, subtree: true });
     container.addEventListener('scroll', syncScroll, { passive: true });
     return () => {
       container.removeEventListener('scroll', syncScroll);

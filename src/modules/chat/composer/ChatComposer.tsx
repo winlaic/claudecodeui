@@ -12,7 +12,6 @@ import { EraserIcon, PaperclipIcon, MessageSquareIcon, PencilIcon, Minimize2 } f
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
-import { MCP_ELICITATION_TOOL_NAME } from '@/shared/constants';
 import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
 import {
   PromptInput,
@@ -30,6 +29,7 @@ import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejecti
 import { ComposerOperationErrors } from '@/modules/chat/composer/ComposerOperationErrors';
 import VoiceInputButton from '@/modules/chat/composer/VoiceInputButton';
 import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
+import { getPermissionPanel } from '@/modules/chat/tools/configs/permissionPanelRegistry';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
 import QueuedMessageCard from '@/modules/chat/composer/QueuedMessageCard';
 import PendingInputCard from '@/modules/chat/composer/PendingInputCard';
@@ -282,9 +282,8 @@ export default function ChatComposer({
 
   // Detect if an interactive panel that takes the person's answer is active:
   // a question from the agent, or an MCP server's request for input.
-  const hasQuestionPanel = pendingPermissionRequests.some(
-    (r) => r.toolName === 'AskUserQuestion' || r.toolName === MCP_ELICITATION_TOOL_NAME
-  );
+  const interactiveRequests = pendingPermissionRequests.filter(request => getPermissionPanel(request.toolName));
+  const hasQuestionPanel = interactiveRequests.length > 0;
 
   // Awaiting an answer pauses the running glow; background tasks retain their separate icon.
   const hasPendingPermissions = pendingPermissionRequests.length > 0;
@@ -306,10 +305,10 @@ export default function ChatComposer({
       : t('input.hintText.enter');
   return (
     <div className="chat-composer-shell relative flex-shrink-0 px-2 pb-2 pt-0 sm:px-4 sm:pb-4 md:px-4 md:pb-6">
-      {pendingPermissionRequests.length > 0 && (
+      {interactiveRequests.length > 0 && (
         <div className="mx-auto mb-3 chat-content-width">
           <PermissionRequestsBanner
-            pendingPermissionRequests={pendingPermissionRequests}
+            pendingPermissionRequests={interactiveRequests}
             providerLabel={providerLabel}
             handlePermissionDecision={handlePermissionDecision}
             handleGrantToolPermission={handleGrantToolPermission}

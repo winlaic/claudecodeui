@@ -1,15 +1,13 @@
 import { useCallback, useId, useMemo, useState } from 'react';
-import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronUp, CircleHelp } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
+import { PendingInteractionCardHeader } from '@/modules/chat/composer/PendingInteractionCardHeader';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
-import type { AsyncQuestionMessage, PendingPermissionRequest } from '@/shared/types';
+import type { AsyncQuestionMessage, PendingCardExpansionMode, PendingPermissionRequest } from '@/shared/types';
 import { createClientMessageId, getLatestAsyncQuestion, getPendingAsyncQuestions } from '@/shared/utils';
 import '@/modules/chat/composer/asyncQuestionCards.css';
-
-type ExpansionMode = 'auto' | 'collapsed' | 'expanded';
 
 function readAnswers(key: string, fallback: string[]): string[] {
   try {
@@ -31,7 +29,7 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   const titleId = useId();
   const storageKey = `codex-question-answers:${message.sessionId}:${message.threadId}:${message.messageId}`;
   // Only the disclosure button overrides the latest-question rule.
-  const [expansionMode, setExpansionMode] = useState<ExpansionMode>('auto');
+  const [expansionMode, setExpansionMode] = useState<PendingCardExpansionMode>('auto');
   const expanded = expansionMode === 'expanded' || (expansionMode === 'auto' && isLatest);
   // A submit remains disabled before its acknowledgement reaches this tab;
   // the backend reservation handles submissions from other tabs as well.
@@ -46,24 +44,17 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
     input: { questions: message.questions.map((question) => ({ question: question.question, options: question.options.map((label) => ({ label })) })) },
   }), [message.messageId, message.questions]);
   const busy = submittedMessage === message || message.status === 'submitting';
-  const disclosureLabel = expanded ? t('asyncQuestions.collapse', { defaultValue: 'Collapse' }) : t('asyncQuestions.expand', { defaultValue: 'Expand' });
-  return <section className="async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
+  return <section className="pending-interaction-card async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
-    <header className="async-question-card-header">
-      <CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+    <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
+      icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
       <div className="min-w-0 flex-1">
         <p id={titleId} className="text-xs font-medium text-foreground">
           {t('asyncQuestions.pending', { count: message.questions.length, defaultValue: '{{count}} questions awaiting your answer' })}
         </p>
         {!expanded && <p className="truncate text-xs text-muted-foreground">{message.questions[0]?.question}</p>}
       </div>
-      <button type="button" aria-label={disclosureLabel} title={disclosureLabel} aria-expanded={expanded} aria-controls={bodyId}
-        className="async-question-card-action" onClick={() => {
-          setExpansionMode(expanded ? 'collapsed' : 'expanded');
-        }}>
-        {expanded ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronUp className="h-4 w-4" aria-hidden />}
-      </button>
-    </header>
+    </PendingInteractionCardHeader>
     <div id={bodyId} hidden={!expanded} className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
         <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers} onDecision={(_id, decision) => {
@@ -82,24 +73,24 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   </section>;
 }
 
-/** ComposerTranscriptOverlay hosts pending questions without changing or focusing the composer draft. */
-export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, routeSessionId = null, isConnected = true, containerRef }: {
+/** ComposerTranscriptOverlay places these independent question forms in its shared pending-interaction viewport. */
+export function AsyncQuestionCards({ questions, sendMessage, boundSessionId, routeSessionId = null, isConnected = true, autoExpandEnabled = true }: {
   questions: AsyncQuestionMessage[];
   sendMessage: (data: Record<string, unknown>) => void;
   boundSessionId: string | null;
   routeSessionId?: string | null;
   isConnected?: boolean;
-  /** The floating overlay keeps the newest cards reachable within this native scroll container. */
-  containerRef?: RefObject<HTMLDivElement | null>;
+  /** Blocking approvals take auto-expansion priority; explicit question disclosure remains the user's choice. */
+  autoExpandEnabled?: boolean;
 }) {
   const { isSessionBound, isCurrentSession } = useChatSessionBinding(routeSessionId, boundSessionId);
   const pending = getPendingAsyncQuestions(questions);
   // The newest pending request owns auto expansion even when explicitly collapsed.
   // History snapshots may arrive unsorted; ties preserve their existing order.
   const latest = getLatestAsyncQuestion(pending);
-  return <div ref={containerRef} className="async-question-cards"><div className="async-question-cards-content">{pending.map((message) => (
+  return <>{pending.map((message) => (
     <QuestionCard key={`${message.sessionId}:${message.threadId}:${message.messageId}`}
-      message={message} isLatest={message === latest} sendMessage={sendMessage} isConnected={isConnected}
+      message={message} isLatest={autoExpandEnabled && message === latest} sendMessage={sendMessage} isConnected={isConnected}
       isSessionBound={isSessionBound && message.sessionId === boundSessionId} isCurrentSession={isCurrentSession} />
-  ))}</div></div>;
+  ))}</>;
 }

@@ -236,10 +236,13 @@ for (const [width, height] of [[1440, 1000], [820, 900], [390, 600]]) test(`ques
     const style = getComputedStyle(element);
     const visuals = document.querySelector('.composer-question-visuals')!;
     const stack = document.querySelector('.composer-question-stack')!;
+    const viewport = stack.querySelector('.async-question-cards')!;
     const cards = Array.from(stack.querySelectorAll<HTMLElement>('[data-question-id]'));
     const composer = document.querySelector('.composer-input-frame')!.getBoundingClientRect();
     const header = document.querySelector('[data-scroll-overlay-header]')!.getBoundingClientRect();
     return { shadow: style.boxShadow, background: style.backgroundColor,
+      // The composer animates its height; compare masks with the clear edge from this same layout snapshot.
+      clearBottom: viewport.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(viewport).scrollPaddingBottom),
       cardFilter: getComputedStyle(visuals).filter, stackBackdrop: getComputedStyle(stack).backdropFilter,
       cardBackdrops: cards.map(card => getComputedStyle(card).backdropFilter),
       masks: cards.map(card => getComputedStyle(card).maskImage), filterCount: stack.querySelectorAll('filter').length,
@@ -257,7 +260,7 @@ for (const [width, height] of [[1440, 1000], [820, 900], [390, 600]]) test(`ques
   expect(materials.cardBackdrops.every(backdrop => backdrop.includes('blur(12px)'))).toBe(true);
   expect(materials.masks).toHaveLength(16);
   expect(materials.masks.every(mask => mask.includes('linear-gradient'))).toBe(true);
-  for (const boundary of materials.fadeBoundaries) expect(Math.abs(boundary - geometry.pageBottom + geometry.paddingBottom)).toBeLessThan(1);
+  for (const boundary of materials.fadeBoundaries) expect(Math.abs(boundary - materials.clearBottom)).toBeLessThan(1);
   expect(materials.stackBackdrop).toBe('none');
   expect(materials.transcriptFilter).toBe('none');
   expect(materials.filtersExcludeActions).toBe(true);

@@ -1,0 +1,53 @@
+.permission-request-tool {
+  border: 1px solid hsl(var(--primary) / 0.12);
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: hsl(var(--primary) / 0.07);
+  color: hsl(var(--muted-foreground));
+  font-size: 11px;
+}
+.permission-request-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+}
+.permission-request-command,
+.permission-request-details pre {
+  max-height: 12rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid hsl(var(--primary) / 0.1);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: hsl(var(--background) / 0.28);
+  color: hsl(var(--foreground));
+  font-size: 12px;
+  line-height: 1.6;
+}
+.permission-request-details summary {
+  cursor: pointer;
+  color: hsl(var(--muted-foreground));
+  font-size: 12px;
+}
+.permission-request-details pre { margin-top: 8px; }
+.permission-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 14px 12px;
+}
+.permission-request-actions button {
+  height: 32px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.permission-request-actions .permission-request-deny {
+  border-color: hsl(var(--destructive) / 0.18);
+  background: hsl(var(--destructive) / 0.04);
+  color: hsl(var(--destructive));
+}

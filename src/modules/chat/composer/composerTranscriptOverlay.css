@@ -36,7 +36,7 @@
   justify-content: flex-end;
 }
 
-.composer-question-stack .async-question-card {
+.composer-question-stack .pending-interaction-card {
   flex-shrink: 0;
   /* Mask the card itself: a mask or filter on its ancestor would cut off the glass backdrop. */
   --question-card-fade-start: calc(var(--question-fade-content-origin, 100%) + var(--question-scroll-offset, 0px) - var(--question-card-offset, 0px));
@@ -65,7 +65,7 @@
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .composer-question-stack .async-question-card {
+  .composer-question-stack .pending-interaction-card {
     mask-image: none;
     -webkit-mask-image: none;
   }
