@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import type { NormalizedMessage } from '@/shared/types';
-import { removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
+import { pruneRealtimeSupersededByServer, removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
 
 const createUserMessage = (
   id: string,
@@ -98,4 +98,20 @@ test('a replacement echo survives a kept turn that repeats its text', () => {
   // keep, so it retires the echo.
   const persisted = [...kept, userRow('persisted', 'continue', '2026-01-01T00:00:25.000Z')];
   assert.deepEqual(removeOptimisticUserEchoes(persisted, [echo]), []);
+});
+
+test('Codex does not reuse an earlier message or a different native receipt for a repeated send', () => {
+  const local = createUserMessage('local_new', new Date(5000).toISOString(), { provider: 'codex', content: '继续' });
+  const earlier = { ...local, id: 'old', timestamp: new Date(0).toISOString() };
+  const different = { ...local, id: 'other', nativeItemId: 'item-2' };
+  assert.deepEqual(removeOptimisticUserEchoes([earlier, different], [local]), [local]);
+  assert.deepEqual(removeOptimisticUserEchoes([{ ...different, id: 'new' }], [local]), []);
+});
+
+test('legacy reasoning fallback consumes one equal summary in its own turn only', () => {
+  const row: NormalizedMessage = { ...createUserMessage('legacy', new Date().toISOString()), provider: 'codex', role: undefined,
+    kind: 'thinking', content: 'summary', turnId: 'a' };
+  const other = { ...row, id: 'second', turnId: 'b' };
+  const repeated = { ...row, id: 'third' };
+  assert.deepEqual(pruneRealtimeSupersededByServer([row], [{ ...row, id: 'first' }, other, repeated]), [other, repeated]);
 });

@@ -42,6 +42,12 @@ function findServerEchoForLocalUser(
   serverMessages: NormalizedMessage[],
   claimedServerIds: Set<string>,
 ): NormalizedMessage | null {
+  if (localMessage.provider === 'codex') {
+    const clientId = localMessage.id.slice('local_'.length);
+    const receipt = serverMessages.find(row => row.kind === 'text' && row.role === 'user'
+      && !claimedServerIds.has(row.id) && (row.id === clientId || row.id.startsWith(`${clientId}_`)));
+    if (receipt) return receipt;
+  }
   const localFingerprint = userTurnFingerprint(localMessage);
   const localTime = readMessageTime(localMessage);
   if (!localFingerprint || localTime === null) {
@@ -68,6 +74,9 @@ function findServerEchoForLocalUser(
       continue;
     }
 
+    // Native receipts have stable identity. Only older file-based rows need
+    // fingerprint matching, and a row predating this send cannot confirm it.
+    if (localMessage.provider === 'codex' && (serverMessage.nativeItemId || (readMessageTime(serverMessage) ?? 0) < localTime)) continue;
     const serverFingerprint = userTurnFingerprint(serverMessage);
     if (!serverFingerprint || !userTurnFingerprintsMatch(localFingerprint, serverFingerprint)) {
       continue;
@@ -252,7 +261,13 @@ export function pruneRealtimeSupersededByServer(
   }
 
   const serverIds = new Set(serverMessages.map((message) => message.id));
+  const matchedThinking = new Set<string>();
   return realtimeMessages.filter((message) => {
+    if (message.provider === 'codex' && message.kind === 'thinking' && message.turnId) {
+      const match = serverMessages.find(row => row.kind === 'thinking' && !row.nativeItemId
+        && row.turnId === message.turnId && row.content === message.content && !matchedThinking.has(row.id));
+      if (match) { matchedThinking.add(match.id); return false; }
+    }
     if (serverIds.has(message.id)) {
       return false;
     }

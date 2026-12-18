@@ -1,6 +1,6 @@
 import { CodexMessageProjector } from '@/modules/providers/list/codex/codex-message.projector.js';
 import type { AnyRecord, NormalizedMessage } from '@/shared/index.js';
-import { createNormalizedMessage } from '@/shared/index.js';
+import { createNormalizedMessage, readCodexMemoryCitations, readCodexProposedPlan } from '@/shared/index.js';
 
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 
@@ -27,20 +27,27 @@ export function projectCodexItem(item: ThreadItem, context: {
       raw.images = item.content.flatMap<{ path?: string; data?: string }>((part) => part.type === 'localImage' ? [{ path: part.path }] : part.type === 'image' && 'url' in part ? [{ data: part.url }] : []);
       metadata.attachments = item.content.filter((part) => part.type !== 'text');
       break;
-    case 'agentMessage':
-      raw.type = 'assistant';
-      raw.message = { role: 'assistant', content: item.text };
-      raw.memoryCitations = item.memoryCitation?.entries.map((entry) => ({ source: `${entry.path}:${entry.lineStart}-${entry.lineEnd}`, note: entry.note }));
+    case 'plan':
+    case 'agentMessage': {
+      const cited = readCodexMemoryCitations(item.text);
+      const plan = readCodexProposedPlan(cited.text) ?? (item.type === 'plan' ? cited.text : null);
+      if (plan !== null) {
+        Object.assign(raw, { type: 'tool_use', toolName: 'ExitPlanMode', toolInput: { plan }, toolCallId: item.id });
+      } else {
+        raw.type = 'assistant';
+        raw.message = { role: 'assistant', content: cited.text };
+      }
+      raw.memoryCitations = cited.memoryCitations;
+      if (item.type === 'plan') break;
+      if (item.memoryCitation?.entries.length) raw.memoryCitations = item.memoryCitation.entries.map((entry) => ({
+        source: `${entry.path}:${entry.lineStart}-${entry.lineEnd}`, note: entry.note,
+      }));
       metadata.delivery = item.delivery;
       metadata.questions = item.questions;
       metadata.phase = item.phase;
       metadata.memoryThreadIds = item.memoryCitation?.threadIds;
       break;
-    case 'plan':
-      raw.type = 'assistant';
-      raw.message = { role: 'assistant', content: item.text };
-      raw.proposedPlan = item.text;
-      break;
+    }
     case 'reasoning':
       raw.type = 'thinking';
       raw.message = { content: [...item.summary, ...item.content].join('\n') };
@@ -105,7 +112,7 @@ export function projectCodexItem(item: ThreadItem, context: {
         kind: 'task_notification', summary: item.type, status: 'info', nativeItemId: item.id, providerMetadata: metadata,
         turnId: context.turnId, threadId: context.threadId })];
   }
-  const projected = item.type === 'reasoning' ? messages.normalizeHistoryEntry(raw, context.sessionId) : messages.normalizeMessage(raw, context.sessionId);
+  const projected = item.type === 'reasoning' || raw.type === 'tool_use' ? messages.normalizeHistoryEntry(raw, context.sessionId) : messages.normalizeMessage(raw, context.sessionId);
   return projected.map((message) => ({ ...message,
     ...(message.kind === 'tool_use' ? { toolResult: projected.find((row) => row.kind === 'tool_result' && row.toolId === message.toolId) } : {}),
     threadId: context.threadId, turnId: context.turnId,

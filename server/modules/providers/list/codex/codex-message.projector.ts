@@ -45,6 +45,7 @@ export class CodexMessageProjector {
         provider: PROVIDER,
         kind: 'thinking',
         content: thinkingContent,
+        turnId: raw.turnId, nativeItemId: raw.uuid,
       })];
     }
 

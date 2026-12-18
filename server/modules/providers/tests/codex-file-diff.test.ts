@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import { createCodexMainEvents } from '@/modules/providers/list/codex/codex-main-events.js';
 import { CodexSessionsProvider, parseCodexPatch } from '@/modules/providers/list/codex/codex-sessions.provider.js';
 import type { AnyRecord, ProviderRuntimeContext } from '@/shared/index.js';
@@ -90,11 +91,15 @@ test('history keeps authoritative native add/delete content and the Write render
     const file = path.join(root, 'rollout-content.jsonl');
     await writeFile(file, JSON.stringify({ type: 'event_msg', payload: { type: 'patch_apply_end', call_id: 'content-patch', success: true, changes: {
       '/project/add.txt': { type: 'add', content }, '/project/delete.txt': { type: 'delete', content },
-    } } }) + '\n');
+    } } }) + '\n' + JSON.stringify({ type: 'response_item', payload: {
+      type: 'reasoning', id: 'reason1', summary: [{ type: 'summary_text', text: 'summary' }],
+    } }) + '\n');
     sessionsDb.createSession('content', 'codex', root, 'Content fixture', undefined, undefined, file);
     const history = await sessions.fetchHistory('content');
+    assert.equal(history.messages.find(row => row.kind === 'thinking')?.id, 'reason1');
     const tools = history.messages.filter(row => row.kind === 'tool_use');
     assert.equal(tools.length, 2);
+    assert.deepEqual(tools.map(row => row.toolId), ['content-patch_0', 'content-patch_1']);
     const inputs = new Map(tools.map(row => {
       const input = JSON.parse(String(row.toolInput)) as AnyRecord;
       return [input.file_path, input];
@@ -108,4 +113,16 @@ test('history keeps authoritative native add/delete content and the Write render
     else process.env.DATABASE_PATH = previous;
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test('native plans and wrapped plans share cards and preserve citation metadata', () => {
+  const context = { sessionId: 'app', threadId: 'thread', turnId: 'turn' };
+  const native = projectCodexItem({ type: 'plan', id: 'plan', text: 'test' }, context)[0];
+  const [wrapped] = projectCodexItem({ type: 'agentMessage', id: 'wrapped', phase: null, moderation: null,
+    questions: null, delivery: null, memoryCitation: null,
+    text: '<proposed_plan>test</proposed_plan><oai-mem-citation><citation_entries>MEMORY.md:1|note=source</citation_entries></oai-mem-citation>' }, context);
+  assert.equal(native.toolName, 'ExitPlanMode');
+  assert.equal(wrapped.toolName, native.toolName);
+  assert.deepEqual(wrapped.toolInput, { plan: 'test' });
+  assert.equal(wrapped.memoryCitations?.length, 1);
 });

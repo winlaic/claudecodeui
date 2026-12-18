@@ -165,7 +165,7 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
           // A resumed thread can replay the result of a patch whose call is
           // not in this file; the rows still belong in the transcript.
           const rows = changes.map((change, index) =>
-            fileChangeToToolMessage(change, timestamp, `${callId}#${index}`));
+            fileChangeToToolMessage(change, timestamp, `${callId}_${index}`));
           rows.forEach((row) => messages.push(row));
           patchGroups.set(callId, {
             callId,
@@ -236,7 +236,7 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
         messages.push({
           type: 'tool_use',
           timestamp,
-          toolName: 'ExitPlanMode',
+          uuid: planCallId, toolName: 'ExitPlanMode',
           toolInput: JSON.stringify({ plan: proposedPlan }),
           toolCallId: planCallId,
           memoryCitations: cited.memoryCitations,
@@ -246,7 +246,7 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
       }
 
       messages.push({
-        type: 'assistant',
+        type: 'assistant', uuid: readNonEmptyString(payload.id),
         timestamp,
         message: { role: 'assistant', content: textContent },
         memoryCitations: cited.memoryCitations,
@@ -258,7 +258,8 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
       const summaryText = conversation.content;
       if (summaryText.trim()) {
         messages.push({
-          type: 'thinking',
+          type: 'thinking', uuid: readNonEmptyString(payload.id),
+          turnId: readNonEmptyString(payload.turn_id) ?? turns.getCurrentTurnId(),
           timestamp,
           message: { role: 'assistant', content: summaryText },
         });
@@ -475,7 +476,7 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
         if (patches.length > 0) {
           const changes = patches.flatMap((patch) => parseCodexPatch(patch.patch));
           const rows = changes.map((change, index) =>
-            fileChangeToToolMessage(change, timestamp, index === 0 ? nextRowId() : `${callId}#${index}`));
+            fileChangeToToolMessage(change, timestamp, index === 0 ? nextRowId() : `${callId}_${index}`));
           rows.forEach((row) => messages.push(row));
           patchGroups.set(callId, { callId, rows, timestamp });
           pendingPatchCallId = callId;
@@ -491,7 +492,7 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
 
       if (name === 'apply_patch') {
         const rows = parseCodexPatch(String(rawInput ?? ''))
-          .map((change, index) => fileChangeToToolMessage(change, timestamp, `${callId}#${index}`));
+          .map((change, index) => fileChangeToToolMessage(change, timestamp, `${callId}_${index}`));
         rows.forEach((row) => messages.push(row));
         patchGroups.set(callId, { callId, rows, timestamp });
         pendingPatchCallId = callId;

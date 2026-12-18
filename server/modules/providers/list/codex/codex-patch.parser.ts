@@ -97,7 +97,7 @@ export function readPatchApplyChanges(changes: unknown): CodexFileChange[] {
 export function fileChangeToToolMessage(change: CodexFileChange, timestamp: string, toolCallId: string): AnyRecord {
   const toolName = change.changeType === 'add' ? 'Write' : 'Edit';
   return {
-    type: 'tool_use',
+    type: 'tool_use', uuid: toolCallId,
     timestamp,
     toolName,
     toolInput: JSON.stringify(createCodexFileChangeInput(change.filePath, change.changeType, change.oldText, change.newText)),
@@ -139,9 +139,11 @@ export function rewritePatchRows(
 
   const keptRows: AnyRecord[] = [];
   for (const [index, change] of changes.entries()) {
-    const replacement = fileChangeToToolMessage(change, String(rows[0]?.timestamp ?? ''), `${callId}#${index}`);
+    const replacement = fileChangeToToolMessage(change, String(rows[0]?.timestamp ?? ''), `${callId}_${index}`);
     const existing = rowsByPath.get(change.filePath);
     if (existing) {
+      existing.uuid = replacement.uuid;
+      existing.toolCallId = replacement.toolCallId;
       existing.toolName = replacement.toolName;
       existing.toolInput = replacement.toolInput;
       keptRows.push(existing);
