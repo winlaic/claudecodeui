@@ -115,10 +115,7 @@ export const Reasoning = React.memo<ReasoningProps>(
         <Collapsible
           open={isOpen}
           onOpenChange={setIsOpen}
-          className={cn(
-            'not-prose rounded-lg border border-violet-500/15 bg-violet-500/[0.04] px-3 py-2 dark:border-violet-400/15 dark:bg-violet-400/[0.06]',
-            className
-          )}
+          className={cn('not-prose py-1', className)}
           {...props}
         >
           {children}
@@ -158,7 +155,7 @@ export const ReasoningTrigger = React.memo<ReasoningTriggerProps>(
     return (
       <CollapsibleTrigger
         className={cn(
-          'group flex w-full items-center gap-2 rounded-md text-left text-sm text-muted-foreground transition-colors hover:text-foreground',
+          'group flex w-full items-center gap-2 rounded-md text-left text-xs text-muted-foreground transition-colors hover:text-foreground',
           className
         )}
         {...props}
@@ -192,7 +189,7 @@ export const ReasoningContent = React.memo<ReasoningContentProps>(
   ({ className, children, ...props }) => (
     <CollapsibleContent
       className={cn(
-        'mt-2 border-t border-violet-500/10 pt-2 text-sm text-muted-foreground dark:border-violet-400/10',
+        'mt-2 border-t border-border/40 pt-2 text-xs text-muted-foreground',
         className
       )}
       {...props}

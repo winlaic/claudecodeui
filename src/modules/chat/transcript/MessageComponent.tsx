@@ -427,20 +427,20 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               </>
             ) : message.isThinking ? (
               shouldInlineThinking ? (
-                <div className="my-1 flex items-start gap-2 rounded-lg border border-violet-500/15 bg-violet-500/[0.04] px-3 py-2 dark:border-violet-400/15 dark:bg-violet-400/[0.06]">
+                <div className="my-1 flex items-start gap-2 py-0.5 text-xs leading-5 text-muted-foreground">
                   <BrainIcon className="mt-0.5 h-4 w-4 shrink-0 text-violet-500/80 dark:text-violet-400/80" />
-                  <Markdown className="prose prose-sm min-w-0 max-w-none font-serif text-muted-foreground [&>p]:my-0 dark:prose-invert">
+                  <span className="min-w-0 whitespace-pre-wrap break-words">
                     {thinkingContent}
-                  </Markdown>
+                  </span>
                 </div>
               ) : (
                 /* Longer reasoning stays available without dominating the transcript. */
                 <Reasoning defaultOpen={isExporting}>
                   <ReasoningTrigger />
                   <ReasoningContent>
-                    <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                    <div className="whitespace-pre-wrap break-words text-xs leading-5">
                       {message.content}
-                    </Markdown>
+                    </div>
                     {!isExporting && (
                       <div className="mt-3 flex items-center text-[11px]">
                         <MessageCopyControl content={String(message.content || '')} messageType="assistant" />
