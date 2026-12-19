@@ -117,8 +117,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
 
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
-  const shouldHideThinkingMessage = Boolean(message.isThinking && !showThinking);
   const thinkingContent = String(message.content || '').trim();
+  // Empty provider reasoning has no visible summary. Enforce this at the row
+  // boundary too, so an empty item never leaves an icon, header or timestamp.
+  const shouldHideThinkingMessage = Boolean(message.isThinking && (!showThinking || !thinkingContent));
   // Provider reasoning is usually a short status summary. Keep those summaries
   // readable in the transcript and reserve the accordion for genuinely long notes.
   const shouldInlineThinking = Boolean(
