@@ -30,6 +30,10 @@ test('only the rejected native resume conflict gets a structured recovery code',
     assert.equal(identifyCodexWriterConflict(other, threadId), other);
   }
   assert.equal(identifyCodexWriterConflict(native, 'different-thread'), native);
+  for (const method of ['thread/queue/list', 'thread/queue/add']) {
+    const queued = new AppError(native.message, { code: native.code, details: { ...details, method } });
+    assert.equal((identifyCodexWriterConflict(queued, threadId) as AppError).code, 'CODEX_THREAD_WRITER_CONFLICT');
+  }
 });
 
 test('preview is read-only and confirmation sends one SIGTERM before waiting for release', async (t) => {

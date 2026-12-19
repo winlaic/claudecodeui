@@ -80,8 +80,10 @@ test("a failed queue restores only A's text and leaves route B's draft unchanged
   await act(async () => { queue.resolve(json({ message: 'refused' }, 500)); await sending; });
   assert.equal(view.result.current.input, 'B message');
   assert.equal(readDraftText('B'), 'B message');
-  assert.equal(readDraftText('A'), 'A message');
+  assert.equal(readDraftText('A'), '');
   await act(async () => { view.rerender({ route: 'A' }); });
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+  await act(async () => view.result.current.restorePendingInput(view.result.current.pendingInputs[0]));
   assert.equal(view.result.current.input, 'A message');
 });
 

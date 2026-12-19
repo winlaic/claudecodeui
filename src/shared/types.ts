@@ -879,6 +879,8 @@ export type CommandModalPayload = {
 
 /** A composer message queued while its session is still busy, holding the text, the in-memory and already-uploaded attachments and the send options snapshotted at queue time so it can be auto-sent unchanged once the session goes idle. */
 export type QueuedDraft = {
+  /** Stable input identity when the composer hands its queue head to the native queue. */
+  clientId?: string;
   content: string;
   /** Browser files retained while this composer stays mounted, for editing. */
   attachments: File[];
@@ -899,8 +901,10 @@ export type QueuedDraft = {
  */
 export type PendingChatInput = {
   /** Missing on persisted legacy cards, which were all steers; ordinary sends wait for native acceptance too. */
-  delivery?: 'send' | 'steer';
-  /** Original submission time keeps a confirmed user row before its streamed reply. */
+  delivery?: 'send' | 'steer' | 'queue';
+  /** Queue ownership is captured at submission and must survive switching to another provider's conversation. */
+  queueBackend?: 'native' | 'legacy';
+  /** Time the input entered the queue, retained across page reloads. */
   submittedAt?: string;
   /** An edited input keeps its replacement anchor until acceptance is confirmed. */
   replacesAnchorId?: string;
@@ -919,7 +923,14 @@ export type PendingChatInput = {
   wireContent?: string;
   /** Native thread whose definitively rejected send requires explicit writer recovery. */
   writerThreadId?: string;
-  status: 'sending' | 'accepted' | 'unknown' | 'blocked';
+  /** Submission failures remain on their own queue card until explicit retry or withdrawal. */
+  error?: string;
+  failure?: ChatInputFailure;
+  /** Edits retain their versioned frame rather than being retried as an ordinary prompt. */
+  frame?: Record<string, unknown>;
+  /** Native withdrawals retain their receipt-backed attachment source if navigation interrupts restoration. */
+  restoration?: SessionRestoredInput;
+  status: 'queued' | 'sending' | 'accepted' | 'unknown' | 'blocked' | 'failed' | 'restoring' | 'discarding';
 };
 
 /** Structured native input failure passed from realtime receipts to the composer. */
@@ -936,7 +947,7 @@ export type WriterRecoveryPreview = {
 /**
  * What became of a submitted message, as the realtime handler reports it to the
  * composer: `accepted` (the server put it into the turn), `refused` (an actual
- * delivery error restores its draft), `unknown` (receipt must be
+ * delivery error pauses this queue entry), `unknown` (receipt must be
  * reconciled), or `delivered` (its echo entered the transcript). `delivered` is reported for
  * every live user message, so the composer matches it against its own ids.
  */
@@ -2244,7 +2255,7 @@ export type NativeQueuedInput = { id: string; clientId: string; input: SessionRe
 /** Durable queue mutation status returned independently of model execution. */
 export type SessionQueueOperation = { operationId: string; sessionId: string; kind: 'add' | 'update' | 'remove' | 'reorder' | 'start';
   clientId?: string; queuedInputId?: string; input?: SessionRestoredInput; queuedInputIds?: string[];
-  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string; errorCode?: string; errorDetails?: unknown };
 /** An authoritative native process or child agent, with a session-owned handle for stopping just that activity. */
 export type NativeSessionActivity = { id: string; kind: 'terminal' | 'agent'; label: string; status: 'running' | 'idle';
   nativeSessionId?: string; processId?: string; turnId?: string; cwd?: string; cpuPercent?: number | null; rssKb?: string | null };

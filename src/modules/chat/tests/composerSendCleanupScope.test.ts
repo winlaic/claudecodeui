@@ -79,6 +79,7 @@ const submit = (view: ReturnType<typeof renderComposer>['view']) =>
   view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
 
 beforeEach(() => {
+  localStorage.clear();
   pendingUploads = [];
   pendingCreates = [];
   vi.stubGlobal('fetch', vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
@@ -217,8 +218,11 @@ test('a queue refused after a switch away and back brings its files back for a r
   await act(async () => { view.rerender({ session: SESSION_A }); });
   await act(async () => { refuse(); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-  assert.deepEqual(view.result.current.attachedFiles, [fileA], 'the refused message brings its file back');
-  assert.equal(view.result.current.input, 'from a', 'and its text');
+  assert.deepEqual(view.result.current.attachedFiles, []);
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+  await act(async () => view.result.current.restorePendingInput(view.result.current.pendingInputs[0]));
+  assert.deepEqual(view.result.current.attachedFiles, [fileA]);
+  assert.equal(view.result.current.input, 'from a');
 });
 
 test('a send finishing after a chat switch keeps text edited meanwhile in the chat it came from', async () => {

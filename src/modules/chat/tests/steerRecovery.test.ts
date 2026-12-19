@@ -8,17 +8,17 @@ type Props = Parameters<typeof useSteerRecovery>[0];
 const message: PendingChatInput = { sessionKey: 'A', messageId: 'input-A', content: 'Continue', status: 'unknown', attachments: [], uploadedAttachments: [] };
 const initial = (retry: Props['retry']): Props => ({ pending: [message], sessionKey: 'A', isLoading: true, isConnected: true, expectedTurnId: 'turn-1', retry });
 
-test('unknown receipts reconcile once per native state and recover on a later turn', () => {
+test('unknown receipts wait for explicit retry even across native state changes', () => {
   const retry = vi.fn();
   const props = initial(retry);
   const view = renderHook(useSteerRecovery, { initialProps: props });
-  expect(retry).toHaveBeenCalledTimes(1);
+  expect(retry).not.toHaveBeenCalled();
   view.rerender({ ...props, pending: [{ ...message }] });
-  expect(retry).toHaveBeenCalledTimes(1);
+  expect(retry).not.toHaveBeenCalled();
   view.rerender({ ...props, expectedTurnId: 'turn-2' });
-  expect(retry).toHaveBeenCalledTimes(2);
+  expect(retry).not.toHaveBeenCalled();
   view.rerender({ ...props, expectedTurnId: 'turn-2', isLoading: false });
-  expect(retry).toHaveBeenCalledTimes(3);
+  expect(retry).not.toHaveBeenCalled();
 });
 
 test('an unacknowledged input reconciles after reconnect without replaying on ordinary renders', () => {
@@ -48,7 +48,7 @@ test('accepted inputs wait for delivery during their turn, then reconcile at idl
 
 test('recovery isolates conversations and retires state when receipt removes an input', () => {
   const retry = vi.fn();
-  const props = initial(retry);
+  const props = { ...initial(retry), pending: [{ ...message, status: 'accepted' as const }], isLoading: false };
   const otherSession: Props = { ...props, sessionKey: 'B' };
   const view = renderHook(useSteerRecovery, { initialProps: otherSession });
   expect(retry).not.toHaveBeenCalled();

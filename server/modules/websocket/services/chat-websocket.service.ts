@@ -153,8 +153,24 @@ async function handleChatSend(
   if (!resolved) {
     return;
   }
-
   await dispatchRun(ws, userId, resolved.sessionId, resolved.session, data, dependencies);
+}
+
+/** Explicit receipt lookups cannot become an empty prompt when an older server receives the frame. */
+async function handleChatInputReceipt(ws: WebSocket, data: AnyRecord, dependencies: ChatWebSocketDependencies): Promise<void> {
+  const resolved = resolveSendTarget(ws, data, dependencies, 'chat.reconcile-input');
+  if (!resolved) return;
+  const messageId = data.options?.messageId;
+  if (!isClientMessageId(messageId)) {
+    sendProtocolError(ws, 'INVALID_MESSAGE_ID', 'Receipt lookup requires the original message ID.', resolved.sessionId);
+    return;
+  }
+  let delivered = false;
+  let error = 'The original input has not been confirmed. It has not been sent again.';
+  try { delivered = await dependencies.runtime.hasInput?.(resolved.provider, resolved.sessionId, messageId, resolved.session.provider_session_id) === true; }
+  catch (failure) { error = failure instanceof Error ? failure.message : String(failure); }
+  sendJson(ws, { kind: 'chat_input_outcome', sessionId: resolved.sessionId, messageId,
+    outcome: delivered ? 'delivered' : 'unknown', ...(delivered ? {} : { error }), timestamp: new Date().toISOString() });
 }
 
 type ResolvedSendTarget = {
@@ -622,7 +638,9 @@ async function handleChatSteer(
     });
     delivered = outcome === 'delivered';
   } catch (error) {
-    sendProtocolError(ws, error instanceof AppError && error.code === 'STEER_UNKNOWN' ? 'STEER_UNKNOWN' : 'STEER_FAILED', error instanceof Error ? error.message : String(error), sessionId, { messageId });
+    sendProtocolError(ws, error instanceof AppError ? error.code : 'STEER_FAILED', error instanceof Error ? error.message : String(error), sessionId,
+      { messageId, inputOutcome: error instanceof AppError && error.code === 'STEER_UNKNOWN' ? 'unknown' : 'refused',
+        ...(error instanceof AppError ? { errorDetails: error.details } : {}) });
     return;
   }
 
@@ -834,6 +852,7 @@ function handlePermissionResponse(data: AnyRecord, dependencies: ChatWebSocketDe
  *
  * Inbound protocol (client to server):
  * - `chat.send`                { sessionId, content, options? }
+ * - `chat.reconcile-input`     { sessionId, options: { messageId } } (receipt lookup only)
  * - `chat.side_question`       { sessionId, sideQuestionId, question, options?: { model? } }
  * - `chat.steer`               { sessionId, messageId, content, options? }
  * - `chat.abort`               { sessionId }
@@ -941,6 +960,9 @@ export function handleChatConnection(
       switch (messageType) {
         case 'chat.edit-send':
           await handleChatEditSend(ws, userId, data, dependencies);
+          return;
+        case 'chat.reconcile-input':
+          await handleChatInputReceipt(ws, data, dependencies);
           return;
         case 'chat.send':
           await handleChatSend(ws, userId, data, dependencies);

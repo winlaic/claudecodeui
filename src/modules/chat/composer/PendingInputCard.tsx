@@ -1,78 +1,58 @@
-import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
-import { LockKeyhole } from 'lucide-react';
+import { ArrowDownToLine, Loader2, RotateCw, Unplug, X } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { PendingChatInput } from '@/shared/types';
-import { Button } from '@/shared/ui';
 import { WriterConflictDialog } from '@/modules/chat/modals/WriterConflictDialog';
-
 import '@/modules/chat/composer/composerPendingCard.css';
 
 type PendingInputCardProps = {
   input: PendingChatInput;
-  /** The provider's display name, e.g. "Claude". */
   providerLabel: string;
+  canSubmit?: boolean;
+  onRetryInput?: (input: PendingChatInput) => void;
+  onRestoreInput?: (input: PendingChatInput) => void;
+  onDiscardInput?: (input: PendingChatInput) => void;
   onRetryWriterConflict?: (input: PendingChatInput, token: string) => Promise<void>;
-  onRestoreWriterConflict?: (input: PendingChatInput) => void;
 };
 
-/**
- * ChatComposer shows submitted inputs here while acceptance or steering
- * delivery remains unresolved, keeping them out of conversation history.
- */
-export default function PendingInputCard({ input, providerLabel, onRetryWriterConflict, onRestoreWriterConflict }: PendingInputCardProps) {
+/** ChatComposer and native queues share one pending card, with explicit retry, withdrawal and discard actions. */
+export default function PendingInputCard({ input, canSubmit = true, onRetryInput, onRestoreInput, onDiscardInput, onRetryWriterConflict }: PendingInputCardProps) {
   const { t } = useTranslation('chat');
-  // The writer is inspected only after the user opens the explicit recovery action.
+  // Inspecting a conflicting writer is an explicit action and never terminates it without confirmation.
   const [showWriter, setShowWriter] = useState(false);
-  const attachmentCount = input.uploadedAttachments.length || input.attachments.length;
-
-  if (input.status === 'blocked') return <>
-    <div className="chat-content-width mx-auto mb-2 rounded-xl border border-border/70 bg-muted/25 px-3 py-3">
-      <div className="flex items-start gap-2.5">
-        <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="text-xs font-medium text-foreground/85">{t('writerRecovery.blockedTitle')}</p>
-          <p className="text-xs leading-5 text-muted-foreground">{t('writerRecovery.blockedDescription')}</p>
-          <p className="max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-sm text-foreground/80">{input.content}</p>
-          {attachmentCount > 0 && <p className="text-xs text-muted-foreground">{t('input.steer.attachments', { count: attachmentCount })}</p>}
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {onRetryWriterConflict && <Button type="button" variant="secondary" size="sm" className="h-8 rounded-lg text-xs" onClick={() => setShowWriter(true)}>{t('writerRecovery.inspect')}</Button>}
-            {onRestoreWriterConflict && <Button type="button" variant="ghost" size="sm" className="h-8 rounded-lg text-xs text-muted-foreground" onClick={() => onRestoreWriterConflict(input)}>{t('writerRecovery.restore')}</Button>}
+  const failed = ['failed', 'blocked', 'unknown'].includes(input.status);
+  const editable = ['queued', 'failed', 'blocked'].includes(input.status);
+  const discardable = editable || input.status === 'unknown';
+  const retryable = !input.restoration && (editable || input.status === 'unknown');
+  const attachments = input.uploadedAttachments.length || input.attachments.length;
+  const actionClass = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-30';
+  const status = input.status === 'queued' ? canSubmit ? 'queued' : 'waiting' : input.status === 'blocked' ? 'failed' : input.status;
+  return <>
+    <div data-failed={failed} data-status={input.status} className="composer-pending-card chat-content-width mx-auto mb-1.5 rounded-xl border px-3 pb-2 pt-1">
+      <div className="submission-queue-header -mx-3 mb-1 flex items-center justify-between gap-2 border-b px-3 pb-0.5">
+        <div className="min-w-0 flex-1">
+          <div className={`flex min-h-7 items-center gap-1.5 text-[11px] font-medium ${failed ? 'text-destructive/80 dark:text-red-300/80' : 'text-primary/75'}`}>
+            {['sending', 'restoring', 'discarding'].includes(input.status) && <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden />}
+            <span>{t('submissionQueue.' + status)}</span>
           </div>
+
+        </div>
+        <div className="-mr-2 flex shrink-0 items-center gap-0.5">
+          {failed && input.writerThreadId && onRetryWriterConflict && <button type="button" className={actionClass + ' text-destructive/80 dark:text-red-300/80'} disabled={!canSubmit || !editable}
+            aria-label={t('submissionQueue.repair')} title={t('submissionQueue.repair')} onClick={() => setShowWriter(true)}><Unplug className="h-3.5 w-3.5" aria-hidden /></button>}
+          <button type="button" className={actionClass} disabled={!onRetryInput || !canSubmit || !retryable} onClick={() => onRetryInput?.(input)}
+            aria-label={t('submissionQueue.retry')} title={t(input.status === 'unknown' ? 'submissionQueue.checkReceipt' : 'submissionQueue.retry')}><RotateCw className="h-3.5 w-3.5" aria-hidden /></button>
+          <button type="button" className={actionClass} disabled={!onRestoreInput || !editable} onClick={() => onRestoreInput?.(input)}
+            aria-label={t('submissionQueue.withdraw')} title={t(editable ? 'submissionQueue.withdraw' : 'submissionQueue.waitForReceipt')}><ArrowDownToLine className="h-3.5 w-3.5" aria-hidden /></button>
+          <button type="button" className={actionClass + ' hover:text-destructive'} disabled={!onDiscardInput || !discardable} onClick={() => onDiscardInput?.(input)}
+            aria-label={t('submissionQueue.discard')} title={t(input.status === 'unknown' ? 'submissionQueue.discardUnconfirmed' : discardable ? 'submissionQueue.discard' : 'submissionQueue.waitForReceipt')}><X className="h-3.5 w-3.5" aria-hidden /></button>
         </div>
       </div>
+          <p className="max-h-28 overflow-y-auto whitespace-pre-wrap break-words text-[13px] leading-5 text-foreground/90">{input.content}</p>
+          {attachments > 0 && <p className="mt-1 text-xs text-muted-foreground">{t('input.steer.attachments', { count: attachments })}</p>}
+          {failed && <p role="status" title={input.error} className="mt-0.5 max-h-16 overflow-y-auto break-words text-xs leading-5 text-destructive/80 dark:text-red-300/80">{input.writerThreadId && input.status !== 'unknown' ? t('submissionQueue.writerOccupied') : input.error ?? t('submissionQueue.failure')}</p>}
     </div>
     {showWriter && onRetryWriterConflict && <WriterConflictDialog input={input} onRetry={onRetryWriterConflict} onClose={() => setShowWriter(false)} />}
   </>;
-
-  return (
-    <div className="composer-pending-card settings-content-enter chat-content-width mx-auto mb-2 rounded-xl border px-3 py-2">
-      <div className="flex items-start gap-2.5">
-        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" aria-hidden />
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-primary/80">
-            <span>{input.delivery === 'send'
-              ? t('input.pending.label', { defaultValue: 'Pending send' })
-              : t('input.steer.label', { defaultValue: 'Steering' })}</span>
-            <span className="normal-case text-muted-foreground/70" role="status">
-              · {input.status === 'sending'
-                ? t('input.steer.sending', { defaultValue: 'Sending…' })
-                : input.status === 'unknown'
-                ? t('input.steer.unknown', { defaultValue: 'Checking delivery; your message is preserved. Do not send it again yet.' })
-                : t('input.steer.willRead', { provider: providerLabel, defaultValue: '{{provider}} reads it at its next tool call' })}
-            </span>
-          </div>
-          <p className="mt-0.5 max-h-28 overflow-y-auto whitespace-pre-wrap break-words text-sm text-foreground/90">
-            {input.content}
-          </p>
-          {attachmentCount > 0 && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {t('input.steer.attachments', { count: attachmentCount, defaultValue: '{{count}} files attached' })}
-            </p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
 }

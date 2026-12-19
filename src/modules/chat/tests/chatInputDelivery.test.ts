@@ -17,13 +17,15 @@ function harness(scope = 'A', text = '') {
   return { hook, draftScopeRef, inputValueRef, setInput, setAttachedFiles, addMessage, onFailure };
 }
 
-test('a refused prompt returns exactly to the composer with indentation and later typing intact', () => {
+test('a refused prompt stays in the queue until an explicit withdrawal appends it after later typing', async () => {
   const view = harness('A', 'new draft');
   act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'active writer'));
-  expect(view.hook.result.current.pendingInputs).toEqual([]);
-  expect(view.setInput).toHaveBeenCalledWith(`${input.content}\n\nnew draft`);
-  expect(readDraftText('A')).toBe(`${input.content}\n\nnew draft`);
-  expect(view.onFailure).toHaveBeenCalledWith('active writer');
+  expect(view.hook.result.current.pendingInputs[0].status).toBe('failed');
+  expect(view.setInput).not.toHaveBeenCalled();
+  await act(async () => view.hook.result.current.restorePendingInput(view.hook.result.current.pendingInputs[0]));
+  expect(view.setInput).toHaveBeenCalledWith(`new draft\n\n${input.content}`);
+  expect(readDraftText('A')).toBe(`new draft\n\n${input.content}`);
+  expect(view.onFailure).not.toHaveBeenCalled();
   expect(view.addMessage).not.toHaveBeenCalled();
 });
 
@@ -34,21 +36,22 @@ test('a structured writer conflict retains the exact input and attachments until
   act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'active writer', {
     code: 'CODEX_THREAD_WRITER_CONFLICT', details: { threadId: 'native-thread' },
   }));
-  expect(view.hook.result.current.pendingInputs[0]).toMatchObject({ status: 'blocked', writerThreadId: 'native-thread', attachments: [file], wireContent: 'expanded content' });
+  expect(view.hook.result.current.pendingInputs[0]).toMatchObject({ status: 'failed', writerThreadId: 'native-thread', attachments: [file], wireContent: 'expanded content' });
   expect(view.setInput).not.toHaveBeenCalled(); expect(view.onFailure).not.toHaveBeenCalled();
   expect(view.inputValueRef.current).toBe('new draft');
   view.hook.unmount();
   const restored = renderHook(() => useChatInputDelivery({ draftScopeRef: { current: 'A' }, inputValueRef: { current: 'new draft' },
     setInput: vi.fn(), setAttachedFiles: vi.fn(), addMessage: vi.fn() }));
-  expect(restored.result.current.pendingInputs[0]).toMatchObject({ status: 'blocked', delivery: 'send', writerThreadId: 'native-thread',
+  expect(restored.result.current.pendingInputs[0]).toMatchObject({ status: 'failed', delivery: 'send', writerThreadId: 'native-thread',
     wireContent: 'expanded content', uploadedAttachments: [{ path: '/uploads/image.png' }] });
 });
 
-test('writer-like ordinary text remains an ordinary refusal and explicit restoration merges the newer draft', () => {
+test('writer-like ordinary text gets no targeted action; explicit withdrawal appends to the newer draft', async () => {
   const view = harness('A', 'new draft');
   act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'thread native-thread already has an active writer'));
-  expect(view.hook.result.current.pendingInputs).toEqual([]);
-  expect(view.setInput).toHaveBeenCalledWith(`${input.content}\n\nnew draft`);
+  expect(view.hook.result.current.pendingInputs[0].writerThreadId).toBeUndefined();
+  await act(async () => view.hook.result.current.restorePendingInput(view.hook.result.current.pendingInputs[0]));
+  expect(view.setInput).toHaveBeenCalledWith(`new draft\n\n${input.content}`);
 });
 
 test('native acceptance is the only direct-send path that creates a local user row', () => {
@@ -68,11 +71,12 @@ test('a native user echo retires the card without creating another user row', ()
   expect(view.addMessage).not.toHaveBeenCalled();
 });
 
-test('recovery preserves whitespace-only typing and an identical later draft', () => {
+test('withdrawal preserves whitespace-only typing and an identical later draft', async () => {
   for (const later of ['\t    ', input.content]) {
     const view = harness('A', later);
     act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'active writer'));
-    expect(view.setInput).toHaveBeenCalledWith(`${input.content}\n\n${later}`);
+    await act(async () => view.hook.result.current.restorePendingInput(view.hook.result.current.pendingInputs[0]));
+    expect(view.setInput).toHaveBeenCalledWith(`${later}\n\n${input.content}`);
     view.hook.unmount();
   }
 });
@@ -84,13 +88,15 @@ test('unknown receipt stays in the pending card, without restoring or inventing 
   expect(view.addMessage).not.toHaveBeenCalled(); expect(view.setInput).not.toHaveBeenCalled();
 });
 
-test('a refused background input only restores its own session draft', () => {
+test('a failed background input leaves both drafts alone until explicitly withdrawn', async () => {
   writeDraftText('A', 'draft A');
   const view = harness('B', 'draft B');
   act(() => view.hook.result.current.handleInputOutcome('B', 'input', 'refused', 'wrong session'));
   expect(view.hook.result.current.pendingInputs).toHaveLength(1);
   act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'active writer'));
-  expect(readDraftText('A')).toBe(`${input.content}\n\ndraft A`);
+  expect(readDraftText('A')).toBe('draft A');
+  await act(async () => view.hook.result.current.restorePendingInput(view.hook.result.current.pendingInputs[0]));
+  expect(readDraftText('A')).toBe(`draft A\n\n${input.content}`);
   expect(view.setInput).not.toHaveBeenCalled(); expect(view.onFailure).not.toHaveBeenCalled();
   expect(view.inputValueRef.current).toBe('draft B');
 });

@@ -36,10 +36,10 @@ for (const width of [390, 1440]) test(`writer confirmation preserves a newer dra
   const prompt = `writer_recovery_prompt_${width}`;
   await editor.fill(prompt);
   await editor.press('Enter');
-  await expect(page.getByRole('button', { name: 'Review writer and retry' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try stopping the other writer and resubmit' })).toBeVisible();
   const pending = await page.evaluate(() => JSON.parse(localStorage.getItem('cloudcli:pending-inputs') ?? '[]')[0]);
   await editor.fill('keep this newer draft');
-  await page.getByRole('button', { name: 'Review writer and retry' }).click();
+  await page.getByRole('button', { name: 'Try stopping the other writer and resubmit' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('4242');
   await expect(dialog).toContainText('2 conversations');

@@ -14,6 +14,7 @@ import {
 import { readUserPreference } from '@/shared/userSettings';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
+import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
 import {
   appendQueuedMessage,
   reservePendingHistoryEdit,
@@ -31,6 +32,7 @@ import { useSlashCommands } from '@/modules/chat/hooks/useSlashCommands';
 import { useAskSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 import { createClientMessageId, isChatImageAttachment as isImageAttachment } from '@/shared/utils';
 import { useSteerRecovery } from '@/modules/chat/hooks/useSteerRecovery';
+import { useChatSubmissionQueue } from '@/modules/chat/hooks/useChatSubmissionQueue';
 import { useChatInputDelivery } from '@/modules/chat/hooks/useChatInputDelivery';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
 
@@ -99,6 +101,9 @@ type UseChatComposerStateArgs = {
   supportsSideQuestions?: boolean;
   confirmHistoryEdit?: (sessionId: string, targetTurnId: string, kind: 'edit-send') => Promise<SessionHistoryPreview | null>;
   enqueueNative?: (sessionId: string, draft: QueuedDraft) => Promise<void>;
+  /** The provider-neutral native API remains callable for an earlier session after navigation changes capabilities. */
+  submitNativeQueue?: (sessionId: string, draft: QueuedDraft) => Promise<void>;
+  cancelNativeQueueInput?: (messageId: string) => Promise<void>;
 };
 
 type MentionableFile = {
@@ -252,6 +257,8 @@ export function useChatComposerState({
   routeSessionId = null,
   confirmHistoryEdit,
   enqueueNative,
+  submitNativeQueue,
+  cancelNativeQueueInput,
 }: UseChatComposerStateArgs) {
   const { t } = useTranslation('chat');
   // The composer text together with the chat scope it belongs to. They are one
@@ -410,40 +417,14 @@ export function useChatComposerState({
   // session while `queuedDraft` still holds the old session's draft.
   const queuedDraftSessionRef = useRef<string | null>(sessionKey);
 
-  const { pendingInputs, pendingInputsRef, updatePendingInputs, handleInputOutcome } = useChatInputDelivery({
+  const { pendingInputs, pendingInputsRef, updatePendingInputs, handleInputOutcome, restorePendingInput, discardPendingInput, serializeRestoration, retainRestoredInput } = useChatInputDelivery({
     draftScopeRef, inputValueRef, setInput, setAttachedFiles, addMessage, onFailure: onInputFailure,
+    beforeRemove: cancelNativeQueueInput ? input => cancelNativeQueueInput(input.messageId) : undefined,
   });
 
   // A confirmation may outlive a socket reconnect or session switch; read the live transport before retrying.
   const writerRecoveryTransport = useRef({ isConnected, sendMessage });
   writerRecoveryTransport.current = { isConnected, sendMessage };
-  const retryWriterConflict = useCallback(async (input: PendingChatInput, token: string) => {
-    const ensureCurrent = () => {
-      const current = pendingInputsRef.current.find(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey);
-      if (sessionKeyRef.current !== input.sessionKey || draftScopeRef.current !== input.sessionKey || !writerRecoveryTransport.current.isConnected || current?.status !== 'blocked') {
-        throw new Error(t('writerRecovery.connectionChanged'));
-      }
-    };
-    ensureCurrent();
-    await readApiJson(await api.sessionWriterRecovery.terminate(input.sessionKey, token));
-    ensureCurrent();
-    updatePendingInputs(current => current.map(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey
-      ? { ...candidate, status: 'sending' } : candidate));
-    try {
-      writerRecoveryTransport.current.sendMessage({ type: 'chat.send', sessionId: input.sessionKey, content: input.wireContent ?? input.content,
-        options: { ...input.options, messageId: input.messageId, attachments: input.uploadedAttachments, expectedThreadId: input.writerThreadId } });
-    } catch (error) {
-      updatePendingInputs(current => current.map(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey
-        ? { ...candidate, status: 'blocked' } : candidate));
-      throw error;
-    }
-    onSessionProcessing?.(input.sessionKey, { statusText: null, canInterrupt: true });
-  }, [onSessionProcessing, pendingInputsRef, t, updatePendingInputs]);
-
-  const restoreWriterConflict = useCallback((input: PendingChatInput) => {
-    handleInputOutcome(input.sessionKey, input.messageId, 'refused');
-  }, [handleInputOutcome]);
-
   // The route names a conversation this view has not bound yet, or names one
   // while the view still holds another. Shared by normal submits, `/btw`, the
   // send menu's side-question row, and Alt+Enter so no path can deliver into
@@ -895,147 +876,62 @@ export function useChatComposerState({
     [addMessage, askSideQuestion, clearComposerAfterSideQuestion, currentProviderModel, followSubmittedMessage, isConnected, refuseUnresolvedRouteSession, supportsSideQuestions, t],
   );
 
-  // Persist a message to send "when this finishes" and show it as the queued
-  // card. Used while a turn is in flight and when the user chooses to queue
-  // behind background work. Attachments must already be uploaded.
-  //
-  // A session has one queued turn. A message queued while another is still
-  // waiting is added after it rather than replacing it, so a burst of
-  // follow-ups all reach the provider, in order, as that turn. The server
-  // does the append against what it has stored, and the card shows what it
-  // returns: exactly what will be sent.
-  //
-  // The composer empties when the message is taken, as it does for a direct
-  // send, not when the server answers: what the user types during that round
-  // trip is the next follow-up and must not be erased with this one. If the
-  // server refuses the message, it goes back into the composer, in front of
-  // anything typed since, and the composer says so, rather than showing a card
-  // nothing will send.
-  //
-  // `fromComposer: false` queues a message that already left the composer — a
-  // steered message refused because its turn had ended — so whatever the user
-  // has typed since stays where it is.
-  const queueMessage = useCallback(
-    async (durableDraft: QueuedDraft, queuedSessionKey: string | null, {
-      fromComposer = true,
-      submittedScope = fromComposer ? draftScopeRef.current : queuedSessionKey,
-      submittedRevision = readInputRevision(submittedScope),
-    }: { fromComposer?: boolean; submittedScope?: string | null; submittedRevision?: number } = {}) => {
-      const native = Boolean(enqueueNative && queuedSessionKey);
-      if (native) {
-        try { await enqueueNative!(queuedSessionKey!, durableDraft); }
-        catch (error) {
-          onInputFailure?.(error instanceof Error ? error.message : String(error));
-          return;
-        }
-      }
-      const queuedFromOpenComposer = fromComposer && draftScopeRef.current === submittedScope;
-      let clearedSubmittedText = false;
-      // Attachments are not kept per chat: the queued ones leave even when another chat is
-      // open now, or a send from there would take them along.
-      if (fromComposer) {
-        setAttachedFiles((files) => files.filter((file) => !durableDraft.attachments.includes(file)));
-      }
-      if (queuedFromOpenComposer && readInputRevision(submittedScope) === submittedRevision
-        && inputValueRef.current === durableDraft.content) {
-        clearedSubmittedText = true;
-        setInput('');
-        inputValueRef.current = '';
-        setAttachmentRejections([]);
-        resetCommandMenuState();
-        setIsInputExpanded(false);
-        if (draftScopeRef.current) {
-          writeDraftText(draftScopeRef.current, '');
-        }
-      } else if (fromComposer && !queuedFromOpenComposer && submittedScope
-        && readInputRevision(submittedScope) === submittedRevision
-        && readDraftText(submittedScope) === durableDraft.content) {
-        // The route can change during an upload before the bound session does, so
-        // only the draft that was submitted is cleared.
-        clearedSubmittedText = true;
-        writeDraftText(submittedScope, '');
-      }
+  // Every queue request gets its own submission card before touching either backend queue.
+  const queueMessage = useCallback(async (draft: QueuedDraft, targetSessionId: string | null, {
+    submittedScope = draftScopeRef.current, submittedRevision = readInputRevision(submittedScope),
+  }: { fromComposer?: boolean; submittedScope?: string | null; submittedRevision?: number } = {}) => {
+    if (!targetSessionId) return;
+    const messageId = createClientMessageId();
+    updatePendingInputs(inputs => [...inputs, { messageId, sessionKey: targetSessionId, delivery: 'queue', queueBackend: enqueueNative ? 'native' : 'legacy',
+      content: draft.content, attachments: draft.attachments, uploadedAttachments: draft.uploadedAttachments ?? [], options: draft.options,
+      submittedAt: new Date().toISOString(), status: 'queued' }]);
+    recordSentMessage(draft.content, targetSessionId);
+    followSubmittedMessage(submittedScope, targetSessionId);
+    setAttachedFiles(files => files.filter(file => !draft.attachments.includes(file)));
+    if (draftScopeRef.current === submittedScope && readInputRevision(submittedScope) === submittedRevision && inputValueRef.current === draft.content) {
+      setInput(''); inputValueRef.current = ''; setAttachmentRejections([]); resetCommandMenuState(); setIsInputExpanded(false);
+      if (submittedScope) writeDraftText(submittedScope, '');
+    } else if (submittedScope && draftScopeRef.current !== submittedScope && readInputRevision(submittedScope) === submittedRevision && readDraftText(submittedScope) === draft.content) writeDraftText(submittedScope, '');
+  }, [enqueueNative, followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, updatePendingInputs]);
 
-      if (native) {
-        recordSentMessage(durableDraft.content, queuedSessionKey);
-        if (fromComposer) followSubmittedMessage(submittedScope, queuedSessionKey);
-        return;
+  const submitQueuedInput = useCallback(async (input: PendingChatInput) => {
+    if (input.queueBackend === 'native' || (!input.queueBackend && enqueueNative)) {
+      const enqueue = submitNativeQueue ?? enqueueNative;
+      if (!enqueue) throw new Error('This native queue is temporarily unavailable. The input is preserved.');
+      await enqueue(input.sessionKey, { clientId: input.messageId, content: input.content, attachments: input.attachments,
+        uploadedAttachments: input.uploadedAttachments, options: input.options });
+      return;
+    }
+    let queuedResult;
+    try { queuedResult = await appendQueuedMessage(input.sessionKey, { content: input.content, attachments: input.uploadedAttachments, options: input.options }); }
+    catch (error) {
+      if (error instanceof ApiRequestError && error.code === 'QUEUED_MESSAGE_NOT_COMBINABLE') throw new ApiRequestError(t('input.queue.notCombinable'), { status: error.status, code: error.code });
+      throw error;
+    }
+    const { queuedMessage, appended } = queuedResult;
+    if (sessionKeyRef.current === input.sessionKey) {
+      queuedDraftSessionRef.current = input.sessionKey;
+      setQueuedDraft(previous => ({ content: queuedMessage.content,
+        attachments: appended && previous && extendsQueuedMessage(previous, { content: queuedMessage.content, attachments: [], uploadedAttachments: queuedMessage.attachments })
+          ? [...previous.attachments, ...input.attachments] : input.attachments,
+        uploadedAttachments: queuedMessage.attachments, options: queuedMessage.options }));
+    }
+  }, [enqueueNative, submitNativeQueue, t]);
+  const retryPendingInput = useChatSubmissionQueue({ pending: pendingInputs, pendingRef: pendingInputsRef, update: updatePendingInputs,
+    outcome: handleInputOutcome, sendMessage, isConnected, submitQueued: submitQueuedInput, onSessionProcessing, expectedTurnId });
+  const retryWriterConflict = useCallback(async (input: PendingChatInput, token: string) => {
+    const ensureCurrent = () => {
+      const current = pendingInputsRef.current.find(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey);
+      const head = pendingInputsRef.current.find(candidate => candidate.sessionKey === input.sessionKey && candidate.status !== 'accepted');
+      if (head?.messageId !== input.messageId || sessionKeyRef.current !== input.sessionKey || draftScopeRef.current !== input.sessionKey || !writerRecoveryTransport.current.isConnected || !current || !['failed', 'blocked'].includes(current.status)) {
+        throw new Error(t('writerRecovery.connectionChanged'));
       }
-      let queuedCard = durableDraft;
-      let appendedToEarlierMessage = false;
-      if (queuedSessionKey) {
-        try {
-          const { queuedMessage, appended } = await appendQueuedMessage(queuedSessionKey, {
-            content: durableDraft.content,
-            options: durableDraft.options,
-            attachments: durableDraft.uploadedAttachments,
-          });
-          appendedToEarlierMessage = appended;
-          queuedCard = {
-            content: queuedMessage.content,
-            attachments: durableDraft.attachments,
-            uploadedAttachments: queuedMessage.attachments,
-            options: queuedMessage.options,
-          };
-        } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
-          console.error('Failed to queue message:', error);
-          onInputFailure?.(
-            // A slash command is refused by design, and the reason is said in
-            // the user's language; any other failure shows the server's text.
-            error instanceof ApiRequestError && error.code === 'QUEUED_MESSAGE_NOT_COMBINABLE'
-              ? t('input.queue.notCombinable')
-              : `Failed to queue message: ${message}`,
-          );
-          const withTypedSince = (typedSince: string) => (
-            [durableDraft.content, typedSince].filter((part) => part.length > 0).join('\n\n')
-          );
-          if (draftScopeRef.current === submittedScope) {
-            const restored = clearedSubmittedText || !fromComposer
-              ? withTypedSince(inputValueRef.current) : inputValueRef.current;
-            setInput(restored);
-            inputValueRef.current = restored;
-            // The message's files come back with it, also after a switch away and back
-            // and for a refused steer: all were taken from this composer.
-            setAttachedFiles((files) => [...durableDraft.attachments, ...files]);
-            if (draftScopeRef.current) {
-              writeDraftText(draftScopeRef.current, restored);
-            }
-          } else {
-            if (submittedScope && (clearedSubmittedText || !fromComposer)) {
-              writeDraftText(submittedScope, withTypedSince(readDraftText(submittedScope)));
-            }
-          }
-          return;
-        }
-      }
-
-      // Recorded under the session the message was queued FOR, and before
-      // the session-switch return below — the queued text must be
-      // recallable even when it dispatches without this composer.
-      recordSentMessage(durableDraft.content, queuedSessionKey);
-      if (fromComposer) followSubmittedMessage(submittedScope, queuedSessionKey);
-
-      // The server owns dispatch after persistence. If the user changed
-      // sessions meanwhile, the durable record is already enough; do not
-      // attach its UI card to the newly opened composer.
-      if (queuedSessionKey && sessionKeyRef.current !== queuedSessionKey) {
-        return;
-      }
-
-      queuedDraftSessionRef.current = queuedSessionKey;
-      // The browser files of the messages queued before this one stay with
-      // the card, so editing it brings all of them back into the composer;
-      // not when the earlier one was already sent and this one queued alone.
-      setQueuedDraft((previous) => ({
-        ...queuedCard,
-        attachments: appendedToEarlierMessage && previous && extendsQueuedMessage(previous, queuedCard)
-          ? [...previous.attachments, ...queuedCard.attachments]
-          : queuedCard.attachments,
-      }));
-    },
-    [onInputFailure, followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, t, enqueueNative],
-  );
+    };
+    ensureCurrent();
+    await readApiJson(await api.sessionWriterRecovery.terminate(input.sessionKey, token));
+    ensureCurrent();
+    retryPendingInput(input);
+  }, [pendingInputsRef, retryPendingInput, t]);
 
   // Sends a message into the session's running turn (`chat.steer`): the agent
   // reads it at its next tool call, without the turn stopping. It leaves the
@@ -1051,16 +947,8 @@ export function useChatComposerState({
         attachments: message.attachments,
         uploadedAttachments: message.uploadedAttachments,
         options: message.options,
-        status: 'sending',
+        delivery: 'steer', status: 'queued',
       }]);
-      sendMessage({
-        type: 'chat.steer',
-        expectedTurnId,
-        sessionId: steerSessionKey,
-        messageId,
-        content: message.content,
-        options: { ...message.options, attachments: message.uploadedAttachments },
-      });
       recordSentMessage(message.content, steerSessionKey);
       followSubmittedMessage(submittedScope, steerSessionKey);
       // Attachments are not kept per chat: the steered ones leave even when another chat is open now.
@@ -1081,7 +969,7 @@ export function useChatComposerState({
         writeDraftText(submittedScope, '');
       }
     },
-    [followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, sendMessage, setInput, updatePendingInputs, expectedTurnId],
+    [followSubmittedMessage, readInputRevision, recordSentMessage, resetCommandMenuState, setInput, updatePendingInputs],
   );
 
   useEffect(() => {
@@ -1135,11 +1023,6 @@ export function useChatComposerState({
       if (refuseUnresolvedRouteSession()) {
         return;
       }
-      if (!queuedSubmission && submitOptions?.steerIntoTurn && !isConnected) {
-        onInputFailure?.(t('input.steer.disconnected', { defaultValue: 'Disconnected. Your draft is preserved; reconnect before steering.' }));
-        return;
-      }
-
       // `/btw <question>` never becomes a turn: checked before the in-flight
       // queue below, since that branch runs before slash-command
       // interception ever would. Recognised in every state, including a
@@ -1160,7 +1043,7 @@ export function useChatComposerState({
       // A turn is already in flight: stash this message instead of sending it.
       // Upload attached files now so the queued record contains durable image
       // descriptors that can be sent even if another session is open later.
-      if (isLoading) {
+      if (isLoading || pendingInputsRef.current.some(input => input.sessionKey === sessionKey && input.status !== 'accepted')) {
         // A run can restart in the tiny gap between scheduling and flushing a
         // queued submission. Put the same durable draft back without uploading
         // its files again.
@@ -1344,33 +1227,10 @@ export function useChatComposerState({
       const messageId = pendingEdit?.clientId ?? createClientMessageId();
       updatePendingInputs(current => [...current, { messageId, sessionKey: targetSessionId!, delivery: 'send',
         content: currentInput, wireContent: messageContent, attachments: currentAttachments, uploadedAttachments, options: sendOptions,
-        submittedAt: new Date().toISOString(), status: 'sending', replacesAnchorId: editingAnchorId ?? undefined }]);
-      // Mark this request as processing in the per-session activity map (the
-      // single source of truth the indicator derives from). The id is always
-      // concrete at this point — no pending placeholder exists anymore.
-      onSessionProcessing?.(targetSessionId, {
-        statusText: null,
-        canInterrupt: true,
-      });
-
-      // One message shape for every provider. The backend resolves the
-      // provider, project path, and provider-native resume id from the
-      // session row; `options` only carries composer-level preferences.
-      sendMessage({
-        // Replacing an already-sent message is its own frame: it changes the
-        // shape of the conversation, so it gets validated separately and can
-        // report why it was refused.
-        type: editingAnchorId ? 'chat.edit-send' : 'chat.send',
-        sessionId: targetSessionId,
-        ...(editingAnchorId ? { anchorId: editingAnchorId } : {}),
-        ...(editPreview && pendingEdit ? { previewToken: editPreview.previewToken, historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
-        content: messageContent,
-        options: {
-          ...sendOptions,
-          messageId,
-          attachments: uploadedAttachments,
-        },
-      });
+        submittedAt: new Date().toISOString(), status: 'queued', replacesAnchorId: editingAnchorId ?? undefined,
+        ...(editingAnchorId ? { frame: { type: 'chat.edit-send', sessionId: targetSessionId, anchorId: editingAnchorId,
+          ...(editPreview && pendingEdit ? { previewToken: editPreview.previewToken, historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
+          content: messageContent, options: { ...sendOptions, messageId, attachments: uploadedAttachments } } } : {}) }]);
       if (!queuedSubmission) followSubmittedMessage(submittedScope, targetSessionId);
       // Only this send's edit: an edit begun in another chat during the upload stays.
       setEditingAnchorId((current) => (current === editingAnchorId ? null : current));
@@ -1415,7 +1275,6 @@ export function useChatComposerState({
       followSubmittedMessage,
       isConnected,
       isLoading,
-      onSessionProcessing,
       onSessionEstablished,
       provider,
       queueMessage,
@@ -1423,10 +1282,10 @@ export function useChatComposerState({
       recordSentMessage,
       resetCommandMenuState,
       selectedProject,
-      sendMessage,
       sessionKey,
       onInputFailure,
       updatePendingInputs,
+      pendingInputsRef,
       slashCommands,
       steerIntoRunningTurn,
       supportsSteering,
@@ -1536,19 +1395,25 @@ export function useChatComposerState({
 
   // Editing or deleting the card takes the message off the server's queue at
   // once, before the dispatcher's next poll can send it.
-  const editQueuedDraft = useCallback(() => {
+  const editQueuedDraft = useCallback(async () => {
     if (!queuedDraft) {
       return;
+    }
+    let files = queuedDraft.attachments;
+    if (!files.length && queuedDraft.uploadedAttachments?.length) {
+      try { files = await restoreHistoryDraftAttachments({ content: queuedDraft.content, files: queuedDraft.uploadedAttachments as ChatAttachment[] }, queuedDraftSessionRef.current ?? undefined); }
+      catch (error) { onInputFailure?.(error instanceof Error ? error.message : String(error)); return; }
     }
     if (queuedDraftSessionRef.current) {
       clearQueuedMessage(queuedDraftSessionRef.current);
     }
     setQueuedDraft(null);
-    setInput(queuedDraft.content);
-    inputValueRef.current = queuedDraft.content;
-    setAttachedFiles(queuedDraft.attachments);
+    const restored = [inputValueRef.current, queuedDraft.content].filter(part => part.length > 0).join('\n\n');
+    setInput(restored);
+    inputValueRef.current = restored;
+    setAttachedFiles(current => [...current, ...files]);
     editorRef.current?.focus();
-  }, [queuedDraft]);
+  }, [onInputFailure, queuedDraft, setInput]);
 
   const deleteQueuedDraft = useCallback(() => {
     if (queuedDraftSessionRef.current) {
@@ -1805,7 +1670,11 @@ export function useChatComposerState({
     pendingInputs: visiblePendingInputs,
     handleInputOutcome,
     retryWriterConflict,
-    restoreWriterConflict,
+    restorePendingInput,
+    discardPendingInput,
+    serializeRestoration,
+    retainRestoredInput,
+    retryPendingInput,
     handleVoiceTranscript,
     handleEditorChange,
     handleKeyDown,

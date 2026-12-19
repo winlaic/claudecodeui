@@ -1,4 +1,25 @@
 {
+  "submissionQueue": {
+    "writerOccupied": "Another Codex process is holding this conversation.",
+    "discarding": "Discarding…",
+    "discardUnconfirmed": "Discard this queue record; a request already received by the backend may still run.",
+    "queued": "Waiting to submit",
+    "waiting": "Waiting for the previous message",
+    "sending": "Submitting…",
+    "accepted": "Accepted · waiting to be read",
+    "unknown": "Submission unconfirmed",
+    "failed": "Submission failed",
+    "restoring": "Restoring to composer…",
+    "failure": "Submission failed. Retry, withdraw, or discard this message to continue the queue.",
+    "retry": "Retry submission",
+    "withdraw": "Withdraw to composer",
+    "discard": "Discard queued message",
+    "repair": "Try stopping the other writer and resubmit",
+    "checkReceipt": "Check the original receipt before retrying",
+    "waitForReceipt": "Wait until the submission status is confirmed",
+    "disconnected": "Disconnected. This message is preserved; retry when the connection returns.",
+    "unconfirmed": "The connection closed before submission was confirmed. Check the receipt before sending again."
+  },
   "writerRecovery": {
     "blockedTitle": "Another Codex is writing to this conversation",
     "blockedDescription": "Your message has not been sent. Review the writer before stopping it and retrying.",

@@ -71,7 +71,10 @@ async function reconcile(operation: SessionQueueOperation): Promise<SessionQueue
     if (operation.kind === 'start' && !target && !delivered && (await sessionMetadataService.read(operation.sessionId))?.active) return save({ ...operation, status: 'unknown', error: 'The input left the native queue, but its accepted user item is not visible yet.' });
     if (pending) return save({ ...operation, status: 'unknown', error: operation.error ?? 'The native queue request may still be running. Reconcile before retrying.' });
     return save({ ...operation, status: 'failed', error: operation.error ?? (delivered ? 'This input has already been consumed.' : 'The native queue change was not applied.') });
-  } catch (error) { return save({ ...operation, status: 'unknown', error: errorMessage(error) }); }
+  } catch (error) {
+    if (!pending && operation.errorCode === 'CODEX_THREAD_WRITER_CONFLICT') return save({ ...operation, status: 'failed' });
+    return save({ ...operation, status: 'unknown', error: errorMessage(error) });
+  }
 }
 
 /** Queue routes coordinate native receipts; pending inputs remain owned by the provider. */
@@ -158,7 +161,8 @@ export const sessionQueueService = {
           case 'remove': await provider.sessionQueue!.remove(reference, request.queuedInputId!, onSubmitted); break;
           case 'reorder': await provider.sessionQueue!.reorder(reference, request.queuedInputIds!, onSubmitted); break;
         }
-      } catch (error) { operation = { ...operation, error: errorMessage(error) }; }
+      } catch (error) { operation = { ...operation, error: errorMessage(error),
+        ...(error instanceof AppError ? { errorCode: error.code, errorDetails: error.details } : {}) }; }
       return await reconcile(operation);
     } catch (error) {
       if (intentRecorded) sessionExecutionService.block(request.sessionId, request.operationId, 'queue');
@@ -203,7 +207,8 @@ export const sessionQueueService = {
   recordStartReceipt(operation: SessionQueueOperation, receipt: ProviderSubmissionReceipt): void { sessionQueueOperationsDb.save(operation, undefined, receipt); },
   rejectStart(operationId: string, error: unknown): void {
     const stored = sessionQueueOperationsDb.get(operationId);
-    if (stored) sessionQueueOperationsDb.save({ ...stored.operation, error: errorMessage(error) });
+    if (stored) sessionQueueOperationsDb.save({ ...stored.operation, error: errorMessage(error),
+      ...(error instanceof AppError ? { errorCode: error.code, errorDetails: error.details } : {}) });
   },
 
   async settleStart(operationId: string): Promise<SessionQueueOperation> {

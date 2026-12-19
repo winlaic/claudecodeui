@@ -111,7 +111,9 @@ type ChatComposerProps = {
   pendingInputs?: PendingChatInput[];
   /** Confirmed native writer recovery retries only the failed input, leaving newer drafts intact. */
   onRetryWriterConflict?: (input: PendingChatInput, token: string) => Promise<void>;
-  onRestoreWriterConflict?: (input: PendingChatInput) => void;
+  onRetryPendingInput?: (input: PendingChatInput) => void;
+  onDiscardPendingInput?: (input: PendingChatInput) => void;
+  onRestorePendingInput?: (input: PendingChatInput) => void;
   attachedFiles: File[];
   onRemoveAttachment: (index: number) => void;
   /** Files the latest attach attempt refused (too large, or past the count limit), listed in a notice above the chips. */
@@ -194,7 +196,9 @@ export default function ChatComposer({
   supportsSteering = false,
   pendingInputs = NO_PENDING_INPUTS,
   onRetryWriterConflict,
-  onRestoreWriterConflict,
+  onRestorePendingInput,
+  onRetryPendingInput,
+  onDiscardPendingInput,
   attachedFiles,
   onRemoveAttachment,
   attachmentRejections,
@@ -345,7 +349,8 @@ export default function ChatComposer({
 
       {pendingInputs.map((input) => (
         <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel}
-          onRetryWriterConflict={onRetryWriterConflict} onRestoreWriterConflict={onRestoreWriterConflict} />
+          canSubmit={pendingInputs.find(candidate => candidate.status !== 'accepted')?.messageId === input.messageId}
+          onRetryWriterConflict={onRetryWriterConflict} onRestoreInput={onRestorePendingInput} onRetryInput={onRetryPendingInput} onDiscardInput={onDiscardPendingInput} />
       ))}
 
       {queuedDraft && (

@@ -217,8 +217,9 @@ export function useChatRealtimeHandlers({
         }
 
         case 'protocol_error': {
-          if (sid && typeof msg.messageId === 'string' && msg.inputOutcome === 'refused') {
-            onInputOutcome?.(sid, msg.messageId, 'refused', typeof msg.error === 'string' ? msg.error : undefined);
+          if (sid && typeof msg.messageId === 'string' && (msg.inputOutcome === 'refused' || msg.inputOutcome === 'unknown')) {
+            onInputOutcome?.(sid, msg.messageId, msg.inputOutcome, typeof msg.error === 'string' ? msg.error : undefined,
+              { code: typeof msg.code === 'string' ? msg.code : undefined, details: msg.errorDetails });
             if (msg.isProcessing !== true) onSessionIdle?.(sid);
             return;
           }

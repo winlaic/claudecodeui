@@ -1,4 +1,25 @@
 {
+  "submissionQueue": {
+    "writerOccupied": "另一個 Codex 程序正在使用此對話。",
+    "discarding": "正在捨棄…",
+    "discardUnconfirmed": "捨棄此等待紀錄；後端已收到的請求仍可能執行。",
+    "queued": "等待提交",
+    "waiting": "等待前一則訊息處理",
+    "sending": "正在提交…",
+    "accepted": "已接收，等候讀取",
+    "unknown": "提交結果待確認",
+    "failed": "提交失敗",
+    "restoring": "正在還原到輸入框…",
+    "failure": "提交失敗。可以重試、還原或捨棄此訊息，後續訊息暫時等待。",
+    "retry": "重試提交",
+    "withdraw": "還原到輸入框",
+    "discard": "捨棄此佇列項目",
+    "repair": "嘗試結束其他佔用程序後再傳送",
+    "checkReceipt": "先核對原請求回執，避免重複提交",
+    "waitForReceipt": "等待提交狀態確認後再操作",
+    "disconnected": "連線已中斷，訊息已保留。恢復連線後可以重試。",
+    "unconfirmed": "連線中斷，尚未確認後端是否已收到訊息。請先重試核對回執，避免重複傳送。"
+  },
   "writerRecovery": {
     "blockedTitle": "這個對話正由另一個 Codex 使用",
     "blockedDescription": "訊息尚未傳送。你可以檢視使用中的程序，確認結束後自動重試。",

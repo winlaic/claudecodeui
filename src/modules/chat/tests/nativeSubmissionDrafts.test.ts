@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { api } from '@/shared/api';
+import { api, ApiRequestError } from '@/shared/api';
 import { reservePendingHistoryEdit, readPendingHistoryEdit, clearPendingHistoryEdit } from '@/shared/chatDrafts';
 import { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
 
@@ -23,6 +23,7 @@ it('preserves the complete edit and stable input identity across a reload and re
 
 it('a dropped native queue response preserves the same IDs for an explicit retry and never leaks the intent into another session', async () => {
   vi.spyOn(api.sessionQueue, 'read').mockImplementation(async () => respond({ queuedInputs: [], operations: [] }));
+  vi.spyOn(api.sessionQueue, 'reconcile').mockRejectedValue(new ApiRequestError('not found', { code: 'OPERATION_NOT_FOUND', status: 404 }));
   const change = vi.spyOn(api.sessionQueue, 'change').mockRejectedValueOnce(new Error('connection dropped')).mockImplementation(async (_sessionId, request) => respond({ ...(request as object), sessionId: 'session-a', status: 'applied' }));
   const subscribe = () => () => {};
   const hook = renderHook(({ sessionId }) => useNativeQueue(sessionId, true, subscribe), { initialProps: { sessionId: 'session-a' } });

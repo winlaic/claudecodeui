@@ -321,7 +321,11 @@ function ChatInterface({
     pendingInputs,
     handleInputOutcome,
     retryWriterConflict,
-    restoreWriterConflict,
+    restorePendingInput,
+    retryPendingInput,
+    discardPendingInput,
+    serializeRestoration,
+    retainRestoredInput,
     handleVoiceTranscript,
     handleEditorChange,
     handleKeyDown,
@@ -372,19 +376,30 @@ function ChatInterface({
     routeSessionId,
     confirmHistoryEdit: sessionMetadata.data?.capabilities.history.supported ? historyPreview.confirm : undefined,
     enqueueNative: sessionMetadata.data?.native && sessionMetadata.data.capabilities.queue.supported ? nativeQueue.enqueue : undefined,
+    submitNativeQueue: nativeQueue.enqueue,
+    cancelNativeQueueInput: async (messageId) => {
+      if (nativeQueue.intent?.clientId !== messageId) return;
+      if (!(await nativeQueue.cancelIntent())) throw new Error(t('submissionQueue.waitForReceipt'));
+      nativeQueue.clearIntent();
+    },
   });
 
   const historyDraftSessionRef = useRef(selectedSession?.id);
   useEffect(() => { historyDraftSessionRef.current = selectedSession?.id; }, [selectedSession?.id]);
 
-  const restoreHistoryDraft = useCallback(async (draft: SessionRestoredInput) => {
+  const restoreHistoryDraft = useCallback((draft: SessionRestoredInput, beforeRestore?: () => Promise<void>) => serializeRestoration(async () => {
     const targetSessionId = selectedSession?.id;
     const files = await restoreHistoryDraftAttachments(draft, targetSessionId);
     if (historyDraftSessionRef.current !== targetSessionId) return;
+    await beforeRestore?.();
+    if (historyDraftSessionRef.current !== targetSessionId) {
+      if (targetSessionId) retainRestoredInput(targetSessionId, draft, files);
+      return;
+    }
     setInput((current) => [current, draft.content].filter(Boolean).join('\n\n'));
     setAttachedFiles((current) => [...current, ...files]);
     editorRef.current?.focus();
-  }, [selectedSession?.id, setInput, setAttachedFiles, editorRef]);
+  }), [selectedSession?.id, serializeRestoration, retainRestoredInput, setInput, setAttachedFiles, editorRef]);
 
   const handleRevertFromMessage = useCallback(async (message: ChatMessage) => {
     const sessionId = selectedSession?.id;
@@ -647,7 +662,7 @@ function ChatInterface({
           onDismissActionError={actionErrors.dismiss}
           sessionOperations={<>
             {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationError key={`history-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} isConnected={isConnected} />}
-            {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueueInputs key={`queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
+            {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueueInputs key={`queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} pendingInputIds={pendingInputs.map(input => input.messageId)} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
             {selectedSession?.id && <MigrationOperationError key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
             {selectedSession?.id && <ForkOperationError key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
             {selectedSession?.id && <NativeRunError key={`run-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
@@ -695,7 +710,9 @@ function ChatInterface({
           supportsSteering={supportsSteering}
           pendingInputs={pendingInputs}
           onRetryWriterConflict={retryWriterConflict}
-          onRestoreWriterConflict={restoreWriterConflict}
+          onRestorePendingInput={restorePendingInput}
+          onRetryPendingInput={retryPendingInput}
+          onDiscardPendingInput={discardPendingInput}
           attachedFiles={attachedFiles}
           onRemoveAttachment={(index) =>
             setAttachedFiles((previous) =>

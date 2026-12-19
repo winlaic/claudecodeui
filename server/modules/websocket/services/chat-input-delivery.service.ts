@@ -42,7 +42,7 @@ export function createChatInputDeliveryCoordinator() {
         if (await input.hasInput()) return 'delivered';
         const result = await input.start();
         if (result.started && !result.error) return result.delivered ? 'delivered' : 'accepted';
-        if (!result.deferred || (result.errorCode && result.errorCode !== 'SESSION_BUSY')) throw new AppError(result.error || 'The message could not be submitted.', { code: result.errorCode || 'STEER_FAILED', statusCode: 409 });
+        if (!result.deferred || (result.errorCode && result.errorCode !== 'SESSION_BUSY')) throw new AppError(result.error || 'The message could not be submitted.', { code: result.errorCode || 'STEER_FAILED', statusCode: 409, details: result.errorDetails });
         await wait(observed);
       }
     } finally { stopRun(); stopIdle(); waiter = null; }
@@ -73,7 +73,9 @@ export function submitChatInputTurn(dispatch: (callbacks: {
     void dispatch({ onTurnAccepted: accept, onInputSubmitted: accept, onTurnRejected: (error, attempted) => { failure = { error, attempted }; } })
       .then(result => {
         if (accepted) return;
-        if (failure) { resolve({ started: false, error: failure.error instanceof Error ? failure.error.message : String(failure.error), errorCode: failure.attempted ? 'STEER_UNKNOWN' : 'STEER_FAILED' }); return; }
+        if (failure) { resolve({ started: false, error: failure.error instanceof Error ? failure.error.message : String(failure.error),
+          errorCode: failure.attempted ? 'STEER_UNKNOWN' : failure.error instanceof AppError ? failure.error.code : 'STEER_FAILED',
+          errorDetails: failure.error instanceof AppError ? failure.error.details : undefined }); return; }
         resolve({ ...result, delivered: result.started && !result.error });
       }, reject);
   });

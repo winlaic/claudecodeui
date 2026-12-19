@@ -1,16 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, readApiJson } from '@/shared/api';
 import { Button } from '@/shared/ui';
 import { hasSessionOperationError } from '@/shared/utils';
 import { useComposerOperationError } from '@/modules/chat/hooks/useComposerOperationError';
-import { NativeQueuedInputEditModal } from '@/modules/chat/modals/NativeQueuedInputEditModal';
+import PendingInputCard from '@/modules/chat/composer/PendingInputCard';
 import QueuedMessageCard from '@/modules/chat/composer/QueuedMessageCard';
 import type { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
-import type { ComposerOperationError, SessionQueueOperation, SessionRestoredInput } from '@/shared/types';
+import type { ComposerOperationError, PendingChatInput, SessionQueueOperation, SessionRestoredInput } from '@/shared/types';
 
-type QueueProps = { sessionId: string; queue: ReturnType<typeof useNativeQueue>; writable?: boolean; canStart?: boolean; onRestore: (input: SessionRestoredInput) => Promise<void> };
+type QueueProps = { sessionId: string; queue: ReturnType<typeof useNativeQueue>; writable?: boolean; canStart?: boolean; pendingInputIds?: string[]; onRestore: (input: SessionRestoredInput, beforeRestore?: () => Promise<void>) => Promise<void> };
 
 function QueueOperationError({ sessionId, operation, queue, onRestore }: { sessionId: string; operation: SessionQueueOperation; queue: QueueProps['queue']; onRestore: QueueProps['onRestore'] }) {
   const { t } = useTranslation('chat');
@@ -29,46 +29,76 @@ function QueueOperationError({ sessionId, operation, queue, onRestore }: { sessi
 }
 
 /** ChatComposer renders actual pending inputs with its existing queued-message cards; queue receipts only publish failures. */
-export function NativeQueueInputs({ sessionId, queue, onRestore, writable = true, canStart = true }: QueueProps) {
+export function NativeQueueInputs({ sessionId, queue, onRestore, writable = true, canStart = true, pendingInputIds = [] }: QueueProps) {
   const { t } = useTranslation('chat');
-  // An explicit edit uses a dialog while the persisted queued input remains visible in its native card.
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // Native removals and attachment restoration finish in the order the user clicked their cards.
+  const actions = useRef(Promise.resolve());
+  // Disable only the cards already being changed; other withdrawals can join the serial action queue.
+  const [working, setWorking] = useState<string[]>([]);
   const { error, refresh } = queue;
   const entries = queue.data?.queuedInputs ?? [];
-  const pending = queue.data?.operations.filter((operation) => hasSessionOperationError(operation, undefined, true)) ?? [];
+  const pending = queue.data?.operations.filter((operation) => !pendingInputIds.includes(operation.clientId ?? '')
+    && operation.operationId !== queue.intent?.operationId && !['add', 'start'].includes(operation.kind)
+    && hasSessionOperationError(operation, undefined, true)) ?? [];
   const issue = useMemo<ComposerOperationError | null>(() => error ? { id: JSON.stringify(['queue-read', sessionId, error]),
     title: t('operationError.queue'), message: error,
     actions: <Button size="sm" variant="outline" onClick={() => void refresh()}>{t('nativeQueue.retry')}</Button> } : null, [error, refresh, sessionId, t]);
   useComposerOperationError(`queue-read:${sessionId}`, issue);
-  const entryToEdit = entries.find((entry) => entry.id === editingId);
+  const run = (id: string, action: () => Promise<void>) => {
+    setWorking(current => [...current, id]);
+    const task = actions.current.then(() => queue.act(action)).finally(() => setWorking(current => current.filter(candidate => candidate !== id)));
+    actions.current = task.catch(() => {});
+  };
+  const start = async (input: PendingChatInput) => { await readApiJson(await api.sessionQueue.start(sessionId, crypto.randomUUID(), input.messageId)); await refresh(); };
+  const intentOperation = queue.data?.operations.find(operation => operation.operationId === queue.intent?.operationId);
+  const intentThread = (intentOperation?.errorDetails as { threadId?: string } | undefined)?.threadId;
+  const intentInput: PendingChatInput | null = queue.intent ? { messageId: queue.intent.clientId, sessionKey: sessionId, delivery: 'queue',
+    content: queue.intent.input.content, attachments: [], uploadedAttachments: [...(queue.intent.input.images ?? []), ...(queue.intent.input.files ?? [])],
+    status: working.includes(queue.intent.clientId) ? 'sending' : intentOperation?.status === 'failed' ? 'failed' : 'unknown',
+    error: intentOperation?.error, writerThreadId: intentOperation?.errorCode === 'CODEX_THREAD_WRITER_CONFLICT' ? intentThread : undefined } : null;
+  const retryIntent = async () => {
+    if (!intentInput) return;
+    await queue.enqueue(sessionId, { clientId: intentInput.messageId, content: intentInput.content, attachments: [], uploadedAttachments: intentInput.uploadedAttachments });
+  };
   return <>
     {pending.map((operation) => <QueueOperationError key={operation.operationId} sessionId={sessionId} operation={operation} queue={queue} onRestore={onRestore} />)}
     {(entries.length > 0 || queue.intent || queue.data?.legacyDraft) && <div className="max-h-64 overflow-y-auto">
       {queue.data?.legacyDraft && <QueuedMessageCard content={queue.data.legacyDraft.content} description={t('nativeQueue.legacy')}
-        onEdit={() => void queue.act(() => onRestore(queue.data!.legacyDraft!))} actions={<Button size="sm" variant="ghost" disabled={!writable}
+        onEdit={() => void queue.act(() => onRestore(queue.data!.legacyDraft!, async () => { await readApiJson(await api.user.clearQueuedMessage(sessionId)); }))}
+        onDelete={() => void queue.act(async () => { await readApiJson(await api.user.clearQueuedMessage(sessionId)); })} actions={<Button size="sm" variant="ghost" disabled={!writable}
           onClick={() => void queue.act(async () => { await readApiJson(await api.sessionQueue.importLegacy(sessionId)); })}>{t('nativeQueue.importLegacy')}</Button>} />}
-      {entries.map((entry, index) => <QueuedMessageCard key={entry.id} content={entry.input.content}
-        description={!writable ? t('nativeQueue.readOnly') : canStart ? t('nativeQueue.readyToStart') : undefined}
-        attachmentCount={(entry.input.images?.length ?? 0) + (entry.input.files?.length ?? 0)}
-        onEdit={writable ? () => setEditingId(entry.id) : undefined}
-        onDelete={writable ? () => void queue.act(() => queue.change({ operationId: crypto.randomUUID(), kind: 'remove', queuedInputId: entry.id })) : undefined}
-        actions={<>
-          <Button size="sm" variant="ghost" disabled={!writable || index === 0} onClick={() => void queue.act(async () => {
-            const ids = entries.map((input) => input.id); [ids[index - 1], ids[index]] = [ids[index], ids[index - 1]];
-            await queue.change({ operationId: crypto.randomUUID(), kind: 'reorder', queuedInputIds: ids });
-          })}>{t('nativeQueue.moveUp')}</Button>
-          <Button size="sm" variant="ghost" onClick={() => void queue.act(() => onRestore(entry.input))}>{t('nativeQueue.copyToInput')}</Button>
-          <Button size="sm" variant="ghost" disabled={!writable || !canStart} onClick={() => void queue.act(async () => { await readApiJson(await api.sessionQueue.start(sessionId, crypto.randomUUID(), entry.id)); })}>{t('nativeQueue.start')}</Button>
-        </>} />)}
-      {queue.intent && <QueuedMessageCard content={queue.intent.input.content} description={t('nativeQueue.pending')}
-        onEdit={() => void queue.act(() => onRestore(queue.intent!.input))}
-        onDelete={() => void queue.act(async () => { if (await queue.cancelIntent()) { await onRestore(queue.intent!.input); queue.clearIntent(); } })}
-        actions={<Button size="sm" variant="ghost" onClick={() => void queue.act(() => queue.change(queue.intent!))}>{t('nativeQueue.retry')}</Button>} />}
+      {entries.map((entry, index) => {
+        const operation = queue.data?.operations.find(operation => operation.kind === 'start' && operation.queuedInputId === entry.id);
+        const failed = operation?.status === 'failed' || operation?.status === 'unknown';
+        const threadId = (operation?.errorDetails as { threadId?: string } | undefined)?.threadId;
+        const input: PendingChatInput = { messageId: entry.id, sessionKey: sessionId, delivery: 'queue', content: entry.input.content,
+          attachments: [], uploadedAttachments: [...(entry.input.images ?? []), ...(entry.input.files ?? [])],
+          status: working.includes(entry.id) ? 'sending' : operation?.status === 'unknown' ? 'unknown' : failed ? 'failed' : 'queued', error: failed ? operation.error : undefined,
+          writerThreadId: operation?.errorCode === 'CODEX_THREAD_WRITER_CONFLICT' ? threadId : undefined };
+        return <PendingInputCard key={entry.id} input={input} providerLabel="Codex" canSubmit={writable && index === 0 && (failed || canStart)}
+          onRetryInput={() => run(entry.id, async () => {
+            if (operation?.needsReconciliation || operation?.status === 'unknown') { await readApiJson(await api.sessionQueue.reconcile(sessionId, operation.operationId)); await refresh(); }
+            else await start(input);
+          })}
+          onDiscardInput={writable ? () => run(entry.id, () => queue.change({ operationId: crypto.randomUUID(), kind: 'remove', queuedInputId: entry.id })) : undefined}
+          onRestoreInput={writable ? () => { setWorking(current => [...current, entry.id]); void queue.act(async () => {
+            // Delete only after attachment hydration, and append only after native deletion has succeeded.
+            const restoration = { ...entry.input };
+            const operationId = crypto.randomUUID();
+            await onRestore(restoration, async () => {
+              await queue.change({ operationId, kind: 'remove', queuedInputId: entry.id });
+              restoration.attachmentSource = { type: 'queue-operation', operationId };
+            });
+          }).finally(() => setWorking(current => current.filter(id => id !== entry.id))); } : undefined}
+          onRetryWriterConflict={async (_, token) => { await readApiJson(await api.sessionWriterRecovery.terminate(sessionId, token)); await start(input); }} />;
+      })}
+      {queue.intent && intentInput && !pendingInputIds.includes(queue.intent.clientId) && <PendingInputCard input={intentInput} providerLabel="Codex"
+        onRetryInput={() => run(intentInput.messageId, retryIntent)}
+        onDiscardInput={() => run(intentInput.messageId, async () => { if (await queue.cancelIntent()) queue.clearIntent(); else throw new Error(t('submissionQueue.waitForReceipt')); })}
+        onRestoreInput={() => run(intentInput.messageId, async () => { await onRestore(queue.intent!.input, async () => {
+          if (!(await queue.cancelIntent())) throw new Error(t('submissionQueue.waitForReceipt')); queue.clearIntent();
+        }); })}
+        onRetryWriterConflict={async (_, token) => { await readApiJson(await api.sessionWriterRecovery.terminate(sessionId, token)); await retryIntent(); }} />}
     </div>}
-    {entryToEdit && <NativeQueuedInputEditModal key={entryToEdit.id} input={entryToEdit.input} writable={writable}
-      onClose={() => setEditingId(null)} onSave={async (content) => {
-        await queue.change({ operationId: crypto.randomUUID(), kind: 'update', queuedInputId: entryToEdit.id,
-          input: { ...entryToEdit.input, content } }); setEditingId(null);
-      }} />}
   </>;
 }

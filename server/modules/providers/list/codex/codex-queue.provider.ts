@@ -2,6 +2,7 @@ import { CodexInputReceiptsReader } from '@/modules/providers/list/codex/codex-i
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { CodexInputCodec } from '@/modules/providers/list/codex/codex-input.codec.js';
+import { identifyCodexWriterConflict } from '@/modules/providers/list/codex/codex-writer-conflict.js';
 import type { IProviderSessionQueue, ProviderHistoryReference, ProviderQueuedInput, SessionRestoredInput, ProviderSubmissionReceipt } from '@/shared/index.js';
 
 import type { ThreadQueueListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadQueueListResponse.js';
@@ -25,7 +26,7 @@ export class CodexQueueProvider implements IProviderSessionQueue {
         cursor = page.nextCursor;
       } while (cursor);
       return entries;
-    });
+    }).catch(error => { throw identifyCodexWriterConflict(error, reference.nativeSessionId); });
   }
 
   add(reference: ProviderHistoryReference, input: SessionRestoredInput, clientId: string, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<ProviderQueuedInput> {
@@ -34,7 +35,7 @@ export class CodexQueueProvider implements IProviderSessionQueue {
       const { queuedSubmission: entry } = await rpc.call('thread/queue/add', { threadId: reference.nativeSessionId,
         clientUserMessageId: clientId, input: this.inputs.encode(input.content, input, reference.projectPath) }, onSubmitted);
       return { id: entry.id, clientId: entry.clientUserMessageId, input: this.inputs.decode(entry.input, reference) };
-    });
+    }).catch(error => { throw identifyCodexWriterConflict(error, reference.nativeSessionId); });
   }
   update(reference: ProviderHistoryReference, queuedInputId: string, input: SessionRestoredInput, onSubmitted?: (receipt: ProviderSubmissionReceipt) => void): Promise<ProviderQueuedInput> {
     return codexAppServer.withConnection(async (connection) => {

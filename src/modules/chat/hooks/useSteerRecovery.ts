@@ -25,7 +25,7 @@ export function useSteerRecovery({ pending, sessionKey, isLoading, isConnected, 
     const state = JSON.stringify([sessionKey, expectedTurnId, isLoading, connection.current.epoch]);
     for (const steer of pending) {
       // Ordinary sends must never be replayed as steers after an uncertain receipt.
-      if (steer.delivery === 'send') continue;
+      if (steer.delivery === 'send' || steer.delivery === 'queue' || ['queued', 'failed', 'blocked', 'unknown', 'restoring', 'discarding'].includes(steer.status)) continue;
       if (steer.sessionKey !== sessionKey || (steer.status === 'sending' && !reconnected)) continue;
       if (steer.status === 'accepted' && isLoading && !reconnected) continue;
       if (attempted.current.get(steer.messageId) === state) continue;

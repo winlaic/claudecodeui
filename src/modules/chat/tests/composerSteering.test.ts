@@ -61,6 +61,7 @@ type Props = {
   expectedTurnId?: string | null;
   routeSessionId?: string | null;
   enqueueNative?: Parameters<typeof useChatComposerState>[0]['enqueueNative'];
+  submitNativeQueue?: Parameters<typeof useChatComposerState>[0]['submitNativeQueue'];
 };
 
 const render = (initialProps: Partial<Props> = {}) => {
@@ -69,7 +70,7 @@ const render = (initialProps: Partial<Props> = {}) => {
   const addMessage = vi.fn();
   const onInputFailure = vi.fn();
   const view = renderHook(
-    ({ isLoading, supportsSteering, isConnected, observedUserMessageIds, expectedTurnId, routeSessionId, enqueueNative }: Props) => useChatComposerState({
+    ({ isLoading, supportsSteering, isConnected, observedUserMessageIds, expectedTurnId, routeSessionId, enqueueNative, submitNativeQueue }: Props) => useChatComposerState({
       selectedProject: PROJECT,
       selectedSession: SESSION,
       currentSessionId: SESSION.id ?? null,
@@ -89,6 +90,7 @@ const render = (initialProps: Partial<Props> = {}) => {
       sendMessage: (message) => { sent.push(message as Record<string, unknown>); },
       supportsSteering,
       enqueueNative,
+      submitNativeQueue,
       scrollToBottom: followLatest,
       addMessage,
       onInputFailure,
@@ -163,7 +165,7 @@ test('writer confirmation does not terminate or resend after a disconnect, or lo
   }));
   const pending = view.result.current.pendingInputs[0];
   await act(async () => { await assert.rejects(view.result.current.retryWriterConflict(pending, 'token'), /writer changed/); });
-  assert.equal(view.result.current.pendingInputs[0].status, 'blocked');
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
   view.rerender({ isLoading: false, supportsSteering: true, isConnected: false });
   await assert.rejects(view.result.current.retryWriterConflict(pending, 'token'));
   assert.equal(terminate.mock.calls.length, 1);
@@ -189,12 +191,29 @@ test('an explicit native queue submission follows only after acceptance', async 
   assert.equal(followLatest.mock.calls.length, 1);
 });
 
-test('a rejected native queue submission keeps the reading position', async () => {
+test('a rejected native queue stays in its submitted card', async () => {
   const enqueueNative = vi.fn(async () => { throw new Error('Queue unavailable'); });
   const { view, followLatest } = render({ enqueueNative });
   await act(async () => { view.result.current.setInput('Queue this instruction'); });
   await act(async () => { await view.result.current.handleSendMenuChoice('queue'); });
-  assert.equal(followLatest.mock.calls.length, 0);
+  assert.equal(followLatest.mock.calls.length, 1);
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+});
+
+test('a failed queued input retains its native backend when the viewed conversation changes capabilities', async () => {
+  const native = vi.fn<(sessionId: string, draft: { clientId?: string }) => Promise<void>>()
+    .mockRejectedValueOnce(new Error('writer occupied')).mockResolvedValue(undefined);
+  const { view } = render({ enqueueNative: native, submitNativeQueue: native });
+  act(() => view.result.current.setInput('queue on Codex'));
+  await act(async () => view.result.current.handleSendMenuChoice('queue'));
+  const pending = view.result.current.pendingInputs[0];
+  assert.equal(pending.status, 'failed');
+  assert.equal(pending.queueBackend, 'native');
+  view.rerender({ isLoading: false, supportsSteering: true, submitNativeQueue: native });
+  await act(async () => view.result.current.retryPendingInput(pending));
+  assert.equal(native.mock.calls.length, 2);
+  assert.equal(native.mock.calls[0][1].clientId, native.mock.calls[1][1].clientId);
+  assert.equal(view.result.current.pendingInputs.length, 0);
 });
 
 test.each([false, true])('an upload refusal keeps the draft and reports outside history (running: %s)', async (isLoading) => {
@@ -219,9 +238,10 @@ test('a refused native queue reports outside history and retains its original in
   const { view, addMessage, onInputFailure } = render({ enqueueNative });
   await act(async () => { view.result.current.setInput('Queue this instruction'); });
   await act(async () => { await view.result.current.handleSendMenuChoice('queue'); });
-  assert.equal(view.result.current.input, 'Queue this instruction');
+  assert.equal(view.result.current.input, '');
+  assert.equal(view.result.current.pendingInputs[0].error, 'Queue unavailable');
   assert.equal(addMessage.mock.calls.length, 0);
-  assert.deepEqual(onInputFailure.mock.calls, [['Queue unavailable']]);
+  assert.deepEqual(onInputFailure.mock.calls, []);
 });
 
 beforeEach(async () => {
@@ -282,7 +302,7 @@ test('a message with images is recognised by the parts its echo is split into', 
   assert.deepEqual(view.result.current.pendingInputs, []);
 });
 
-test('a refused steer is restored ahead of the newer draft and never automatically starts a turn', async () => {
+test('a refused steer stays failed until withdrawal appends it after the newer draft', async () => {
   const { view, sent } = render();
   await steer(view, 'one more thing');
   const messageId = String(steerFrames(sent)[0].messageId);
@@ -291,9 +311,12 @@ test('a refused steer is restored ahead of the newer draft and never automatical
   await act(async () => {
     view.result.current.handleInputOutcome('session-1', messageId, 'refused');
   });
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+  assert.equal(view.result.current.input, 'half-typed');
+  await act(async () => view.result.current.restorePendingInput(view.result.current.pendingInputs[0]));
   assert.deepEqual(view.result.current.pendingInputs, []);
   assert.equal(view.result.current.queuedDraft, null);
-  assert.equal(view.result.current.input, 'one more thing\n\nhalf-typed');
+  assert.equal(view.result.current.input, 'half-typed\n\none more thing');
   assert.equal(sent.filter((frame) => frame.type === 'chat.send').length, 0);
 });
 
@@ -332,6 +355,7 @@ test('ending a turn reconciles unread supplements and uploaded files in their or
   const firstFile = new File(['first'], 'first.txt', { type: 'text/plain' });
   const secondFile = new File(['second'], 'second.txt', { type: 'text/plain' });
   await steer(view, 'first supplement', [firstFile]);
+  act(() => view.result.current.handleInputOutcome('session-1', String(steerFrames(sent)[0].messageId), 'accepted'));
   await steer(view, 'second supplement', [secondFile]);
   for (const frame of steerFrames(sent)) {
     act(() => view.result.current.handleInputOutcome('session-1', String(frame.messageId), 'accepted'));
@@ -391,30 +415,31 @@ test('Steer chosen just as the turn ended starts an ordinary send', async () => 
   assert.equal(view.result.current.input, '');
 });
 
-test('disconnected steering keeps the composer draft and never emits a frame or queues it', async () => {
+test('disconnected steering retains a failed queue card and never emits a frame', async () => {
   const { view, sent } = render({ isConnected: false });
   await steer(view, 'preserve this supplement');
-  assert.equal(view.result.current.input, 'preserve this supplement');
-  assert.deepEqual(view.result.current.pendingInputs, []);
+  assert.equal(view.result.current.input, '');
+  assert.equal(view.result.current.pendingInputs[0].content, 'preserve this supplement');
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
   assert.equal(steerFrames(sent).length, 0);
   assert.equal(queued.size, 0);
 });
 
-test('an uncertain submission survives reload and requests receipt reconciliation with its original id', async () => {
+test('an uncertain submission survives reload and waits for explicit receipt reconciliation', async () => {
   const first = render();
   await steer(first.view, 'supplement with uncertain receipt');
   const messageId = String(steerFrames(first.sent)[0].messageId);
   act(() => first.view.result.current.handleInputOutcome('session-1', messageId, 'unknown'));
   first.view.unmount();
   const restored = render();
-  assert.equal(restored.view.result.current.pendingInputs[0]?.status, 'sending');
+  assert.equal(restored.view.result.current.pendingInputs[0]?.status, 'unknown');
   assert.equal(restored.view.result.current.pendingInputs[0]?.content, 'supplement with uncertain receipt');
-  assert.equal(steerFrames(restored.sent).length, 1);
-  assert.equal(steerFrames(restored.sent)[0].messageId, messageId);
-  assert.equal(steerFrames(restored.sent)[0].reconcile, true);
+  assert.equal(restored.sent.length, 0);
+  act(() => restored.view.result.current.retryPendingInput(restored.view.result.current.pendingInputs[0]));
+  assert.deepEqual(restored.sent[0], { type: 'chat.reconcile-input', sessionId: 'session-1', options: { messageId } });
   restored.view.rerender({ isLoading: true, supportsSteering: true, observedUserMessageIds: [messageId] });
   assert.deepEqual(restored.view.result.current.pendingInputs, []);
-  assert.equal(steerFrames(restored.sent).length, 1);
+  assert.equal(steerFrames(restored.sent).length, 0);
 });
 
 test('native receipt preceding acknowledgement does not recreate its pending card', async () => {
@@ -429,6 +454,7 @@ test('native receipt preceding acknowledgement does not recreate its pending car
 test('steering follows the latest observed native turn after a rerender', async () => {
   const { view, sent } = render({ expectedTurnId: 'native-turn-1' });
   await steer(view, 'first supplement');
+  act(() => view.result.current.handleInputOutcome('session-1', String(steerFrames(sent)[0].messageId), 'accepted'));
   view.rerender({ isLoading: true, supportsSteering: true, expectedTurnId: 'native-turn-2' });
   await steer(view, 'second supplement');
   assert.deepEqual(steerFrames(sent).map((frame) => frame.expectedTurnId), ['native-turn-1', 'native-turn-2']);
@@ -460,12 +486,16 @@ for (const outcome of ['refused', 'turn-end'] as const) {
     });
     assert.equal(view.result.current.input, 'draft for B');
     assert.equal(readDraftText('session-b'), 'draft for B');
-    assert.equal(readDraftText('session-1'), outcome === 'refused' ? 'restore supplement for A' : '');
+    assert.equal(readDraftText('session-1'), '');
     await act(async () => {
       view.rerender({ isLoading: false, supportsSteering: true, routeSessionId: 'session-1' });
     });
-    assert.equal(view.result.current.input, outcome === 'refused' ? 'restore supplement for A' : '');
-    if (outcome === 'refused') assert.deepEqual(view.result.current.pendingInputs, []);
+    assert.equal(view.result.current.input, '');
+    if (outcome === 'refused') {
+      assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+      await act(async () => view.result.current.restorePendingInput(view.result.current.pendingInputs[0]));
+      assert.equal(view.result.current.input, 'restore supplement for A');
+    }
     else {
       assert.equal(steerFrames(sent).at(-1)?.messageId, messageId);
       assert.equal(steerFrames(sent).at(-1)?.reconcile, true);

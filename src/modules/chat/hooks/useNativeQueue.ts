@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { api, readApiJson } from '@/shared/api';
+import { api, ApiRequestError, readApiJson } from '@/shared/api';
 import type { ChatAttachment, NativeQueuedInput, QueuedDraft, ServerEvent, SessionQueueOperation, SessionRestoredInput } from '@/shared/types';
 
 type QueueData = { queuedInputs: NativeQueuedInput[]; operations: SessionQueueOperation[]; legacyDraft?: SessionRestoredInput | null };
@@ -55,13 +55,28 @@ export function useNativeQueue(sessionId: string | null, enabled: boolean, subsc
       const attachment = value as ChatAttachment;
       if (attachment.mimeType?.startsWith('image/')) input.images!.push(attachment); else input.files!.push(attachment);
     }
-    const pending = readIntent(targetSessionId);
-    if (pending && JSON.stringify(pending.input) !== JSON.stringify(input)) throw new Error('Reconcile the previous queued submission before adding another input.');
-    const request: QueueIntent = pending ?? { operationId: crypto.randomUUID(), clientId: crypto.randomUUID(), kind: 'add', input };
+    let pending = readIntent(targetSessionId);
+    if (pending) {
+      try {
+        const { data } = await readApiJson<{ data: SessionQueueOperation }>(await api.sessionQueue.reconcile(targetSessionId, pending.operationId));
+        if (data.needsReconciliation || ['unknown', 'submitting'].includes(data.status)) throw new ApiRequestError(data.error ?? 'Queue submission needs reconciliation.', { status: 409, code: 'QUEUE_UNKNOWN' });
+        if (data.status === 'applied' && pending.clientId === draft.clientId) {
+          localStorage.removeItem(key(targetSessionId));
+          if (activeSession.current === targetSessionId) { setIntent(null); await refresh(); }
+          return;
+        }
+        // A failed command needs a fresh operation, while its input identity remains stable.
+        localStorage.removeItem(key(targetSessionId)); pending = null;
+      } catch (error) { if (!(error instanceof ApiRequestError && error.code === 'OPERATION_NOT_FOUND')) throw error; }
+    }
+    if (pending && JSON.stringify(pending.input) !== JSON.stringify(input)) throw new ApiRequestError('The previous queue request still needs reconciliation.', { status: 409, code: 'QUEUE_UNKNOWN' });
+    const request: QueueIntent = pending ?? { operationId: crypto.randomUUID(), clientId: draft.clientId ?? crypto.randomUUID(), kind: 'add', input };
     localStorage.setItem(key(targetSessionId), JSON.stringify(request));
     if (activeSession.current === targetSessionId) setIntent(request);
     const { data } = await readApiJson<{ data: SessionQueueOperation }>(await api.sessionQueue.change(targetSessionId, request));
-    if (data.status !== 'applied' || data.needsReconciliation) throw new Error(data.error ?? 'Queue submission needs reconciliation. Your input is retained.');
+    if (data.status !== 'applied' || data.needsReconciliation) throw new ApiRequestError(data.error ?? 'Queue submission needs reconciliation. Your input is retained.', {
+      status: 409, code: data.needsReconciliation || data.status !== 'failed' ? 'QUEUE_UNKNOWN' : data.errorCode, details: data.errorDetails,
+    });
     localStorage.removeItem(key(targetSessionId));
     if (activeSession.current === targetSessionId) { setIntent(null); await refresh(); }
   }, [refresh, setIntent]);

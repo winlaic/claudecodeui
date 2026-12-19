@@ -33,7 +33,7 @@ type SteerCall = { provider: string; sessionId: string; command: string; options
  * `running` decides whether the session has a chat run in progress.
  */
 async function withGateway(
-  { accepts, running }: { accepts: boolean; running: boolean },
+  { accepts, running, received = false }: { accepts: boolean; running: boolean; received?: boolean },
   runTest: (context: { socket: ReturnType<typeof createFakeSocket>; steers: SteerCall[]; sends: Array<{ content: string; options: AnyRecord }> }) => Promise<void>,
 ): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
@@ -65,7 +65,7 @@ async function withGateway(
       {
         runtime: {
           hasRuntime: () => true,
-          hasInput: async () => false,
+          hasInput: async () => received,
           run: async (_provider: string, content: string, options: AnyRecord) => { sends.push({ content, options }); },
           steer: async (provider: string, sessionId: string, command: string, options: AnyRecord) => {
             steers.push({ provider, sessionId, command, options });
@@ -91,6 +91,17 @@ async function withGateway(
 
 /** The handler is async and the socket listener does not await it. */
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 30); });
+
+for (const received of [true, false]) test(`an explicit ordinary-send receipt lookup never submits again (received: ${received})`, async () => {
+  await withGateway({ accepts: true, running: false, received }, async ({ socket, sends, steers }) => {
+    socket.emit('message', JSON.stringify({ type: 'chat.reconcile-input', sessionId: SESSION_ID, options: { messageId: MESSAGE_ID } }));
+    await settle();
+    assert.deepEqual(sends, []); assert.deepEqual(steers, []);
+    const receipt = socket.frames.find(frame => frame.kind === 'chat_input_outcome');
+    assert.equal(receipt?.outcome, received ? 'delivered' : 'unknown');
+    assert.equal(receipt?.messageId, MESSAGE_ID);
+  });
+});
 
 test('chat.steer hands the message to the session\'s provider runtime', async () => {
   await withGateway({ accepts: true, running: true }, async ({ socket, steers }) => {

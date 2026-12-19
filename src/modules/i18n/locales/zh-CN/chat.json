@@ -1,4 +1,25 @@
 {
+  "submissionQueue": {
+    "writerOccupied": "另一个 Codex 进程正在占用此会话。",
+    "discarding": "正在丢弃…",
+    "discardUnconfirmed": "丢弃此等待记录；已被后端收到的请求可能仍会执行。",
+    "queued": "等待提交",
+    "waiting": "等待前一条消息处理",
+    "sending": "正在提交…",
+    "accepted": "已接收，等待读取",
+    "unknown": "提交结果待确认",
+    "failed": "提交失败",
+    "restoring": "正在撤回输入框…",
+    "failure": "提交失败。可以重试、撤回或丢弃此条消息，后续消息暂时等待。",
+    "retry": "重试提交",
+    "withdraw": "撤回到输入框",
+    "discard": "丢弃此队列项",
+    "repair": "尝试结束其他占用后端再发送",
+    "checkReceipt": "先核对原请求回执，避免重复提交",
+    "waitForReceipt": "等待提交状态确认后再操作",
+    "disconnected": "连接已断开，消息已保留。恢复连接后可以重试。",
+    "unconfirmed": "连接中断，尚未确认后端是否已收到消息。请先重试核对回执，避免重复发送。"
+  },
   "writerRecovery": {
     "blockedTitle": "这个会话正由另一个 Codex 占用",
     "blockedDescription": "消息尚未发送。你可以查看占用方，确认结束占用后自动重试。",

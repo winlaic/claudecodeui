@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { PencilIcon, XIcon } from 'lucide-react';
+import { ArrowDownToLine, RotateCw, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import '@/modules/chat/composer/composerPendingCard.css';
@@ -58,20 +58,22 @@ export default function QueuedMessageCard({
         </div>
 
         <div className="flex shrink-0 items-center gap-0.5">
+          <button type="button" disabled aria-label={t('submissionQueue.retry')} title={t('submissionQueue.accepted')}
+            className="rounded-md p-1.5 text-muted-foreground opacity-30"><RotateCw className="h-3.5 w-3.5" aria-hidden /></button>
           {onEdit && <button
             type="button"
             onClick={onEdit}
-            aria-label={t('input.queue.edit', { defaultValue: 'Edit queued message' })}
-            title={t('input.queue.edit', { defaultValue: 'Edit queued message' })}
+            aria-label={t('submissionQueue.withdraw')}
+            title={t('submissionQueue.withdraw')}
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <PencilIcon className="h-3.5 w-3.5" />
+            <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden />
           </button>}
           {onDelete && <button
             type="button"
             onClick={onDelete}
-            aria-label={t('input.queue.delete', { defaultValue: 'Delete queued message' })}
-            title={t('input.queue.delete', { defaultValue: 'Delete queued message' })}
+            aria-label={t('submissionQueue.discard')}
+            title={t('submissionQueue.discard')}
             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
           >
             <XIcon className="h-3.5 w-3.5" />

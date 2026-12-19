@@ -71,6 +71,7 @@ const submit = async (provider: LLMProvider) => {
 
   const send = sent.find((message) => message.type === 'chat.send');
   assert.ok(send, 'expected the composer to dispatch a chat.send');
+  act(() => view.result.current.handleInputOutcome(String((send as { sessionId?: string }).sessionId), String((send.options as Record<string, unknown>)?.messageId), 'accepted'));
   return send.options ?? {};
 };
 

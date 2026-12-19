@@ -1996,7 +1996,7 @@ export type SandboxCommandService = {
 
 //----------------- CHAT RUNTIME GATEWAY ------------
 /** Run dispatch outcome; a deferred admission retains queued drafts for later rather than losing them. */
-export type ChatTurnDispatchResult = { started: boolean; error: string | null; deferred?: boolean; errorCode?: string; delivered?: boolean };
+export type ChatTurnDispatchResult = { started: boolean; error: string | null; deferred?: boolean; errorCode?: string; errorDetails?: unknown; delivered?: boolean };
 
 /** Application boundary for dispatching provider runs and approvals. */
 export type ProviderRuntimeGateway = SideQuestionRuntime & {
@@ -2094,7 +2094,7 @@ export type ProviderQueuedInput = { id: string; clientId: string; input: Session
 export type SessionQueueOperation = {
   operationId: string; sessionId: string; kind: 'add' | 'update' | 'remove' | 'reorder' | 'start';
   clientId?: string; queuedInputId?: string; input?: SessionRestoredInput; queuedInputIds?: string[];
-  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string;
+  status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string; errorCode?: string; errorDetails?: unknown;
 };
 /** Queue mutation precondition stored privately for outcome comparison and input restoration. */
 export type SessionQueueSnapshot = { queuedInputIds: string[]; targetInput?: ProviderQueuedInput;

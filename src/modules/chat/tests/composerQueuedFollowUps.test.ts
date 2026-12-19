@@ -287,7 +287,7 @@ test('editing the merged card brings every follow-up back and takes it off the q
   await submit(view, 'follow-up A', [fileA]);
   await submit(view, 'follow-up B', [fileB]);
 
-  await act(async () => { view.result.current.editQueuedDraft(); });
+  await act(async () => { await view.result.current.editQueuedDraft(); });
 
   assert.equal(view.result.current.input, 'follow-up A\n\nfollow-up B');
   assert.deepEqual(view.result.current.attachedFiles.map((file) => file.name), ['a.txt', 'b.txt']);
@@ -334,11 +334,13 @@ test('a follow-up the server does not accept stays in the composer, with an erro
 
   await submit(view, 'follow-up A');
 
-  assert.equal(view.result.current.input, 'follow-up A', 'the message is kept for another try');
-  assert.equal(view.result.current.queuedDraft, null, 'no card for a message nothing will send');
-  assert.equal(errors.length, 1);
-  assert.equal(errors[0], 'Failed to queue message: Internal server error', 'what the server said');
-  assert.equal(followLatest.mock.calls.length, 0, 'a rejected submission leaves the reading position alone');
+  assert.equal(view.result.current.input, '');
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+  assert.equal(view.result.current.pendingInputs[0].content, 'follow-up A');
+  assert.equal(view.result.current.pendingInputs[0].error, 'Internal server error');
+  assert.equal(view.result.current.queuedDraft, null);
+  assert.equal(errors.length, 0);
+  assert.equal(followLatest.mock.calls.length, 1);
 });
 
 test('a slash command is not merged with a queued message: it stays in the composer, with an error', async () => {
@@ -349,9 +351,11 @@ test('a slash command is not merged with a queued message: it stays in the compo
 
   assert.equal(queuedOnServer()?.content, 'fix the failing test', 'the queued text is not turned into /compact arguments');
   assert.equal(view.result.current.queuedDraft?.content, 'fix the failing test');
-  assert.equal(view.result.current.input, '/compact', 'the command is kept to send on its own later');
-  assert.equal(errors.length, 1);
-  assert.equal(errors[0], 'Failed to queue message: A slash command runs as a turn of its own, so it cannot be combined with the queued message. Send it after the queued message has gone.');
+  assert.equal(view.result.current.input, '');
+  assert.equal(view.result.current.pendingInputs[0].content, '/compact');
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+  assert.equal(errors.length, 0);
+  assert.equal(view.result.current.pendingInputs[0].error, i18n.t('chat:input.queue.notCombinable'));
 });
 
 test('the slash-command refusal is shown in the user\'s language', async () => {
@@ -362,9 +366,9 @@ test('the slash-command refusal is shown in the user\'s language', async () => {
 
     await submit(view, '/compact');
 
-    assert.equal(errors.length, 1);
-    assert.equal(errors[0], i18n.t('chat:input.queue.notCombinable'));
-    assert.match(String(errors[0]), /^Nachricht konnte nicht in die Warteschlange gestellt werden/);
+    assert.equal(errors.length, 0);
+    assert.equal(view.result.current.pendingInputs[0].error, i18n.t('chat:input.queue.notCombinable'));
+    assert.match(String(view.result.current.pendingInputs[0].error), /^Nachricht konnte nicht in die Warteschlange gestellt werden/);
   } finally {
     await i18n.changeLanguage('en');
   }
@@ -441,10 +445,13 @@ test('a follow-up the server refuses goes back in front of what was typed meanwh
     await pending;
   });
 
-  assert.equal(view.result.current.input, 'follow-up A\n\nmore');
-  assert.deepEqual(view.result.current.attachedFiles.map((file) => file.name), ['a.txt', 'c.txt']);
+  assert.equal(view.result.current.input, 'more');
+  assert.equal(view.result.current.pendingInputs[0].status, 'failed');
+  await act(async () => view.result.current.restorePendingInput(view.result.current.pendingInputs[0]));
+  assert.equal(view.result.current.input, 'more\n\nfollow-up A');
+  assert.deepEqual(view.result.current.attachedFiles.map((file) => file.name), ['c.txt', 'a.txt']);
   assert.equal(view.result.current.queuedDraft, null);
-  assert.equal(errors.length, 1);
+  assert.equal(errors.length, 0);
 });
 
 test('Enter pressed again while a follow-up is being queued neither sends it twice nor drops the next one', async () => {
@@ -488,9 +495,10 @@ test('Enter pressed while a refused follow-up is still being answered keeps both
     await Promise.all([first, next]);
   });
 
-  assert.equal(view.result.current.input, 'follow-up A\n\nfollow-up B', 'B waits in the composer, behind A');
+  assert.equal(view.result.current.input, '');
+  assert.deepEqual(view.result.current.pendingInputs.map(input => [input.content, input.status]), [['follow-up A', 'failed'], ['follow-up B', 'queued']]);
   assert.equal(appendRequestCount, 1, 'B is not sent while A is still being answered');
-  assert.equal(errors.length, 1);
+  assert.equal(errors.length, 0);
   assert.equal(queuedOnServer(), null);
 });
 
@@ -501,7 +509,7 @@ test('Edit then Enter re-queues the merged message even when the clear reaches t
 
   const clear = hold();
   clearGate = clear.gate;
-  await act(async () => { view.result.current.editQueuedDraft(); });
+  await act(async () => { await view.result.current.editQueuedDraft(); });
   assert.equal(view.result.current.input, 'follow-up A\n\nfollow-up B');
   const pending = startSubmit(view);
   // Give the re-queue every chance to overtake the clear.
@@ -525,7 +533,7 @@ test('Edit used while a follow-up is being queued takes back only the message it
   const pending = startSubmit(view);
   // The server has appended B, but this page has not heard back yet.
   await waitFor(() => assert.equal(queuedOnServer()?.content, 'follow-up A\n\nfollow-up B'));
-  await act(async () => { view.result.current.editQueuedDraft(); });
+  await act(async () => { await view.result.current.editQueuedDraft(); });
   await act(async () => {
     response.release();
     await pending;
@@ -550,7 +558,7 @@ test('Edit after the card caught up with another tab still brings back this tab\
 
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5_300)); });
   assert.equal(view.result.current.queuedDraft?.content, 'follow-up A\n\nfrom the other tab');
-  await act(async () => { view.result.current.editQueuedDraft(); });
+  await act(async () => { await view.result.current.editQueuedDraft(); });
 
   assert.equal(view.result.current.input, 'follow-up A\n\nfrom the other tab');
   assert.deepEqual(view.result.current.attachedFiles.map((file) => file.name), ['a.txt']);
@@ -570,7 +578,7 @@ test('Edit after another tab added a file to the queued message still brings bac
 
   await act(async () => { await new Promise((resolve) => setTimeout(resolve, 5_300)); });
   assert.equal(view.result.current.queuedDraft?.uploadedAttachments?.length, 2, 'the card shows both files');
-  await act(async () => { view.result.current.editQueuedDraft(); });
+  await act(async () => { await view.result.current.editQueuedDraft(); });
 
   // x.txt was uploaded by the other tab, so this page has no browser file for it.
   assert.deepEqual(view.result.current.attachedFiles.map((file) => file.name), ['a.txt']);
@@ -620,8 +628,9 @@ test('a refused follow-up goes back to the session it was typed in, after a swit
     await pending;
   });
 
-  assert.equal(errors.length, 1);
-  assert.equal(readDraftText('session-1'), 'follow-up B', 'it is waiting there to be sent again');
+  assert.equal(errors.length, 0);
+  assert.equal(readDraftText('session-1'), '');
+  assert.match(localStorage.getItem('cloudcli:pending-inputs') ?? '', /follow-up B/);
   assert.equal(view.result.current.input, '', 'and not in the composer of the session now open');
 });
 
@@ -640,8 +649,9 @@ test('a follow-up refused after a switch made while it was being queued goes bac
     await pending;
   });
 
-  assert.equal(errors.length, 1);
-  assert.equal(readDraftText('session-1'), 'follow-up A', 'it is waiting there to be sent again');
+  assert.equal(errors.length, 0);
+  assert.equal(readDraftText('session-1'), '');
+  assert.match(localStorage.getItem('cloudcli:pending-inputs') ?? '', /follow-up A/);
   assert.equal(view.result.current.input, 'typed in session 2', 'the composer now open is left alone');
   assert.equal(readDraftText('session-2'), 'typed in session 2');
 });
@@ -662,8 +672,9 @@ test('a follow-up refused after a switch keeps the draft written meanwhile in th
     await pending;
   });
 
-  assert.equal(errors.length, 1);
-  assert.equal(readDraftText('session-1'), 'follow-up A\n\nwritten on the laptop', 'both are kept, the refused one first');
+  assert.equal(errors.length, 0);
+  assert.equal(readDraftText('session-1'), 'written on the laptop');
+  assert.match(localStorage.getItem('cloudcli:pending-inputs') ?? '', /follow-up A/);
 });
 
 test('a session switch during the upload keeps a draft that changed in the session left', async () => {

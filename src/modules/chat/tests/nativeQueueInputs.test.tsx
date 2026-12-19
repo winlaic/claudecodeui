@@ -19,32 +19,30 @@ function queue(): ReturnType<typeof useNativeQueue> {
   };
 }
 
-it('native pending inputs use existing queued-message cards and retain edit, reorder and delete', async () => {
+it('native queue cards withdraw by removing the input before appending its draft, and discard without confirmation', async () => {
   const state = queue();
-  const view = render(<ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state} onRestore={async () => {}} /></ComposerOperationErrors>);
-  expect(view.queryByRole('alert')).toBeNull();
-  expect(view.queryByRole('status')).toBeNull();
-  expect(view.queryByText('nativeQueue.title')).toBeNull();
-  fireEvent.click(view.getAllByRole('button', { name: 'input.queue.edit' })[0]);
-  const textarea = view.getByRole('textbox');
-  fireEvent.change(textarea, { target: { value: 'Edited queued prompt' } });
-  await act(async () => { fireEvent.click(view.getByRole('button', { name: 'nativeQueue.save' })); });
-  expect(state.change).toHaveBeenCalledWith(expect.objectContaining({ kind: 'update', queuedInputId: 'first', input: { content: 'Edited queued prompt', images: [], files: [] } }));
-  await act(async () => { fireEvent.click(view.getAllByRole('button', { name: 'nativeQueue.moveUp' })[1]); });
-  expect(state.change).toHaveBeenCalledWith(expect.objectContaining({ kind: 'reorder', queuedInputIds: ['second', 'first'] }));
-  await act(async () => { fireEvent.click(view.getAllByRole('button', { name: 'input.queue.delete' })[1]); });
+  const restored: string[] = [];
+  const view = render(<ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state} onRestore={async (input, remove) => {
+    await remove?.(); restored.push(input.content);
+  }} /></ComposerOperationErrors>);
+  expect(view.getAllByRole('button', { name: 'submissionQueue.retry' })).toHaveLength(2);
+  await act(async () => { fireEvent.click(view.getAllByRole('button', { name: 'submissionQueue.withdraw' })[1]); });
+  expect(restored).toEqual(['Second queued prompt']);
   expect(state.change).toHaveBeenCalledWith(expect.objectContaining({ kind: 'remove', queuedInputId: 'second' }));
+  await act(async () => { fireEvent.click(view.getAllByRole('button', { name: 'submissionQueue.discard' })[0]); });
+  expect(state.change).toHaveBeenCalledWith(expect.objectContaining({ kind: 'remove', queuedInputId: 'first' }));
 });
 
-it('a failed native queue operation publishes an error rather than an operation-status panel', async () => {
+it('a failed native intent stays on a red queue card and withdrawal cancels it before restoring its draft', async () => {
   const state = queue(); state.data!.queuedInputs = [];
-  state.data!.operations = [{ operationId: 'failed-queue', sessionId: 'session-a', kind: 'add', status: 'failed', error: 'Queue request failed', input: { content: 'Recover queued prompt' } }];
-  const restore = vi.fn(async () => {});
+  state.intent = { operationId: 'failed-queue', clientId: 'client', kind: 'add', input: { content: 'Recover queued prompt' } };
+  state.data!.operations = [{ ...state.intent, sessionId: 'session-a', status: 'failed', error: 'Queue request failed' }];
+  const restore = vi.fn(async (_input, remove) => { await remove?.(); });
   const view = render(<ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state} onRestore={restore} /></ComposerOperationErrors>);
-  await act(async () => {});
-  expect(view.getAllByRole('alert')).toHaveLength(1);
-  expect(view.queryByRole('status')).toBeNull();
   expect(view.getByText('Queue request failed')).toBeTruthy();
-  await act(async () => { fireEvent.click(view.getByRole('button', { name: 'historyOperation.restoreDraft' })); });
-  expect(restore).toHaveBeenCalledWith({ content: 'Recover queued prompt' });
+  expect(view.container.querySelector('[data-failed="true"]')).toBeTruthy();
+  await act(async () => fireEvent.click(view.getByRole('button', { name: 'submissionQueue.withdraw' })));
+  expect(state.cancelIntent).toHaveBeenCalledTimes(1);
+  expect(state.clearIntent).toHaveBeenCalledTimes(1);
+  expect(restore.mock.calls[0][0]).toEqual({ content: 'Recover queued prompt' });
 });
