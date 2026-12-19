@@ -4,7 +4,7 @@
  */
 
 import type { ChatMessage, LiveTaskStatus, NormalizedMessage, SubagentActivity } from '@/shared/types';
-import { formatUsageLimitText, stripBrowserCompletionDirective } from '@/modules/chat/utils/chatFormatting';
+import { formatUsageLimitText, isBrowserCompletionDirective } from '@/modules/chat/utils/chatFormatting';
 
 function formatToolResultContent(content: unknown): string {
   const text = typeof content === 'string' ? content : JSON.stringify(content);
@@ -405,6 +405,9 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
     switch (msg.kind) {
       case 'text': {
         const content = msg.content || '';
+        // This host protocol marker is a standalone commentary item. Preserve
+        // ordinary assistant prose verbatim, even when it mentions the marker.
+        if (msg.role === 'assistant' && isBrowserCompletionDirective(content)) break;
         const images = Array.isArray(msg.images) && msg.images.length > 0 ? msg.images : undefined;
         const files = Array.isArray(msg.files) && msg.files.length > 0 ? msg.files : undefined;
         if (!content.trim() && !images && !files) break;
@@ -442,8 +445,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
             });
           }
         } else {
-          const text = stripBrowserCompletionDirective(formatUsageLimitText(content));
-          if (!text.trim()) break;
+          const text = formatUsageLimitText(content);
           converted.push({
             type: 'assistant',
             content: text,
@@ -537,10 +539,10 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
         break;
 
       case 'stream_delta':
-        if (msg.content && stripBrowserCompletionDirective(msg.content).trim()) {
+        if (msg.content && !isBrowserCompletionDirective(msg.content)) {
           converted.push({
             type: 'assistant',
-            content: stripBrowserCompletionDirective(msg.content),
+            content: msg.content,
             timestamp: msg.timestamp,
             isStreaming: true,
             ...sharedMetadata,

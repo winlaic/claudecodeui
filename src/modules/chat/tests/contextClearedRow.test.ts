@@ -33,4 +33,17 @@ describe('context-cleared row', () => {
     expect(converted[0].transcriptAnchorId).toBeUndefined();
     expect(converted[3].transcriptAnchorId).toBe('anchor-after');
   });
+
+  it('filters only a standalone browser completion protocol row, preserving nearby assistant content', () => {
+    const converted = normalizedToChatMessages([
+      row({ content: 'The example page is ready.' }),
+      row({ content: '::browser-complete{title="Detected unavailable browser connection"}' }),
+      row({ content: 'This sentence mentions ::browser-complete{title="Example"} as text.' }),
+    ]);
+
+    expect(converted.map((message) => message.content)).toEqual([
+      'The example page is ready.',
+      'This sentence mentions ::browser-complete{title="Example"} as text.',
+    ]);
+  });
 });

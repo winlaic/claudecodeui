@@ -26,14 +26,11 @@ export function stripProposedPlanEnvelope(text: string) {
   return withoutOpeningTag.replace(/(?:\r?\n)?[ \t]*<\/proposed_plan>\s*$/i, '');
 }
 
-/** Removes browser lifecycle directives emitted for the host UI from assistant text. */
-export function stripBrowserCompletionDirective(text: string) {
-  if (!text || typeof text !== 'string') return text;
+/** Identifies a standalone browser lifecycle directive emitted for the host UI. */
+export function isBrowserCompletionDirective(text: string) {
+  if (!text) return false;
 
-  return text
-    .replace(/(?:^|\r?\n)[ \t]*::browser-complete\{[^}\r\n]*\}[ \t]*(?=\r?\n|$)/gi, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return /^\s*::browser-complete\{title="[^"\r\n]*"\}\s*$/i.test(text);
 }
 
 export function formatUsageLimitText(text: string) {
