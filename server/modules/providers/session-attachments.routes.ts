@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import { readSessionAttachment } from '@/modules/providers/services/session-attachments.service.js';
+import { readSessionViewedImage } from '@/modules/providers/services/session-viewed-image.service.js';
 import type { SessionAttachmentSource } from '@/shared/index.js';
 import { AppError, asyncHandler } from '@/shared/index.js';
 
@@ -9,8 +10,16 @@ function id(value: unknown): string {
   return value;
 }
 
-/** Provider router serves only attachments selected by a native input or application operation identity. */
+/** Provider router serves attachments and viewed images selected by native or application ownership. */
 export const sessionAttachmentsRoutes = Router();
+sessionAttachmentsRoutes.get('/sessions/:sessionId/viewed-images/:itemId', asyncHandler(async (req, res) => {
+  const image = await readSessionViewedImage(id(req.params.sessionId), id(req.query.turnId), id(req.params.itemId));
+  res.setHeader('Content-Type', image.contentType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'private, no-store');
+  if (image.contentType === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  res.send(image.content);
+}));
 sessionAttachmentsRoutes.get('/sessions/:sessionId/attachments', asyncHandler(async (req, res) => {
   const index = Number(req.query.index);
   const kind = req.query.kind;

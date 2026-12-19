@@ -1,4 +1,4 @@
-import { projectCodexItem, projectStoredCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
+import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import type { AnyRecord, NormalizedMessage, ProviderRuntimeContext, ProviderRuntimeWriter } from '@/shared/index.js';
 import { createNormalizedMessage } from '@/shared/index.js';
 import { notifySessionQuestion } from '@/modules/notifications/index.js';
@@ -54,20 +54,9 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
       const text = (item.content ?? []).filter((part: AnyRecord) => part.type === 'text').map((part: AnyRecord) => part.text).join('\n');
       asyncQuestionsService.observeReply(sessionId, text, questionOrigin?.sourceTurnId ?? currentTurnId, historyVersion);
     }
-    const projectionContext = {
+    for (const message of projectCodexItem(item as ThreadItem, {
       sessionId, threadId, turnId: currentTurnId, itemPhase, primaryInput: primaryInputs.get(currentTurnId) === item.id,
-    };
-    if (item.type === 'imageView') {
-      // Anchor the row synchronously so a fast following text/turn cannot
-      // overtake disk I/O. The archived image updates this same native ID.
-      for (const message of projectCodexItem(item as ThreadItem, projectionContext)) send(message);
-      // Freeze the source turn before asynchronous disk I/O. Stable native IDs
-      // let started/completed observations update the same transcript row.
-      void projectStoredCodexItem(item as ThreadItem, projectionContext).then(rows => rows.forEach(send))
-        .catch(error => console.error('[CodexImages] Preview projection failed', error));
-    } else {
-      for (const message of projectCodexItem(item as ThreadItem, projectionContext)) send(message);
-    }
+    })) send(message);
     if (item.type === 'agentMessage' && item.delivery === 'async' && Array.isArray(item.questions) && item.questions.length) {
       const questionMessage = asyncQuestionsService.record(sessionId, questionOrigin?.targetThreadId ?? threadId, item.id, item.questions, questionOrigin?.sourceTurnId ?? currentTurnId, historyVersion);
       if (questionMessage) notifySessionQuestion(writer.userId, questionMessage);

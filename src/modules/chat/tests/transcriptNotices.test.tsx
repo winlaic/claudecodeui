@@ -7,6 +7,7 @@ import type { NormalizedMessage } from '@/shared/types';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import { TranscriptRenderContext } from '@/modules/chat/context/TranscriptRenderContext';
+import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
 
 const base = { sessionId: 'session', provider: 'codex' as const, timestamp: '2026-12-19T08:00:00Z' };
 const row = (message: NormalizedMessage) => <MessageComponent
@@ -33,14 +34,16 @@ it('shows an image-view notice with its actual image and an expandable preview',
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('uses explicit snapshot identity after refresh without reading the removed source or a same-name upload', async () => {
-  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:snapshot'), revokeObjectURL: vi.fn() });
-  const asset = vi.spyOn(api.assets, 'image').mockResolvedValue({ ok: true, blob: async () => new Blob(['pixels']) } as Response);
+it('reads the native record by session and item without reading a temporary file or an extra stored asset', async () => {
+  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:native'), revokeObjectURL: vi.fn() });
+  const asset = vi.spyOn(api.assets, 'image');
+  const recorded = vi.spyOn(api.sessionHistory, 'viewedImage').mockResolvedValue({ ok: true, blob: async () => new Blob(['pixels']) } as Response);
   const file = vi.spyOn(api, 'readFileBlob');
-  render(row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
-    summary: 'Viewed image', images: [{ path: '/store/view-identity.png', name: 'screen.png', assetFilename: 'view-identity.png' }] }));
-  expect((await screen.findByRole('img', { name: 'screen.png' })).getAttribute('src')).toBe('blob:snapshot');
-  expect(asset).toHaveBeenCalledWith('view-identity.png', expect.anything());
+  render(<TranscriptSessionContext.Provider value={{ sessionId: 'session' }}>{row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
+    summary: 'Viewed image', images: [{ path: '/tmp/screen.png', name: 'screen.png', nativeSource: { turnId: 'turn', itemId: 'image' } }] })}</TranscriptSessionContext.Provider>);
+  expect((await screen.findByRole('img', { name: 'screen.png' })).getAttribute('src')).toBe('blob:native');
+  expect(recorded).toHaveBeenCalledWith('session', 'turn', 'image', expect.anything());
+  expect(asset).not.toHaveBeenCalled();
   expect(file).not.toHaveBeenCalled();
 });
 

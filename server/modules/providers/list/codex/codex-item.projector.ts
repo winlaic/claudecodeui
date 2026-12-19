@@ -1,19 +1,13 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 import { CodexMessageProjector } from '@/modules/providers/list/codex/codex-message.projector.js';
-import { retainViewedImage } from '@/modules/assets/index.js';
 import type { AnyRecord, NormalizedMessage } from '@/shared/index.js';
 import { createNormalizedMessage, readCodexMemoryCitations, readCodexProposedPlan } from '@/shared/index.js';
 
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 
 const messages = new CodexMessageProjector();
-
-/** Live events and history readers preserve native image files before exposing their projected rows. */
-export async function projectStoredCodexItem(item: ThreadItem, context: Parameters<typeof projectCodexItem>[1]): Promise<NormalizedMessage[]> {
-  const rows = projectCodexItem(item, context);
-  if (item.type !== 'imageView') return rows;
-  const image = await retainViewedImage({ provider: 'codex', itemId: item.id, path: item.path });
-  return rows.map(row => ({ ...row, images: [image] }));
-}
 
 /** History and realtime readers share this pure native-item projection and stable identity policy. */
 export function projectCodexItem(item: ThreadItem, context: {
@@ -104,11 +98,17 @@ export function projectCodexItem(item: ThreadItem, context: {
         turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata,
       }));
     }
-    case 'imageView':
+    case 'imageView': {
+      // A started view has no completed native record to fetch yet.
+      if (context.itemPhase === 'started') return [];
+      let imagePath = item.path;
+      try { if (imagePath.startsWith('file:')) imagePath = fileURLToPath(imagePath); }
+      catch { /* Preserve malformed native paths for the normal unavailable state. */ }
       return [createNormalizedMessage({ id: item.id, sessionId: context.sessionId, provider: 'codex', timestamp,
         kind: 'task_notification', notificationType: 'image_view', summary: 'Viewed image', status: 'completed',
-        images: [{ path: item.path }], turnId: context.turnId, threadId: context.threadId,
+        images: [{ path: imagePath, name: path.basename(imagePath), nativeSource: { turnId: context.turnId, itemId: item.id } }], turnId: context.turnId, threadId: context.threadId,
         nativeItemId: item.id, providerMetadata: metadata })];
+    }
     case 'contextCompaction':
       return [createNormalizedMessage({ id: item.id, sessionId: context.sessionId, provider: 'codex', timestamp,
         kind: 'text', role: 'assistant', content: '', compact: { phase: context.itemPhase === 'started' ? 'running' : 'done' },

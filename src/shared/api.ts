@@ -337,6 +337,8 @@ export const api = {
     syncArchive: (sessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/sync-archive`),
   },
   sessionHistory: {
+    viewedImage: (sessionId: string, turnId: string, itemId: string, options: ApiRequestOptions = {}) =>
+      get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/viewed-images/${encodeURIComponent(itemId)}${query({ turnId })}`, options),
     cancelUnsubmitted: (sessionId: string, operationId: string, targetTurnId: string, historyVersion: number) =>
       post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}/cancel-unsubmitted`, { targetTurnId, historyVersion }),
     operation: (sessionId: string, operationId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}`),

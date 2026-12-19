@@ -321,8 +321,8 @@ export type ChatAttachment = {
 export type ChatImage = {
   /** Inline data URL (Claude history stores image attachments as base64). */
   data?: string;
-  /** Explicit server-managed snapshot identity; native file paths must not resolve by basename. */
-  assetFilename?: string;
+  /** Read this viewed image from the provider's original record, within the transcript's session. */
+  nativeSource?: { turnId: string; itemId: string };
 } & ChatAttachment;
 
 /** One stored memory an assistant reply drew on, naming the file and line range read plus what was taken from it, shown as a footnote under the reply so a memory-derived claim stays traceable. */

@@ -5,6 +5,7 @@ import { X } from 'lucide-react';
 
 import { api } from '@/shared/api';
 import type { ChatImage } from '@/shared/types';
+import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSessionContext';
 
 type ChatMessageImagesProps = {
   images: ChatImage[];
@@ -17,10 +18,11 @@ type ChatMessageImagesProps = {
  * directly; path-based attachments are fetched as blobs (a bare <img src>
  * cannot carry the auth header) — first from the global assets route
  * (`~/.cloudcli/assets`), then from the project files route as a fallback for
- * older attachments. Native previews use an explicit snapshot asset, or their
- * exact original path when reading notices from an older server.
+ * older attachments. Native previews read the provider's original record,
+ * addressed by session, turn and item, without another persistent image store.
  */
 function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile = false): { src: string | null; failed: boolean; onError: () => void } {
+  const sessionId = useTranscriptSessionId();
   // Keep authenticated media alive as an object URL until this image unmounts.
   const [src, setSrc] = useState<string | null>(image.data || null);
   // Covers missing source files, failed requests and browser image decode failures.
@@ -50,7 +52,7 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
       return;
     }
 
-    const filename = image.assetFilename || imagePath.split(/[\\/]/).pop() || '';
+    const filename = imagePath.split(/[\\/]/).pop() || '';
     let objectUrl: string | null = null;
     const controller = new AbortController();
 
@@ -59,8 +61,10 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
         ? [() => api.readFileBlob(projectId, imagePath, { signal: controller.signal })]
         : [];
     // Native files never fall back to an unrelated upload with the same name.
-    // Archived views carry an explicit asset identity and work outside a project.
-    const candidateRequests = image.assetFilename ? [assetRequest]
+    // Recorded views are resolved by the backend from Codex's own history.
+    const nativeSource = image.nativeSource;
+    const candidateRequests = nativeSource && sessionId
+      ? [() => api.sessionHistory.viewedImage(sessionId, nativeSource.turnId, nativeSource.itemId, { signal: controller.signal })]
       : preferFile ? fileRequests : [assetRequest, ...fileRequests];
 
     const load = async () => {
@@ -95,7 +99,7 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [image.data, image.path, image.assetFilename, projectId, preferFile]);
+  }, [image.data, image.path, image.nativeSource?.turnId, image.nativeSource?.itemId, sessionId, projectId, preferFile]);
 
   return { src, failed, onError: () => setFailed(true) };
 }
