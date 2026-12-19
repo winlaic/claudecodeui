@@ -8,6 +8,7 @@ import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRende
 import { DiffStatsBadge } from '@/modules/chat/tools/DiffStatsBadge';
 import { parseToolPayload, summarizeDiff } from '@/modules/chat/utils/messageTransforms';
 import { ToolIcon } from '@/modules/chat/tools/ToolIcon';
+import { formatToolDisplayName } from '@/modules/chat/tools/configs/toolConfigs';
 
 type ToolGroupContainerProps = {
   group: ToolGroupItem;
@@ -86,7 +87,7 @@ function ToolGroupContainer({
   const [isExpanded, setIsExpanded] = useState(false);
   const showChildren = isExpanded || isExporting;
   const config = getToolConfig(group.toolName).input;
-  const label = config.label || group.toolName;
+  const label = config.label || formatToolDisplayName(group.toolName);
 
   const preview = group.preview;
   const groupDiffStats = useGroupDiffStats(group.toolName, group.messages, createDiff);
@@ -111,7 +112,7 @@ function ToolGroupContainer({
         onClick={() => setIsExpanded((current) => !current)}
         aria-expanded={showChildren}
       >
-        <ToolIcon toolName={group.toolName} />
+        <ToolIcon toolName={group.toolName} input={group.messages[0]?.toolInput} />
         <span className="shrink-0 font-medium">{label}</span>
         <span className="flex-shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
           x{group.messages.length}

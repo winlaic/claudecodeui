@@ -103,14 +103,22 @@ test('an unparsable tool input does not throw while grouping', () => {
   assert.equal(group.preview, '+2 more');
 });
 
-test('generic invocations keep their individual task titles instead of another group', () => {
+test('generic invocations group by tool and preserve task titles in the preview', () => {
   const messages = [
     toolMessage('SomeUnknownTool', { command: 'npm test' }),
     toolMessage('SomeUnknownTool', { file_path: '/repo/a.ts' }),
     toolMessage('mcp__example__run', { title: 'First task', code: 'one()' }),
     toolMessage('mcp__example__run', { title: 'Second task', code: 'two()' }),
+    toolMessage('mcp__example__run', { title: 'Third task', code: 'three()' }),
   ];
-  assert.deepEqual(groupConsecutiveTools(messages), messages);
+  const groups = groupConsecutiveTools(messages);
+  assert.equal(groups.length, 2);
+  const [generic, code] = groups;
+  assert.ok(isToolGroupItem(generic) && isToolGroupItem(code));
+  assert.equal(generic.preview, 'npm test, /repo/a.ts');
+  assert.deepEqual(generic.messages, messages.slice(0, 2));
+  assert.equal(code.preview, 'First task, Second task, +1 more');
+  assert.deepEqual(code.messages, messages.slice(2));
 });
 
 test('the group carries the run\u2019s first timestamp, which is what the search jump matches on', () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Monitor, Wrench } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { Collapsible, CollapsibleTrigger } from '@/shared/ui';
@@ -7,6 +7,7 @@ import type { ToolStatus } from '@/shared/types';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { parseToolPayload } from '@/modules/chat/utils/messageTransforms';
 import { ToolStatusBadge } from '@/modules/chat/tools/ToolStatusBadge';
+import { ToolIcon } from '@/modules/chat/tools/ToolIcon';
 
 type ToolInvocationDisplayProps = {
   title: string;
@@ -82,15 +83,13 @@ export function ToolInvocationDisplay({ title, toolName, input, result, status, 
   const code = typeof record?.code === 'string' ? record.code : null;
   const parameters = record ? Object.fromEntries(Object.entries(record).filter(([key]) => key !== 'title' && !(key === 'code' && code !== null))) : input;
   const hasParameters = record ? Object.keys(parameters as Record<string, unknown>).length > 0 : input != null && input !== '';
-  // Choose the icon from the payload's capabilities, never the provider/tool name.
-  const Icon = code !== null ? Monitor : Wrench;
 
   return (
     <Collapsible open={showDetails} onOpenChange={setOpen}
       className="transcript-disclosure group/invocation">
       <CollapsibleTrigger title={title}
         className="transcript-disclosure-header">
-        <Icon aria-hidden className="transcript-disclosure-icon" />
+        <ToolIcon toolName={toolName} input={input} />
         <span className={`transcript-disclosure-title ${isExporting ? 'whitespace-normal break-words' : ''}`}>{title}</span>
         {status !== 'completed' && <ToolStatusBadge status={status} />}
         <ChevronRight aria-hidden className="transcript-disclosure-chevron" />

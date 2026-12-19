@@ -58,6 +58,68 @@ describe('unified tool disclosures retain their interactions', () => {
     expect(screen.getByText('echo one')).toBeDefined();
   });
 
+  it.each(['mcp__cua_repl__js', 'mcp__example__run'])('groups %s calls while retaining individual code and output disclosures', (toolName) => {
+    const messages: ChatMessage[] = ['First task', 'Second task'].map((title, index) => ({
+      id: String(index), type: 'assistant', isToolUse: true, toolName,
+      toolInput: JSON.stringify({ title, code: `run(${index})` }),
+      toolResult: { content: `Result ${index}` }, timestamp: '2026-12-19T08:00:00Z',
+    }));
+    const [group] = groupConsecutiveTools(messages);
+    if (!isToolGroupItem(group)) throw Error('Expected consecutive invocations to form a group');
+    const { container, rerender } = render(<ToolGroupContainer group={group} prevMessage={null} provider="codex"
+      createDiff={calculateDiff} getMessageKey={message => String(message.id)} />);
+    const header = container.querySelector('.chat-message.tool > button')!;
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(header.querySelector('.lucide-monitor')).not.toBeNull();
+    expect(header.textContent).toContain(toolName === 'mcp__cua_repl__js' ? 'js (cua_repl)' : 'run (example)');
+    expect(header.textContent).toContain('x2');
+    expect(header.textContent).toContain('First task, Second task');
+    expect(container.querySelector('.group\\/invocation')).toBeNull();
+
+    fireEvent.click(header);
+    expect(container.querySelectorAll('.group\\/invocation')).toHaveLength(2);
+    expect(screen.queryByText('run(0)')).toBeNull();
+    expect(screen.queryByText('Result 0')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'First task' }));
+    expect(screen.getByText('run(0)')).toBeDefined();
+    expect(screen.getByText('Result 0')).toBeDefined();
+    expect(screen.queryByText('run(1)')).toBeNull();
+    expect(screen.queryByText('Result 1')).toBeNull();
+
+    // A new result projection must update the matching invocation inside the group.
+    const [updated] = groupConsecutiveTools([messages[0], { ...messages[1], toolResult: { content: 'Updated result' } }]);
+    if (!isToolGroupItem(updated)) throw Error('Expected the group to survive a result update');
+    rerender(<ToolGroupContainer group={updated} prevMessage={null} provider="codex"
+      createDiff={calculateDiff} getMessageKey={message => String(message.id)} />);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText('run(0)')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Second task' }));
+    expect(screen.getByText('run(1)')).toBeDefined();
+    expect(screen.getByText('Updated result')).toBeDefined();
+
+    fireEvent.click(header);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByText('run(0)')).toBeNull();
+  });
+
+  it('exports code and output from every grouped invocation', () => {
+    const messages: ChatMessage[] = [0, 1].map(index => ({
+      id: String(index), type: 'assistant', isToolUse: true, toolName: 'mcp__example__run',
+      toolInput: { title: `Task ${index}`, code: `run(${index})` },
+      toolResult: { content: `Result ${index}` }, timestamp: '2026-12-19T08:00:00Z',
+    }));
+    const [group] = groupConsecutiveTools(messages);
+    if (!isToolGroupItem(group)) throw Error('Expected consecutive invocations to form a group');
+    render(<TranscriptRenderContext.Provider value={{ isExporting: true }}>
+      <ToolGroupContainer group={group} prevMessage={null} provider="codex"
+        createDiff={calculateDiff} getMessageKey={message => String(message.id)} />
+    </TranscriptRenderContext.Provider>);
+    for (const index of [0, 1]) {
+      expect(screen.getByText(`run(${index})`)).toBeDefined();
+      expect(screen.getByText(`Result ${index}`)).toBeDefined();
+    }
+  });
+
   it('exports full shell output without a viewport height cap', () => {
     const { container } = render(<TranscriptRenderContext.Provider value={{ isExporting: true }}>
       <ToolRenderer toolName="Bash" toolInput={{ command: 'npm test', description: 'Run tests' }}
