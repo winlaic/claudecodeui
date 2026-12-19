@@ -1,13 +1,8 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronsUpDown, FileText } from 'lucide-react';
+import { ChevronRight, FileText } from 'lucide-react';
 
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardFooter,
   Button,
   Collapsible,
   CollapsibleTrigger,
@@ -64,25 +59,19 @@ export const PlanDisplay: React.FC<PlanDisplayProps> = ({
   };
 
   return (
-    <Collapsible defaultOpen={defaultOpen}>
-      <Card className="my-1 flex flex-col shadow-none">
+    <Collapsible defaultOpen={defaultOpen} className="transcript-disclosure">
         {/* Header — always visible */}
-        <CardHeader className="flex flex-row items-start justify-between space-y-0 px-4 pb-0 pt-4">
-          <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-            <CardTitle className="text-sm font-semibold">
+        <CollapsibleTrigger className="transcript-disclosure-header">
+            <FileText aria-hidden className="transcript-disclosure-icon" />
+            <span className="transcript-disclosure-title">
               {isStreaming ? <Shimmer>{title}</Shimmer> : title}
-            </CardTitle>
-          </div>
-          <CollapsibleTrigger className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground">
-            <ChevronsUpDown className="h-4 w-4" />
-            <span className="sr-only">Toggle plan</span>
-          </CollapsibleTrigger>
-        </CardHeader>
+            </span>
+            <ChevronRight aria-hidden className="transcript-disclosure-chevron" />
+        </CollapsibleTrigger>
 
         {/* Collapsible content */}
         <CollapsibleContent>
-          <CardContent className="px-4 pb-4 pt-3">
+          <div className="transcript-disclosure-content">
             {content ? (
               <MarkdownContent
                 content={content}
@@ -114,12 +103,12 @@ export const PlanDisplay: React.FC<PlanDisplayProps> = ({
                 </CollapsibleContent>
               </Collapsible>
             )}
-          </CardContent>
+          </div>
         </CollapsibleContent>
 
         {/* Footer — always visible when permission is pending */}
         {pendingRequest && (
-          <CardFooter className="justify-end gap-2 border-t border-border/40 px-4 pb-3 pt-3">
+          <div className="flex justify-end gap-2 border-t border-border/40 px-3 py-3">
             <Button
               variant="ghost"
               size="sm"
@@ -134,9 +123,8 @@ export const PlanDisplay: React.FC<PlanDisplayProps> = ({
                 ⌘↩
               </kbd>
             </Button>
-          </CardFooter>
+          </div>
         )}
-      </Card>
     </Collapsible>
   );
 };

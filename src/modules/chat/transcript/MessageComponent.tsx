@@ -101,8 +101,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   const assistantCopyContent = message.isToolUse
     ? String(message.displayText || message.content || '')
     : formattedMessageContent;
-  const hasCombinedToolDisplay = message.toolName === 'Bash'
-    || getToolConfig(message.toolName || 'UnknownTool').input.type === 'invocation';
+  const toolDisplayConfig = getToolConfig(message.toolName || 'UnknownTool').input;
+  const hasCombinedToolDisplay = toolDisplayConfig.style === 'terminal' || toolDisplayConfig.type === 'invocation';
   const isCommandOrFileEditToolResponse = Boolean(
     message.isToolUse && COPY_HIDDEN_TOOL_NAMES.has(String(message.toolName || ''))
   );
@@ -156,7 +156,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               {isPendingAnswer ? (
                 <Shimmer>{t('sideQuestion.pending')}</Shimmer>
               ) : (
-                <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                <Markdown className="prose prose-sm prose-gray max-w-none dark:prose-invert">
                   {formattedMessageContent}
                 </Markdown>
               )}
@@ -175,9 +175,9 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             <div className="mt-1.5 flex justify-end">
               <div
                 dir="auto"
-                className="max-w-[85%] break-words rounded-2xl rounded-br-md border border-border bg-muted px-3 py-2 font-serif text-sm text-foreground shadow-sm dark:bg-gray-800"
+                className="max-w-[85%] break-words rounded-2xl rounded-br-md border border-border bg-muted px-3 py-2 text-sm text-foreground shadow-sm dark:bg-gray-800"
               >
-                <Markdown breaks className="prose prose-sm max-w-none font-serif dark:prose-invert">
+                <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">
                   {message.content}
                 </Markdown>
               </div>
@@ -195,9 +195,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
       className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
     >
       {message.type === 'user' ? (
-        /* User turn on the right: claude.ai-style attachment cards above the bubble */
-        <div className="flex w-full items-end space-x-0 sm:w-auto sm:max-w-[85%] sm:space-x-3 md:max-w-md lg:max-w-lg xl:max-w-xl">
-          <div className="flex min-w-0 flex-1 flex-col items-end gap-2 sm:flex-initial">
+        <div className="flex w-full min-w-0 justify-end sm:w-auto sm:max-w-[85%] md:max-w-[78%] lg:max-w-[72%]">
+          <div className="group flex min-w-0 max-w-full flex-col items-end gap-1">
             {message.images && message.images.length > 0 && (
               <ChatMessageImages
                 images={message.images}
@@ -208,16 +207,18 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <ChatMessageFiles files={message.files} />
             )}
             {userCopyContent.trim().length > 0 || (!message.images?.length && !message.files?.length) ? (
-              <div className="group max-w-full rounded-2xl rounded-br-md border border-border/60 bg-muted/60 px-3 py-2 text-foreground shadow-sm dark:bg-gray-800/60 sm:px-4">
-                <div dir="auto" className="break-words font-serif text-sm">
+              <>
+              <div className="transcript-user-bubble">
+                <div dir="auto" className="break-words text-sm">
                   <Markdown
                     breaks
-                    className="prose prose-sm max-w-none font-serif dark:prose-invert"
+                    className="prose prose-sm max-w-none dark:prose-invert"
                   >
                     {message.content}
                   </Markdown>
                 </div>
-                <div className="mt-1 flex items-center justify-end gap-1 text-xs text-muted-foreground">
+              </div>
+                <div className="flex items-center justify-end gap-1 px-3 text-[11px] text-muted-foreground/70">
                   {onEditMessage && message.transcriptAnchorId && (
                     <button
                       type="button"
@@ -251,17 +252,13 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   )}
                   <span>{formattedTime}</span>
                 </div>
-              </div>
+              </>
             ) : (
               /* Attachment-only turn: no text bubble, but the timestamp still shows */
               <div className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
                 <span>{formattedTime}</span>
               </div>
             )}
-          </div>
-          {/* Keep the avatar column when prepend changes grouping, so visible prompt text never rewraps. */}
-          <div className={`hidden h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-sm text-white sm:flex ${isGrouped ? 'invisible' : ''}`}>
-            U
           </div>
         </div>
       ) : message.contextCleared ? (
@@ -296,7 +293,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                 {t('chat:misc.compactionSummary', 'full summary')}
               </summary>
               <div className="mt-1">
-                <Markdown className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert">
+                <Markdown className="prose prose-sm prose-gray max-w-none dark:prose-invert">
                   {message.compactSummary}
                 </Markdown>
               </div>
@@ -315,7 +312,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
           {!isGrouped && (
-            <div className="mb-2 flex items-center space-x-3">
+            <div className="transcript-prose-inset mb-2 flex items-center space-x-3">
               {message.type === 'error' ? (
                 <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-red-600 text-sm text-white">
                   !
@@ -380,7 +377,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               <>
                 <div className="flex flex-col">
                   <div className="flex flex-col">
-                    <Markdown className="prose prose-sm max-w-none font-serif dark:prose-invert">
+                    <Markdown className="prose prose-sm max-w-none dark:prose-invert">
                       {String(message.displayText || '')}
                     </Markdown>
                   </div>
@@ -436,8 +433,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
               </>
             ) : message.isThinking ? (
               shouldInlineThinking ? (
-                <div className="my-1 flex items-start gap-2 py-0.5 text-xs leading-5 text-muted-foreground">
-                  <BrainIcon className="mt-0.5 h-4 w-4 shrink-0 text-violet-500/80 dark:text-violet-400/80" />
+                <div className="transcript-inline-note">
+                  <BrainIcon className="transcript-disclosure-icon mt-0.5 text-violet-500/80 dark:text-violet-400/80" />
                   <Markdown
                     className={`${THINKING_MARKDOWN_CLASS}${isThinkingStreaming ? ` ${THINKING_SHIMMER_CLASS}` : ''}`}
                   >
@@ -488,7 +485,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                       const formatted = JSON.stringify(parsed, null, 2);
 
                       return (
-                        <div className="my-2">
+                        <div className="transcript-prose-inset my-2">
                           <div className="mb-2 flex items-center gap-2 text-sm text-muted-foreground">
                             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -516,10 +513,10 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                     <StreamingMarkdown
                       content={content}
                       isStreaming={Boolean(message.isStreaming)}
-                      className="prose prose-sm prose-gray max-w-none font-serif dark:prose-invert"
+                      className="transcript-prose-inset prose prose-sm prose-gray max-w-none dark:prose-invert"
                     />
                   ) : (
-                    <div className="whitespace-pre-wrap">
+                    <div className="transcript-prose-inset whitespace-pre-wrap">
                       {content}
                     </div>
                   );
@@ -530,11 +527,13 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             {/* Outside the branches on purpose: a provider can cite memory on a
                 plain reply or on the plan card it turned that reply into. */}
             {Array.isArray(message.memoryCitations) && message.memoryCitations.length > 0 && (
-              <MemoryCitations citations={message.memoryCitations} />
+              <div className={!message.isToolUse ? 'transcript-prose-inset' : undefined}>
+                <MemoryCitations citations={message.memoryCitations} />
+              </div>
             )}
 
             {(shouldShowAssistantCopyControl || !isGrouped) && (
-              <div className="mt-1 flex w-full items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500">
+              <div className={`mt-1 flex w-full items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500 ${!message.isToolUse && !message.isThinking ? 'transcript-prose-inset' : ''}`}>
                 {shouldShowAssistantCopyControl && (
                   <MessageCopyControl content={assistantCopyContent} messageType="assistant" />
                 )}

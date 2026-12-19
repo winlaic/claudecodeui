@@ -2,7 +2,9 @@
 
 ## Overview
 
-Config-driven architecture for rendering tool executions in chat. All tool display behavior is defined in `toolConfigs.ts` — no scattered conditionals. Two base display patterns: **OneLineDisplay** for compact tools, **CollapsibleDisplay** for tools with expandable content.
+Config-driven architecture for rendering tool executions in chat. Tool behavior
+is defined in `toolConfigs.ts`. Compact rows, expandable details and grouped
+calls share the icon column and disclosure styling in `transcript/transcript.css`.
 
 Non-error tool results route through `ToolRenderer` with `mode="result"` (single source of truth). Error results are handled inline in `MessageComponent` with a red error box.
 
@@ -76,7 +78,10 @@ Renders as a single line with `border-l-2` accent. Supports multiple rendering m
 
 Used by: Edit, Write, ApplyPatch, Grep/Glob results, TodoWrite, TaskList/TaskGet results, ExitPlanMode, Default
 
-Wraps `CollapsibleSection` (`<details>`/`<summary>`) with a `border-l-2` accent colored by tool category. Accepts **children** directly (not contentProps).
+Wraps `CollapsibleSection` with the shared disclosure treatment: a compact
+icon/title header, chevron on the right and a subtle border only while open.
+File titles retain their editor action; the adjacent chevron opens the diff.
+Accepts **children** directly (not contentProps).
 
 ```tsx
 <CollapsibleDisplay

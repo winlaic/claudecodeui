@@ -87,16 +87,16 @@ export function ToolInvocationDisplay({ title, toolName, input, result, status, 
 
   return (
     <Collapsible open={showDetails} onOpenChange={setOpen}
-      className="group/invocation min-w-0 rounded-lg border border-transparent transition-colors data-[state=open]:border-border/60 data-[state=open]:bg-muted/10">
+      className="transcript-disclosure group/invocation">
       <CollapsibleTrigger title={title}
-        className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 text-left text-xs leading-5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0">
-        <Icon aria-hidden className="h-4 w-4 shrink-0" />
-        <span className={`min-w-0 flex-1 ${isExporting ? 'break-words' : 'truncate'}`}>{title}</span>
+        className="transcript-disclosure-header">
+        <Icon aria-hidden className="transcript-disclosure-icon" />
+        <span className={`transcript-disclosure-title ${isExporting ? 'whitespace-normal break-words' : ''}`}>{title}</span>
         {status !== 'completed' && <ToolStatusBadge status={status} />}
-        <ChevronRight aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform group-data-[state=open]/invocation:rotate-90" />
+        <ChevronRight aria-hidden className="transcript-disclosure-chevron" />
       </CollapsibleTrigger>
       {showDetails && (
-        <div className="space-y-3 border-t border-border/50 px-3 py-3">
+        <div className="transcript-disclosure-content space-y-3">
           <div className="font-mono text-[11px] text-muted-foreground">{toolName}</div>
           {code !== null && (
             <section aria-label={t('tools.invocation.code')} className="space-y-1.5">

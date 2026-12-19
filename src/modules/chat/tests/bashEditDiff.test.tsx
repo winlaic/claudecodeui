@@ -421,6 +421,8 @@ describe('a live Bash result reaching the transcript', () => {
       </UiPreferencesProvider>,
     );
 
+    // The compact header names the task; expanding still exposes the full command.
+    fireEvent.click(container.querySelector('.group\\/cmd > button')!);
     expect(container.textContent).toContain("sed -i 's/two/TWO/' g.txt");
     expect(diffLineTexts(container)).toContain('+TWO');
     expect(container.querySelectorAll('[aria-label="1 lines added, 1 removed"]')).toHaveLength(1);

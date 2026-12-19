@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { BrainIcon, ChevronDownIcon } from 'lucide-react';
+import { BrainIcon, ChevronRight } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, Shimmer } from '@/shared/ui';
@@ -115,7 +115,7 @@ export const Reasoning = React.memo<ReasoningProps>(
         <Collapsible
           open={isOpen}
           onOpenChange={setIsOpen}
-          className={cn('not-prose py-1', className)}
+          className={cn('transcript-disclosure not-prose', className)}
           {...props}
         >
           {children}
@@ -150,26 +150,21 @@ export const ReasoningTrigger = React.memo<ReasoningTriggerProps>(
     getThinkingMessage = defaultGetThinkingMessage,
     ...props
   }) => {
-    const { isStreaming, isOpen, duration } = useReasoning();
+    const { isStreaming, duration } = useReasoning();
 
     return (
       <CollapsibleTrigger
         className={cn(
-          'group flex w-full items-center gap-2 rounded-md text-left text-xs text-muted-foreground transition-colors hover:text-foreground',
+          'transcript-disclosure-header group',
           className
         )}
         {...props}
       >
         {children ?? (
           <>
-            <BrainIcon className="h-4 w-4 shrink-0 text-violet-500/80 transition-colors group-hover:text-violet-600 dark:text-violet-400/80 dark:group-hover:text-violet-300" />
+            <BrainIcon className="transcript-disclosure-icon text-violet-500/80 transition-colors group-hover:text-violet-600 dark:text-violet-400/80 dark:group-hover:text-violet-300" />
             <span className="min-w-0 flex-1">{getThinkingMessage(isStreaming, duration)}</span>
-            <ChevronDownIcon
-              className={cn(
-                'h-4 w-4 shrink-0 transition-transform',
-                isOpen ? 'rotate-180' : 'rotate-0'
-              )}
-            />
+            <ChevronRight aria-hidden className="transcript-disclosure-chevron" />
           </>
         )}
       </CollapsibleTrigger>
@@ -187,14 +182,8 @@ export type ReasoningContentProps = {
 /** Body of Reasoning, used by MessageComponent. */
 export const ReasoningContent = React.memo<ReasoningContentProps>(
   ({ className, children, ...props }) => (
-    <CollapsibleContent
-      className={cn(
-        'mt-2 border-t border-border/40 pt-2 text-xs text-muted-foreground',
-        className
-      )}
-      {...props}
-    >
-      {children}
+    <CollapsibleContent {...props}>
+      <div className={cn('transcript-disclosure-content text-xs text-muted-foreground', className)}>{children}</div>
     </CollapsibleContent>
   )
 );

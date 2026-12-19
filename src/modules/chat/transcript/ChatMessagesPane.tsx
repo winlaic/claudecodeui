@@ -7,7 +7,6 @@ import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
 import { hasVisibleText } from '@/shared/utils';
-import { getToolConfig } from '@/modules/chat/tools';
 import { TranscriptScrollBoundary } from '@/modules/chat/transcript/TranscriptScrollBoundary';
 import { useTranscriptScrollGestures } from '@/modules/chat/hooks/useTranscriptScrollGestures';
 import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
@@ -87,8 +86,8 @@ const getGroupedMessageKey = (message: ChatMessage): string =>
 function getRowSpacing(message: ChatMessage, previous: ChatMessage | null): string | undefined {
   if (message.sideQuestion && message.type === 'assistant') return '!mt-0';
   if (!previous || message.type === 'user' || previous.type === 'user' || message.sideQuestion || previous.sideQuestion) return undefined;
-  const alongsideInvocation = [message, previous].some(row => row.isToolUse && getToolConfig(row.toolName || '').input.type === 'invocation');
-  return alongsideInvocation ? '!mt-1.5' : undefined;
+  const alongsideToolActivity = [message, previous].some(row => row.isToolUse || row.isThinking);
+  return alongsideToolActivity ? '!mt-1.5' : undefined;
 }
 
 /**

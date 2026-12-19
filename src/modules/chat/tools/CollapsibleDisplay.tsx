@@ -20,21 +20,9 @@ type CollapsibleDisplayProps = {
   toolCategory?: string;
 };
 
-const borderColorMap: Record<string, string> = {
-  edit: 'border-l-amber-500 dark:border-l-amber-400',
-  search: 'border-l-muted-foreground/40',
-  bash: 'border-l-green-500 dark:border-l-green-400',
-  todo: 'border-l-violet-500 dark:border-l-violet-400',
-  task: 'border-l-violet-500 dark:border-l-violet-400',
-  agent: 'border-l-purple-500 dark:border-l-purple-400',
-  plan: 'border-l-indigo-500 dark:border-l-indigo-400',
-  question: 'border-l-blue-500 dark:border-l-blue-400',
-  default: 'border-l-border',
-};
-
 /**
  * Rendered by chat's ToolRenderer for tools configured to show their input and
- * result inside an expandable, category-coloured section, and by BashEditDiff
+ * result inside the shared disclosure style, and by BashEditDiff
  * for each file a Bash command changed, so those read like the Edit rows.
  */
 export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
@@ -51,11 +39,10 @@ export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
   className = '',
   toolCategory,
 }) => {
-  const borderColor = borderColorMap[toolCategory || 'default'] || borderColorMap.default;
-
   return (
-    <div className={`border-l-2 ${borderColor} my-1 py-0.5 pl-3 ${className}`}>
       <CollapsibleSection
+        className={className}
+        toolCategory={toolCategory}
         title={title}
         titleClassName={titleClassName}
         toolName={toolName}
@@ -87,6 +74,5 @@ export const CollapsibleDisplay: React.FC<CollapsibleDisplayProps> = ({
           </Collapsible>
         )}
       </CollapsibleSection>
-    </div>
   );
 };
