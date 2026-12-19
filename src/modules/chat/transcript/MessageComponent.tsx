@@ -151,7 +151,7 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
       <div
         ref={messageRef}
         data-message-timestamp={message.timestamp || undefined}
-        className="chat-message side-question w-full px-3 sm:px-0"
+        className="chat-message side-question w-full"
       >
         {isAnswerRow ? (
           <div className={`${railClassName} rounded-b-lg pb-2 pt-1.5`}>
@@ -195,7 +195,7 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
     <div
       ref={messageRef}
       data-message-timestamp={message.timestamp || undefined}
-      className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end px-3 sm:px-0' : 'px-3 sm:px-0'}`}
+      className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end' : ''}`}
     >
       {message.type === 'user' ? (
         <div className="flex w-full min-w-0 justify-end sm:w-auto sm:max-w-[85%] md:max-w-[78%] lg:max-w-[72%]">

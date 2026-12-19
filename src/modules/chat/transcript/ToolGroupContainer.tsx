@@ -117,7 +117,7 @@ function ToolGroupContainer({
   }, [group.messages, getMessageKey]);
 
   return (
-    <div className="chat-message tool transcript-disclosure transcript-tool-group mx-3 sm:mx-0" data-state={showChildren ? 'open' : 'closed'} data-message-timestamp={group.timestamp || undefined}>
+    <div className="chat-message tool transcript-disclosure transcript-tool-group" data-state={showChildren ? 'open' : 'closed'} data-message-timestamp={group.timestamp || undefined}>
       <button
         type="button"
         className="transcript-disclosure-header"
