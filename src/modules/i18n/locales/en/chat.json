@@ -30,6 +30,7 @@
     },
     "notices": {
       "viewedImage": "Viewed image",
+      "imageUnavailable": "Image unavailable; the source file may have been removed.",
       "compacting": "Compacting conversation…",
       "compacted": "Conversation compacted",
       "compactionFailed": "Conversation compaction failed"

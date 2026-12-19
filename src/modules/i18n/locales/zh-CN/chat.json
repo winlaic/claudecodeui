@@ -30,6 +30,7 @@
     },
     "notices": {
       "viewedImage": "已查看图片",
+      "imageUnavailable": "图片不可用，原文件可能已被移除",
       "compacting": "正在压缩对话…",
       "compacted": "对话已压缩",
       "compactionFailed": "对话压缩失败"

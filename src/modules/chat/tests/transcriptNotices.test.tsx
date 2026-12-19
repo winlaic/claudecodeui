@@ -33,6 +33,41 @@ it('shows an image-view notice with its actual image and an expandable preview',
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('uses explicit snapshot identity after refresh without reading the removed source or a same-name upload', async () => {
+  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:snapshot'), revokeObjectURL: vi.fn() });
+  const asset = vi.spyOn(api.assets, 'image').mockResolvedValue({ ok: true, blob: async () => new Blob(['pixels']) } as Response);
+  const file = vi.spyOn(api, 'readFileBlob');
+  render(row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
+    summary: 'Viewed image', images: [{ path: '/store/view-identity.png', name: 'screen.png', assetFilename: 'view-identity.png' }] }));
+  expect((await screen.findByRole('img', { name: 'screen.png' })).getAttribute('src')).toBe('blob:snapshot');
+  expect(asset).toHaveBeenCalledWith('view-identity.png', expect.anything());
+  expect(file).not.toHaveBeenCalled();
+});
+
+it('decodes legacy file URIs and explains unavailable media without showing an unrelated basename match', async () => {
+  const OriginalURL = URL;
+  vi.stubGlobal('URL', class extends OriginalURL {
+    static createObjectURL = vi.fn();
+    static revokeObjectURL = vi.fn();
+  });
+  const asset = vi.spyOn(api.assets, 'image');
+  const file = vi.spyOn(api, 'readFileBlob').mockResolvedValue({ ok: false } as Response);
+  render(row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
+    images: [{ path: 'file:///project/screen%20shot.png' }] }));
+  await screen.findByText('Image unavailable; the source file may have been removed.');
+  expect(file).toHaveBeenCalledWith('project', '/project/screen shot.png', expect.anything());
+  expect(asset).not.toHaveBeenCalled();
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
+it('uses the unavailable state for browser decode errors as well as failed HTTP requests', async () => {
+  render(row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
+    images: [{ data: 'data:image/png;base64,invalid', name: 'screen.png' }] }));
+  fireEvent.error(screen.getByRole('img', { name: 'screen.png' }));
+  expect(screen.getByText('Image unavailable; the source file may have been removed.')).toBeDefined();
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
 it('distinguishes running, completed and failed compaction without a colored dot', () => {
   const compaction: NormalizedMessage = { ...base, id: 'compact', kind: 'text', role: 'assistant', content: '', compact: { phase: 'running' } };
   const { container, rerender } = render(row(compaction));

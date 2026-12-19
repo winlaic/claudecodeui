@@ -1,10 +1,19 @@
 import { CodexMessageProjector } from '@/modules/providers/list/codex/codex-message.projector.js';
+import { retainViewedImage } from '@/modules/assets/index.js';
 import type { AnyRecord, NormalizedMessage } from '@/shared/index.js';
 import { createNormalizedMessage, readCodexMemoryCitations, readCodexProposedPlan } from '@/shared/index.js';
 
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
 
 const messages = new CodexMessageProjector();
+
+/** Live events and history readers preserve native image files before exposing their projected rows. */
+export async function projectStoredCodexItem(item: ThreadItem, context: Parameters<typeof projectCodexItem>[1]): Promise<NormalizedMessage[]> {
+  const rows = projectCodexItem(item, context);
+  if (item.type !== 'imageView') return rows;
+  const image = await retainViewedImage({ provider: 'codex', itemId: item.id, path: item.path });
+  return rows.map(row => ({ ...row, images: [image] }));
+}
 
 /** History and realtime readers share this pure native-item projection and stable identity policy. */
 export function projectCodexItem(item: ThreadItem, context: {

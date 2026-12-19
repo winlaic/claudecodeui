@@ -6,7 +6,7 @@ import { asyncQuestionsService } from '@/modules/providers/services/async-questi
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
 import { CodexHistoryPageCache } from '@/modules/providers/list/codex/codex-history-page-cache.js';
-import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
+import { projectStoredCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import type { FetchHistoryOptions, FetchHistoryResult, NormalizedMessage } from '@/shared/types.js';
 import { AppError, prepareTranscriptMessages } from '@/shared/index.js';
 
@@ -96,10 +96,10 @@ export class CodexHistoryReader {
                 }
               }
             }
-            position.buffered = prepareTranscriptMessages(entries.flatMap((entry) => projectCodexItem(entry.item, {
+            position.buffered = prepareTranscriptMessages((await Promise.all(entries.map((entry) => projectStoredCodexItem(entry.item, {
               sessionId, threadId, turnId: entry.turnId, primaryInput: primaryUsers.get(entry.turnId) === entry.item.id,
               timestamp: new Date(entry.completedAtMs ?? entry.startedAtMs ?? metadata.thread.createdAt * 1000).toISOString(),
-            })));
+            })))).flat());
             position.nativeCursor = page.nextCursor;
             position.exhausted = page.nextCursor === null;
           }

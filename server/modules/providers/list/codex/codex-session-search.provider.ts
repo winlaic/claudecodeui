@@ -1,6 +1,6 @@
 import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
-import { projectCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
+import { projectCodexItem, projectStoredCodexItem } from '@/modules/providers/list/codex/codex-item.projector.js';
 import type { IProviderSessionSearch, ProviderHistoryReference, ProviderSessionSearchPage, ProviderSessionSearchMatch, NormalizedMessage } from '@/shared/index.js';
 
 import type { ThreadItem } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItem.js';
@@ -43,7 +43,7 @@ export class CodexSessionSearchProvider implements IProviderSessionSearch {
       const rpc = new CodexProtocolClient(connection); const messages: NormalizedMessage[] = []; let cursor: string | null = null;
       do {
         const page: ThreadItemsListResponse = await rpc.call('thread/items/list', { threadId: reference.nativeSessionId, turnId, cursor, limit: 100, sortDirection: 'asc' });
-        messages.push(...page.data.flatMap((entry) => projectCodexItem(entry.item, { sessionId: null, threadId: reference.nativeSessionId, turnId, timestamp: new Date(entry.completedAtMs ?? entry.startedAtMs ?? Date.now()).toISOString() })));
+        messages.push(...(await Promise.all(page.data.map((entry) => projectStoredCodexItem(entry.item, { sessionId: null, threadId: reference.nativeSessionId, turnId, timestamp: new Date(entry.completedAtMs ?? entry.startedAtMs ?? Date.now()).toISOString() })))).flat());
         cursor = page.nextCursor;
       } while (cursor);
       return messages;

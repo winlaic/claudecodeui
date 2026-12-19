@@ -17,10 +17,13 @@ type ChatMessageImagesProps = {
  * directly; path-based attachments are fetched as blobs (a bare <img src>
  * cannot carry the auth header) — first from the global assets route
  * (`~/.cloudcli/assets`), then from the project files route as a fallback for
- * sessions recorded before attachments moved to the global store.
+ * older attachments. Native previews use an explicit snapshot asset, or their
+ * exact original path when reading notices from an older server.
  */
-function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile = false): { src: string | null; failed: boolean } {
+function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile = false): { src: string | null; failed: boolean; onError: () => void } {
+  // Keep authenticated media alive as an object URL until this image unmounts.
   const [src, setSrc] = useState<string | null>(image.data || null);
+  // Covers missing source files, failed requests and browser image decode failures.
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -30,14 +33,24 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
       return;
     }
 
-    const imagePath = image.path;
+    let imagePath = image.path;
+    // Compatibility with existing native notices emitted before snapshots:
+    // file URIs encode spaces and non-ASCII names; file-tree expects a path.
+    if (imagePath?.startsWith('file:')) {
+      try {
+        const url = new URL(imagePath);
+        if (!url.hostname || url.hostname === 'localhost') {
+          imagePath = decodeURIComponent(url.pathname).replace(/^\/([a-z]:\/)/i, '$1');
+        }
+      } catch { /* The failed request will use the normal unavailable state. */ }
+    }
     if (!imagePath) {
       setSrc(null);
       setFailed(true);
       return;
     }
 
-    const filename = imagePath.split(/[\\/]/).pop() || '';
+    const filename = image.assetFilename || imagePath.split(/[\\/]/).pop() || '';
     let objectUrl: string | null = null;
     const controller = new AbortController();
 
@@ -45,11 +58,13 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
     const fileRequests = projectId
         ? [() => api.readFileBlob(projectId, imagePath, { signal: controller.signal })]
         : [];
-    // Native view events point at a specific file; prefer that path over a
-    // globally stored attachment that happens to have the same basename.
-    const candidateRequests = preferFile ? [...fileRequests, assetRequest] : [assetRequest, ...fileRequests];
+    // Native files never fall back to an unrelated upload with the same name.
+    // Archived views carry an explicit asset identity and work outside a project.
+    const candidateRequests = image.assetFilename ? [assetRequest]
+      : preferFile ? fileRequests : [assetRequest, ...fileRequests];
 
     const load = async () => {
+      setSrc(null);
       setFailed(false);
       for (const requestCandidate of candidateRequests) {
         try {
@@ -58,6 +73,7 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
             continue;
           }
           const blob = await response.blob();
+          if (controller.signal.aborted) return;
           objectUrl = URL.createObjectURL(blob);
           setSrc(objectUrl);
           return;
@@ -79,9 +95,9 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [image.data, image.path, projectId, preferFile]);
+  }, [image.data, image.path, image.assetFilename, projectId, preferFile]);
 
-  return { src, failed };
+  return { src, failed, onError: () => setFailed(true) };
 }
 
 /**
@@ -133,11 +149,18 @@ export function ImageLightbox({ src, alt, onClose }: { src: string; alt: string;
 
 function ChatMessageImage({ image, projectId, preview }: { image: ChatImage; projectId?: string | null; preview: boolean }) {
   const { t } = useTranslation();
-  const { src, failed } = useChatImageSrc(image, projectId, preview);
+  const { src, failed, onError } = useChatImageSrc(image, projectId, preview);
+  // The lightbox is opened only when the user activates a loaded thumbnail.
   const [expanded, setExpanded] = useState(false);
   const alt = image.name || image.path?.split(/[\\/]/).pop() || 'Attached image';
 
   if (failed) {
+    if (preview) {
+      return <div role="status" className="max-w-full py-1 text-xs text-muted-foreground" title={image.path}>
+        <span>{t('chat:tools.notices.imageUnavailable')}</span>
+        <span className="mt-0.5 block break-all text-[11px] opacity-70">{alt}</span>
+      </div>;
+    }
     return (
       <div className="flex h-28 w-28 items-center justify-center rounded-xl border border-border/50 bg-muted px-2 text-center text-[10px] text-muted-foreground">
         {alt}
@@ -160,6 +183,7 @@ function ChatMessageImage({ image, projectId, preview }: { image: ChatImage; pro
         <img
           src={src}
           alt={alt}
+          onError={onError}
           className={preview ? 'max-h-60 max-w-full cursor-zoom-in object-contain' : 'h-28 w-28 cursor-zoom-in object-cover transition-transform duration-200 hover:scale-105'}
         />
       </button>

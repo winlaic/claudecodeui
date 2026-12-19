@@ -321,6 +321,8 @@ export type ChatAttachment = {
 export type ChatImage = {
   /** Inline data URL (Claude history stores image attachments as base64). */
   data?: string;
+  /** Explicit server-managed snapshot identity; native file paths must not resolve by basename. */
+  assetFilename?: string;
 } & ChatAttachment;
 
 /** One stored memory an assistant reply drew on, naming the file and line range read plus what was taken from it, shown as a footnote under the reply so a memory-derived claim stays traceable. */
@@ -657,7 +659,7 @@ export type NormalizedMessage = {
   contextCleared?: boolean;
   /** Semantic notification category supplied by the provider; image data remains in `images`. */
   notificationType?: 'image_view';
-  images?: Array<{ path?: string; data?: string; name?: string }>;
+  images?: ChatImage[];
   files?: Array<{ path?: string; name?: string; mimeType?: string; size?: number }>;
   toolName?: string;
   toolInput?: unknown;
