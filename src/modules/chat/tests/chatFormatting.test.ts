@@ -2,14 +2,7 @@ import assert from 'node:assert/strict';
 
 import { test } from 'vitest';
 
-import { isBrowserCompletionDirective, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
-
-test('recognizes only a standalone browser completion directive', () => {
-  assert.equal(isBrowserCompletionDirective('::browser-complete{title="Detected unavailable browser connection"}'), true);
-  assert.equal(isBrowserCompletionDirective('A page says ::browser-complete{title="Example"}'), false);
-  assert.equal(isBrowserCompletionDirective('```text\n::browser-complete{title="Example"}\n```'), false);
-  assert.equal(isBrowserCompletionDirective('::browser-complete{title="Example"}\nThe page is ready.'), false);
-});
+import { stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
 
 test('stripProposedPlanEnvelope removes a complete outer plan envelope', () => {
   assert.equal(

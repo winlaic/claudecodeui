@@ -622,6 +622,8 @@ export type NormalizedMessage = {
    * REST history messages do not carry it.
    */
   seq?: number;
+  /** Opaque provider-native metadata used for semantic routing; consumers should inspect only fields documented by that provider adapter. */
+  providerMetadata?: Record<string, unknown>;
 
   // kind-specific fields (flat for simplicity)
   role?: 'user' | 'assistant';

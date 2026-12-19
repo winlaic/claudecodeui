@@ -34,10 +34,14 @@ describe('context-cleared row', () => {
     expect(converted[3].transcriptAnchorId).toBe('anchor-after');
   });
 
-  it('filters only a standalone browser completion protocol row, preserving nearby assistant content', () => {
+  it('routes Codex commentary by phase while keeping body text verbatim', () => {
     const converted = normalizedToChatMessages([
-      row({ content: 'The example page is ready.' }),
-      row({ content: '::browser-complete{title="Detected unavailable browser connection"}' }),
+      row({
+        provider: 'codex',
+        content: '::browser-complete{title="Detected unavailable browser connection"}',
+        providerMetadata: { phase: 'commentary' },
+      }),
+      row({ provider: 'codex', content: 'The example page is ready.', providerMetadata: { phase: 'final_answer' } }),
       row({ content: 'This sentence mentions ::browser-complete{title="Example"} as text.' }),
     ]);
 

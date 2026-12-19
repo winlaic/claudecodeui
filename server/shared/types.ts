@@ -527,6 +527,8 @@ export type NormalizedMessage = {
    * the live events they missed across websocket reconnects.
    */
   seq?: number;
+  /** Opaque provider-native metadata used for semantic routing; consumers should inspect only fields documented by that provider adapter. */
+  providerMetadata?: Record<string, unknown>;
   role?: 'user' | 'assistant';
   content?: string;
   /**

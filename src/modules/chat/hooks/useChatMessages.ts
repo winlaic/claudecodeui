@@ -4,7 +4,7 @@
  */
 
 import type { ChatMessage, LiveTaskStatus, NormalizedMessage, SubagentActivity } from '@/shared/types';
-import { formatUsageLimitText, isBrowserCompletionDirective } from '@/modules/chat/utils/chatFormatting';
+import { formatUsageLimitText } from '@/modules/chat/utils/chatFormatting';
 
 function formatToolResultContent(content: unknown): string {
   const text = typeof content === 'string' ? content : JSON.stringify(content);
@@ -347,6 +347,16 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       continue;
     }
 
+    const providerMetadata = msg.providerMetadata;
+    const providerPhase = providerMetadata && typeof providerMetadata === 'object' && 'phase' in providerMetadata
+      ? providerMetadata.phase
+      : undefined;
+    // Codex commentary belongs to the host's progress channel, not the chat
+    // transcript. Keep this decision on native phase metadata, never body text.
+    if (msg.provider === 'codex' && providerPhase === 'commentary') {
+      continue;
+    }
+
     const toolResultSource: ToolResultSource = msg.kind === 'tool_use'
       ? msg.toolResult || (msg.toolId ? toolResultMap.get(msg.toolId) : null) || null
       : null;
@@ -405,9 +415,6 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
     switch (msg.kind) {
       case 'text': {
         const content = msg.content || '';
-        // This host protocol marker is a standalone commentary item. Preserve
-        // ordinary assistant prose verbatim, even when it mentions the marker.
-        if (msg.role === 'assistant' && isBrowserCompletionDirective(content)) break;
         const images = Array.isArray(msg.images) && msg.images.length > 0 ? msg.images : undefined;
         const files = Array.isArray(msg.files) && msg.files.length > 0 ? msg.files : undefined;
         if (!content.trim() && !images && !files) break;
@@ -539,7 +546,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
         break;
 
       case 'stream_delta':
-        if (msg.content && !isBrowserCompletionDirective(msg.content)) {
+        if (msg.content) {
           converted.push({
             type: 'assistant',
             content: msg.content,

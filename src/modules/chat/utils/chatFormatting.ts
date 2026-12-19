@@ -26,13 +26,6 @@ export function stripProposedPlanEnvelope(text: string) {
   return withoutOpeningTag.replace(/(?:\r?\n)?[ \t]*<\/proposed_plan>\s*$/i, '');
 }
 
-/** Identifies a standalone browser lifecycle directive emitted for the host UI. */
-export function isBrowserCompletionDirective(text: string) {
-  if (!text) return false;
-
-  return /^\s*::browser-complete\{title="[^"\r\n]*"\}\s*$/i.test(text);
-}
-
 export function formatUsageLimitText(text: string) {
   try {
     if (typeof text !== 'string') return text;
