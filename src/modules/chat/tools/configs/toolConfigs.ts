@@ -5,7 +5,7 @@
 
 export type ToolDisplayConfig = {
   input: {
-    type: 'one-line' | 'collapsible' | 'plan' | 'hidden';
+    type: 'one-line' | 'collapsible' | 'plan' | 'hidden' | 'invocation';
     // One-line config
     icon?: string;
     label?: string;
@@ -46,6 +46,7 @@ export type ToolDisplayConfig = {
  * to summarize a tool this registry has no entry for.
  */
 const DESCRIPTIVE_INPUT_KEYS = [
+  'title',
   'command', 'cmd', 'file_path', 'path', 'filePath', 'pattern', 'query', 'url',
   'prompt', 'description', 'name', 'selector', 'text', 'skill', 'id',
 ] as const;
@@ -53,10 +54,10 @@ const DESCRIPTIVE_INPUT_KEYS = [
 /** Builds a one-line summary of an unmapped tool's input. */
 function summarizeToolInput(input: unknown): string {
   if (typeof input === 'string') {
-    return input.length > 80 ? `${input.slice(0, 80)}…` : input || 'Parameters';
+    return input.length > 80 ? `${input.slice(0, 80)}…` : input;
   }
   if (!input || typeof input !== 'object') {
-    return 'Parameters';
+    return '';
   }
 
   const record = input as Record<string, unknown>;
@@ -69,7 +70,7 @@ function summarizeToolInput(input: unknown): string {
   }
 
   const keys = Object.keys(record);
-  return keys.length > 0 ? keys.slice(0, 3).join(', ') : 'Parameters';
+  return keys.slice(0, 3).join(', ');
 }
 
 /**
@@ -735,58 +736,15 @@ export const TOOL_CONFIGS: Record<string, ToolDisplayConfig> = {
 
   Default: {
     input: {
-      type: 'collapsible',
+      type: 'invocation',
       // A tool with no config still deserves a line that says what it did.
       // Every row reading "Parameters" is what made unmapped provider tools
       // unreadable in the transcript.
       title: (input) => summarizeToolInput(input),
-      defaultOpen: false,
-      contentType: 'text',
-      getContentProps: (input) => ({
-        content: typeof input === 'string' ? input : JSON.stringify(input, null, 2),
-        format: 'code'
-      })
     },
+    // The invocation display includes successful and failed output together.
     result: {
-      type: 'collapsible',
-      title: 'Output',
-      contentType: 'text',
-      getContentProps: (result) => {
-        let content = result?.content || '';
-
-        // Handle MCP format: array of objects with type and text fields
-        if (typeof content === 'string') {
-          try {
-            const parsed = JSON.parse(content);
-            if (Array.isArray(parsed)) {
-              const textParts = parsed
-                .filter((p: any) => p.type === 'text' && p.text)
-                .map((p: any) => p.text);
-              if (textParts.length > 0) {
-                content = textParts.join('\n');
-              }
-            }
-          } catch {
-            // Not JSON or not MCP format, use as-is
-          }
-        } else if (Array.isArray(content)) {
-          const textParts = content
-            .filter((p: any) => p.type === 'text' && p.text)
-            .map((p: any) => p.text);
-          if (textParts.length > 0) {
-            content = textParts.join('\n');
-          } else {
-            content = JSON.stringify(content, null, 2);
-          }
-        } else if (typeof content === 'object' && content !== null) {
-          content = JSON.stringify(content, null, 2);
-        }
-
-        return {
-          content: String(content),
-          format: 'plain'
-        };
-      }
+      hidden: true,
     }
   }
 };

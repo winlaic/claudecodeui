@@ -4,7 +4,7 @@ import { Bot, BrainIcon, RotateCcwIcon, GitBranchIcon, PencilIcon, XIcon } from 
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
-import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, shouldHideToolResult } from '@/modules/chat/tools';
+import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, getToolConfig, shouldHideToolResult } from '@/modules/chat/tools';
 import { LLMProviderLogo, Shimmer } from '@/shared/ui';
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
@@ -100,6 +100,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
   const assistantCopyContent = message.isToolUse
     ? String(message.displayText || message.content || '')
     : formattedMessageContent;
+  const hasCombinedToolDisplay = message.toolName === 'Bash'
+    || getToolConfig(message.toolName || 'UnknownTool').input.type === 'invocation';
   const isCommandOrFileEditToolResponse = Boolean(
     message.isToolUse && COPY_HIDDEN_TOOL_NAMES.has(String(message.toolName || ''))
   );
@@ -383,11 +385,11 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   </div>
                 </div>
 
-                {message.toolInput && (
+                {(message.toolInput || hasCombinedToolDisplay) && (
                   // Bash draws its output inside this row rather than in the
                   // result section below, so for a backgrounded command this is
                   // the row the background-tasks strip scrolls to.
-                  <div id={message.toolName === 'Bash' ? `tool-result-${message.toolId}` : undefined} className="scroll-mt-4">
+                  <div id={hasCombinedToolDisplay ? `tool-result-${message.toolId}` : undefined} className="scroll-mt-4">
                     <ToolRenderer
                       toolName={message.toolName || 'UnknownTool'}
                       toolInput={message.toolInput}
@@ -404,8 +406,8 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
                   </div>
                 )}
 
-                {/* Tool Result Section — Bash renders its output inside the command row above. */}
-                {message.toolResult && message.toolName !== 'Bash' && !shouldHideToolResult(message.toolName || 'UnknownTool', message.toolResult) && (
+                {/* Combined displays own successes and failures inside the call's disclosure. */}
+                {message.toolResult && !hasCombinedToolDisplay && !shouldHideToolResult(message.toolName || 'UnknownTool', message.toolResult) && (
                   message.toolResult.isError ? (
                     // Error results — collapsed red row that expands to the content
                     <div id={`tool-result-${message.toolId}`} className="scroll-mt-4">

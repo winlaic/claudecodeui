@@ -59,7 +59,10 @@ export function isToolGroupItem(item: MessageListItem): item is ToolGroupItem {
 // An agent's or a workflow's row is its whole card — status, timeline, result —
 // so it never folds into a collapsed run with its neighbours.
 function isGroupableToolMessage(message: ChatMessage): message is ChatMessage & { toolName: string } {
-  return Boolean(message.isToolUse && message.toolName && !message.isSubagentContainer && message.toolName !== 'Workflow');
+  // A titled invocation is already one compact disclosure; another group
+  // would hide the human-readable task titles behind a provider/tool name.
+  return Boolean(message.isToolUse && message.toolName && !message.isSubagentContainer && message.toolName !== 'Workflow'
+    && getToolConfig(message.toolName).input.type !== 'invocation');
 }
 
 // Messages that render nothing (e.g. reasoning hidden when showThinking is off)

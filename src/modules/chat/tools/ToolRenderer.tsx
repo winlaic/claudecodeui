@@ -4,6 +4,7 @@ import type { DiffLine, Project,ToolStatus } from '@/shared/types';
 import { formatToolDisplayName, getToolConfig } from '@/modules/chat/tools/configs/toolConfigs';
 import { OneLineDisplay } from '@/modules/chat/tools/OneLineDisplay';
 import { BashCommandDisplay } from '@/modules/chat/tools/BashCommandDisplay';
+import { ToolInvocationDisplay } from '@/modules/chat/tools/ToolInvocationDisplay';
 import { BashEditDiff } from '@/modules/chat/tools/BashEditDiff';
 import { CollapsibleDisplay } from '@/modules/chat/tools/CollapsibleDisplay';
 import { ToolDiffViewer } from '@/modules/chat/tools/ToolDiffViewer';
@@ -150,6 +151,15 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
   }
 
   if (!displayConfig) return null;
+
+  // Generic calls own both halves of the invocation. Plugin renderers above
+  // retain precedence and can fall back to this same combined presentation.
+  if (config.input.type === 'invocation') {
+    if (mode === 'result') return null;
+    const title = typeof config.input.title === 'function' ? config.input.title(parsedData) : config.input.title;
+    return <ToolInvocationDisplay title={title || displayName} toolName={displayName} input={parsedData}
+      result={toolResult} status={toolStatus ?? 'running'} showRawParameters={showRawParameters} />;
+  }
 
   // Bash renders as a Codex-style command row: the command on a single line with
   // a chevron that expands to show the output inline. The combined view lives on

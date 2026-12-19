@@ -23,6 +23,14 @@
     "opencode": "OpenCode"
   },
   "tools": {
+    "invocation": {
+      "code": "代码",
+      "input": "输入参数",
+      "output": "输出",
+      "pending": "等待返回…",
+      "empty": "无输出",
+      "image": "工具返回的图片"
+    },
     "settings": "工具设置",
     "error": "工具错误",
     "result": "工具结果",

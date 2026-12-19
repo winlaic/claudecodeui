@@ -6,6 +6,13 @@ Config-driven architecture for rendering tool executions in chat. All tool displ
 
 Non-error tool results route through `ToolRenderer` with `mode="result"` (single source of truth). Error results are handled inline in `MessageComponent` with a red error box.
 
+Generic tools use `ToolInvocationDisplay`: one collapsed task title owns the
+input and its matching output, including failures. Titles come from input
+metadata; code payloads use a monitor icon. These invocations stay individually
+visible instead of nesting inside same-tool groups. Standard MCP and dynamic
+tool content blocks are rendered when the card opens, with literal text and
+inline images. Dedicated tool configs and plugin renderers retain precedence.
+
 ---
 
 ## Architecture
