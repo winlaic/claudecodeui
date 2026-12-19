@@ -915,7 +915,22 @@ export type PendingChatInput = {
   uploadedAttachments: unknown[];
   /** Delivery preferences captured before upload, reused if the submitted input needs another turn. */
   options?: QueuedSendOptions;
-  status: 'sending' | 'accepted' | 'unknown';
+  /** Exact wire content survives command expansion and a confirmed writer-conflict retry. */
+  wireContent?: string;
+  /** Native thread whose definitively rejected send requires explicit writer recovery. */
+  writerThreadId?: string;
+  status: 'sending' | 'accepted' | 'unknown' | 'blocked';
+};
+
+/** Structured native input failure passed from realtime receipts to the composer. */
+export type ChatInputFailure = { code?: string; details?: unknown };
+
+/** Server-issued, short-lived confirmation binds termination to the writer actually shown to the user. */
+export type WriterRecoveryPreview = {
+  token: string;
+  threadId: string;
+  expiresAt: number;
+  writer: { pid: number; executable: string; startedAt: string; cwd: string | null; threadIds: string[] } | null;
 };
 
 /**

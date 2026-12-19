@@ -109,6 +109,9 @@ type ChatComposerProps = {
   supportsSteering?: boolean;
   /** Submitted inputs awaiting native acceptance or delivery, shown above the composer instead of in history. */
   pendingInputs?: PendingChatInput[];
+  /** Confirmed native writer recovery retries only the failed input, leaving newer drafts intact. */
+  onRetryWriterConflict?: (input: PendingChatInput, token: string) => Promise<void>;
+  onRestoreWriterConflict?: (input: PendingChatInput) => void;
   attachedFiles: File[];
   onRemoveAttachment: (index: number) => void;
   /** Files the latest attach attempt refused (too large, or past the count limit), listed in a notice above the chips. */
@@ -190,6 +193,8 @@ export default function ChatComposer({
   supportsSideQuestions,
   supportsSteering = false,
   pendingInputs = NO_PENDING_INPUTS,
+  onRetryWriterConflict,
+  onRestoreWriterConflict,
   attachedFiles,
   onRemoveAttachment,
   attachmentRejections,
@@ -339,7 +344,8 @@ export default function ChatComposer({
       )}
 
       {pendingInputs.map((input) => (
-        <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel} />
+        <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel}
+          onRetryWriterConflict={onRetryWriterConflict} onRestoreWriterConflict={onRestoreWriterConflict} />
       ))}
 
       {queuedDraft && (

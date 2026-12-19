@@ -4,7 +4,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
-for (const width of [820, 1440]) test(`a rejected native send restores its draft without creating history at ${width}px`, async ({ page, request, context }) => {
+for (const width of [820, 1440]) test(`a writer conflict preserves its input and explicitly restores the draft at ${width}px`, async ({ page, request, context }) => {
   test.setTimeout(180_000);
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
@@ -34,7 +34,12 @@ for (const width of [820, 1440]) test(`a rejected native send restores its draft
   await expect(pending).toContainText('Pending send');
   await expect(page.locator('[data-message-timestamp]').filter({ hasText: 'failed_prompt' })).toHaveCount(0);
   await input.fill('new draft');
-  await expect(page.getByRole('alert').filter({ hasText: error })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Review writer and retry' })).toBeVisible();
+  await expect.poll(readEditorText).toBe('new draft');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Review writer and retry' })).toBeVisible();
+  await expect.poll(readEditorText).toBe('new draft');
+  await page.getByRole('button', { name: 'Restore to composer' }).click();
   const restored = `${prompt}\n\nnew draft`;
   await expect.poll(readEditorText).toBe(restored);
   await expect(pending).toHaveCount(0);

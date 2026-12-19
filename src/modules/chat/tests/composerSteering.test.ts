@@ -4,6 +4,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { i18n } from '@/modules/i18n';
+import { api } from '@/shared/api';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { readDraftText, resetChatDrafts, writeDraftText } from '@/shared/chatDrafts';
 import type { PermissionMode, Project, ProjectSession } from '@/shared/types';
@@ -121,6 +122,54 @@ const submit = async (view: View, text: string) => {
     await view.result.current.handleSubmit({ preventDefault: () => undefined } as never);
   });
 };
+
+test('confirmed writer recovery resends the original wire message once, with its identity, settings and attachments', async () => {
+  const { view, sent, addMessage } = render({ isLoading: false });
+  const terminate = vi.spyOn(api.sessionWriterRecovery, 'terminate').mockResolvedValue(json({ success: true, data: { released: true } }));
+  const attachment = new File(['notes'], 'notes.txt', { type: 'text/plain' });
+  act(() => view.result.current.setAttachedFiles([attachment]));
+  await submit(view, 'original prompt');
+  const frame = sent.find(message => message.type === 'chat.send')!;
+  const options = frame.options as Record<string, unknown>;
+  const messageId = String(options.messageId);
+  act(() => view.result.current.handleInputOutcome('session-1', messageId, 'refused', 'writer conflict', {
+    code: 'CODEX_THREAD_WRITER_CONFLICT', details: { threadId: 'native-thread' },
+  }));
+  act(() => view.result.current.setInput('newer draft'));
+  const pending = view.result.current.pendingInputs[0];
+  await act(async () => { await view.result.current.retryWriterConflict(pending, 'confirmation-token'); });
+  assert.deepEqual(terminate.mock.calls, [['session-1', 'confirmation-token']]);
+  const sends = sent.filter(message => message.type === 'chat.send');
+  assert.equal(sends.length, 2);
+  assert.deepEqual(sends[1], { ...frame, options: { ...options, expectedThreadId: 'native-thread' } });
+  assert.equal(view.result.current.input, 'newer draft');
+  assert.equal(view.result.current.pendingInputs[0].status, 'sending');
+  assert.equal(addMessage.mock.calls.length, 0);
+  await assert.rejects(view.result.current.retryWriterConflict(pending, 'confirmation-token'));
+  assert.equal(sends.length, 2);
+  act(() => view.result.current.handleInputOutcome('session-1', messageId, 'accepted'));
+  assert.equal(addMessage.mock.calls.length, 1);
+  assert.equal(view.result.current.pendingInputs.length, 0);
+  terminate.mockRestore();
+});
+
+test('writer confirmation does not terminate or resend after a disconnect, or lose the input on a failed termination', async () => {
+  const { view, sent } = render({ isLoading: false });
+  const terminate = vi.spyOn(api.sessionWriterRecovery, 'terminate').mockResolvedValue(json({ success: false, error: 'writer changed' }, 409));
+  await submit(view, 'preserve this');
+  const frame = sent.find(message => message.type === 'chat.send')!;
+  act(() => view.result.current.handleInputOutcome('session-1', String((frame.options as Record<string, unknown>).messageId), 'refused', 'writer conflict', {
+    code: 'CODEX_THREAD_WRITER_CONFLICT', details: { threadId: 'native-thread' },
+  }));
+  const pending = view.result.current.pendingInputs[0];
+  await act(async () => { await assert.rejects(view.result.current.retryWriterConflict(pending, 'token'), /writer changed/); });
+  assert.equal(view.result.current.pendingInputs[0].status, 'blocked');
+  view.rerender({ isLoading: false, supportsSteering: true, isConnected: false });
+  await assert.rejects(view.result.current.retryWriterConflict(pending, 'token'));
+  assert.equal(terminate.mock.calls.length, 1);
+  assert.equal(sent.filter(message => message.type === 'chat.send').length, 1);
+  terminate.mockRestore();
+});
 
 const steerFrames = (sent: Array<Record<string, unknown>>) => sent.filter((frame) => frame.type === 'chat.steer');
 

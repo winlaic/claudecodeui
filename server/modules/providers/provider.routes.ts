@@ -7,6 +7,7 @@ import { sessionMetadataRoutes } from '@/modules/providers/session-metadata.rout
 import { sessionQueueRoutes } from '@/modules/providers/session-queue.routes.js';
 import { sessionAttachmentsRoutes } from '@/modules/providers/session-attachments.routes.js';
 import { sessionActivitiesRoutes } from '@/modules/providers/session-activities.routes.js';
+import { sessionWriterRecoveryRoutes } from '@/modules/providers/session-writer-recovery.routes.js';
 import { sessionMetadataService } from '@/modules/providers/services/session-metadata.service.js';
 import { sessionHistoryRoutes } from '@/modules/providers/session-history.routes.js';
 import { providerAuthService } from '@/modules/providers/services/provider-auth.service.js';
@@ -34,6 +35,7 @@ router.use(sessionMigrationRoutes);
 router.use(sessionQueueRoutes);
 router.use(sessionAttachmentsRoutes);
 router.use(sessionActivitiesRoutes);
+router.use(sessionWriterRecoveryRoutes);
 
 function readPinUserId(req: Request): number {
   const userId = Number((req as Request & { user?: { id?: unknown } }).user?.id);

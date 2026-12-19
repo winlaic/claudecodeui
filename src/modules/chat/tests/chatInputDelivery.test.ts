@@ -27,6 +27,30 @@ test('a refused prompt returns exactly to the composer with indentation and late
   expect(view.addMessage).not.toHaveBeenCalled();
 });
 
+test('a structured writer conflict retains the exact input and attachments until explicit recovery, including after reload', () => {
+  const view = harness('A', 'new draft');
+  const file = new File(['image'], 'image.png', { type: 'image/png' });
+  act(() => view.hook.result.current.updatePendingInputs(() => [{ ...input, wireContent: 'expanded content', attachments: [file], uploadedAttachments: [{ path: '/uploads/image.png' }] }]));
+  act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'active writer', {
+    code: 'CODEX_THREAD_WRITER_CONFLICT', details: { threadId: 'native-thread' },
+  }));
+  expect(view.hook.result.current.pendingInputs[0]).toMatchObject({ status: 'blocked', writerThreadId: 'native-thread', attachments: [file], wireContent: 'expanded content' });
+  expect(view.setInput).not.toHaveBeenCalled(); expect(view.onFailure).not.toHaveBeenCalled();
+  expect(view.inputValueRef.current).toBe('new draft');
+  view.hook.unmount();
+  const restored = renderHook(() => useChatInputDelivery({ draftScopeRef: { current: 'A' }, inputValueRef: { current: 'new draft' },
+    setInput: vi.fn(), setAttachedFiles: vi.fn(), addMessage: vi.fn() }));
+  expect(restored.result.current.pendingInputs[0]).toMatchObject({ status: 'blocked', delivery: 'send', writerThreadId: 'native-thread',
+    wireContent: 'expanded content', uploadedAttachments: [{ path: '/uploads/image.png' }] });
+});
+
+test('writer-like ordinary text remains an ordinary refusal and explicit restoration merges the newer draft', () => {
+  const view = harness('A', 'new draft');
+  act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'refused', 'thread native-thread already has an active writer'));
+  expect(view.hook.result.current.pendingInputs).toEqual([]);
+  expect(view.setInput).toHaveBeenCalledWith(`${input.content}\n\nnew draft`);
+});
+
 test('native acceptance is the only direct-send path that creates a local user row', () => {
   const view = harness();
   expect(view.addMessage).not.toHaveBeenCalled();

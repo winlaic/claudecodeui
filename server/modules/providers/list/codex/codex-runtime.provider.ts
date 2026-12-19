@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { codexSessionMetadata } from '@/modules/providers/list/codex/codex-session-metadata.provider.js';
+import { identifyCodexWriterConflict } from '@/modules/providers/list/codex/codex-writer-conflict.js';
 import { readCodexComposerSettings } from '@/modules/providers/list/codex/codex-composer-settings.js';
 import { CodexInputCodec } from '@/modules/providers/list/codex/codex-input.codec.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
@@ -157,8 +158,9 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
       writer.send({ ...createCompleteMessage({ provider: 'codex', sessionId, actualSessionId: threadId || sessionId, exitCode: 0 }), turnId: acceptedTurnId });
       notifyRunStopped({ userId: writer.userId || null, provider: 'codex', sessionId: options.sessionId || threadId || null, sessionName: options.sessionSummary, stopReason: 'completed' });
     }
-  } catch (error) {
+  } catch (caughtError) {
     if (!controller.signal.aborted) {
+      const error = !submissionAttempted ? identifyCodexWriterConflict(caughtError, providerSessionId) : caughtError;
       // Once an input may have been accepted, leave its durable reservation in
       // place. Reconcile by clientId before a caller attempts any other path.
       const mayHaveBeenAccepted = submissionAttempted

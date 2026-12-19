@@ -327,6 +327,10 @@ export const api = {
     read: (sessionId: string, options: ApiRequestOptions = {}) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities`, options),
     stop: (sessionId: string, activityId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/activities/stop`, { activityId }),
   },
+  sessionWriterRecovery: {
+    preview: (sessionId: string, options: ApiRequestOptions = {}) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/writer-recovery`, options),
+    terminate: (sessionId: string, token: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/writer-recovery/terminate`, { token }),
+  },
   sessionMetadata: {
     latest: (sessionId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/operations`),
     reconcile: (sessionId: string, operationId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/operations/${encodeURIComponent(operationId)}/reconcile`, {}),

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 
-import type { ServerEvent, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, ProjectSession, LLMProvider, NormalizedMessage, GetSessionActivity, MarkSessionBackground, SideQuestionEvent, ChatInputOutcome, AsyncQuestionMessage } from '@/shared/types';
+import type { ServerEvent, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, ProjectSession, LLMProvider, NormalizedMessage, GetSessionActivity, MarkSessionBackground, SideQuestionEvent, ChatInputOutcome, ChatInputFailure, AsyncQuestionMessage } from '@/shared/types';
 import { showCompletionTitleIndicator } from '@/modules/chat/utils/pageTitleNotification';
 import { playSessionNotification } from '@/shared/spokenSessionNames';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -51,7 +51,7 @@ type UseChatRealtimeHandlersArgs = {
    * composer can settle its card: the server's acceptance or refusal, and —
    * for every live user message, steered or not — `delivered` with its id.
    */
-  onInputOutcome?: (sessionId: string, messageId: string, outcome: ChatInputOutcome, error?: string) => void;
+  onInputOutcome?: (sessionId: string, messageId: string, outcome: ChatInputOutcome, error?: string, failure?: ChatInputFailure) => void;
 };
 
 /* ------------------------------------------------------------------ */
@@ -141,7 +141,8 @@ export function useChatRealtimeHandlers({
         case 'chat_input_outcome': {
           if (sid && typeof msg.messageId === 'string'
             && (msg.outcome === 'accepted' || msg.outcome === 'refused' || msg.outcome === 'unknown')) {
-            onInputOutcome?.(sid, msg.messageId, msg.outcome, typeof msg.error === 'string' ? msg.error : undefined);
+            onInputOutcome?.(sid, msg.messageId, msg.outcome, typeof msg.error === 'string' ? msg.error : undefined,
+              { code: typeof msg.errorCode === 'string' ? msg.errorCode : undefined, details: msg.errorDetails });
           }
           return;
         }

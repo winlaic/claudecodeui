@@ -320,6 +320,8 @@ function ChatInterface({
     deleteQueuedDraft,
     pendingInputs,
     handleInputOutcome,
+    retryWriterConflict,
+    restoreWriterConflict,
     handleVoiceTranscript,
     handleEditorChange,
     handleKeyDown,
@@ -692,6 +694,8 @@ function ChatInterface({
           onSendMenuChoice={handleSendMenuChoice}
           supportsSteering={supportsSteering}
           pendingInputs={pendingInputs}
+          onRetryWriterConflict={retryWriterConflict}
+          onRestoreWriterConflict={restoreWriterConflict}
           attachedFiles={attachedFiles}
           onRemoveAttachment={(index) =>
             setAttachedFiles((previous) =>

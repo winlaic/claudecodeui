@@ -2,13 +2,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createChatInputReceipt } from '@/modules/websocket/services/chat-input-receipt.service.js';
-import type { AnyRecord } from '@/shared/index.js';
+import { AppError, type AnyRecord } from '@/shared/index.js';
 
 function harness() {
   const messages: AnyRecord[] = [];
   const receipt = createChatInputReceipt('session', 'input', { send: raw => messages.push(raw as AnyRecord) });
   return { receipt, messages, outcomes: () => messages.filter(message => message.kind === 'chat_input_outcome') };
 }
+
+test('structured native failures reach the composer without parsing transcript text', () => {
+  const { receipt, outcomes } = harness();
+  receipt.rejected(new AppError('writer conflict', { code: 'CODEX_THREAD_WRITER_CONFLICT', details: { threadId: 'native' } }), false);
+  assert.equal(outcomes()[0].outcome, 'refused');
+  assert.equal(outcomes()[0].errorCode, 'CODEX_THREAD_WRITER_CONFLICT');
+  assert.deepEqual(outcomes()[0].errorDetails, { threadId: 'native' });
+});
 
 test('an explicit pre-submission failure emits one refusal and no transcript error', () => {
   const { receipt, messages, outcomes } = harness();

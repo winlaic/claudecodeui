@@ -9,7 +9,7 @@ function readPending(): PendingChatInput[] {
     const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY) ?? '[]');
     if (!Array.isArray(saved)) return [];
     return saved.filter((item) => typeof item?.messageId === 'string' && typeof item?.sessionKey === 'string' && typeof item?.content === 'string')
-      .map((item) => ({ ...item, delivery: item.delivery === 'send' ? 'send' : 'steer', attachments: [], uploadedAttachments: Array.isArray(item.uploadedAttachments) ? item.uploadedAttachments : [], status: item.status === 'accepted' ? 'accepted' : 'unknown' }));
+      .map((item) => ({ ...item, delivery: item.delivery === 'send' ? 'send' : 'steer', attachments: [], uploadedAttachments: Array.isArray(item.uploadedAttachments) ? item.uploadedAttachments : [], status: item.status === 'accepted' ? 'accepted' : item.status === 'blocked' && typeof item.writerThreadId === 'string' ? 'blocked' : 'unknown' }));
   } catch { return []; }
 }
 

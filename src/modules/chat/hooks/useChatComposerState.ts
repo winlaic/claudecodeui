@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
 import type { ComposerEditorHandle, ComposerEditorKeyEvent, SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, PendingChatInput, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand, ProviderSessionSettings } from '@/shared/types';
-import { api, ApiRequestError } from '@/shared/api';
+import { api, ApiRequestError, readApiJson } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
   MAX_CHAT_ATTACHMENT_SIZE_BYTES,
@@ -410,9 +410,39 @@ export function useChatComposerState({
   // session while `queuedDraft` still holds the old session's draft.
   const queuedDraftSessionRef = useRef<string | null>(sessionKey);
 
-  const { pendingInputs, updatePendingInputs, handleInputOutcome } = useChatInputDelivery({
+  const { pendingInputs, pendingInputsRef, updatePendingInputs, handleInputOutcome } = useChatInputDelivery({
     draftScopeRef, inputValueRef, setInput, setAttachedFiles, addMessage, onFailure: onInputFailure,
   });
+
+  // A confirmation may outlive a socket reconnect or session switch; read the live transport before retrying.
+  const writerRecoveryTransport = useRef({ isConnected, sendMessage });
+  writerRecoveryTransport.current = { isConnected, sendMessage };
+  const retryWriterConflict = useCallback(async (input: PendingChatInput, token: string) => {
+    const ensureCurrent = () => {
+      const current = pendingInputsRef.current.find(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey);
+      if (sessionKeyRef.current !== input.sessionKey || draftScopeRef.current !== input.sessionKey || !writerRecoveryTransport.current.isConnected || current?.status !== 'blocked') {
+        throw new Error(t('writerRecovery.connectionChanged'));
+      }
+    };
+    ensureCurrent();
+    await readApiJson(await api.sessionWriterRecovery.terminate(input.sessionKey, token));
+    ensureCurrent();
+    updatePendingInputs(current => current.map(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey
+      ? { ...candidate, status: 'sending' } : candidate));
+    try {
+      writerRecoveryTransport.current.sendMessage({ type: 'chat.send', sessionId: input.sessionKey, content: input.wireContent ?? input.content,
+        options: { ...input.options, messageId: input.messageId, attachments: input.uploadedAttachments, expectedThreadId: input.writerThreadId } });
+    } catch (error) {
+      updatePendingInputs(current => current.map(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey
+        ? { ...candidate, status: 'blocked' } : candidate));
+      throw error;
+    }
+    onSessionProcessing?.(input.sessionKey, { statusText: null, canInterrupt: true });
+  }, [onSessionProcessing, pendingInputsRef, t, updatePendingInputs]);
+
+  const restoreWriterConflict = useCallback((input: PendingChatInput) => {
+    handleInputOutcome(input.sessionKey, input.messageId, 'refused');
+  }, [handleInputOutcome]);
 
   // The route names a conversation this view has not bound yet, or names one
   // while the view still holds another. Shared by normal submits, `/btw`, the
@@ -1313,7 +1343,7 @@ export function useChatComposerState({
       }
       const messageId = pendingEdit?.clientId ?? createClientMessageId();
       updatePendingInputs(current => [...current, { messageId, sessionKey: targetSessionId!, delivery: 'send',
-        content: currentInput, attachments: currentAttachments, uploadedAttachments, options: sendOptions,
+        content: currentInput, wireContent: messageContent, attachments: currentAttachments, uploadedAttachments, options: sendOptions,
         submittedAt: new Date().toISOString(), status: 'sending', replacesAnchorId: editingAnchorId ?? undefined }]);
       // Mark this request as processing in the per-session activity map (the
       // single source of truth the indicator derives from). The id is always
@@ -1774,6 +1804,8 @@ export function useChatComposerState({
     deleteQueuedDraft,
     pendingInputs: visiblePendingInputs,
     handleInputOutcome,
+    retryWriterConflict,
+    restoreWriterConflict,
     handleVoiceTranscript,
     handleEditorChange,
     handleKeyDown,

@@ -5,7 +5,7 @@ import { usePendingInputs } from '@/modules/chat/hooks/usePendingInputs';
 import { readDraftText, writeDraftText } from '@/shared/chatDrafts';
 import { isChatImageAttachment } from '@/shared/utils';
 import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
-import type { ChatInputOutcome, ChatMessage } from '@/shared/types';
+import type { ChatInputFailure, ChatInputOutcome, ChatMessage } from '@/shared/types';
 
 /** Composer owns pending delivery separately from transcript history and restores only refused inputs. */
 export function useChatInputDelivery({ draftScopeRef, inputValueRef, setInput, setAttachedFiles, addMessage, onFailure }: {
@@ -17,7 +17,7 @@ export function useChatInputDelivery({ draftScopeRef, inputValueRef, setInput, s
   onFailure?: (message: string) => void;
 }) {
   const { pendingInputs, pendingInputsRef, updatePendingInputs } = usePendingInputs();
-  const handleInputOutcome = useCallback((sessionId: string, messageId: string, outcome: ChatInputOutcome, error?: string) => {
+  const handleInputOutcome = useCallback((sessionId: string, messageId: string, outcome: ChatInputOutcome, error?: string, failure?: ChatInputFailure) => {
     const matches = (id: string) => messageId === id || messageId.startsWith(`${id}_`);
     const input = pendingInputsRef.current.find(candidate => candidate.sessionKey === sessionId && matches(candidate.messageId));
     if (!input) return;
@@ -38,6 +38,13 @@ export function useChatInputDelivery({ draftScopeRef, inputValueRef, setInput, s
     if (outcome === 'unknown') {
       updatePendingInputs(current => current.map(candidate => candidate === input ? { ...candidate, status: 'unknown' } : candidate));
       if (error && draftScopeRef.current === sessionId) onFailure?.(error);
+      return;
+    }
+
+    const threadId = (failure?.details as { threadId?: unknown } | undefined)?.threadId;
+    if (failure?.code === 'CODEX_THREAD_WRITER_CONFLICT' && typeof threadId === 'string'
+      && input.delivery === 'send' && !input.replacesAnchorId) {
+      updatePendingInputs(current => current.map(candidate => candidate === input ? { ...candidate, status: 'blocked', writerThreadId: threadId } : candidate));
       return;
     }
 
