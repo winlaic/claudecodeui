@@ -441,6 +441,8 @@ export type ChatMessage = {
   /** Set on the row that stands for a background task's completion report, with the status it reported. */
   isTaskNotification?: boolean;
   taskNotificationStatus?: string;
+  /** Semantic notification category, so image views can use a localized label without matching text. */
+  notificationType?: 'image_view';
   /** Stored memory this reply drew on, shown as a footnote beneath it. */
   memoryCitations?: MemoryCitation[];
   /** Lifecycle the provider reported for this tool call, when it reports one; otherwise the status is inferred from whether a result has arrived. */
@@ -653,6 +655,8 @@ export type NormalizedMessage = {
   compact?: CompactionInfo;
   /** Set by the server on the row marking where the session's context was cleared. */
   contextCleared?: boolean;
+  /** Semantic notification category supplied by the provider; image data remains in `images`. */
+  notificationType?: 'image_view';
   images?: Array<{ path?: string; data?: string; name?: string }>;
   files?: Array<{ path?: string; name?: string; mimeType?: string; size?: number }>;
   toolName?: string;

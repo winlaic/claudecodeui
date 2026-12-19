@@ -58,7 +58,12 @@ describe('unified tool disclosures retain their interactions', () => {
     expect(screen.getByText('echo one')).toBeDefined();
   });
 
-  it.each(['mcp__cua_repl__js', 'mcp__example__run'])('groups %s calls while retaining individual code and output disclosures', (toolName) => {
+  it.each([
+    ['mcp__cua_repl__js', 'Computer interaction'],
+    ['mcp__cua_repl__js_reset', 'Computer interaction'],
+    ['mcp__node_repl__js', 'Run code'],
+    ['mcp__example__run', 'Run code'],
+  ])('groups %s calls while retaining individual code and output disclosures', (toolName, label) => {
     const messages: ChatMessage[] = ['First task', 'Second task'].map((title, index) => ({
       id: String(index), type: 'assistant', isToolUse: true, toolName,
       toolInput: JSON.stringify({ title, code: `run(${index})` }),
@@ -71,13 +76,15 @@ describe('unified tool disclosures retain their interactions', () => {
     const header = container.querySelector('.chat-message.tool > button')!;
     expect(header.getAttribute('aria-expanded')).toBe('false');
     expect(header.querySelector('.lucide-monitor')).not.toBeNull();
-    expect(header.textContent).toContain(toolName === 'mcp__cua_repl__js' ? 'js (cua_repl)' : 'run (example)');
+    expect(header.textContent).toContain(label);
+    expect(header.textContent).not.toContain(toolName);
     expect(header.textContent).toContain('x2');
     expect(header.textContent).toContain('First task, Second task');
     expect(container.querySelector('.group\\/invocation')).toBeNull();
 
     fireEvent.click(header);
     expect(container.querySelectorAll('.group\\/invocation')).toHaveLength(2);
+    expect(screen.queryByText('Codex')).toBeNull();
     expect(screen.queryByText('run(0)')).toBeNull();
     expect(screen.queryByText('Result 0')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'First task' }));
@@ -100,6 +107,21 @@ describe('unified tool disclosures retain their interactions', () => {
     fireEvent.click(header);
     expect(header.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText('run(0)')).toBeNull();
+  });
+
+  it('gives other generic tool groups a readable label while retaining their identity', () => {
+    const messages: ChatMessage[] = ['one', 'two'].map((query, index) => ({
+      id: String(index), type: 'assistant', isToolUse: true, toolName: 'mcp__catalog__search',
+      toolInput: { query }, timestamp: '2026-12-19T08:00:00Z',
+    }));
+    const [group] = groupConsecutiveTools(messages);
+    if (!isToolGroupItem(group)) throw Error('Expected a tool group');
+    const { container } = render(<ToolGroupContainer group={group} prevMessage={null} provider="codex"
+      createDiff={calculateDiff} getMessageKey={message => String(message.id)} />);
+    const header = container.querySelector('.chat-message.tool > button')!;
+    expect(header.textContent).toContain('Tool calls');
+    expect(header.getAttribute('title')).toBe('search (catalog)');
+    expect(header.querySelector('.lucide-wrench')).not.toBeNull();
   });
 
   it('exports code and output from every grouped invocation', () => {

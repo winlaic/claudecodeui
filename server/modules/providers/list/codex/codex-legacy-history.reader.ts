@@ -193,7 +193,8 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
       ) {
         // Use the native item identity shared by live app-server notifications
         // so a history refresh retires the live copy of the same notice.
-        messages.push({ type: 'status_note', uuid: readNonEmptyString(payload.item?.id), timestamp, content: 'Context compacted' });
+        messages.push({ type: 'status_note', uuid: readNonEmptyString(payload.item?.id), timestamp,
+          content: 'Context compacted', compact: { phase: 'done' } });
         continue;
       }
 

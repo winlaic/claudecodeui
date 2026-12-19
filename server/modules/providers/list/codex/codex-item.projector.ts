@@ -95,6 +95,11 @@ export function projectCodexItem(item: ThreadItem, context: {
         turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata,
       }));
     }
+    case 'imageView':
+      return [createNormalizedMessage({ id: item.id, sessionId: context.sessionId, provider: 'codex', timestamp,
+        kind: 'task_notification', notificationType: 'image_view', summary: 'Viewed image', status: 'completed',
+        images: [{ path: item.path }], turnId: context.turnId, threadId: context.threadId,
+        nativeItemId: item.id, providerMetadata: metadata })];
     case 'contextCompaction':
       return [createNormalizedMessage({ id: item.id, sessionId: context.sessionId, provider: 'codex', timestamp,
         kind: 'text', role: 'assistant', content: '', compact: { phase: context.itemPhase === 'started' ? 'running' : 'done' },

@@ -162,7 +162,7 @@ export const ReasoningTrigger = React.memo<ReasoningTriggerProps>(
       >
         {children ?? (
           <>
-            <BrainIcon className="transcript-disclosure-icon text-violet-500/80 transition-colors group-hover:text-violet-600 dark:text-violet-400/80 dark:group-hover:text-violet-300" />
+            <BrainIcon className="transcript-disclosure-icon text-violet-500/65 transition-colors group-hover:text-violet-600 dark:text-violet-400/65 dark:group-hover:text-violet-300" />
             <span className="min-w-0 flex-1">{getThinkingMessage(isStreaming, duration)}</span>
             <ChevronRight aria-hidden className="transcript-disclosure-chevron" />
           </>

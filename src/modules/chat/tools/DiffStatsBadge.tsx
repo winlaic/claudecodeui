@@ -32,8 +32,8 @@ export function DiffStatsBadge({ stats, className }: DiffStatsBadgeProps) {
       className={cn('inline-flex items-center gap-1 font-mono text-[10px] tabular-nums', className)}
       aria-label={`${added} lines added, ${removed} removed`}
     >
-      {added > 0 && <span className="text-green-600 dark:text-green-400">+{added}</span>}
-      {removed > 0 && <span className="text-red-600 dark:text-red-400">-{removed}</span>}
+      {added > 0 && <span className="text-green-600/80 dark:text-green-400/80">+{added}</span>}
+      {removed > 0 && <span className="text-red-600/80 dark:text-red-400/80">-{removed}</span>}
     </span>
   );
 }

@@ -18,20 +18,30 @@
     @apply relative min-w-0 rounded-lg border border-transparent transition-colors;
   }
 
-  .transcript-disclosure[data-state="open"] {
-    @apply border-border/60 bg-muted/10;
+  .transcript-disclosure[data-state="open"],
+  .transcript-disclosure[open] {
+    @apply border-border/40 bg-muted/5;
   }
 
   .transcript-disclosure-header {
-    @apply flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 text-left text-xs font-normal leading-5 text-muted-foreground transition-colors sm:min-h-0;
+    @apply flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 text-left text-xs font-normal leading-5 text-muted-foreground/80 transition-colors sm:min-h-0;
   }
 
   .transcript-disclosure-header:hover {
-    @apply bg-muted/40 text-foreground;
+    @apply bg-muted/30 text-foreground/85;
   }
 
   .transcript-disclosure-header:focus-visible {
     @apply outline-none ring-2 ring-ring;
+  }
+
+  summary.transcript-disclosure-header {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary.transcript-disclosure-header::-webkit-details-marker {
+    display: none;
   }
 
   .transcript-disclosure-icon {
@@ -43,10 +53,11 @@
   }
 
   .transcript-disclosure-chevron {
-    @apply h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform;
+    @apply h-3.5 w-3.5 shrink-0 text-muted-foreground/45 transition-transform;
   }
 
-  .transcript-disclosure[data-state="open"] > .transcript-disclosure-header .transcript-disclosure-chevron {
+  .transcript-disclosure[data-state="open"] > .transcript-disclosure-header .transcript-disclosure-chevron,
+  .transcript-disclosure[open] > .transcript-disclosure-header .transcript-disclosure-chevron {
     @apply rotate-90;
   }
 
@@ -55,15 +66,29 @@
   }
 
   .transcript-disclosure-content {
-    @apply border-t border-border/50 px-3 py-3;
+    @apply border-t border-border/35 px-3 py-3;
+  }
+
+  /* Nested tool cards need one compact inset, not the padding of another message. */
+  .transcript-tool-group > .transcript-disclosure-content {
+    @apply space-y-0.5 p-1;
+  }
+
+  .transcript-tool-group > .transcript-disclosure-content > .chat-message {
+    padding-inline: 0;
+  }
+
+  .transcript-notice-media {
+    padding-inline: calc(0.625rem + 1px + 1rem + 0.5rem);
+    @apply pb-1;
   }
 
   /* The transparent border and inset match the disclosure's icon column exactly. */
   .transcript-inline-note {
-    @apply flex items-start gap-2 rounded-lg border border-transparent px-2.5 py-1 text-xs leading-5 text-muted-foreground;
+    @apply flex items-start gap-2 rounded-lg border border-transparent px-2.5 py-1 text-xs leading-5 text-muted-foreground/80;
   }
 
   .transcript-tool-row {
-    @apply flex min-w-0 items-center gap-2 rounded-lg border border-transparent px-2.5 py-1 text-xs leading-5 text-muted-foreground;
+    @apply flex min-w-0 items-center gap-2 rounded-lg border border-transparent px-2.5 py-1 text-xs leading-5 text-muted-foreground/80;
   }
 }

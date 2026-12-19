@@ -23,6 +23,17 @@
     "opencode": "OpenCode"
   },
   "tools": {
+    "groups": {
+      "computer": "电脑操作",
+      "code": "运行代码",
+      "generic": "工具调用"
+    },
+    "notices": {
+      "viewedImage": "已查看图片",
+      "compacting": "正在压缩对话…",
+      "compacted": "对话已压缩",
+      "compactionFailed": "对话压缩失败"
+    },
     "invocation": {
       "code": "代码",
       "input": "输入参数",

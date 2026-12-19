@@ -655,23 +655,23 @@ test('Codex history excludes marked compaction output while retaining literal me
       assert.deepEqual(full.messages.map(({ role, content, summary: notice }) => ({ role, text: content ?? notice })), [
         { role: 'user', text: 'Original task' },
         { role: 'assistant', text: 'Normal progress' },
-        { role: undefined, text: 'Context compacted' },
-        { role: undefined, text: 'Context compacted' },
+        { role: 'assistant', text: '' },
+        { role: 'assistant', text: '' },
         { role: 'user', text: summary },
         { role: 'assistant', text: summary },
       ]);
       assert.equal(full.total, 6);
       const nativeNotice = full.messages.find(message => message.id === 'native-compaction-2');
       assert.ok(nativeNotice);
-      assert.equal(nativeNotice?.summary, 'Context compacted');
-      assert.equal(nativeNotice?.kind, 'task_notification');
+      assert.deepEqual(nativeNotice?.compact, { phase: 'done' });
+      assert.equal(nativeNotice?.kind, 'text');
       const latest = await provider.fetchHistory('app-compaction', { limit: 2 });
       assert.equal(latest.total, 6);
       assert.equal(latest.hasMore, true);
       assert.deepEqual(latest.messages.map(message => message.role), ['user', 'assistant']);
       const older = await provider.fetchHistory('app-compaction', { limit: 4, offset: 2 });
       assert.equal(older.hasMore, false);
-      assert.deepEqual(older.messages.map(message => message.content ?? message.summary), ['Original task', 'Normal progress', 'Context compacted', 'Context compacted']);
+      assert.deepEqual(older.messages.map(message => message.content ?? message.summary), ['Original task', 'Normal progress', '', '']);
       assert.equal(older.messages.at(-1)?.id, nativeNotice.id);
     });
   } finally {

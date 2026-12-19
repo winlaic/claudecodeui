@@ -130,6 +130,14 @@ describe('compaction rows', () => {
     expect(converted).toHaveLength(1);
     expect(converted[0].compact?.phase).toBe('running');
   });
+
+  it('keeps consecutive completed boundaries with empty localized labels as distinct events', () => {
+    const converted = normalizedToChatMessages([
+      row({ content: '', compact: { phase: 'done' } }),
+      row({ content: '', compact: { phase: 'done' } }),
+    ]);
+    expect(converted).toHaveLength(2);
+  });
 });
 
 describe('compaction rows and the projection cache', () => {

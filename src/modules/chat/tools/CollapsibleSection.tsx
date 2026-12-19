@@ -51,7 +51,7 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
         <div className="transcript-disclosure-header transcript-sticky-header">
           <ToolIcon toolName={toolName || ''} category={toolCategory} />
           {toolName && (
-            <span className="flex-shrink-0 font-medium text-muted-foreground">{toolName}</span>
+            <span className="flex-shrink-0 font-medium">{toolName}</span>
           )}
           <button
             onClick={onTitleClick}

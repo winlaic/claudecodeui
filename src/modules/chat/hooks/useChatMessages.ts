@@ -169,7 +169,7 @@ function appendCompactionRow(
   //     row says what that one could not.
   const previous = converted[converted.length - 1];
   const supersedes = Boolean(previous?.compact)
-    && (previous.compact?.phase === 'running' || !previous.content);
+    && (previous.compact?.phase === 'running' || (!previous.content && Boolean(previous.compactSummary)));
   const summary = supersedes ? previous.compactSummary : undefined;
   if (supersedes) {
     converted.pop();
@@ -533,6 +533,8 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
           timestamp: msg.timestamp,
           isTaskNotification: true,
           taskNotificationStatus: msg.status || 'completed',
+          notificationType: msg.notificationType,
+          images: msg.images,
           ...sharedMetadata,
         });
         break;

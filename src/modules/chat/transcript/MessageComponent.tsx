@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bot, BrainIcon, RotateCcwIcon, GitBranchIcon, PencilIcon, XIcon } from 'lucide-react';
+import { Archive, Bot, BrainIcon, ImageIcon, Info, LoaderCircle, RotateCcwIcon, GitBranchIcon, PencilIcon, TriangleAlert, XIcon } from 'lucide-react';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
@@ -18,10 +18,13 @@ import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRende
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import { useDismissSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 import { hasVisibleText } from '@/shared/utils';
+import { TranscriptNotice } from '@/modules/chat/transcript/TranscriptNotice';
 
 type MessageComponentProps = {
   message: ChatMessage;
   prevMessage: ChatMessage | null;
+  /** A tool group owns author and timestamp chrome for its nested invocation rows. */
+  isInToolGroup?: boolean;
   createDiff: (oldStr: string, newStr: string) => DiffLine[];
   onFileOpen?: (filePath: string, diffInfo?: unknown) => void;
   onShowSettings?: () => void;
@@ -69,15 +72,15 @@ function SideQuestionDismissButton({ label, onDismiss }: { label: string; onDism
  * Rendered by chat's ChatMessagesPane and ToolGroupContainer to draw one
  * transcript entry — user turn, assistant turn, or a tool call and its result.
  */
-const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, showRawParameters, showThinking, isThinkingStreaming = false, selectedProject, provider, onRevertFromMessage, onEditMessage, onForkFromMessage }: MessageComponentProps) => {
+const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, createDiff, onFileOpen, showRawParameters, showThinking, isThinkingStreaming = false, selectedProject, provider, onRevertFromMessage, onEditMessage, onForkFromMessage }: MessageComponentProps) => {
   const { t } = useTranslation('chat');
   // A side question never groups with its neighbours: it is drawn as its own
   // tinted aside regardless of what came before or after it.
-  const isGrouped = Boolean(prevMessage) && !message.sideQuestion && !prevMessage?.sideQuestion && prevMessage?.type === message.type &&
+  const isGrouped = isInToolGroup || (Boolean(prevMessage) && !message.sideQuestion && !prevMessage?.sideQuestion && prevMessage?.type === message.type &&
     ((prevMessage?.type === 'assistant') ||
       (prevMessage?.type === 'user') ||
       (prevMessage?.type === 'tool') ||
-      (prevMessage?.type === 'error'));
+      (prevMessage?.type === 'error')));
   const messageRef = useRef<HTMLDivElement | null>(null);
   const dismissSideQuestion = useDismissSideQuestion();
   const handleDismissSideQuestion = useCallback(() => {
@@ -272,42 +275,25 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
         </div>
       ) : message.compact ? (
         /* A compaction: one row, its numbers, and its summary folded into it */
-        <div className="w-full">
-          <div className="flex items-center gap-2 py-0.5">
-            <span
-              className={`inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full ${
-                message.compact.phase === 'running'
-                  ? 'animate-pulse bg-amber-400 dark:bg-amber-500'
-                  : message.compact.phase === 'failed'
-                    ? 'bg-red-400 dark:bg-red-500'
-                    : 'bg-gray-400 dark:bg-gray-500'
-              }`}
-            />
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {message.content || t('chat:misc.compacted', 'Compacted')}
-            </span>
-          </div>
-          {message.compactSummary && (
-            <details className="ml-3.5 mt-0.5">
-              <summary className="cursor-pointer text-xs text-gray-500 hover:text-foreground dark:text-gray-400">
-                {t('chat:misc.compactionSummary', 'full summary')}
-              </summary>
-              <div className="mt-1">
-                <Markdown className="prose prose-sm prose-gray max-w-none dark:prose-invert">
-                  {message.compactSummary}
-                </Markdown>
-              </div>
-            </details>
-          )}
-        </div>
+        <TranscriptNotice
+          icon={message.compact.phase === 'running' ? LoaderCircle : message.compact.phase === 'failed' ? TriangleAlert : Archive}
+          busy={message.compact.phase === 'running'}
+          isError={message.compact.phase === 'failed'}
+          label={message.compact.phase === 'running' ? t('tools.notices.compacting')
+            : message.content || t(message.compact.phase === 'failed' ? 'tools.notices.compactionFailed' : 'tools.notices.compacted')}
+          summary={message.compactSummary}
+        />
       ) : message.isTaskNotification ? (
-        /* Compact task notification on the left */
-        <div className="w-full">
-          <div className="flex items-center gap-2 py-0.5">
-            <span className={`inline-block h-1.5 w-1.5 flex-shrink-0 rounded-full ${message.taskNotificationStatus === 'completed' ? 'bg-green-400 dark:bg-green-500' : 'bg-amber-400 dark:bg-amber-500'}`} />
-            <span className="text-xs text-gray-500 dark:text-gray-400">{message.content}</span>
-          </div>
-        </div>
+        <TranscriptNotice
+          icon={message.notificationType === 'image_view' ? ImageIcon
+            : message.taskNotificationStatus === 'running' ? LoaderCircle
+            : message.taskNotificationStatus === 'failed' ? TriangleAlert : Info}
+          busy={message.taskNotificationStatus === 'running'}
+          isError={message.taskNotificationStatus === 'failed'}
+          label={message.notificationType === 'image_view' ? t('tools.notices.viewedImage') : String(message.content || '')}
+        >
+          {message.images?.length ? <ChatMessageImages images={message.images} projectId={selectedProject?.projectId} variant="preview" /> : null}
+        </TranscriptNotice>
       ) : (
         /* Claude/Error/Tool messages on the left */
         <div className="w-full">
@@ -434,7 +420,7 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
             ) : message.isThinking ? (
               shouldInlineThinking ? (
                 <div className="transcript-inline-note">
-                  <BrainIcon className="transcript-disclosure-icon mt-0.5 text-violet-500/80 dark:text-violet-400/80" />
+                  <BrainIcon className="transcript-disclosure-icon mt-0.5 text-violet-500/65 dark:text-violet-400/65" />
                   <Markdown
                     className={`${THINKING_MARKDOWN_CLASS}${isThinkingStreaming ? ` ${THINKING_SHIMMER_CLASS}` : ''}`}
                   >

@@ -1,0 +1,78 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { i18n } from '@/modules/i18n';
+import { api } from '@/shared/api';
+import type { NormalizedMessage } from '@/shared/types';
+import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
+import MessageComponent from '@/modules/chat/transcript/MessageComponent';
+import { TranscriptRenderContext } from '@/modules/chat/context/TranscriptRenderContext';
+
+const base = { sessionId: 'session', provider: 'codex' as const, timestamp: '2026-12-19T08:00:00Z' };
+const row = (message: NormalizedMessage) => <MessageComponent
+  message={normalizedToChatMessages([message])[0]} prevMessage={null} createDiff={() => []}
+  provider="codex" selectedProject={{ projectId: 'project', displayName: 'Project', fullPath: '/tmp' }} />;
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+it('shows an image-view notice with its actual image and an expandable preview', async () => {
+  vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() });
+  vi.spyOn(api.assets, 'image').mockResolvedValue({ ok: false } as Response);
+  const file = vi.spyOn(api, 'readFileBlob').mockResolvedValue({ ok: true, blob: async () => new Blob(['image']) } as Response);
+  const message: NormalizedMessage = { ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
+    summary: 'imageView', status: 'completed', images: [{ path: '/tmp/chart.png' }] };
+  const { container } = render(row(message));
+  expect(screen.getByText('Viewed image')).toBeDefined();
+  expect(screen.queryByText('imageView')).toBeNull();
+  expect(container.querySelector('.transcript-inline-note .lucide-image')).not.toBeNull();
+  expect((await screen.findByRole('img', { name: 'chart.png' })).getAttribute('src')).toBe('blob:preview');
+  expect(file).toHaveBeenCalledWith('project', '/tmp/chart.png', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  fireEvent.click(screen.getByRole('button', { name: /chart.png/ }));
+  expect(screen.getByRole('dialog', { name: 'chart.png' })).toBeDefined();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('distinguishes running, completed and failed compaction without a colored dot', () => {
+  const compaction: NormalizedMessage = { ...base, id: 'compact', kind: 'text', role: 'assistant', content: '', compact: { phase: 'running' } };
+  const { container, rerender } = render(row(compaction));
+  expect(screen.getByText('Compacting conversation…')).toBeDefined();
+  expect(container.querySelector('.lucide-loader-circle.animate-spin')).not.toBeNull();
+  rerender(row({ ...compaction, compact: { phase: 'done' } }));
+  expect(screen.getByText('Conversation compacted')).toBeDefined();
+  expect(container.querySelector('.lucide-archive')).not.toBeNull();
+  expect(container.querySelector('.animate-spin')).toBeNull();
+  rerender(row({ ...compaction, compact: { phase: 'failed' } }));
+  expect(screen.getByText('Conversation compaction failed')).toBeDefined();
+  expect(container.querySelector('.lucide-triangle-alert')).not.toBeNull();
+});
+
+it('retains the compaction summary disclosure and includes it in exports', () => {
+  const rows = normalizedToChatMessages([
+    { ...base, id: 'compact', kind: 'text', role: 'assistant', content: '', compact: { phase: 'done' } },
+    { ...base, id: 'summary', kind: 'text', role: 'assistant', content: 'Summary body', isCompactSummary: true },
+  ]);
+  const content = <MessageComponent message={rows[0]} prevMessage={null} createDiff={() => []} provider="codex" />;
+  const { container, rerender } = render(content);
+  const disclosure = container.querySelector('details')!;
+  expect(disclosure.open).toBe(false);
+  expect(screen.getByText('Conversation compacted').closest('summary')).not.toBeNull();
+  fireEvent.click(screen.getByText('Conversation compacted'));
+  expect(disclosure.open).toBe(true);
+  expect(screen.getByText('Summary body')).toBeDefined();
+  rerender(<TranscriptRenderContext.Provider value={{ isExporting: true }}>{content}</TranscriptRenderContext.Provider>);
+  expect(container.querySelector('details')?.open).toBe(true);
+});
+
+it('keeps ordinary task notices neutral and uses localized native image and compaction labels', async () => {
+  const { container, rerender } = render(row({ ...base, id: 'notice', kind: 'task_notification', summary: 'Review completed', status: 'info' }));
+  expect(screen.getByText('Review completed')).toBeDefined();
+  expect(container.querySelector('.transcript-inline-note .lucide-info')).not.toBeNull();
+  try {
+    await i18n.changeLanguage('zh-CN');
+    rerender(row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view', summary: 'imageView' }));
+    await waitFor(() => expect(screen.getByText('已查看图片')).toBeDefined());
+    rerender(row({ ...base, id: 'compact', kind: 'text', compact: { phase: 'done' } }));
+    expect(screen.getByText('对话已压缩')).toBeDefined();
+  } finally { await i18n.changeLanguage('en'); }
+});

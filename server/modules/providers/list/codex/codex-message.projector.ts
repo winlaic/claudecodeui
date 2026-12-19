@@ -22,6 +22,14 @@ export class CodexMessageProjector {
     const baseId = raw.uuid || generateMessageId('codex');
 
     if (raw.type === 'status_note' && typeof raw.content === 'string') {
+      // A recorded compaction is the same semantic event as the native live
+      // boundary, rather than a generic background task update.
+      if (raw.compact) {
+        return [createNormalizedMessage({
+          id: baseId, sessionId, timestamp: ts, provider: PROVIDER,
+          kind: 'text', role: 'assistant', content: '', compact: raw.compact,
+        })];
+      }
       return [createNormalizedMessage({
         id: baseId,
         sessionId,

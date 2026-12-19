@@ -1,5 +1,6 @@
 import { memo, useMemo, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,DiffStats,Project,ToolGroupItem } from '@/shared/types';
 import { getToolConfig } from '@/modules/chat/tools';
@@ -23,6 +24,14 @@ type ToolGroupContainerProps = {
   selectedProject?: Project | null;
   provider: LLMProvider | string;
 };
+
+/** Name the work a generic invocation performs, keeping its technical id in the tooltip. */
+function getInvocationGroupKind(toolName: string, input: unknown): 'computer' | 'code' | 'generic' {
+  if (toolName.startsWith('mcp__cua_repl__')) return 'computer';
+  const payload = parseToolPayload(input);
+  return payload && typeof payload === 'object' && 'code' in payload && typeof payload.code === 'string'
+    ? 'code' : 'generic';
+}
 
 /**
  * Totals the lines a run of file edits added and removed.
@@ -80,6 +89,7 @@ function ToolGroupContainer({
   selectedProject,
   provider,
 }: ToolGroupContainerProps) {
+  const { t } = useTranslation('chat');
   const isExporting = useIsExportingTranscript();
   // Collapsed on screen, always open in an export: the whole point of the
   // group row is to hide detail the reader can ask for, and an exported file
@@ -87,7 +97,9 @@ function ToolGroupContainer({
   const [isExpanded, setIsExpanded] = useState(false);
   const showChildren = isExpanded || isExporting;
   const config = getToolConfig(group.toolName).input;
-  const label = config.label || formatToolDisplayName(group.toolName);
+  const label = config.type === 'invocation'
+    ? t(`tools.groups.${getInvocationGroupKind(group.toolName, group.messages[0]?.toolInput)}`)
+    : config.label || formatToolDisplayName(group.toolName);
 
   const preview = group.preview;
   const groupDiffStats = useGroupDiffStats(group.toolName, group.messages, createDiff);
@@ -105,29 +117,31 @@ function ToolGroupContainer({
   }, [group.messages, getMessageKey]);
 
   return (
-    <div className="chat-message tool transcript-disclosure px-3 sm:px-0" data-state={showChildren ? 'open' : 'closed'} data-message-timestamp={group.timestamp || undefined}>
+    <div className="chat-message tool transcript-disclosure transcript-tool-group mx-3 sm:mx-0" data-state={showChildren ? 'open' : 'closed'} data-message-timestamp={group.timestamp || undefined}>
       <button
         type="button"
         className="transcript-disclosure-header"
         onClick={() => setIsExpanded((current) => !current)}
         aria-expanded={showChildren}
+        title={formatToolDisplayName(group.toolName)}
       >
         <ToolIcon toolName={group.toolName} input={group.messages[0]?.toolInput} />
         <span className="shrink-0 font-medium">{label}</span>
-        <span className="flex-shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+        <span className="flex-shrink-0 rounded-full bg-muted/50 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground/70">
           x{group.messages.length}
         </span>
-        <span className="transcript-disclosure-title text-muted-foreground/80">{preview}</span>
+        <span className="transcript-disclosure-title text-muted-foreground/65">{preview}</span>
         {groupDiffStats && <DiffStatsBadge stats={groupDiffStats} className="ml-auto pl-2" />}
         <ChevronRight aria-hidden className="transcript-disclosure-chevron" />
       </button>
 
       {showChildren && (
-        <div className="transcript-disclosure-content space-y-1.5">
+        <div className="transcript-disclosure-content">
           {group.messages.map((message, index) => (
             <MessageComponent
               key={messageKeys[index]}
               message={message}
+              isInToolGroup
               prevMessage={index > 0 ? group.messages[index - 1] : prevMessage}
               createDiff={createDiff}
               onFileOpen={onFileOpen}

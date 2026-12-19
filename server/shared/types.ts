@@ -558,6 +558,13 @@ export type NormalizedMessage = {
   /** Set on the row that stands in for a compaction, so the UI can draw it as one. */
   compact?: CompactionInfo;
   /**
+   * Semantic category for transcript notifications. Providers set `image_view`
+   * only for a native image-view event and attach its source through `images`;
+   * clients use this field for localized labels rather than matching summary text.
+   * Ordinary background task notifications leave the category unset.
+   */
+  notificationType?: 'image_view';
+  /**
    * Set on the row marking where the session's context was cleared: the model
    * remembers nothing above it. Synthesized by the sessions service between
    * two parts of a conversation, never read from a provider transcript.

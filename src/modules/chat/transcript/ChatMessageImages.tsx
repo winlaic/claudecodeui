@@ -9,6 +9,7 @@ import type { ChatImage } from '@/shared/types';
 type ChatMessageImagesProps = {
   images: ChatImage[];
   projectId?: string | null;
+  variant?: 'attachment' | 'preview';
 };
 
 /**
@@ -18,7 +19,7 @@ type ChatMessageImagesProps = {
  * (`~/.cloudcli/assets`), then from the project files route as a fallback for
  * sessions recorded before attachments moved to the global store.
  */
-function useChatImageSrc(image: ChatImage, projectId?: string | null): { src: string | null; failed: boolean } {
+function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile = false): { src: string | null; failed: boolean } {
   const [src, setSrc] = useState<string | null>(image.data || null);
   const [failed, setFailed] = useState(false);
 
@@ -40,12 +41,13 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null): { src: st
     let objectUrl: string | null = null;
     const controller = new AbortController();
 
-    const candidateRequests: Array<() => Promise<Response>> = [
-      () => api.assets.image(filename, { signal: controller.signal }),
-      ...(projectId
+    const assetRequest = () => api.assets.image(filename, { signal: controller.signal });
+    const fileRequests = projectId
         ? [() => api.readFileBlob(projectId, imagePath, { signal: controller.signal })]
-        : []),
-    ];
+        : [];
+    // Native view events point at a specific file; prefer that path over a
+    // globally stored attachment that happens to have the same basename.
+    const candidateRequests = preferFile ? [...fileRequests, assetRequest] : [assetRequest, ...fileRequests];
 
     const load = async () => {
       setFailed(false);
@@ -77,7 +79,7 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null): { src: st
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [image.data, image.path, projectId]);
+  }, [image.data, image.path, projectId, preferFile]);
 
   return { src, failed };
 }
@@ -129,11 +131,11 @@ export function ImageLightbox({ src, alt, onClose }: { src: string; alt: string;
   );
 }
 
-function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: string | null }) {
+function ChatMessageImage({ image, projectId, preview }: { image: ChatImage; projectId?: string | null; preview: boolean }) {
   const { t } = useTranslation();
-  const { src, failed } = useChatImageSrc(image, projectId);
+  const { src, failed } = useChatImageSrc(image, projectId, preview);
   const [expanded, setExpanded] = useState(false);
-  const alt = image.name || 'Attached image';
+  const alt = image.name || image.path?.split(/[\\/]/).pop() || 'Attached image';
 
   if (failed) {
     return (
@@ -153,12 +155,12 @@ function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: 
         type="button"
         onClick={() => setExpanded(true)}
         aria-label={t('chat:misc.expandImage', { name: alt })}
-        className="block overflow-hidden rounded-xl border border-border/50 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/60"
+        className="block max-w-full overflow-hidden rounded-xl border border-border/50 focus:outline-none focus:ring-2 focus:ring-primary/60"
       >
         <img
           src={src}
           alt={alt}
-          className="h-28 w-28 cursor-zoom-in object-cover transition-transform duration-200 hover:scale-105"
+          className={preview ? 'max-h-60 max-w-full cursor-zoom-in object-contain' : 'h-28 w-28 cursor-zoom-in object-cover transition-transform duration-200 hover:scale-105'}
         />
       </button>
       {expanded && <ImageLightbox src={src} alt={alt} onClose={() => setExpanded(false)} />}
@@ -171,17 +173,17 @@ function ChatMessageImage({ image, projectId }: { image: ChatImage; projectId?: 
  * rounded square cards shown above the message bubble. Each thumbnail
  * expands to a fullscreen lightbox on click.
  *
- * Rendered by chat's MessageComponent for the images attached to a user turn.
+ * Rendered by chat's MessageComponent for user attachments and native image-view notices.
  */
-export default function ChatMessageImages({ images, projectId }: ChatMessageImagesProps) {
+export default function ChatMessageImages({ images, projectId, variant = 'attachment' }: ChatMessageImagesProps) {
   if (!images || images.length === 0) {
     return null;
   }
 
   return (
-    <div className="flex flex-wrap justify-end gap-2">
+    <div className={`flex flex-wrap gap-2 ${variant === 'preview' ? 'justify-start' : 'justify-end'}`}>
       {images.map((image, index) => (
-        <ChatMessageImage key={image.path || image.name || index} image={image} projectId={projectId} />
+        <ChatMessageImage key={image.path || image.name || index} image={image} projectId={projectId} preview={variant === 'preview'} />
       ))}
     </div>
   );

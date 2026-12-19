@@ -23,6 +23,17 @@
     "opencode": "OpenCode"
   },
   "tools": {
+    "groups": {
+      "computer": "Computer interaction",
+      "code": "Run code",
+      "generic": "Tool calls"
+    },
+    "notices": {
+      "viewedImage": "Viewed image",
+      "compacting": "Compacting conversation…",
+      "compacted": "Conversation compacted",
+      "compactionFailed": "Conversation compaction failed"
+    },
     "invocation": {
       "code": "Code",
       "input": "Input",
