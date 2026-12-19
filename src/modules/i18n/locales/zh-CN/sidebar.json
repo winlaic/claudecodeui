@@ -33,6 +33,7 @@
     "subtitle": "AI 编程助手"
   },
   "sessions": {
+    "backgroundTasks": "后台任务",
     "title": "会话",
     "newSession": "新建会话",
     "deleteSession": "删除会话",
@@ -74,7 +75,7 @@
     "failedSession": "有尚未查看的运行错误",
     "unreadContentGlow": "有未查看内容",
     "readContentGlow": "无未查看内容",
-    "workingGlow": "Agent 正在工作（包含后台任务）",
+    "workingGlow": "Agent 正在回复",
     "idleGlow": "Agent 未在工作"
   },
   "navigation": {

@@ -8,6 +8,7 @@ const scenarios = [
   { name: 'unresolved questions', working: false, unread: true, pending: true, failed: false, status: 'pending' },
   { name: 'failed unread', working: false, unread: true, pending: false, failed: true, status: 'failed' },
   { name: 'idle read', working: false, unread: false, pending: false, failed: false, status: 'neutral' },
+  { name: 'background task', working: true, background: true, unread: false, pending: false, failed: false, status: 'neutral' },
 ];
 
 test.beforeEach(async ({ page, request, context }) => {
@@ -31,6 +32,8 @@ function material(element: Element) {
 
 for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios) {
   test(`${theme} ${scenario.name}: flat rows share independent unread, pending, error and running indicators`, async ({ page }) => {
+    const backgroundOnly = 'background' in scenario && scenario.background;
+    if (backgroundOnly) await page.addInitScript(() => localStorage.setItem('sidebar-width', '220'));
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ colorScheme: theme });
     let sendStatus = () => {};
@@ -43,7 +46,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
         : { kind: 'text', sessionId: 'e2e-main', content: 'Unread completed work' }));
     });
     await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
-      sessions: scenario.working ? [{ sessionId: 'e2e-main', provider: 'codex', background: true, startedAt: Date.now() - 30_000 }] : [],
+      sessions: scenario.working ? [{ sessionId: 'e2e-main', provider: 'codex', background: backgroundOnly, canInterrupt: !backgroundOnly, startedAt: Date.now() - 30_000 }] : [],
       pendingQuestionSessionIds: scenario.pending ? ['e2e-main'] : [],
     } } }));
     await page.goto(`${prefix}/session/e2e-search-typed`, { waitUntil: 'domcontentloaded' });
@@ -63,7 +66,10 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     expect(initial.background).toBe('rgba(0, 0, 0, 0)');
     expect(initial.shadow).toBe('none'); expect(initial.gradient).toBe('none');
     expect(initial.dotShadow).toBe('none'); expect(initial.dotAnimation).toBe('none');
-    expect(initial.spinnerAnimation).toBe(scenario.working ? 'sidebar-session-spin' : null);
+    expect(initial.spinnerAnimation).toBe(scenario.working && !backgroundOnly ? 'sidebar-session-spin' : null);
+    await expect(project.locator('.sidebar-session-background')).toHaveCount(backgroundOnly ? 1 : 0);
+    await expect(project.locator('.sidebar-session-meta')).toContainText('Codex');
+    expect(await project.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
     const dotColors: Record<string, string> = { completed: 'rgba(34, 197, 94, 0.68)', pending: 'rgba(245, 158, 11, 0.76)', failed: 'rgba(239, 68, 68, 0.76)', neutral: 'rgba(0, 0, 0, 0)' };
     expect(initial.dot).toBe(dotColors[scenario.status]);
     await project.hover();
@@ -72,6 +78,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     const row = sidebar.getByTestId('recent-conversation-row').filter({ hasText: 'Browser fixture' }).first();
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('data-session-status', scenario.status);
+    await expect(row.locator('.sidebar-session-background')).toHaveCount(backgroundOnly ? 1 : 0);
     await page.mouse.move(1300, 900);
     expect((await row.evaluate(material)).background).toBe('rgba(0, 0, 0, 0)');
     await row.click();
@@ -84,6 +91,6 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     expect(selected.weight).toBe('500');
     await expect.poll(async () => (await row.evaluate(material)).background).not.toBe('rgba(0, 0, 0, 0)');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    if (scenario.working) await expect.poll(async () => (await row.evaluate(material)).spinnerAnimation).toBe('none');
+    if (scenario.working && !backgroundOnly) await expect.poll(async () => (await row.evaluate(material)).spinnerAnimation).toBe('none');
   });
 }

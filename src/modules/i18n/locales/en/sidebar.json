@@ -33,6 +33,7 @@
     "subtitle": "AI coding assistant interface"
   },
   "sessions": {
+    "backgroundTasks": "Background",
     "title": "Sessions",
     "newSession": "New Session",
     "deleteSession": "Delete Session",
@@ -74,7 +75,7 @@
     "failedSession": "Unread run error",
     "unreadContentGlow": "Unread content",
     "readContentGlow": "No unread content",
-    "workingGlow": "Agent working, including background tasks",
+    "workingGlow": "Agent replying",
     "idleGlow": "Agent idle"
   },
   "navigation": {

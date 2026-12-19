@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 
 import { i18n } from '@/modules/i18n';
 import SidebarProjectItem from '@/modules/sidebar/SidebarProjectItem';
 
-vi.mock('@/modules/sidebar/SidebarProjectSessions', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/SidebarProjectSessions', () => ({ default: ({ isExpanded }: { isExpanded: boolean }) => isExpanded ? <a href="/session/retained">Retained session</a> : null }));
 
 const project = { projectId: 'project', displayName: 'My project', fullPath: '/workspace/project' };
 const noop = () => {};
@@ -60,4 +60,26 @@ it('preserves inline rename save and cancel after the menu hands over focus', ()
   expect(callbacks.onSaveProjectName).toHaveBeenCalledWith('project', 'New name');
   fireEvent.keyDown(input, { key: 'Escape' });
   expect(callbacks.onCancelEditingProject).toHaveBeenCalledOnce();
+});
+
+it('retains rows only through collapse, hides them from interaction, and reopens without a stale timer', () => {
+  vi.useFakeTimers();
+  try {
+    const callbacks = props();
+    const view = render(<SidebarProjectItem {...callbacks} isExpanded />);
+    const arrow = screen.getByRole('button', { name: 'Collapse conversations' }).querySelector('svg');
+    expect(arrow?.classList.contains('rotate-90')).toBe(true);
+    view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
+    expect(view.container.querySelector('.sidebar-project-sessions')?.hasAttribute('inert')).toBe(true);
+    expect(view.container.querySelector('a')).not.toBeNull();
+    act(() => vi.advanceTimersByTime(100));
+    view.rerender(<SidebarProjectItem {...callbacks} isExpanded />);
+    act(() => vi.advanceTimersByTime(200));
+    expect(view.container.querySelector('a')).not.toBeNull();
+    expect(view.container.querySelector('.sidebar-project-sessions')?.hasAttribute('inert')).toBe(false);
+    view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
+    act(() => vi.advanceTimersByTime(200));
+    expect(view.container.querySelector('a')).toBeNull();
+    expect(arrow?.classList.contains('rotate-90')).toBe(false);
+  } finally { vi.useRealTimers(); }
 });

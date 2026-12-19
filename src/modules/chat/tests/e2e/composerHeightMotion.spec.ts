@@ -50,10 +50,13 @@ for (const width of [1440, 390]) test(`composer height grows and shrinks continu
   expect(Math.abs(retargetedHeight - interruptedHeight)).toBeLessThanOrEqual(1);
   await form.evaluate(node => { const animation = node.getAnimations()[0]; animation.playbackRate = 1; animation.finish(); });
   await expect.poll(() => form.evaluate(node => node.getBoundingClientRect().height)).toBe(initial);
-  const overlay = await form.evaluate(node => {
+  const readOverlay = () => form.evaluate(node => {
     const footer = node.closest('[data-scroll-overlay-footer]')!;
     return { footer: footer.getBoundingClientRect().height, reserved: Number.parseFloat(getComputedStyle(footer.parentElement!).getPropertyValue('--scroll-overlay-height')) };
   });
+  // ResizeObserver publishes the footer reservation on the next layout pass.
+  await expect.poll(async () => { const measured = await readOverlay(); return Math.abs(measured.footer - measured.reserved); }).toBeLessThanOrEqual(1);
+  const overlay = await readOverlay();
   expect(Math.abs(overlay.footer - overlay.reserved)).toBeLessThanOrEqual(1);
   await page.emulateMedia({ reducedMotion: 'reduce' }); await input.fill(text);
   await expect.poll(() => form.evaluate(node => node.getBoundingClientRect().height)).toBe(expanded);

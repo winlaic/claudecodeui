@@ -757,6 +757,7 @@ export function useChatComposerState({
     onDrop: (acceptedFiles) => handleAttachmentFiles(acceptedFiles),
     noClick: true,
     noKeyboard: true,
+    noDragEventsBubbling: true,
   });
 
   // Snapshot of everything `chat.send` needs beyond the text itself. Built at

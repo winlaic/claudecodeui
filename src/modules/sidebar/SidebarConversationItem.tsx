@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { appPath, cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
 import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
@@ -26,7 +27,7 @@ export default function SidebarConversationItem({ conversation, selectedSession,
   const background = sessionActions.backgroundSessionIds.has(conversation.sessionId);
   const busy = sessionActions.activeSessions.has(conversation.sessionId);
   const isProcessing = busy && !background;
-  const status = useSessionRowStatus(conversation.sessionId, sessionActions.attentionSessionIds.has(conversation.sessionId), sessionActions.failedSessionIds?.has(conversation.sessionId) ?? false, t, busy || background);
+  const status = useSessionRowStatus(conversation.sessionId, sessionActions.attentionSessionIds.has(conversation.sessionId), sessionActions.failedSessionIds?.has(conversation.sessionId) ?? false, t, isProcessing ? 'foreground' : background ? 'background' : false);
   const rename = sessionActions.activeRename;
   const sessionRename = rename?.target === 'session' && rename.id === conversation.sessionId ? rename : null;
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -44,9 +45,11 @@ export default function SidebarConversationItem({ conversation, selectedSession,
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="sidebar-session-title block min-w-0 flex-1 truncate text-[13px] leading-5">{conversation.sessionTitle}</span>
-          {(busy || background) && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent working' })} />}
+          {isProcessing && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} />}
         </span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+        <span className="sidebar-session-meta mt-1 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+          <SidebarSessionAgent provider={conversation.provider} background={background} t={t} />
+          <span aria-hidden className="shrink-0 text-muted-foreground/40">·</span>
           <span className="truncate">{conversation.projectDisplayName}</span>
           {age && <><span className="flex-shrink-0 text-muted-foreground/40">·</span>
             <time className="flex-shrink-0 tabular-nums" dateTime={conversation.lastActivity ?? undefined}>{age}</time></>}

@@ -200,6 +200,8 @@
     "placeholderDefault": "Type your message...",
     "disabled": "Input disabled",
     "attachFiles": "Attach files",
+    "dropFiles": "Drop to add attachments",
+    "dropFilesHint": "Images and files will be added to your message. Send when you’re ready.",
     "attachmentRejected": {
       "title_one": "Couldn't attach {{count}} file",
       "title_other": "Couldn't attach {{count}} files",

@@ -1,8 +1,8 @@
-import { memo, useEffect, useRef } from 'react';
-import { Check, ChevronDown, ChevronRight, Edit3, MoreHorizontal, Plus, Star, Trash2, X } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+import { Check, ChevronRight, Edit3, Folder, MoreHorizontal, Plus, Star, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { ActionMenu } from '@/shared/ui';
+import { ActionMenu, Collapsible, CollapsibleContent } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, MCPServerStatus, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
@@ -72,6 +72,14 @@ function SidebarProjectItem({
   const renameInputRef = useRef<HTMLInputElement>(null);
   const saveProjectName = () => onSaveProjectName(project.projectId, renameDraft);
   const toggleProject = () => onToggleProject(project.projectId);
+  // Retain rows through the closing transition, then release their DOM.
+  const [retainSessions, setRetainSessions] = useState(isExpanded);
+  if (isExpanded && !retainSessions) setRetainSessions(true);
+  useEffect(() => {
+    if (isExpanded || !retainSessions) return;
+    const timer = window.setTimeout(() => setRetainSessions(false), 200);
+    return () => window.clearTimeout(timer);
+  }, [isExpanded, retainSessions]);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -92,7 +100,7 @@ function SidebarProjectItem({
   }, [isEditing]);
 
   return (
-    <div className={cn('md:space-y-1', isDeleting && 'pointer-events-none opacity-50')}>
+    <Collapsible open={isExpanded} className={cn('md:space-y-1', isDeleting && 'pointer-events-none opacity-50')}>
       <div className="sidebar-project-heading sticky top-0 z-10">
         <div className="sidebar-project-surface flex min-w-0 items-center gap-0.5 rounded-lg px-1 py-1"
           data-project-selected={isSelected}>
@@ -113,12 +121,13 @@ function SidebarProjectItem({
             </form>
           ) : (
             <>
-              <button type="button" className="sidebar-project-name min-w-0 flex-1 truncate py-1.5 pl-2 pr-1 text-left text-[13px] font-medium"
+              <button type="button" className="sidebar-project-name flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2 pr-1 text-left text-[13px] font-medium"
                 title={project.fullPath} onClick={() => {
                   if (!isSelected) onProjectSelect(project);
                   toggleProject();
                 }}>
-                <span className="sidebar-project-title">{project.displayName}</span>
+                <Folder aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" strokeWidth={1.6} />
+                <span className="sidebar-project-title truncate">{project.displayName}</span>
               </button>
               <ActionMenu label={t('projects.options', 'Project options')} ariaLabel={t('projects.options', 'Project options')}
                 icon={MoreHorizontal} iconOnly portal variant="ghost" size="icon"
@@ -137,14 +146,15 @@ function SidebarProjectItem({
               <button type="button" className="sidebar-project-action" onClick={toggleProject} aria-expanded={isExpanded}
                 aria-label={t(isExpanded ? 'projects.collapseSessions' : 'projects.expandSessions')}
                 title={t(isExpanded ? 'projects.collapseSessions' : 'projects.expandSessions')}>
-                {isExpanded ? <ChevronDown aria-hidden className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden className="h-3.5 w-3.5" />}
+                <ChevronRight aria-hidden className={cn('h-3.5 w-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none', isExpanded && 'rotate-90')} />
               </button>
             </>
           )}
         </div>
       </div>
+      <CollapsibleContent className="sidebar-project-sessions transition-[grid-template-rows,opacity] motion-reduce:transition-none" inert={!isExpanded} aria-hidden={!isExpanded}>
       <SidebarProjectSessions
-        project={project} isExpanded={isExpanded} includeOffPagePins={includeOffPagePins} sessions={sessions}
+        project={project} isExpanded={isExpanded || retainSessions} includeOffPagePins={includeOffPagePins} sessions={sessions}
         selectedSession={selectedSession} initialSessionsLoaded={initialSessionsLoaded} hasMoreSessions={Boolean(project.sessionMeta?.hasMore)}
         isLoadingMoreSessions={isLoadingMoreSessions} activeSessions={activeSessions} backgroundSessionIds={backgroundSessionIds}
         attentionSessionIds={attentionSessionIds} failedSessionIds={failedSessionIds} currentTime={currentTime}
@@ -155,7 +165,8 @@ function SidebarProjectItem({
         onLoadMoreSessions={onLoadMoreSessions} selectedSessionIds={selectedSessionIds} onSetSessionSelection={onSetSessionSelection}
         onToggleSessionSelected={onToggleSessionSelected} onCancelSessionSelection={onCancelSessionSelection}
         onDeleteSelectedSessions={onDeleteSelectedSessions} t={t} />
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

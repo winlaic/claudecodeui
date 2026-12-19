@@ -45,6 +45,26 @@ for (const scenario of [
     await rename.press('Escape');
     const expand = heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand conversations', exact: true });
     if (await expand.count() > 0) await expand.click();
+    const disclosure = heading.locator('xpath=../..').locator('.sidebar-project-sessions');
+    await expect.poll(() => disclosure.evaluate(element => element.getAnimations().length)).toBe(0);
+    const closing = await heading.evaluate(async element => {
+      const body = element.closest('[data-state]')!.querySelector('.sidebar-project-sessions')!;
+      const fullHeight = body.getBoundingClientRect().height;
+      (element.querySelector('button[aria-expanded]:not([aria-haspopup])') as HTMLButtonElement).click();
+      await new Promise(requestAnimationFrame);
+      body.getBoundingClientRect();
+      const animations = body.getAnimations();
+      for (const animation of animations) { animation.pause(); animation.currentTime = 80; }
+      const middleHeight = body.getBoundingClientRect().height;
+      for (const animation of animations) animation.finish();
+      return { fullHeight, middleHeight, transitions: animations.length };
+    });
+    expect(closing.transitions).toBeGreaterThan(0);
+    expect(closing.middleHeight).toBeGreaterThan(0);
+    expect(closing.middleHeight).toBeLessThan(closing.fullHeight);
+    await expect(disclosure).toHaveAttribute('inert', '');
+    await heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand conversations', exact: true }).click();
+    await expect.poll(() => disclosure.evaluate(element => element.getAnimations().length)).toBe(0);
     const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await row.scrollIntoViewIfNeeded();
     const beforeUrl = page.url();

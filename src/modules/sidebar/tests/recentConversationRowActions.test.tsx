@@ -134,7 +134,7 @@ test('a running session breathes its halo and retains its processing guard', () 
   assert.equal(container.querySelectorAll('time').length, 2);
 });
 
-test('background-only work shows a spinner without enabling foreground guards', () => {
+test('background-only work shows a terminal label without enabling foreground guards', () => {
   // Its turn has ended: the row's destructive actions stay available and
   // nothing spins, but the session still counts as running and says so.
   const { container } = renderList(
@@ -145,7 +145,8 @@ test('background-only work shows a spinner without enabling foreground guards', 
   assert.equal(recordedOptionsProps[0].isProcessing, false);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
   assert.ok(container.querySelector('[data-session-status="neutral"][data-session-working="true"]'));
-  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 1);
+  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 0);
+  assert.equal(container.querySelectorAll('.sidebar-session-background').length, 1);
   assert.equal(container.querySelectorAll('time').length, 2);
 });
 

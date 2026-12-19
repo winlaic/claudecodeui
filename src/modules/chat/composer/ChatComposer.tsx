@@ -91,7 +91,6 @@ type ChatComposerProps = {
   slashCommandsCount: number;
   onToggleCommandMenu: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement> | MouseEvent<HTMLButtonElement> | TouchEvent<HTMLButtonElement>) => void;
-  isDragActive: boolean;
   queuedDraft: QueuedDraft | null;
   /** Set while the composer is replacing an already-sent message. */
   isEditingSentMessage: boolean;
@@ -125,7 +124,6 @@ type ChatComposerProps = {
   onCloseCommandMenu: () => void;
   isCommandMenuOpen: boolean;
   frequentCommands: SlashCommand[];
-  getRootProps: (...args: unknown[]) => Record<string, unknown>;
   getInputProps: (...args: unknown[]) => Record<string, unknown>;
   openAttachmentPicker: () => void;
   inputElementRef: RefObject<HTMLElement | null>;
@@ -180,7 +178,6 @@ export default function ChatComposer({
   slashCommandsCount,
   onToggleCommandMenu,
   onSubmit,
-  isDragActive,
   queuedDraft,
   isEditingSentMessage,
   onCancelEditMessage,
@@ -207,7 +204,6 @@ export default function ChatComposer({
   onCloseCommandMenu,
   isCommandMenuOpen,
   frequentCommands,
-  getRootProps,
   getInputProps,
   openAttachmentPicker,
   inputElementRef,
@@ -412,24 +408,7 @@ export default function ChatComposer({
           onSubmit={onSubmit as (event: FormEvent<HTMLFormElement>) => void}
           status={isLoading ? 'streaming' : 'ready'}
           className={isInputExpanded ? 'chat-input-expanded' : ''}
-          {...getRootProps()}
         >
-          {isDragActive && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary/50 bg-primary/15">
-              <div className="rounded-xl border border-border/30 bg-card p-4 shadow-lg">
-                <svg className="mx-auto mb-2 h-8 w-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
-                  />
-                </svg>
-                <p className="text-sm font-medium">Drop files here</p>
-              </div>
-            </div>
-          )}
-
           {(attachmentRejections.length > 0 || attachedFiles.length > 0) && (
             <PromptInputHeader className="flex flex-col gap-2">
               <AttachmentRejectionNotice

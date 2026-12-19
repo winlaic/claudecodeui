@@ -14,6 +14,7 @@ import SessionOptions from '@/modules/sidebar/SessionOptions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
+import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
 
 type SidebarSessionItemProps = {
   project: Project;
@@ -83,7 +84,7 @@ function SidebarSessionItem({
   const isSelected = selectedSession?.id === session.id;
   const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
-  const status = useSessionRowStatus(session.id, needsAttention, failed, t, isProcessing || hasBackgroundWork);
+  const status = useSessionRowStatus(session.id, needsAttention, failed, t, isProcessing ? 'foreground' : hasBackgroundWork ? 'background' : false);
   const providerLabel = PROVIDER_LABELS[session.__provider];
   // Pointer coordinates cancel a hold during scrolling; the consumed click must never navigate or toggle twice.
   const hold = useRef({ timer: undefined as ReturnType<typeof setTimeout> | undefined, x: 0, y: 0, triggered: false });
@@ -234,12 +235,13 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
-                {(isProcessing || hasBackgroundWork) && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent working' })} />}
+                {isProcessing && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} />}
                 {compactSessionAge && (
                   <span className="ml-auto flex-shrink-0 text-[11px] text-muted-foreground">{compactSessionAge}</span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-center">
+              <div className="sidebar-session-meta mt-1 flex items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+                <SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} />
                 {sessionView.messageCount > 0 && (
                   <Badge variant="secondary" className="px-1 py-0 text-xs">
                     {sessionView.messageCount}
@@ -485,7 +487,7 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
-                {(isProcessing || hasBackgroundWork) && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent working' })} />}
+                {isProcessing && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} />}
                 {compactSessionAge && (
                   <span
                     className={cn(
@@ -497,7 +499,8 @@ function SidebarSessionItem({
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 flex items-center">
+              <div className="sidebar-session-meta mt-1 flex items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+                <SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} />
                 {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-xs">{sessionView.messageCount}</Badge>}
               </div>
             </div>

@@ -61,7 +61,7 @@ beforeEach(() => {
   recordedOptionsProps.length = 0;
 });
 
-test('recent activity alone stays neutral and background work shows a spinner', () => {
+test('recent activity alone stays neutral and background work uses a terminal label', () => {
   const idle = renderRow({ isProcessing: false, hasBackgroundWork: false });
   assert.ok(idle.container.querySelector('[data-session-status="neutral"][data-session-working="false"]'));
   idle.unmount();
@@ -69,7 +69,8 @@ test('recent activity alone stays neutral and background work shows a spinner', 
   const { container } = renderRow({ isProcessing: false, hasBackgroundWork: true });
 
   assert.ok(container.querySelector('[data-session-status="neutral"][data-session-working="true"]'));
-  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 1);
+  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 0);
+  assert.equal(container.querySelectorAll('.sidebar-session-background').length, 1);
   assert.equal(container.querySelectorAll('[role="status"]:not(.sr-only)').length, 0);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
   assert.equal(recordedOptionsProps.at(-1)?.isProcessing, false, 'the row is not locked the way a responding one is');

@@ -47,7 +47,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
       await expect.poll(() => Boolean(socket)).toBe(true);
 
       const readGroups = () => sidebar.locator('[data-testid="project-session-tree"]').evaluateAll(trees => trees.map(tree => {
-        const header = tree.parentElement?.parentElement?.querySelector('.sidebar-project-surface');
+        const header = tree.closest('.sidebar-project-sessions')?.parentElement?.querySelector('.sidebar-project-surface');
         return { title: header?.textContent, y: header?.getBoundingClientRect().y,
           sessionIds: [...tree.querySelectorAll('[data-session-id]')].map(row => row.getAttribute('data-session-id')) };
       }));

@@ -7,7 +7,7 @@ async function readMaterial(row: Locator) {
   return row.evaluate(element => {
     const style = getComputedStyle(element);
     return { background: style.backgroundColor, foreground: style.color, gradient: style.backgroundImage, shadow: style.boxShadow,
-      border: style.borderTopStyle, borderColor: style.borderTopColor,
+      border: style.borderBottomStyle, borderColor: style.borderBottomColor,
       filter: style.filter, blur: style.backdropFilter, transform: style.transform,
       width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
   });
@@ -60,7 +60,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.gradient).toBe('none');
     expect(projectMaterial.blur).toBe('none');
     expect(projectMaterial.border).toBe('solid');
-    expect(projectMaterial.background).not.toContain('rgba');
+    expect(projectMaterial.background).toBe('rgba(0, 0, 0, 0)');
     expect(await project.locator('.sidebar-project-title').evaluate(element => getComputedStyle(element).fontWeight)).toBe('600');
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const newSession = project.getByRole('button', { name: 'New Session', exact: true });

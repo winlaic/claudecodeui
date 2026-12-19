@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import type { Project, SessionRowActions, SessionWithProvider } from '@/shared/types';
 import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
 import SidebarConversationItem from '@/modules/sidebar/SidebarConversationItem';
+import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
 
 const state = vi.hoisted(() => ({ compact: false, pending: new Set<string>(), options: [] as Record<string, unknown>[] }));
 vi.mock('@/shared/context/SessionProtectionContext', () => ({ usePendingQuestionSessionIdSet: () => state.pending }));
@@ -31,6 +32,12 @@ function row(kind: 'project' | 'conversation', unread: boolean, working: boolean
       currentTime={now} sessionActions={actions(unread, working, background)} onConversationSelect={noop} t={t} />;
 }
 beforeEach(() => { state.pending.clear(); state.options.length = 0; });
+
+test.each(['claude', 'codex', 'opencode', 'cursor'] as const)('keeps %s identity visible without a status animation', provider => {
+  const view = render(<SidebarSessionAgent provider={provider} background={false} t={t} />);
+  expect(view.container.textContent).toBe(({ claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', cursor: 'Cursor' })[provider]);
+  expect(view.container.querySelector('.sidebar-session-spinner')).toBeNull();
+});
 
 for (const pending of [false, true]) for (const unread of [false, true]) for (const working of [false, true]) {
   test(`pending=${pending}, unread=${unread}, working=${working} agree across both lists and selection states`, () => {
@@ -60,12 +67,14 @@ for (const pending of [false, true]) for (const unread of [false, true]) for (co
   });
 }
 
-test('background tasks show a spinner while keeping foreground-only menu guards disabled', () => {
+test('background tasks use a quiet terminal label while keeping foreground-only menu guards disabled', () => {
   for (const kind of ['project', 'conversation'] as const) {
     state.compact = false;
     const view = render(row(kind, false, true, false, true));
     expect(view.container.querySelector<HTMLElement>('.sidebar-session-surface')!.dataset.sessionWorking).toBe('true');
-    expect(view.container.querySelector('.sidebar-session-spinner')).not.toBeNull();
+    expect(view.container.querySelector('.sidebar-session-spinner')).toBeNull();
+    expect(view.container.querySelector('.sidebar-session-background')).not.toBeNull();
+    expect(view.container.querySelector('.sidebar-session-meta')?.textContent).toContain('Codex');
     expect(state.options.at(-1)?.isProcessing).toBe(false);
     view.unmount();
   }

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Paperclip } from 'lucide-react';
 
 import { MigrationOperationError } from '@/modules/chat/composer/MigrationOperationError';
 import { ForkOperationError } from '@/modules/chat/composer/ForkOperationError';
@@ -575,8 +576,14 @@ function ChatInterface({
   }
 
 
+  const { onDrop: handleAttachmentDrop, ...attachmentDropProps } = getRootProps();
+
   return (
     <PermissionContext.Provider value={permissionContextValue}>
+      <div {...attachmentDropProps} className="relative h-full min-w-0" data-testid="chat-attachment-dropzone" onDropCapture={event => {
+        // CodeMirror otherwise reads dropped files into the prompt as text.
+        if (Array.from(event.dataTransfer.types).includes('Files')) handleAttachmentDrop?.(event);
+      }}>
       <ScrollOverlayLayout className="h-full" overlay={<ComposerTranscriptOverlay key={selectedSession?.id ?? currentSessionId ?? 'new'}
         questions={provider === 'codex' ? codexInteractions.questions : []}
         permissions={{ pendingPermissionRequests, providerLabel: selectedProviderLabel, handlePermissionDecision, handleGrantToolPermission }}
@@ -679,7 +686,6 @@ function ChatInterface({
           slashCommandsCount={slashCommandsCount}
           onToggleCommandMenu={handleToggleCommandMenu}
           onSubmit={handleSubmit}
-          isDragActive={isDragActive}
           queuedDraft={queuedDraft}
           onEditQueuedDraft={editQueuedDraft}
           onDeleteQueuedDraft={deleteQueuedDraft}
@@ -704,7 +710,6 @@ function ChatInterface({
           onCloseCommandMenu={resetCommandMenuState}
           isCommandMenuOpen={showCommandMenu}
           frequentCommands={commandQuery ? [] : frequentCommands}
-          getRootProps={getRootProps as (...args: unknown[]) => Record<string, unknown>}
           getInputProps={getInputProps as (...args: unknown[]) => Record<string, unknown>}
           openAttachmentPicker={openAttachmentPicker}
           inputElementRef={inputElementRef}
@@ -724,6 +729,17 @@ function ChatInterface({
           supportsSideQuestions={supportsSideQuestions}
         />
       </ScrollOverlayLayout>
+      {isDragActive && <div data-testid="chat-attachment-drop-overlay" role="status"
+        className="pointer-events-none absolute inset-3 z-[60] flex items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-background/85 p-6 backdrop-blur-sm animate-in fade-in duration-150 motion-reduce:animate-none">
+        <div className="flex max-w-xs flex-col items-center gap-3 text-center">
+          <Paperclip aria-hidden className="h-7 w-7 text-muted-foreground" strokeWidth={1.5} />
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium text-foreground">{t('input.dropFiles')}</p>
+            <p className="text-xs leading-5 text-muted-foreground">{t('input.dropFilesHint')}</p>
+          </div>
+        </div>
+      </div>}
+      </div>
 
       <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} onMigrationStarted={refreshSessionMetadata} />
       <CommandResultModal
