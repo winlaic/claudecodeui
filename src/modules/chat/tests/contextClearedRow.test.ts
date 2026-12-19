@@ -33,21 +33,4 @@ describe('context-cleared row', () => {
     expect(converted[0].transcriptAnchorId).toBeUndefined();
     expect(converted[3].transcriptAnchorId).toBe('anchor-after');
   });
-
-  it('routes Codex commentary by phase while keeping body text verbatim', () => {
-    const converted = normalizedToChatMessages([
-      row({
-        provider: 'codex',
-        content: '::browser-complete{title="Detected unavailable browser connection"}',
-        providerMetadata: { phase: 'commentary' },
-      }),
-      row({ provider: 'codex', content: 'The example page is ready.', providerMetadata: { phase: 'final_answer' } }),
-      row({ content: 'This sentence mentions ::browser-complete{title="Example"} as text.' }),
-    ]);
-
-    expect(converted.map((message) => message.content)).toEqual([
-      'The example page is ready.',
-      'This sentence mentions ::browser-complete{title="Example"} as text.',
-    ]);
-  });
 });

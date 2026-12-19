@@ -347,16 +347,6 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       continue;
     }
 
-    const providerMetadata = msg.providerMetadata;
-    const providerPhase = providerMetadata && typeof providerMetadata === 'object' && 'phase' in providerMetadata
-      ? providerMetadata.phase
-      : undefined;
-    // Codex commentary belongs to the host's progress channel, not the chat
-    // transcript. Keep this decision on native phase metadata, never body text.
-    if (msg.provider === 'codex' && providerPhase === 'commentary') {
-      continue;
-    }
-
     const toolResultSource: ToolResultSource = msg.kind === 'tool_use'
       ? msg.toolResult || (msg.toolId ? toolResultMap.get(msg.toolId) : null) || null
       : null;
