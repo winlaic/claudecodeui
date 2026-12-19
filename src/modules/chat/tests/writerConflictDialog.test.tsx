@@ -42,6 +42,15 @@ test('writer identity is fetched only on request; cancel never terminates or res
   expect(retry).not.toHaveBeenCalled();
 });
 
+test('conflict repair is a separate body action while the header keeps three permanent controls', () => {
+  const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={vi.fn()} />);
+  const repair = view.getByRole('button', { name: 'submissionQueue.repair' });
+  const header = view.container.querySelector('.submission-queue-header')!;
+  expect(header.querySelectorAll('button')).toHaveLength(3);
+  expect(header.contains(repair)).toBe(false);
+  expect(view.container.querySelector('.composer-pending-card')!.lastElementChild).toBe(repair);
+});
+
 test('second confirmation is single flight and passes only the original input plus server-issued token', async () => {
   vi.spyOn(api.sessionWriterRecovery, 'preview').mockResolvedValue(response({ token: 'token', threadId: 'thread', writer }));
   let finish!: () => void;
