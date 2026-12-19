@@ -1,5 +1,5 @@
-import { memo, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, RotateCw, Square, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
@@ -45,6 +45,8 @@ type SidebarSessionItemProps = {
   isChecked: boolean;
   /** Takes the owning projectId so this memoized row binds itself without the list making a closure per row. */
   onToggleSessionSelected: (projectId: string, sessionId: string) => void;
+  /** Enters project selection from a deliberate hold or the keyboard context-menu key. */
+  onStartSelection?: (projectId: string, sessionId: string) => void;
   t: TFunction;
 };
 
@@ -72,6 +74,7 @@ function SidebarSessionItem({
   isSelecting,
   isChecked,
   onToggleSessionSelected,
+  onStartSelection,
   t,
 }: SidebarSessionItemProps) {
   const isCompact = useCompactSidebar();
@@ -82,6 +85,42 @@ function SidebarSessionItem({
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
   const status = useSessionRowStatus(session.id, needsAttention, failed, t, isProcessing || hasBackgroundWork);
   const providerLabel = PROVIDER_LABELS[session.__provider];
+  // Pointer coordinates cancel a hold during scrolling; the consumed click must never navigate or toggle twice.
+  const hold = useRef({ timer: undefined as ReturnType<typeof setTimeout> | undefined, x: 0, y: 0, triggered: false });
+  const cancelHold = () => {
+    clearTimeout(hold.current.timer);
+    hold.current.timer = undefined;
+  };
+  useEffect(() => () => clearTimeout(hold.current.timer), []);
+  const startHold = (event: PointerEvent<HTMLElement>) => {
+    if (event.button !== 0 || event.isPrimary === false || isSelecting || isEditing || !onStartSelection) return;
+    if ((event.target as Element).closest('button, input, [role="menuitem"]')) return;
+    cancelHold();
+    hold.current = { x: event.clientX, y: event.clientY, triggered: false, timer: undefined };
+    hold.current.timer = setTimeout(() => {
+      hold.current.triggered = true;
+      hold.current.timer = undefined;
+      onStartSelection(project.projectId, session.id);
+    }, 450);
+  };
+  const holdHandlers = {
+    onPointerDown: startHold,
+    onPointerUp: cancelHold,
+    onPointerLeave: cancelHold,
+    onPointerCancel: cancelHold,
+    onPointerMove: (event: PointerEvent<HTMLElement>) => {
+      if (Math.hypot(event.clientX - hold.current.x, event.clientY - hold.current.y) > 8) cancelHold();
+    },
+    onClickCapture: (event: MouseEvent<HTMLElement>) => {
+      if (!hold.current.triggered) return;
+      hold.current.triggered = false;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    onContextMenu: (event: MouseEvent<HTMLElement>) => {
+      if (hold.current.triggered) event.preventDefault();
+    },
+  };
 
   // The desktop controls live in SessionOptions, which owns the rename panel and
   // its outside-click dismissal. The mobile rename sits inside the bottom sheet,
@@ -118,6 +157,16 @@ function SidebarSessionItem({
   // Space activates neither the desktop anchor nor the compact div, and Enter
   // only the anchor, so both keys are handled here and tick either row alike.
   const handleSelectionKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (!isSelecting && !isEditing && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+      event.preventDefault();
+      onStartSelection?.(project.projectId, session.id);
+      return;
+    }
+    if (isCompact && !isSelecting && event.key === 'Enter' && event.target === event.currentTarget) {
+      event.preventDefault();
+      selectMobileSession();
+      return;
+    }
     if (!isSelectable || (event.key !== ' ' && event.key !== 'Enter')) {
       return;
     }
@@ -160,7 +209,8 @@ function SidebarSessionItem({
       {isCompact && (
       <div>
         <div
-          role={isSelecting ? 'checkbox' : undefined}
+          {...holdHandlers}
+          role={isSelecting ? 'checkbox' : 'link'}
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           aria-describedby={status.statusId}
@@ -169,10 +219,10 @@ function SidebarSessionItem({
           data-session-selected={isSelected}
           data-session-checked={isChecked}
           aria-current={isSelected ? 'page' : undefined}
-          tabIndex={isSelecting ? 0 : undefined}
+          tabIndex={0}
           className="sidebar-session-surface relative rounded-md px-2 py-2 pl-5 transition-colors duration-150"
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
-          onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
+          onKeyDown={handleSelectionKeyDown}
         >
           <div className="flex items-center gap-2">
             {selectionIcon}
@@ -386,6 +436,7 @@ function SidebarSessionItem({
       {!isCompact && (
       <div>
         <a
+          {...holdHandlers}
           href={appPath(`/session/${session.id}`)}
           role={isSelecting ? 'checkbox' : undefined}
           aria-checked={isSelecting ? isChecked : undefined}
@@ -416,7 +467,7 @@ function SidebarSessionItem({
             if (event.detail > 1) return;
             onSessionSelect(session, project.projectId);
           }}
-          onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
+          onKeyDown={handleSelectionKeyDown}
         >
           <div className="flex w-full min-w-0 items-center gap-2">
             {selectionIcon}

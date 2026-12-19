@@ -6,6 +6,9 @@
     "error": "无法加载或保存会话置顶状态，请重试。"
   },
   "projects": {
+    "options": "项目选项",
+    "expandSessions": "展开会话",
+    "collapseSessions": "收起会话",
     "title": "项目",
     "newProject": "新建项目",
     "deleteProject": "移除项目",

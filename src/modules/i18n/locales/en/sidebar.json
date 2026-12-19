@@ -6,6 +6,9 @@
     "error": "Could not load or save session pins. Please try again."
   },
   "projects": {
+    "options": "Project options",
+    "expandSessions": "Expand conversations",
+    "collapseSessions": "Collapse conversations",
     "title": "Projects",
     "newProject": "New Project",
     "deleteProject": "Remove Project",

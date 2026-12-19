@@ -30,7 +30,7 @@ const props = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>>
   currentTime: new Date('2026-10-18T00:00:00Z'), sessionRenameId: null, sessionRenameDraft: '',
   onRenameDraftChange: noop, onStartEditingSession: noop, onCancelEditingSession: noop,
   onSaveEditingSession: noop, onProjectSelect: noop, onSessionSelect: noop, onArchiveSession: noop, onDeleteSession: noop,
-  onForkSession: noop, onLoadMoreSessions: noop, onNewSession: noop, selectedSessionIds: null,
+  onForkSession: noop, onLoadMoreSessions: noop, selectedSessionIds: null,
   onSetSessionSelection: noop, onToggleSessionSelected: noop, onCancelSessionSelection: noop,
   onDeleteSelectedSessions: noop, t, ...overrides,
 });

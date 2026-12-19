@@ -59,20 +59,18 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.gradient).toBe('none');
     expect(projectMaterial.blur).toBe('none');
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
-    const newSession = sidebar.getByRole('button', { name: 'New Session', exact: true });
-    if (!await newSession.isVisible()) await project.click();
+    const newSession = project.getByRole('button', { name: 'New Session', exact: true });
     await expect(newSession).toBeVisible();
+    const expand = project.getByRole('button', { name: 'Expand conversations', exact: true });
+    if (await expand.count() > 0) await expand.click();
     const session = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(session).toBeVisible();
     const scroller = sidebar.locator('.overflow-auto').first();
-    const actionTop = (await newSession.boundingBox())!.y;
-    await scroller.evaluate((element, top) => {
-      element.scrollTop += top - element.getBoundingClientRect().top - 10;
-    }, actionTop);
+    await scroller.evaluate(element => { element.scrollTop = 30; });
     const stickyTitle = (await project.boundingBox())!;
     const coveredAction = (await newSession.boundingBox())!;
-    expect(coveredAction.y).toBeLessThan(stickyTitle.y + stickyTitle.height);
-    expect(coveredAction.y + coveredAction.height).toBeGreaterThan(stickyTitle.y);
+    expect(coveredAction.y).toBeGreaterThanOrEqual(stickyTitle.y);
+    expect(coveredAction.y + coveredAction.height).toBeLessThanOrEqual(stickyTitle.y + stickyTitle.height + 1);
     expect((await readMaterial(project)).blur).toBe('none');
     await scroller.evaluate(element => { element.scrollTop = 0; });
     const sessionMaterial = await readMaterial(session);

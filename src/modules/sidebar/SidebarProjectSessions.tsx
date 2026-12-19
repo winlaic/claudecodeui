@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { CheckSquare, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { CheckSquare, ChevronRight, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { Button } from '@/shared/ui';
@@ -40,7 +40,6 @@ type SidebarProjectSessionsProps = {
   onDeleteSession: (sessionId: string, sessionTitle: string) => void;
   onForkSession?: (session: SessionWithProvider) => void;
   onLoadMoreSessions: (projectId: string) => void;
-  onNewSession: (project: Project) => void;
   /** The sessions ticked here, or null when this project's list is not in selection mode. */
   selectedSessionIds: ReadonlySet<string> | null;
   onSetSessionSelection: (selection: SidebarSessionSelection) => void;
@@ -95,7 +94,6 @@ export default function SidebarProjectSessions({
   onDeleteSession,
   onForkSession,
   onLoadMoreSessions,
-  onNewSession,
   selectedSessionIds,
   onSetSessionSelection,
   onToggleSessionSelected,
@@ -170,6 +168,12 @@ export default function SidebarProjectSessions({
     }
     return visible;
   }, [treeRows, collapsedForks]);
+
+  // A hold selects its initial row while retaining foreground-run deletion guards.
+  const startSelection = useCallback((projectId: string, sessionId: string) => {
+    const running = activeSessions.has(sessionId) && !backgroundSessionIds.has(sessionId);
+    onSetSessionSelection({ projectId, sessionIds: new Set(running ? [] : [sessionId]) });
+  }, [activeSessions, backgroundSessionIds, onSetSessionSelection]);
   if (!isExpanded) {
     return null;
   }
@@ -201,41 +205,11 @@ export default function SidebarProjectSessions({
 
   return (
     <div className="ml-1.5 space-y-1 border-l border-border/70 pl-1.5">
-      <div className={cn('flex min-w-0 items-center gap-2 py-1', isCompact && 'px-3')}>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 min-w-0 flex-1 justify-start gap-2 px-2 text-xs font-normal text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-          onClick={() => {
-            if (isCompact) onProjectSelect(project);
-            onNewSession(project);
-          }}
-        >
-          <Plus className="h-3 w-3" />
-          <span className="truncate">{t('sessions.newSession')}</span>
-        </Button>
-        {!isSelecting && initialSessionsLoaded && selectableSessionIds.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => onSetSessionSelection({ projectId: project.projectId, sessionIds: new Set() })}
-          >
-            <CheckSquare className="h-3 w-3" />
-            {t('sessions.select')}
-          </Button>
-        )}
-      </div>
-
       {isSelecting && (
-        <div className={cn('space-y-1', isCompact && 'px-3')}>
-          {/* Wraps rather than clips: at the narrowest sidebar width a long
-              translated "Select all loaded" leaves no room for Cancel. */}
-          <div className="flex flex-wrap items-center justify-between gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+        <div className="sidebar-selection-toolbar" role="group" aria-label={t('sessions.select')}>
+            <button type="button"
+              className="sidebar-selection-action flex-1 justify-start"
+              title={selectAllLabel}
               onClick={() =>
                 onSetSessionSelection({
                   projectId: project.projectId,
@@ -244,27 +218,26 @@ export default function SidebarProjectSessions({
               }
               disabled={selectableSessionIds.length === 0}
             >
-              {selectAllLabel}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+              <CheckSquare aria-hidden className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{selectAllLabel}</span>
+            </button>
+            <button type="button"
+              className="sidebar-selection-action shrink-0"
               onClick={onCancelSessionSelection}
             >
+              <X aria-hidden className="h-3.5 w-3.5" />
               {t('actions.cancel')}
-            </Button>
-          </div>
-          <Button
-            variant="destructive"
-            size="sm"
-            className="h-8 w-full justify-center gap-2 bg-red-600 text-xs font-medium text-white hover:bg-red-700"
+            </button>
+          <button type="button"
+            className="sidebar-selection-action sidebar-selection-delete shrink-0"
+            aria-label={t('sessions.deleteSelected', { count: effectiveSelectedIds.length })}
+            title={t('sessions.deleteSelected', { count: effectiveSelectedIds.length })}
             onClick={() => onDeleteSelectedSessions(effectiveSelectedIds)}
             disabled={effectiveSelectedIds.length === 0}
           >
-            <Trash2 className="h-3 w-3" />
-            {t('sessions.deleteSelected', { count: effectiveSelectedIds.length })}
-          </Button>
+            <Trash2 aria-hidden className="h-3.5 w-3.5" />
+            <span className="text-[10px] tabular-nums">{effectiveSelectedIds.length}</span>
+          </button>
         </div>
       )}
 
@@ -362,6 +335,7 @@ export default function SidebarProjectSessions({
                     isSelecting={isSelecting}
                     isChecked={checkedSessionIds.has(session.id)}
                     onToggleSessionSelected={onToggleSessionSelected}
+                    onStartSelection={startSelection}
                     t={t}
                   />
                 </div>

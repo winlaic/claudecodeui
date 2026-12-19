@@ -92,6 +92,7 @@ type ListOverrides = {
   onToggleSessionSelected?: (projectId: string, sessionId: string) => void;
   onCancelSessionSelection?: () => void;
   onDeleteSelectedSessions?: (sessionIds: string[]) => void;
+  onSessionSelect?: (session: SessionWithProvider, projectId: string) => void;
 };
 
 const renderSessions = (overrides: ListOverrides = {}) =>
@@ -119,7 +120,6 @@ const renderSessions = (overrides: ListOverrides = {}) =>
       onArchiveSession: noop,
       onDeleteSession: noop,
       onLoadMoreSessions: noop,
-      onNewSession: noop,
       selectedSessionIds: null,
       onSetSessionSelection: noop,
       onToggleSessionSelected: noop,
@@ -131,7 +131,7 @@ const renderSessions = (overrides: ListOverrides = {}) =>
   );
 
 const buttonWithText = (container: HTMLElement, text: string): HTMLButtonElement | null =>
-  [...container.querySelectorAll('button')].find((button) => button.textContent?.trim() === text) ?? null;
+  [...container.querySelectorAll('button')].find((button) => button.textContent?.trim() === text || button.getAttribute('aria-label') === text) ?? null;
 
 const checkboxes = (container: HTMLElement): HTMLElement[] =>
   [...container.querySelectorAll<HTMLElement>('[role="checkbox"]')];
@@ -153,29 +153,77 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
-test('the idle list offers Select and opens an empty selection with it', () => {
+test('a deliberate hold starts selection with that row and the old action row is absent', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('PointerEvent', MouseEvent);
   const onSetSessionSelection = vi.fn();
   const { container } = renderSessions({ onSetSessionSelection });
 
   assert.equal(checkboxes(container).length, 0, 'no row acts as a checkbox before selecting');
   assert.equal(recordedOptionsProps.length, SESSIONS.length, 'every row still has its options menu');
 
-  const selectButton = buttonWithText(container, 'sessions.select');
-  assert.ok(selectButton, 'the idle list offers to start selecting');
-
-  fireEvent.click(selectButton);
+  assert.equal(buttonWithText(container, 'sessions.select'), null);
+  assert.equal(buttonWithText(container, 'sessions.newSession'), null);
+  const row = container.querySelector<HTMLElement>('.sidebar-session-surface')!;
+  fireEvent.pointerDown(row, { button: 0, clientX: 20, clientY: 30 });
+  act(() => { vi.advanceTimersByTime(450); });
+  fireEvent.pointerUp(row);
   const selection = onSetSessionSelection.mock.calls[0][0] as SidebarSessionSelection;
   assert.equal(selection.projectId, PROJECT.projectId);
-  assert.deepEqual([...selection.sessionIds], [], 'selection mode opens with nothing ticked');
+  assert.deepEqual([...selection.sessionIds], ['s1'], 'the held row is selected immediately');
 });
 
 test('a list whose every session is running has nothing to offer Select for', () => {
   const { container } = renderSessions({ activeSessions: new Set(['s1', 's2', 's3']) });
 
   assert.equal(buttonWithText(container, 'sessions.select'), null);
+});
+
+for (const compact of [false, true]) {
+  test(`a long hold consumes its release click in ${compact ? 'compact' : 'desktop'} rows`, () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('PointerEvent', MouseEvent);
+    isCompactLayout = compact;
+    const select = vi.fn(); const navigate = vi.fn();
+    const { container } = renderSessions({ onSetSessionSelection: select, onSessionSelect: navigate });
+    const row = container.querySelector<HTMLElement>('.sidebar-session-surface')!;
+    fireEvent.pointerDown(row, { button: 0, clientX: 20, clientY: 30 });
+    act(() => { vi.advanceTimersByTime(449); });
+    assert.equal(select.mock.calls.length, 0);
+    act(() => { vi.advanceTimersByTime(1); });
+    fireEvent.pointerUp(row);
+    fireEvent.click(row);
+    assert.equal(select.mock.calls.length, 1);
+    assert.equal(navigate.mock.calls.length, 0);
+  });
+}
+
+for (const cancel of ['release', 'scroll', 'cancel', 'leave'] as const) {
+  test(`${cancel} before the hold threshold leaves selection closed`, () => {
+    vi.useFakeTimers(); vi.stubGlobal('PointerEvent', MouseEvent);
+    const select = vi.fn();
+    const { container } = renderSessions({ onSetSessionSelection: select });
+    const row = container.querySelector<HTMLElement>('.sidebar-session-surface')!;
+    fireEvent.pointerDown(row, { button: 0, clientX: 20, clientY: 30 });
+    if (cancel === 'release') fireEvent.pointerUp(row);
+    if (cancel === 'scroll') fireEvent.pointerMove(row, { clientX: 20, clientY: 48 });
+    if (cancel === 'cancel') fireEvent.pointerCancel(row);
+    if (cancel === 'leave') fireEvent.pointerLeave(row);
+    act(() => { vi.advanceTimersByTime(600); });
+    assert.equal(select.mock.calls.length, 0);
+  });
+}
+
+test('a keyboard context-menu gesture opens selection and running rows stay unticked', () => {
+  const select = vi.fn();
+  const { container } = renderSessions({ activeSessions: new Set(['s1']), onSetSessionSelection: select });
+  fireEvent.keyDown(container.querySelector('.sidebar-session-surface')!, { key: 'F10', shiftKey: true });
+  assert.equal(select.mock.calls[0][0].projectId, 'project-1');
+  assert.deepEqual([...select.mock.calls[0][0].sessionIds], []);
 });
 
 test('selection mode replaces the row options with a checkbox on every row', () => {

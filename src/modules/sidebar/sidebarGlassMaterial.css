@@ -5,6 +5,7 @@
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+    -webkit-touch-callout: none;
   }
 
   .sidebar-session-surface[data-session-status]:hover {
@@ -71,6 +72,40 @@
   /* Project headings follow the same quiet neutral hierarchy in both layouts. */
   .sidebar-project-heading { background: #f8fbff; }
   .dark .sidebar-project-heading { background: #171f30; }
+
+  .sidebar-project-name:focus-visible {
+    @apply rounded-md outline-none ring-2 ring-ring/50;
+  }
+
+  .sidebar-project-action {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-md border-0 bg-transparent p-0 text-muted-foreground/75 shadow-none transition-colors hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50;
+  }
+
+  .sidebar-project-menu {
+    background: rgb(var(--glass-surface));
+    border: 1px solid rgb(var(--glass-stroke));
+    border-radius: 12px;
+    box-shadow: 0 8px 28px rgb(20 35 60 / 0.14);
+    backdrop-filter: blur(20px) saturate(145%);
+    -webkit-backdrop-filter: blur(20px) saturate(145%);
+  }
+
+  .sidebar-selection-toolbar {
+    @apply flex min-w-0 items-center gap-1 rounded-lg bg-muted/35 p-1;
+  }
+
+  .sidebar-selection-action {
+    @apply inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-35;
+  }
+
+  .sidebar-selection-delete:not(:disabled):hover {
+    @apply bg-destructive/5 text-destructive;
+  }
+
+  @media (pointer: coarse) {
+    .sidebar-project-action { min-height: 40px; width: 32px; }
+    .sidebar-project-rename { font-size: 16px; }
+  }
 
   .sidebar-material .sidebar-project-surface,
   .sidebar-material .sidebar-project-surface:is(:hover, :active) {

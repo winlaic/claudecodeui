@@ -1,14 +1,11 @@
 import { memo, useEffect, useRef } from 'react';
-import { Check, ChevronDown, ChevronRight, Edit3, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Edit3, MoreHorizontal, Plus, Star, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Button } from '@/shared/ui';
+import { ActionMenu } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, MCPServerStatus, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
-import { getTaskIndicatorStatus } from '@/modules/sidebar/utils/sidebarProjectFormatting';
-import TaskIndicator from '@/modules/sidebar/TaskIndicator';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
-import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 
 type SidebarProjectItemProps = {
   project: Project;
@@ -60,411 +57,107 @@ type SidebarProjectItemProps = {
   t: TFunction;
 };
 
-const getSessionCountDisplay = (project: Project, sessions: SessionWithProvider[]): string => {
-  const total = Number(project.sessionMeta?.total ?? sessions.length);
-  return String(total);
-};
-
-/** Rendered by SidebarProjectList for one project row, including its expand, rename, star and delete controls. */
+/** SidebarProjectList renders a compact project heading with independent menu, create and disclosure actions. */
 function SidebarProjectItem({
-  project,
-  selectedProject,
-  selectedSession,
-  isExpanded,
-  isDeleting,
-  isStarred,
-  isEditing,
-  renameDraft,
-  includeOffPagePins = true,
-  sessions,
-  initialSessionsLoaded,
-  isLoadingMoreSessions,
-  currentTime,
-  sessionRenameId,
-  sessionRenameDraft,
-  tasksEnabled,
-  mcpServerStatus,
-  onRenameDraftChange,
-  onToggleProject,
-  onProjectSelect,
-  onToggleStarProject,
-  onStartEditingProject,
-  onCancelEditingProject,
-  onSaveProjectName,
-  onDeleteProject,
-  onSessionSelect,
-  onArchiveSession,
-  onDeleteSession,
-  onForkSession,
-  onLoadMoreSessions,
-  activeSessions,
-  backgroundSessionIds,
-  attentionSessionIds,
-  failedSessionIds,
-  onNewSession,
-  onStartEditingSession,
-  onCancelEditingSession,
-  onSaveEditingSession,
-  selectedSessionIds,
-  onSetSessionSelection,
-  onToggleSessionSelected,
-  onCancelSessionSelection,
-  onDeleteSelectedSessions,
-  t,
+  project, selectedProject, selectedSession, isExpanded, isDeleting, isStarred, isEditing, renameDraft,
+  includeOffPagePins = true, sessions, initialSessionsLoaded, isLoadingMoreSessions, currentTime,
+  sessionRenameId, sessionRenameDraft, onRenameDraftChange, onToggleProject, onProjectSelect, onToggleStarProject,
+  onStartEditingProject, onCancelEditingProject, onSaveProjectName, onDeleteProject, onSessionSelect,
+  onArchiveSession, onDeleteSession, onForkSession, onLoadMoreSessions, activeSessions, backgroundSessionIds,
+  attentionSessionIds, failedSessionIds, onNewSession, onStartEditingSession, onCancelEditingSession,
+  onSaveEditingSession, selectedSessionIds, onSetSessionSelection, onToggleSessionSelected,
+  onCancelSessionSelection, onDeleteSelectedSessions, t,
 }: SidebarProjectItemProps) {
-  // Project identity is tracked by the DB-assigned `projectId` everywhere
-  // after the projectName → projectId migration.
   const isSelected = selectedProject?.projectId === project.projectId;
-  const totalSessionCount = Number(project.sessionMeta?.total ?? sessions.length);
-  const sessionCountDisplay = getSessionCountDisplay(project, sessions);
-  const sessionCountLabel = `${sessionCountDisplay} session${totalSessionCount === 1 ? '' : 's'}`;
-  const taskStatus = getTaskIndicatorStatus(project, mcpServerStatus);
-  const mobileRenameInputRef = useRef<HTMLInputElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const saveProjectName = () => onSaveProjectName(project.projectId, renameDraft);
+  const toggleProject = () => onToggleProject(project.projectId);
 
   useEffect(() => {
-    if (!isEditing || !mobileRenameInputRef.current) {
-      return;
-    }
-
-    let animationFrame = 0;
+    if (!isEditing) return;
+    const input = renameInputRef.current;
+    input?.focus();
+    input?.select();
+    let frame = 0;
     const revealInput = () => {
-      window.cancelAnimationFrame(animationFrame);
-      animationFrame = window.requestAnimationFrame(() => {
-        mobileRenameInputRef.current?.scrollIntoView({ block: 'center', inline: 'nearest' });
-      });
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => input?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
     };
-
     revealInput();
     window.visualViewport?.addEventListener('resize', revealInput);
-
     return () => {
-      window.cancelAnimationFrame(animationFrame);
+      cancelAnimationFrame(frame);
       window.visualViewport?.removeEventListener('resize', revealInput);
     };
   }, [isEditing]);
 
-  const isCompact = useCompactSidebar();
-
-  const toggleProject = () => onToggleProject(project.projectId);
-  const toggleStarProject = () => onToggleStarProject(project.projectId);
-
-  const saveProjectName = () => {
-    onSaveProjectName(project.projectId, renameDraft);
-  };
-
-  const selectAndToggleProject = () => {
-    if (selectedProject?.projectId !== project.projectId) {
-      onProjectSelect(project);
-    }
-
-    toggleProject();
-  };
-
   return (
-    <div className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}>
-      <div className="sidebar-project-heading sticky top-0 z-10 md:group group">
-        {isCompact && (
-        <div>
-          <div
-            data-project-selected={isSelected}
-            className="sidebar-project-surface mx-2 my-0.5 rounded-lg border border-transparent p-2 transition-colors duration-150"
-            onClick={toggleProject}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <button
-                  className={cn(
-                    'w-7 h-7 rounded-md flex items-center justify-center transition-colors duration-150',
-                    isStarred
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-muted-foreground/65 hover:bg-muted/50',
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    toggleStarProject();
-                  }}
-                  title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-                >
-                  <Star
-                    className={cn(
-                      'w-4 h-4 transition-colors',
-                      isStarred ? 'fill-current text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
-                    )}
-                  />
-                </button>
-
-                <div className="min-w-0 flex-1">
-                  {isEditing ? (
-                    <input
-                      ref={mobileRenameInputRef}
-                      type="text"
-                      value={renameDraft}
-                      onChange={(event) => onRenameDraftChange(event.target.value)}
-                      className="w-full rounded-lg border-2 border-primary/40 bg-background px-3 py-2 text-sm text-foreground shadow-sm transition-all duration-200 focus:border-primary focus:shadow-md focus:outline-none"
-                      placeholder={t('projects.projectNamePlaceholder')}
-                      autoFocus
-                      autoComplete="off"
-                      onClick={(event) => event.stopPropagation()}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          saveProjectName();
-                        }
-
-                        if (event.key === 'Escape') {
-                          // Cancelling the rename must not also close the code editor.
-                          event.stopPropagation();
-                          onCancelEditingProject();
-                        }
-                      }}
-                      style={{
-                        fontSize: '16px',
-                        WebkitAppearance: 'none',
-                        borderRadius: '8px',
-                      }}
-                    />
-                  ) : (
-                    <>
-                      <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <h3 className="sidebar-project-title min-w-0 flex-1 truncate text-sm font-medium" title={project.fullPath}>{project.displayName}</h3>
-                        <span className="sidebar-project-detail text-[10px] tabular-nums" aria-label={sessionCountLabel}>{sessionCountDisplay}</span>
-                        {tasksEnabled && (
-                          <TaskIndicator
-                            status={taskStatus}
-                            size="xs"
-                            className="ml-2 hidden flex-shrink-0 md:inline-flex"
-                          />
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1">
-                {isEditing ? (
-                  <>
-                    <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-green-500 shadow-sm transition-all duration-150 active:scale-90 active:shadow-none dark:bg-green-600"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        saveProjectName();
-                      }}
-                    >
-                      <Check className="h-4 w-4 text-white" />
-                    </button>
-                    <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-gray-500 shadow-sm transition-all duration-150 active:scale-90 active:shadow-none dark:bg-gray-600"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onCancelEditingProject();
-                      }}
-                    >
-                      <X className="h-4 w-4 text-white" />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/65 transition-colors hover:bg-destructive/10 hover:text-destructive"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onDeleteProject(project);
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-
-                    <button
-                      className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted/50 hover:text-foreground"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onStartEditingProject(project);
-                      }}
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-
-                    <div className="flex h-6 w-6 items-center justify-center text-muted-foreground/60">
-                      {isExpanded ? (
-                        <ChevronDown className="h-3 w-3" />
-                      ) : (
-                        <ChevronRight className="h-3 w-3" />
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
+    <div className={cn('md:space-y-1', isDeleting && 'pointer-events-none opacity-50')}>
+      <div className="sidebar-project-heading sticky top-0 z-10">
+        <div className="sidebar-project-surface flex min-w-0 items-center gap-0.5 rounded-lg px-1 py-1"
+          data-project-selected={isSelected}>
+          {isEditing ? (
+            <form className="flex min-w-0 flex-1 items-center gap-1 pl-2" onSubmit={event => { event.preventDefault(); saveProjectName(); }}>
+              <input ref={renameInputRef} aria-label={t('projects.projectNamePlaceholder')}
+                value={renameDraft} onChange={event => onRenameDraftChange(event.target.value)}
+                className="sidebar-project-rename min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+                autoComplete="off"
+                onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); onCancelEditingProject(); } }} />
+              <button type="submit" className="sidebar-project-action" aria-label={t('actions.save')} title={t('actions.save')}>
+                <Check aria-hidden className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" className="sidebar-project-action" onClick={onCancelEditingProject}
+                aria-label={t('actions.cancel')} title={t('actions.cancel')}>
+                <X aria-hidden className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          ) : (
+            <>
+              <button type="button" className="sidebar-project-name min-w-0 flex-1 truncate py-1.5 pl-2 pr-1 text-left text-[13px] font-medium"
+                title={project.fullPath} onClick={() => {
+                  if (!isSelected) onProjectSelect(project);
+                  toggleProject();
+                }}>
+                <span className="sidebar-project-title">{project.displayName}</span>
+              </button>
+              <ActionMenu label={t('projects.options', 'Project options')} ariaLabel={t('projects.options', 'Project options')}
+                icon={MoreHorizontal} iconOnly portal variant="ghost" size="icon"
+                triggerClassName="sidebar-project-action h-8 w-8 p-0 hover:bg-muted/60" menuClassName="sidebar-project-menu w-[260px] max-w-[calc(100vw-1rem)] rounded-xl bg-[rgb(var(--glass-surface))]"
+                items={[
+                  { key: 'favorite', label: isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites'),
+                    icon: Star, onSelect: () => onToggleStarProject(project.projectId) },
+                  { key: 'rename', label: t('actions.rename'), icon: Edit3, onSelect: () => onStartEditingProject(project) },
+                  { key: 'remove', label: t('projects.deleteProject'), icon: Trash2, showDividerBefore: true,
+                    onSelect: () => onDeleteProject(project) },
+                ]} />
+              <button type="button" className="sidebar-project-action" title={t('sessions.newSession')}
+                aria-label={t('sessions.newSession')} onClick={() => { if (!isSelected) onProjectSelect(project); onNewSession(project); }}>
+                <Plus aria-hidden className="h-3.5 w-3.5" />
+              </button>
+              <button type="button" className="sidebar-project-action" onClick={toggleProject} aria-expanded={isExpanded}
+                aria-label={t(isExpanded ? 'projects.collapseSessions' : 'projects.expandSessions')}
+                title={t(isExpanded ? 'projects.collapseSessions' : 'projects.expandSessions')}>
+                {isExpanded ? <ChevronDown aria-hidden className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden className="h-3.5 w-3.5" />}
+              </button>
+            </>
+          )}
         </div>
-        )}
-
-        {!isCompact && (
-        <Button
-          variant="ghost"
-          data-project-selected={isSelected}
-          className="sidebar-project-surface sticky top-0 z-10 flex w-full justify-between rounded-lg p-2 h-auto font-normal"
-          onClick={selectAndToggleProject}
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div
-              className={cn(
-                'sidebar-glass-action w-6 h-6 flex items-center justify-center rounded cursor-pointer transition-all duration-200',
-                isStarred
-                  ? 'hover:bg-foreground/5'
-                  : 'opacity-70 hover:opacity-100 hover:bg-foreground/5',
-              )}
-              onClick={(event) => {
-                event.stopPropagation();
-                toggleStarProject();
-              }}
-              title={isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites')}
-            >
-              <Star
-                className={cn(
-                  'w-3 h-3 transition-colors',
-                  isStarred ? 'fill-current text-amber-600 dark:text-amber-400' : 'text-muted-foreground',
-                )}
-              />
-            </div>
-            <div className="min-w-0 flex-1 text-left">
-              {isEditing ? (
-                <div className="space-y-1">
-                  <input
-                    type="text"
-                    value={renameDraft}
-                    onChange={(event) => onRenameDraftChange(event.target.value)}
-                    className="w-full rounded border border-border bg-background px-2 py-1 text-sm text-foreground focus:ring-2 focus:ring-primary/20"
-                    placeholder={t('projects.projectNamePlaceholder')}
-                    autoFocus
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        saveProjectName();
-                      }
-                      if (event.key === 'Escape') {
-                        // Cancelling the rename must not also close the code editor.
-                        event.stopPropagation();
-                        onCancelEditingProject();
-                      }
-                    }}
-                  />
-                  <div className="sidebar-project-detail truncate text-xs" title={project.fullPath}>
-                    {project.fullPath}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="sidebar-project-title min-w-0 flex-1 truncate text-sm font-medium" title={project.fullPath}>
-                    {project.displayName}
-                  </div>
-                  <span className="sidebar-project-detail shrink-0 text-[10px] tabular-nums" aria-label={sessionCountLabel}>
-                    {sessionCountDisplay}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-shrink-0 items-center gap-1">
-            {isEditing ? (
-              <>
-                <div
-                  className="sidebar-glass-action flex h-6 w-6 cursor-pointer items-center justify-center rounded bg-green-600 text-white transition-colors hover:bg-green-700"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    saveProjectName();
-                  }}
-                >
-                  <Check className="h-3 w-3" />
-                </div>
-                <div
-                  className="sidebar-glass-action flex h-6 w-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onCancelEditingProject();
-                  }}
-                >
-                  <X className="h-3 w-3" />
-                </div>
-              </>
-            ) : (
-              <>
-                <div
-                  className="sidebar-glass-action touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 text-muted-foreground transition-all duration-200 hover:bg-foreground/5 hover:text-foreground group-hover:opacity-100"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onStartEditingProject(project);
-                  }}
-                  title={t('tooltips.renameProject')}
-                >
-                  <Edit3 className="h-3 w-3" />
-                </div>
-                <div
-                  className="sidebar-glass-action touch:opacity-100 flex h-6 w-6 cursor-pointer items-center justify-center rounded opacity-0 text-muted-foreground transition-all duration-200 hover:bg-red-500/10 hover:text-red-600 dark:hover:text-red-400 group-hover:opacity-100"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onDeleteProject(project);
-                  }}
-                  title={t('tooltips.deleteProject')}
-                >
-                  <Trash2 className="h-3 w-3" />
-                </div>
-                {isExpanded ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground transition-colors" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground transition-colors" />
-                )}
-              </>
-            )}
-          </div>
-        </Button>
-        )}
       </div>
-
       <SidebarProjectSessions
-        project={project}
-        isExpanded={isExpanded}
-        includeOffPagePins={includeOffPagePins}
-        sessions={sessions}
-        selectedSession={selectedSession}
-        initialSessionsLoaded={initialSessionsLoaded}
-        hasMoreSessions={Boolean(project.sessionMeta?.hasMore)}
-        isLoadingMoreSessions={isLoadingMoreSessions}
-        activeSessions={activeSessions}
-        backgroundSessionIds={backgroundSessionIds}
-        attentionSessionIds={attentionSessionIds}
-        failedSessionIds={failedSessionIds}
-        currentTime={currentTime}
-        sessionRenameId={sessionRenameId}
-        sessionRenameDraft={sessionRenameDraft}
-        onRenameDraftChange={onRenameDraftChange}
-        onStartEditingSession={onStartEditingSession}
-        onCancelEditingSession={onCancelEditingSession}
-        onSaveEditingSession={onSaveEditingSession}
-        onProjectSelect={onProjectSelect}
-        onSessionSelect={onSessionSelect}
-        onArchiveSession={onArchiveSession}
-        onDeleteSession={onDeleteSession}
-        onForkSession={onForkSession}
-        onLoadMoreSessions={onLoadMoreSessions}
-        onNewSession={onNewSession}
-        selectedSessionIds={selectedSessionIds}
-        onSetSessionSelection={onSetSessionSelection}
-        onToggleSessionSelected={onToggleSessionSelected}
-        onCancelSessionSelection={onCancelSessionSelection}
-        onDeleteSelectedSessions={onDeleteSelectedSessions}
-        t={t}
-      />
+        project={project} isExpanded={isExpanded} includeOffPagePins={includeOffPagePins} sessions={sessions}
+        selectedSession={selectedSession} initialSessionsLoaded={initialSessionsLoaded} hasMoreSessions={Boolean(project.sessionMeta?.hasMore)}
+        isLoadingMoreSessions={isLoadingMoreSessions} activeSessions={activeSessions} backgroundSessionIds={backgroundSessionIds}
+        attentionSessionIds={attentionSessionIds} failedSessionIds={failedSessionIds} currentTime={currentTime}
+        sessionRenameId={sessionRenameId} sessionRenameDraft={sessionRenameDraft} onRenameDraftChange={onRenameDraftChange}
+        onStartEditingSession={onStartEditingSession} onCancelEditingSession={onCancelEditingSession}
+        onSaveEditingSession={onSaveEditingSession} onProjectSelect={onProjectSelect} onSessionSelect={onSessionSelect}
+        onArchiveSession={onArchiveSession} onDeleteSession={onDeleteSession} onForkSession={onForkSession}
+        onLoadMoreSessions={onLoadMoreSessions} selectedSessionIds={selectedSessionIds} onSetSessionSelection={onSetSessionSelection}
+        onToggleSessionSelected={onToggleSessionSelected} onCancelSessionSelection={onCancelSessionSelection}
+        onDeleteSelectedSessions={onDeleteSelectedSessions} t={t} />
     </div>
   );
 }
 
-/**
- * Memoized: a websocket session delta re-renders the sidebar roughly every
- * 0.5-2s during a run, and a rename keystroke re-renders it per character.
- *
- * Both renames are resolved to scalars by SidebarProjectList and the sorted
- * session array is cached per project, so a keystroke changes props on exactly
- * one row and every other row's compare succeeds. See sidebarRowProps.test.tsx.
- */
+/** Stable scalar props keep unrelated projects idle during streamed session updates and renaming. */
 export default memo(SidebarProjectItem);

@@ -50,7 +50,8 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     const sidebar = page.locator('.sidebar-material');
     await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
     const title = sidebar.locator('.sidebar-project-surface').first();
-    if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
+    const expand = title.getByRole('button', { name: 'Expand conversations', exact: true });
+    if (await expand.count() > 0) await expand.click();
     const project = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(project).toBeVisible();
     if (scenario.unread) sendStatus();
