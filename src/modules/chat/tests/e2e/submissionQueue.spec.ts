@@ -52,9 +52,13 @@ for (const width of [390, 1440]) test(`failed queue heads block following inputs
   const glass = await card(b).evaluate(element => ({ background: getComputedStyle(element).backgroundColor, filter: getComputedStyle(element).backdropFilter }));
   expect(glass.filter).toContain('blur(');
   expect(glass.background).toMatch(/\/\s*0\.|rgba\([^)]*,\s*0\./);
-  await expect.poll(() => card(b).evaluate(element => {
-    const color = getComputedStyle(element).borderColor.match(/[\d.]+/g)?.map(Number) ?? [];
-    return color[0] > color[2];
+  await expect(card(b)).toHaveCSS('border-top-width', '0px');
+  await expect(card(b)).toHaveCSS('box-shadow', 'none');
+  const header = card(b).locator('.submission-queue-header');
+  await expect(header).toHaveCSS('border-bottom-width', '0px');
+  await expect.poll(() => header.evaluate(element => {
+    const color = getComputedStyle(element).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+    return color[0] > color[2] && color[3] > 0;
   })).toBe(true);
   await page.screenshot({ path: `tmp/submission-queue-${width}.png` });
   await page.evaluate(() => document.documentElement.classList.add('dark'));

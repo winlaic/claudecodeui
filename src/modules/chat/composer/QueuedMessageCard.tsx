@@ -29,7 +29,7 @@ export default function QueuedMessageCard({
   const { t } = useTranslation('chat');
 
   return (
-    <div className="composer-pending-card settings-content-enter mx-auto mb-2 chat-content-width rounded-xl border border-dashed px-3 py-2">
+    <div className="composer-pending-card settings-content-enter mx-auto mb-2 chat-content-width rounded-xl px-3 py-2">
       <div className="flex items-start gap-2.5">
         <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/60" aria-hidden />
 

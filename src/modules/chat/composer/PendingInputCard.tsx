@@ -29,8 +29,8 @@ export default function PendingInputCard({ input, canSubmit = true, onRetryInput
   const actionClass = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-30';
   const status = input.status === 'queued' ? canSubmit ? 'queued' : 'waiting' : input.status === 'blocked' ? 'failed' : input.status;
   return <>
-    <div data-failed={failed} data-status={input.status} className="composer-pending-card chat-content-width mx-auto mb-1.5 rounded-xl border px-3 pb-2 pt-1">
-      <div className="submission-queue-header -mx-3 mb-1 flex items-center justify-between gap-2 border-b px-3 pb-0.5">
+    <div data-failed={failed} data-status={input.status} className="composer-pending-card chat-content-width mx-auto mb-1.5 rounded-xl px-3 pb-2 pt-1">
+      <div className="submission-queue-header -mx-3 -mt-1 mb-1 flex items-center justify-between gap-2 rounded-t-xl px-3 pb-0.5 pt-1">
         <div className="min-w-0 flex-1">
           <div className={`flex min-h-7 items-center gap-1.5 text-[11px] font-medium ${failed ? 'text-destructive/80 dark:text-red-300/80' : 'text-primary/75'}`}>
             {['sending', 'restoring', 'discarding'].includes(input.status) && <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden />}
