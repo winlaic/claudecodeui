@@ -37,6 +37,7 @@ const renderRow = (state: { isProcessing: boolean; hasBackgroundWork: boolean })
     session: SESSION,
     selectedSession: null,
     needsAttention: false,
+    failed: false,
     currentTime: NOW,
     isEditing: false,
     renameDraft: '',
@@ -60,23 +61,25 @@ beforeEach(() => {
   recordedOptionsProps.length = 0;
 });
 
-test('recent activity alone stays neutral and background work breathes a green halo without a spinner', () => {
+test('recent activity alone stays neutral and background work shows a spinner', () => {
   const idle = renderRow({ isProcessing: false, hasBackgroundWork: false });
-  assert.ok(idle.container.querySelector('[data-session-tone="neutral"][data-session-working="false"]'));
+  assert.ok(idle.container.querySelector('[data-session-status="neutral"][data-session-working="false"]'));
   idle.unmount();
 
   const { container } = renderRow({ isProcessing: false, hasBackgroundWork: true });
 
-  assert.ok(container.querySelector('[data-session-tone="green"][data-session-working="true"]'));
+  assert.ok(container.querySelector('[data-session-status="neutral"][data-session-working="true"]'));
+  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 1);
   assert.equal(container.querySelectorAll('[role="status"]:not(.sr-only)').length, 0);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
   assert.equal(recordedOptionsProps.at(-1)?.isProcessing, false, 'the row is not locked the way a responding one is');
 });
 
-test('a response in flight breathes its halo and retains the foreground operation guard', () => {
+test('a response in flight shows its spinner and retains the foreground operation guard', () => {
   const { container } = renderRow({ isProcessing: true, hasBackgroundWork: false });
 
-  assert.ok(container.querySelector('[data-session-tone="green"][data-session-working="true"]'));
+  assert.ok(container.querySelector('[data-session-status="neutral"][data-session-working="true"]'));
+  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 1);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
   assert.equal(recordedOptionsProps[0].isProcessing, true);
 });

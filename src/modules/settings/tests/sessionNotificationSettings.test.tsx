@@ -6,13 +6,22 @@ import type { NotificationPreferencesState } from '@/shared/types';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key.split('.').pop() }) }));
 afterEach(() => { vi.unstubAllGlobals(); });
-const preferences: NotificationPreferencesState = { channels: { inApp: false, webPush: false, desktop: false, sound: true }, events: { actionRequired: true, stop: true, error: true } };
+const preferences: NotificationPreferencesState = { channels: { inApp: false, webPush: false, desktop: false, sound: true }, events: { actionRequired: true, stop: true, error: true }, inAppDurationSeconds: 10 };
 
 test('the in-page switch edits the notification draft without changing other channels', () => {
   const change = vi.fn();
   render(<SessionNotificationSettings preferences={preferences} onChange={change} />);
   fireEvent.click(screen.getByRole('switch', { name: 'inApp' }));
   expect(change).toHaveBeenCalledWith({ ...preferences, channels: { ...preferences.channels, inApp: true } });
+});
+
+test('the in-page card duration can be set to persistent or a timed dismissal', () => {
+  const change = vi.fn();
+  render(<SessionNotificationSettings preferences={preferences} onChange={change} />);
+  fireEvent.change(screen.getByRole('combobox', { name: 'duration' }), { target: { value: '0' } });
+  expect(change).toHaveBeenCalledWith({ ...preferences, inAppDurationSeconds: 0 });
+  fireEvent.change(screen.getByRole('combobox', { name: 'duration' }), { target: { value: '30' } });
+  expect(change).toHaveBeenLastCalledWith({ ...preferences, inAppDurationSeconds: 30 });
 });
 
 test('system permission is requested by the toggle, never by opening settings', async () => {

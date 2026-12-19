@@ -56,7 +56,7 @@ function scrollSentinelIntoView(isIntersecting = true): void {
   });
 }
 
-const t = ((key: string, fallback?: string) => fallback ?? key) as unknown as SidebarProjectListProps['t'];
+const t = ((key: string, fallback?: string | { defaultValue?: string }) => typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key) as unknown as SidebarProjectListProps['t'];
 const NOW = new Date('2026-08-21T10:00:00.000Z');
 const noop = () => {};
 

@@ -46,6 +46,7 @@ type SidebarProjectItemProps = {
   activeSessions: ReadonlySet<string>;
   backgroundSessionIds: ReadonlySet<string>;
   attentionSessionIds: ReadonlySet<string>;
+  failedSessionIds?: ReadonlySet<string>;
   onNewSession: (project: Project) => void;
   onStartEditingSession: (projectId: string, sessionId: string, initialName: string) => void;
   onCancelEditingSession: () => void;
@@ -99,6 +100,7 @@ function SidebarProjectItem({
   activeSessions,
   backgroundSessionIds,
   attentionSessionIds,
+  failedSessionIds,
   onNewSession,
   onStartEditingSession,
   onCancelEditingSession,
@@ -160,28 +162,22 @@ function SidebarProjectItem({
 
   return (
     <div className={cn('md:space-y-1', isDeleting && 'opacity-50 pointer-events-none')}>
-      <div className="sticky top-0 z-10 md:group group">
+      <div className="sidebar-project-heading sticky top-0 z-10 md:group group">
         {isCompact && (
         <div>
           <div
             data-project-selected={isSelected}
-            className={cn(
-              'sidebar-glass-item sidebar-project-surface p-3 mx-3 my-1 rounded-lg border border-border/50 active:scale-[0.98] transition-all duration-150',
-              isSelected && 'border-primary/20',
-              isStarred &&
-                !isSelected &&
-                'border-yellow-200/30 dark:border-yellow-800/30',
-            )}
+            className="sidebar-project-surface mx-2 my-0.5 rounded-lg border border-transparent p-2 transition-colors duration-150"
             onClick={toggleProject}
           >
             <div className="flex items-center justify-between">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <button
                   className={cn(
-                    'w-8 h-8 rounded-lg flex items-center justify-center active:scale-90 transition-all duration-150 border',
+                    'w-7 h-7 rounded-md flex items-center justify-center transition-colors duration-150',
                     isStarred
-                      ? 'bg-amber-500/10 border-amber-500/20'
-                      : 'bg-muted/50 border-border/50',
+                      ? 'text-amber-600 dark:text-amber-400'
+                      : 'text-muted-foreground/65 hover:bg-muted/50',
                   )}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -228,8 +224,9 @@ function SidebarProjectItem({
                     />
                   ) : (
                     <>
-                      <div className="flex min-w-0 flex-1 items-center justify-between">
-                        <h3 className="sidebar-project-title truncate text-sm font-medium">{project.displayName}</h3>
+                      <div className="flex min-w-0 flex-1 items-center gap-2">
+                        <h3 className="sidebar-project-title min-w-0 flex-1 truncate text-sm font-medium" title={project.fullPath}>{project.displayName}</h3>
+                        <span className="sidebar-project-detail text-[10px] tabular-nums" aria-label={sessionCountLabel}>{sessionCountDisplay}</span>
                         {tasksEnabled && (
                           <TaskIndicator
                             status={taskStatus}
@@ -238,7 +235,6 @@ function SidebarProjectItem({
                           />
                         )}
                       </div>
-                      <p className="sidebar-project-detail text-xs">{sessionCountLabel}</p>
                     </>
                   )}
                 </div>
@@ -269,26 +265,26 @@ function SidebarProjectItem({
                 ) : (
                   <>
                     <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-red-500/10 active:scale-90 dark:border-red-800 dark:bg-red-900/30"
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/65 transition-colors hover:bg-destructive/10 hover:text-destructive"
                       onClick={(event) => {
                         event.stopPropagation();
                         onDeleteProject(project);
                       }}
                     >
-                      <Trash2 className="h-4 w-4 text-red-600 dark:text-red-400" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </button>
 
                     <button
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/50 bg-muted/50 text-muted-foreground active:scale-90"
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/65 transition-colors hover:bg-muted/50 hover:text-foreground"
                       onClick={(event) => {
                         event.stopPropagation();
                         onStartEditingProject(project);
                       }}
                     >
-                      <Edit3 className="h-4 w-4" />
+                      <Edit3 className="h-3.5 w-3.5" />
                     </button>
 
-                    <div className="flex h-6 w-6 items-center justify-center rounded-md bg-muted/40 text-muted-foreground">
+                    <div className="flex h-6 w-6 items-center justify-center text-muted-foreground/60">
                       {isExpanded ? (
                         <ChevronDown className="h-3 w-3" />
                       ) : (
@@ -307,7 +303,7 @@ function SidebarProjectItem({
         <Button
           variant="ghost"
           data-project-selected={isSelected}
-          className="sidebar-glass-item sidebar-project-surface sticky top-0 z-10 flex w-full justify-between p-2 h-auto font-normal"
+          className="sidebar-project-surface sticky top-0 z-10 flex w-full justify-between rounded-lg p-2 h-auto font-normal"
           onClick={selectAndToggleProject}
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -357,19 +353,13 @@ function SidebarProjectItem({
                   </div>
                 </div>
               ) : (
-                <div>
-                  <div className="sidebar-project-title truncate text-sm font-medium" title={project.displayName}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="sidebar-project-title min-w-0 flex-1 truncate text-sm font-medium" title={project.fullPath}>
                     {project.displayName}
                   </div>
-                  <div className="sidebar-project-detail text-xs">
+                  <span className="sidebar-project-detail shrink-0 text-[10px] tabular-nums" aria-label={sessionCountLabel}>
                     {sessionCountDisplay}
-                    {project.fullPath !== project.displayName && (
-                      <span className="ml-1" title={project.fullPath}>
-                        {' - '}
-                        {project.fullPath.length > 25 ? `...${project.fullPath.slice(-22)}` : project.fullPath}
-                      </span>
-                    )}
-                  </div>
+                  </span>
                 </div>
               )}
             </div>
@@ -443,6 +433,7 @@ function SidebarProjectItem({
         activeSessions={activeSessions}
         backgroundSessionIds={backgroundSessionIds}
         attentionSessionIds={attentionSessionIds}
+        failedSessionIds={failedSessionIds}
         currentTime={currentTime}
         sessionRenameId={sessionRenameId}
         sessionRenameDraft={sessionRenameDraft}

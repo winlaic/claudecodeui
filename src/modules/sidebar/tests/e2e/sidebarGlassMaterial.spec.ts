@@ -13,7 +13,7 @@ async function readMaterial(row: Locator) {
 }
 
 for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }, { width: 1440, height: 900, sidebarWidth: 220 }]) {
-  for (const theme of ['light', 'dark'] as const) test(`solid project headers and glass session lists keep controls native at ${viewport.width}px/sidebar ${'sidebarWidth' in viewport ? viewport.sidebarWidth : 'default'} in ${theme}`, async ({ page, request, context }) => {
+  for (const theme of ['light', 'dark'] as const) test(`quiet project headings and flat session lists keep controls native at ${viewport.width}px/sidebar ${'sidebarWidth' in viewport ? viewport.sidebarWidth : 'default'} in ${theme}`, async ({ page, request, context }) => {
     test.setTimeout(120_000);
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
     let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
@@ -52,17 +52,17 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     const sidebar = page.locator('.sidebar-material');
     await expect(sidebar).toBeVisible();
     await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
-    const project = sidebar.locator('.sidebar-glass-item').filter({ hasText: 'Glass reference project' }).first();
+    const project = sidebar.locator('.sidebar-project-surface').filter({ hasText: 'Glass reference project' }).first();
     await expect(project).toBeVisible();
     const projectMaterial = await readMaterial(project);
-    expect(projectMaterial.shadow).not.toBe('none');
+    expect(projectMaterial.shadow).toBe('none');
     expect(projectMaterial.gradient).toBe('none');
     expect(projectMaterial.blur).toBe('none');
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const newSession = sidebar.getByRole('button', { name: 'New Session', exact: true });
     if (!await newSession.isVisible()) await project.click();
     await expect(newSession).toBeVisible();
-    const session = sidebar.locator('[data-session-id="e2e-main"] .sidebar-glass-item');
+    const session = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(session).toBeVisible();
     const scroller = sidebar.locator('.overflow-auto').first();
     const actionTop = (await newSession.boundingBox())!.y;
@@ -76,7 +76,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect((await readMaterial(project)).blur).toBe('none');
     await scroller.evaluate(element => { element.scrollTop = 0; });
     const sessionMaterial = await readMaterial(session);
-    expect(sessionMaterial.shadow).not.toBe('none');
+    expect(sessionMaterial.shadow).toBe('none');
     expect(sessionMaterial.blur).toBe('none');
     await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
     const rows = sidebar.getByTestId('recent-conversation-row');
@@ -85,7 +85,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
       const style = getComputedStyle(element);
       return { shadow: style.boxShadow, blur: style.backdropFilter, filter: style.filter };
     }));
-    expect(materials.every(material => material.shadow !== 'none')).toBe(true);
+    expect(materials.every(material => material.shadow === 'none')).toBe(true);
     expect(materials.every(material => material.blur === 'none' && material.filter === 'none')).toBe(true);
     await expect(sidebar.locator('feDisplacementMap')).toHaveCount(0);
     await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });

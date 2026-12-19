@@ -408,6 +408,8 @@ export function useProjectsState({
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [selectedSession, setSelectedSession] = useState<ProjectSession | null>(null);
   const [attentionSessionIds, setAttentionSessionIds] = useState<Set<string>>(new Set());
+  // Failed run indicators remain until the user opens that session, independently of unread output.
+  const [failedSessionIds, setFailedSessionIds] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState<AppTab>(readPersistedTab);
 
   useEffect(() => {
@@ -529,6 +531,12 @@ export function useProjectsState({
         return previous;
       }
 
+      const next = new Set(previous);
+      next.delete(targetSessionId);
+      return next;
+    });
+    setFailedSessionIds((previous) => {
+      if (!previous.has(targetSessionId)) return previous;
       const next = new Set(previous);
       next.delete(targetSessionId);
       return next;
@@ -783,6 +791,13 @@ export function useProjectsState({
         ? event.sessionId
         : null;
       const viewedSessionId = selectedSessionRef.current?.id ?? sessionId ?? null;
+
+      const failed = event.kind === 'error'
+        || (event.kind === 'complete' && event.success === false && event.aborted !== true)
+        || (event.kind === 'session_notification' && (event as { notice?: { event?: string } }).notice?.event === 'failed');
+      if (failed && eventSessionId && eventSessionId !== viewedSessionId) {
+        setFailedSessionIds(previous => previous.has(eventSessionId) ? previous : new Set(previous).add(eventSessionId));
+      }
 
       if (
         eventSessionId
@@ -1287,6 +1302,7 @@ export function useProjectsState({
       selectedProject,
       selectedSession,
       attentionSessionIds,
+      failedSessionIds,
       onProjectSelect: handleProjectSelect,
       onProjectCreated: registerCreatedProject,
       onSessionSelect: handleSessionSelect,
@@ -1305,6 +1321,7 @@ export function useProjectsState({
     }),
     [
       attentionSessionIds,
+      failedSessionIds,
       handleNewSession,
       handleProjectDelete,
       handleProjectSelect,

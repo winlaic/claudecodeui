@@ -1,9 +1,9 @@
 import { memo, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, Square, Trash2, X } from 'lucide-react';
+import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, RotateCw, Square, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, buttonVariants } from '@/shared/ui';
+import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo } from '@/shared/ui';
 import { appPath, cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider } from '@/shared/types';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
@@ -24,6 +24,7 @@ type SidebarSessionItemProps = {
   hasBackgroundWork: boolean;
   /** Legacy workspace membership names unread content; pending questions come from the global status snapshot. */
   needsAttention: boolean;
+  failed: boolean;
   currentTime: Date;
   /** Resolved for this row, so a keystroke elsewhere does not invalidate it. */
   isEditing: boolean;
@@ -55,6 +56,7 @@ function SidebarSessionItem({
   isProcessing,
   hasBackgroundWork,
   needsAttention,
+  failed,
   currentTime,
   isEditing,
   renameDraft,
@@ -78,7 +80,7 @@ function SidebarSessionItem({
   const isSelected = selectedSession?.id === session.id;
   const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
   const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
-  const status = useSessionRowStatus(session.id, needsAttention, isProcessing || hasBackgroundWork, t);
+  const status = useSessionRowStatus(session.id, needsAttention, failed, t, isProcessing || hasBackgroundWork);
   const providerLabel = PROVIDER_LABELS[session.__provider];
 
   // The desktop controls live in SessionOptions, which owns the rename panel and
@@ -162,24 +164,18 @@ function SidebarSessionItem({
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           aria-describedby={status.statusId}
-          data-session-tone={status.tone}
-          data-session-working={status.working}
+          data-session-status={status.status}
+          data-session-working={isProcessing || hasBackgroundWork}
           data-session-selected={isSelected}
           data-session-checked={isChecked}
           aria-current={isSelected ? 'page' : undefined}
           tabIndex={isSelecting ? 0 : undefined}
-          className="sidebar-session-surface sidebar-glass-item relative rounded-md border border-border/30 p-2 transition-colors duration-150"
+          className="sidebar-session-surface relative rounded-md px-2 py-2 pl-5 transition-colors duration-150"
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={isSelecting ? handleSelectionKeyDown : undefined}
         >
           <div className="flex items-center gap-2">
             {selectionIcon}
-            <div
-              className="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 bg-muted/50"
-            >
-              <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
-            </div>
-
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <div
@@ -188,6 +184,7 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
+                {(isProcessing || hasBackgroundWork) && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent working' })} />}
                 {compactSessionAge && (
                   <span className="ml-auto flex-shrink-0 text-[11px] text-muted-foreground">{compactSessionAge}</span>
                 )}
@@ -394,14 +391,13 @@ function SidebarSessionItem({
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
           aria-describedby={status.statusId}
-          data-session-tone={status.tone}
-          data-session-working={status.working}
           data-session-selected={isSelected}
           data-session-checked={isChecked}
           aria-current={isSelected ? 'page' : undefined}
+          data-session-status={status.status}
+          data-session-working={isProcessing || hasBackgroundWork}
           className={cn(
-            buttonVariants({ variant: 'ghost' }),
-            'sidebar-session-surface sidebar-glass-item h-auto w-full justify-start rounded-md border border-border/30 p-2 text-left font-normal transition-colors duration-150',
+            'sidebar-session-surface block h-auto w-full justify-start rounded-md px-2 py-1.5 pl-5 text-left font-normal transition-colors duration-150',
             isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
           )}
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
@@ -424,11 +420,6 @@ function SidebarSessionItem({
         >
           <div className="flex w-full min-w-0 items-center gap-2">
             {selectionIcon}
-            <div
-              className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md bg-muted/50"
-            >
-              <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
-            </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <div
@@ -443,6 +434,7 @@ function SidebarSessionItem({
                 >
                   {sessionView.sessionName}
                 </div>
+                {(isProcessing || hasBackgroundWork) && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent working' })} />}
                 {compactSessionAge && (
                   <span
                     className={cn(

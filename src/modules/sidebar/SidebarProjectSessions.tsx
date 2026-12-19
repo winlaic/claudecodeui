@@ -25,6 +25,7 @@ type SidebarProjectSessionsProps = {
   activeSessions: ReadonlySet<string>;
   backgroundSessionIds: ReadonlySet<string>;
   attentionSessionIds: ReadonlySet<string>;
+  failedSessionIds?: ReadonlySet<string>;
   currentTime: Date;
   /** The session being renamed, when it belongs to this project. */
   sessionRenameId: string | null;
@@ -80,6 +81,7 @@ export default function SidebarProjectSessions({
   activeSessions,
   backgroundSessionIds,
   attentionSessionIds,
+  failedSessionIds,
   currentTime,
   sessionRenameId,
   sessionRenameDraft,
@@ -201,9 +203,9 @@ export default function SidebarProjectSessions({
     <div className="ml-1.5 space-y-1 border-l border-border/70 pl-1.5">
       <div className={cn('flex min-w-0 items-center gap-2 py-1', isCompact && 'px-3')}>
         <Button
-          variant="default"
+          variant="ghost"
           size="sm"
-          className="h-8 min-w-0 flex-1 gap-2 px-2 text-xs font-medium"
+          className="h-8 min-w-0 flex-1 justify-start gap-2 px-2 text-xs font-normal text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           onClick={() => {
             if (isCompact) onProjectSelect(project);
             onNewSession(project);
@@ -344,6 +346,7 @@ export default function SidebarProjectSessions({
                     isProcessing={isSessionRunning(session)}
                     hasBackgroundWork={backgroundSessionIds.has(session.id)}
                     needsAttention={attentionSessionIds.has(session.id)}
+                    failed={failedSessionIds?.has(session.id) ?? false}
                     currentTime={currentTime}
                     onRenameDraftChange={onRenameDraftChange}
                     isEditing={session.id === sessionRenameId}

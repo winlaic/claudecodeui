@@ -36,6 +36,8 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
   }, [activeSessionId]);
   // Synchronous delivery reads the last saved preferences before React has committed their state.
   const preferenceRef = useRef(createDefaultNotificationPreferences());
+  // Saved lifetime changes also update already-visible cards and their timers.
+  const [inAppDurationSeconds, setInAppDurationSeconds] = useState<NotificationPreferencesState['inAppDurationSeconds']>(10);
   // Prevent an older initial fetch from replacing a preference save that completed while it was in flight.
   const revision = useRef(0);
   // Native notification cleanup survives asynchronous browser delivery and is released on disable/unmount.
@@ -52,6 +54,7 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
   const updatePreferences = useCallback((value: NotificationPreferencesState) => {
     revision.current++;
     preferenceRef.current = normalizeNotificationPreferences(value);
+    setInAppDurationSeconds(preferenceRef.current.inAppDurationSeconds);
     finishPreferenceLoad();
     if (!preferenceRef.current.channels.inApp) setNotices([]);
     if (!preferenceRef.current.channels.browser) { nativeCleanups.current.forEach(close => close()); nativeCleanups.current.clear(); }
@@ -101,7 +104,7 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen, acti
   const actions = useMemo(() => ({ subscribe, updatePreferences, openNotice, dismissPopup: dismiss, clearPopups }), [subscribe, updatePreferences, openNotice, dismiss, clearPopups]);
   return <SessionNotificationActionsContext.Provider value={actions}>
     {children}
-    <SessionNotificationCards notices={notices} onDismiss={dismiss} onOpen={openNotice} />
+    <SessionNotificationCards notices={notices} durationSeconds={inAppDurationSeconds} onDismiss={dismiss} onOpen={openNotice} />
     <Toast toast={toast} />
   </SessionNotificationActionsContext.Provider>;
 }

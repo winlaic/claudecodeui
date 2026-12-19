@@ -10,7 +10,7 @@ import type { NotificationPreferencesState, ServerEvent, SessionNotificationNoti
 const mocks = vi.hoisted(() => ({ preferences: vi.fn() }));
 vi.mock('@/shared/api', () => ({ api: { settings: { notificationPreferences: mocks.preferences } } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key.split('.').pop() }) }));
-const prefs = (inApp = false, browser = false): NotificationPreferencesState => ({ channels: { inApp, browser, webPush: false, desktop: false, sound: true }, events: { actionRequired: true, stop: true, error: true } });
+const prefs = (inApp = false, browser = false): NotificationPreferencesState => ({ channels: { inApp, browser, webPush: false, desktop: false, sound: true }, events: { actionRequired: true, stop: true, error: true }, inAppDurationSeconds: 10 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 const notice = (sessionId = 's1', id = 'run1', event: SessionNotificationNotice['event'] = 'finished'): ServerEvent => ({
   kind: 'session_notification', sessionId, notice: { id, sessionId, provider: 'codex', projectName: sessionId === 's1' ? 'Project A' : 'Project B', sessionName: 'Conversation', event },
@@ -89,6 +89,33 @@ test('hover pauses the lifetime, and leaving starts a complete new ten-second in
   await act(async () => { vi.advanceTimersByTime(9999); });
   expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(false);
   await act(async () => { vi.advanceTimersByTime(1); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(true);
+});
+
+test('persistent in-page cards stay open until opened or dismissed', async () => {
+  vi.useFakeTimers(); const app = await mount({ ...prefs(true), inAppDurationSeconds: 0 }); await app.emit(notice());
+  await act(async () => { vi.advanceTimersByTime(10 * 60_000); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'close' }));
+  await act(async () => { vi.advanceTimersByTime(240); });
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+});
+
+test.each([5, 30] as const)('in-page cards use the configured %s second lifetime', async duration => {
+  vi.useFakeTimers(); const app = await mount({ ...prefs(true), inAppDurationSeconds: duration }); await app.emit(notice());
+  await act(async () => { vi.advanceTimersByTime(duration * 1_000 - 1); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(false);
+  await act(async () => { vi.advanceTimersByTime(1); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(true);
+});
+
+test('changing the saved lifetime updates visible cards', async () => {
+  vi.useFakeTimers(); const app = await mount(prefs(true)); await app.emit(notice());
+  await app.update({ ...prefs(true), inAppDurationSeconds: 0 });
+  await act(async () => { vi.advanceTimersByTime(60_000); });
+  expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(false);
+  await app.update({ ...prefs(true), inAppDurationSeconds: 5 });
+  await act(async () => { vi.advanceTimersByTime(5_000); });
   expect(screen.getByRole('listitem').classList.contains('is-closing')).toBe(true);
 });
 

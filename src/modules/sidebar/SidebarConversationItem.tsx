@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
+import { RotateCw } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { LLMProviderLogo } from '@/shared/ui';
 import { appPath, cn } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
 import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
@@ -26,7 +26,7 @@ export default function SidebarConversationItem({ conversation, selectedSession,
   const background = sessionActions.backgroundSessionIds.has(conversation.sessionId);
   const busy = sessionActions.activeSessions.has(conversation.sessionId);
   const isProcessing = busy && !background;
-  const status = useSessionRowStatus(conversation.sessionId, sessionActions.attentionSessionIds.has(conversation.sessionId), busy || background, t);
+  const status = useSessionRowStatus(conversation.sessionId, sessionActions.attentionSessionIds.has(conversation.sessionId), sessionActions.failedSessionIds?.has(conversation.sessionId) ?? false, t, busy || background);
   const rename = sessionActions.activeRename;
   const sessionRename = rename?.target === 'session' && rename.id === conversation.sessionId ? rename : null;
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -37,15 +37,15 @@ export default function SidebarConversationItem({ conversation, selectedSession,
   return <div className="group relative">
     <span id={status.statusId} role="status" className="sr-only">{status.statusLabel}</span>
     <a href={appPath(`/session/${conversation.sessionId}`)} onClick={handleClick} aria-describedby={status.statusId}
-      data-testid="recent-conversation-row" data-session-tone={status.tone} data-session-working={status.working}
+      data-testid="recent-conversation-row" data-session-status={status.status} data-session-working={busy || background}
       data-session-selected={isSelected} aria-current={isSelected ? 'page' : undefined}
-      className={cn('sidebar-session-surface sidebar-glass-item flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left text-foreground transition-colors',
+      className={cn('sidebar-session-surface flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 pl-5 text-left text-foreground transition-colors',
         pins ? 'pr-[4.5rem]' : 'pr-11')}>
-      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md bg-muted/60">
-        <LLMProviderLogo provider={conversation.provider} className="h-3.5 w-3.5" />
-      </span>
       <span className="min-w-0 flex-1">
-        <span className="sidebar-session-title block truncate text-[13px] leading-4">{conversation.sessionTitle}</span>
+        <span className="flex items-center gap-2">
+          <span className="sidebar-session-title block min-w-0 flex-1 truncate text-[13px] leading-5">{conversation.sessionTitle}</span>
+          {(busy || background) && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent working' })} />}
+        </span>
         <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
           <span className="truncate">{conversation.projectDisplayName}</span>
           {age && <><span className="flex-shrink-0 text-muted-foreground/40">·</span>

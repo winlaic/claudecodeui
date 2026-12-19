@@ -29,6 +29,7 @@ export default function SidebarProjectList({
   activeSessions,
   backgroundSessionIds,
   attentionSessionIds,
+  failedSessionIds,
   isProjectStarred,
   onRenameDraftChange,
   onToggleProject,
@@ -130,6 +131,7 @@ export default function SidebarProjectList({
                 activeSessions={activeSessions}
                 backgroundSessionIds={backgroundSessionIds}
                 attentionSessionIds={attentionSessionIds}
+                failedSessionIds={failedSessionIds}
                 onNewSession={onNewSession}
                 onStartEditingSession={onStartEditingSession}
                 onCancelEditingSession={onCancelEditingSession}

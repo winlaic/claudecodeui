@@ -1,74 +1,63 @@
 @layer components {
-  .sidebar-session-surface[data-session-tone] {
+  .sidebar-session-surface[data-session-status] {
     position: relative;
     isolation: isolate;
-    --session-row-background: hsl(var(--muted) / 0.4);
-    --session-tint-opacity: 0.1;
-    --session-selection-opacity: 0.22;
-    background-color: var(--session-row-background);
-  }
-
-  .dark .sidebar-session-surface {
-    --session-tint-opacity: 0.14;
-    --session-selection-opacity: 0.3;
-  }
-
-  .sidebar-session-surface[data-session-tone='orange'] {
-    --session-tone-rgb: 245 158 11;
-    --session-row-background: rgb(var(--session-tone-rgb) / var(--session-tint-opacity));
-  }
-
-  .sidebar-session-surface[data-session-tone='green'] {
-    --session-tone-rgb: 34 197 94;
-    --session-row-background: rgb(var(--session-tone-rgb) / var(--session-tint-opacity));
-  }
-
-  /* Only active work paints an external halo; idle tinted rows have no glow. */
-  .sidebar-session-surface[data-session-working='true']::before {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
     background: transparent;
-    box-shadow: 0 0 6px 1px rgb(var(--session-tone-rgb) / 0.4), 0 0 13px 1px rgb(var(--session-tone-rgb) / 0.16);
-    content: '';
-    pointer-events: none;
-    animation: sidebar-session-breath 2s ease-in-out infinite;
+    border-color: transparent;
+    box-shadow: none;
   }
 
-  @keyframes sidebar-session-breath {
-    0%, 100% { opacity: 0.4; }
-    50% { opacity: 1; }
+  .sidebar-session-surface[data-session-status]:hover {
+    background: hsl(var(--muted) / 0.52);
   }
+
+  .sidebar-session-surface:focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.65);
+    outline-offset: -2px;
+  }
+
+  .sidebar-session-surface[data-session-status][data-session-selected='true'],
+  .sidebar-session-surface[data-session-status][data-session-checked='true'] {
+    background: hsl(var(--muted) / 0.78);
+    box-shadow: none;
+  }
+
+  .sidebar-session-surface[data-session-status]::before {
+    position: absolute;
+    left: 7px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: transparent;
+    content: '';
+    transform: translateY(-50%);
+  }
+
+  .sidebar-session-surface[data-session-status='completed']::before { background: rgb(34 197 94 / 0.68); }
+  .sidebar-session-surface[data-session-status='pending']::before { background: rgb(245 158 11 / 0.76); }
+  .sidebar-session-surface[data-session-status='failed']::before { background: rgb(239 68 68 / 0.76); }
+
+  .sidebar-session-spinner {
+    color: hsl(var(--muted-foreground) / 0.72);
+    animation: sidebar-session-spin 1.2s linear infinite;
+  }
+
+  @keyframes sidebar-session-spin { to { transform: rotate(360deg); } }
 
   @media (prefers-reduced-motion: reduce) {
-    .sidebar-session-surface[data-session-working='true']::before {
-      animation: none;
-    }
+    .sidebar-session-spinner { animation: none; }
   }
 
-  /* List controls share the frame's blur. Header actions opt in; navigation and footer links stay plain. */
-  .sidebar-list-material :is(button, a),
+  /* Header actions opt in; navigation rows stay quiet and text-first. */
   .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
     background-image: var(--glass-control-highlight);
     box-shadow: var(--glass-control-shadow);
   }
 
   /* Semantic button variants keep their own colors. */
-  :where(.sidebar-list-material) :where(button, a),
   :where(.sidebar-material) :where(.sidebar-glass-action) {
     background-color: hsl(var(--muted) / 0.4);
-  }
-
-  /* The native ghost hover/press states must not replace the status tint. */
-  .sidebar-session-surface[data-session-tone]:is(:hover, :active) {
-    background-color: var(--session-row-background);
-    background-image: linear-gradient(rgb(255 255 255 / 0.06), rgb(255 255 255 / 0.06)), var(--glass-control-highlight);
-  }
-
-  /* Selection is an inset neutral contour, separate from the external status halo. */
-  .sidebar-session-surface:is([data-session-selected='true'], [data-session-checked='true']) {
-    box-shadow: inset 0 0 0 1px hsl(var(--foreground) / var(--session-selection-opacity)), var(--glass-control-shadow);
   }
 
   .sidebar-session-title {
@@ -79,18 +68,21 @@
     font-weight: 500;
   }
 
-  /* Project headings use an opaque neutral card, with shared typography in both sidebar layouts. */
+  /* Project headings follow the same quiet neutral hierarchy in both layouts. */
+  .sidebar-project-heading { background: #f8fbff; }
+  .dark .sidebar-project-heading { background: #171f30; }
+
   .sidebar-material .sidebar-project-surface,
   .sidebar-material .sidebar-project-surface:is(:hover, :active) {
     --project-card-background: 247 248 250;
     --project-card-title: 32 37 44;
     --project-card-detail: 98 105 115;
     --project-card-contour: 32 37 44 / 0.14;
-    --project-card-shadow: 0 1px 2px rgb(17 24 39 / 0.045), 0 4px 12px rgb(17 24 39 / 0.055);
-    background-color: rgb(var(--project-card-background));
+    --project-card-shadow: none;
+    background-color: transparent;
     background-image: none;
-    border-color: rgb(var(--project-card-title) / 0.08);
-    border-radius: 12px;
+    border-color: transparent;
+    border-radius: 8px;
     color: rgb(var(--project-card-title));
     box-shadow: var(--project-card-shadow);
     backdrop-filter: none;
@@ -102,24 +94,24 @@
     --project-card-title: 238 241 245;
     --project-card-detail: 166 173 183;
     --project-card-contour: 238 241 245 / 0.18;
-    --project-card-shadow: 0 1px 2px rgb(0 0 0 / 0.12), 0 4px 12px rgb(0 0 0 / 0.18);
+    --project-card-shadow: none;
   }
+
+  .sidebar-material .sidebar-project-surface:hover,
+  .sidebar-material .sidebar-project-surface[data-project-selected='true'] {
+    background-color: hsl(var(--muted) / 0.52);
+  }
+
+  .sidebar-material .sidebar-project-surface[data-project-selected='true'] { background-color: hsl(var(--muted) / 0.78); }
 
   .sidebar-project-title { color: rgb(var(--project-card-title)); }
   .sidebar-project-detail { color: rgb(var(--project-card-detail)); }
 
-  /* Selection adds a quiet contour while keeping the card's neutral palette and shadow. */
-  .sidebar-material .sidebar-project-surface[data-project-selected='true'] {
-    box-shadow: inset 0 0 0 1px rgb(var(--project-card-contour)), var(--project-card-shadow);
-  }
+  /* Selected project headers retain the same flat material. */
+  .sidebar-material .sidebar-project-surface[data-project-selected='true'] { box-shadow: none; }
 
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    .sidebar-list-material :is(button, a),
     .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
-      background-image: none;
-    }
-
-    .sidebar-session-surface[data-session-tone]:is(:hover, :active) {
       background-image: none;
     }
   }

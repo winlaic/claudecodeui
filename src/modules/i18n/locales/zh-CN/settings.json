@@ -224,7 +224,10 @@
     "sessionCards": {
       "title": "会话通知",
       "inApp": "页面内通知",
-      "inAppDescription": "需要处理、运行完成或停止、运行失败时，在右上角显示通知卡片，10 秒后自动消失。",
+      "inAppDescription": "需要处理、运行完成或停止、运行失败时，在右上角显示通知卡片。",
+      "duration": "显示时长",
+      "durationDescription": "鼠标悬停时暂停计时。",
+      "durationOptions": { "5": "5 秒", "10": "10 秒", "30": "30 秒", "0": "点击后关闭" },
       "system": "系统通知",
       "systemDescription": "通过浏览器显示系统通知；点击可打开对应对话。",
       "unsupported": "当前浏览器或连接不支持系统通知。",

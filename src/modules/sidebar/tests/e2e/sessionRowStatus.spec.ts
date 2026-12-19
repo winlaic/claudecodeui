@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
 const scenarios = [
-  { name: 'running', working: true, unread: false, pending: false, tone: 'green' },
-  { name: 'idle unread', working: false, unread: true, pending: false, tone: 'green' },
-  { name: 'running with questions', working: true, unread: true, pending: true, tone: 'orange' },
-  { name: 'idle with questions', working: false, unread: true, pending: true, tone: 'orange' },
-  { name: 'idle read', working: false, unread: false, pending: false, tone: 'neutral' },
+  { name: 'running', working: true, unread: false, pending: false, failed: false, status: 'neutral' },
+  { name: 'completed unread', working: false, unread: true, pending: false, failed: false, status: 'completed' },
+  { name: 'running with questions', working: true, unread: true, pending: true, failed: false, status: 'pending' },
+  { name: 'unresolved questions', working: false, unread: true, pending: true, failed: false, status: 'pending' },
+  { name: 'failed unread', working: false, unread: true, pending: false, failed: true, status: 'failed' },
+  { name: 'idle read', working: false, unread: false, pending: false, failed: false, status: 'neutral' },
 ];
 
-test.setTimeout(120_000);
 test.beforeEach(async ({ page, request, context }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
@@ -20,26 +20,27 @@ test.beforeEach(async ({ page, request, context }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 });
 
-function readMaterial(element: Element) {
-  const row = getComputedStyle(element), halo = getComputedStyle(element, '::before');
-  const bounds = element.getBoundingClientRect();
-  return { background: row.backgroundColor, shadow: row.boxShadow, border: row.borderColor,
-    gradient: row.backgroundImage, animation: row.animationName, transform: row.transform,
-    haloShadow: halo.boxShadow, haloAnimation: halo.animationName, haloBackground: halo.backgroundColor,
-    titleWeight: getComputedStyle(element.querySelector('.sidebar-session-title')!).fontWeight,
-    width: bounds.width, height: bounds.height };
+function material(element: Element) {
+  const row = getComputedStyle(element), dot = getComputedStyle(element, '::before');
+  const spinner = element.querySelector('.sidebar-session-spinner');
+  return { background: row.backgroundColor, shadow: row.boxShadow, gradient: row.backgroundImage,
+    dot: dot.backgroundColor, dotSize: dot.width, dotShadow: dot.boxShadow, dotAnimation: dot.animationName,
+    spinnerAnimation: spinner ? getComputedStyle(spinner).animationName : null,
+    weight: getComputedStyle(element.querySelector('.sidebar-session-title')!).fontWeight };
 }
 
 for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios) {
-  test(`${theme} ${scenario.name}: status tint agrees in both lists and selection adds only a neutral contour`, async ({ page }) => {
+  test(`${theme} ${scenario.name}: flat rows share independent unread, pending, error and running indicators`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ colorScheme: theme });
-    let sendUnread: () => void = () => {};
+    let sendStatus = () => {};
     await page.routeWebSocket(/\/ws\?/, socket => {
       const server = socket.connectToServer();
       socket.onMessage(message => server.send(message));
       server.onMessage(message => socket.send(message));
-      sendUnread = () => socket.send(JSON.stringify({ kind: 'text', sessionId: 'e2e-main', content: 'Unseen status content' }));
+      sendStatus = () => socket.send(JSON.stringify(scenario.failed
+        ? { kind: 'session_notification', sessionId: 'e2e-main', notice: { id: 'failure', sessionId: 'e2e-main', event: 'failed', projectName: 'Project', sessionName: 'Session' } }
+        : { kind: 'text', sessionId: 'e2e-main', content: 'Unread completed work' }));
     });
     await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
       sessions: scenario.working ? [{ sessionId: 'e2e-main', provider: 'codex', background: true, startedAt: Date.now() - 30_000 }] : [],
@@ -50,109 +51,38 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
     const title = sidebar.locator('.sidebar-project-surface').first();
     if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
-    await expect.poll(() => title.evaluate(element => getComputedStyle(element).backgroundColor))
-      .toBe(theme === 'dark' ? 'rgb(40, 44, 51)' : 'rgb(247, 248, 250)');
-    expect(await title.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
-    expect(await title.evaluate(element => getComputedStyle(element).backgroundImage)).toBe('none');
-    expect(await title.locator('.truncate.text-sm').first().evaluate(element => getComputedStyle(element).color)).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const project = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(project).toBeVisible();
-    if (scenario.unread) sendUnread();
-    await expect(project).toHaveAttribute('data-session-tone', scenario.tone);
+    if (scenario.unread) sendStatus();
+    await expect(project).toHaveAttribute('data-session-status', scenario.status);
     await expect(project).toHaveAttribute('data-session-working', String(scenario.working));
-    if (scenario.tone !== 'neutral') {
-      const rgb = scenario.tone === 'orange' ? '245, 158, 11' : '34, 197, 94';
-      await expect.poll(() => project.evaluate(element => getComputedStyle(element).backgroundColor))
-        .toBe(`rgba(${rgb}, ${theme === 'dark' ? '0.14' : '0.1'})`);
-    }
-    await page.mouse.move(1200, 500);
-    const material = await project.evaluate(readMaterial);
-    expect(material.titleWeight).toBe('400');
-    expect(material.animation).toBe('none');
-    expect(material.haloAnimation).toBe(scenario.working ? 'sidebar-session-breath' : 'none');
-    expect(material.haloShadow === 'none').toBe(!scenario.working);
-    if (scenario.tone !== 'neutral') {
-      const rgb = scenario.tone === 'orange' ? '245, 158, 11' : '34, 197, 94';
-      expect(material.background).toBe(`rgba(${rgb}, ${theme === 'dark' ? '0.14' : '0.1'})`);
-    }
-    expect(material.haloShadow).not.toContain('inset');
+    await page.mouse.move(1300, 900);
+    const initial = await project.evaluate(material);
+    if (scenario.name === 'running with questions') await page.screenshot({ path: test.info().outputPath('sidebar.png') });
+    expect(initial.background).toBe('rgba(0, 0, 0, 0)');
+    expect(initial.shadow).toBe('none'); expect(initial.gradient).toBe('none');
+    expect(initial.dotShadow).toBe('none'); expect(initial.dotAnimation).toBe('none');
+    expect(initial.spinnerAnimation).toBe(scenario.working ? 'sidebar-session-spin' : null);
+    const dotColors: Record<string, string> = { completed: 'rgba(34, 197, 94, 0.68)', pending: 'rgba(245, 158, 11, 0.76)', failed: 'rgba(239, 68, 68, 0.76)', neutral: 'rgba(0, 0, 0, 0)' };
+    expect(initial.dot).toBe(dotColors[scenario.status]);
+    await project.hover();
+    await expect.poll(async () => (await project.evaluate(material)).background).not.toBe(initial.background);
     await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
-    const row = sidebar.locator('[data-testid="recent-conversation-row"][href$="/session/e2e-main"]');
-    await expect(row).toHaveAttribute('data-session-tone', scenario.tone);
-    await expect(row).toHaveAttribute('data-session-selected', 'false');
-    await page.mouse.move(1200, 500);
-    const unselected = await row.evaluate(readMaterial);
-    expect(unselected.background).toBe(material.background);
-    expect(unselected.haloShadow).toBe(material.haloShadow);
-    expect(unselected.haloAnimation).toBe(material.haloAnimation);
-    await row.click();
-    await page.mouse.move(1200, 500);
-    // Viewing an idle unread session clears unread state; active work and questions retain their tint.
-    const selectedTone = scenario.tone === 'green' && !scenario.working ? 'neutral' : scenario.tone;
-    await expect(row).toHaveAttribute('data-session-tone', selectedTone);
-    await expect(row).toHaveAttribute('aria-current', 'page');
-    await expect(row).toHaveAttribute('data-session-selected', 'true');
-    await expect.poll(() => row.evaluate(element => getComputedStyle(element).boxShadow)).toMatch(/0px 0px 0px 1px inset/);
-    if (selectedTone !== scenario.tone) await expect.poll(() => row.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(unselected.background);
-    await row.evaluate(async element => {
-      await Promise.all(element.getAnimations().filter(animation => animation instanceof CSSTransition)
-        .map(animation => animation.finished.catch(() => {})));
-    });
-    const selected = await row.evaluate(readMaterial);
-    expect(selected.titleWeight).toBe('500');
-    expect(selected.width).toBe(unselected.width);
-    expect(selected.height).toBe(unselected.height);
-    expect(selected.border).toBe(unselected.border);
-    expect(selected.haloAnimation).toBe(unselected.haloAnimation);
-    if (selectedTone === scenario.tone) expect(selected.background).toBe(unselected.background);
-    await row.hover();
-    expect((await row.evaluate(readMaterial)).background).toBe(selected.background);
-    expect((await row.evaluate(readMaterial)).transform).toBe('none');
-    await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
-    await expect(project).toHaveAttribute('data-session-selected', 'true');
-    expect((await project.evaluate(readMaterial)).titleWeight).toBe('500');
-    console.log(JSON.stringify({ event: 'session-row-status-material', theme, scenario,
-      projectBackground: await title.evaluate(element => getComputedStyle(element).backgroundColor), material, unselected, selected }));
-  });
-}
-
-for (const width of [390, 820]) for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} selected question row at ${width}px retains orange tint and a neutral contour`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await page.emulateMedia({ colorScheme: theme });
-    await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
-      sessions: [{ sessionId: 'e2e-main', provider: 'codex', background: true, startedAt: Date.now() - 30_000 }],
-      pendingQuestionSessionIds: ['e2e-main'],
-    } } }));
-    await page.goto(`${prefix}/session/e2e-main`, { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
-    if (width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-    const sidebar = page.locator('.sidebar-material');
-    const title = sidebar.locator('.sidebar-project-surface').first();
-    if (await title.locator('.lucide-chevron-right').count() > 0) await title.click();
-    const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
-    await expect.poll(() => title.evaluate(element => getComputedStyle(element).backgroundColor))
-      .toBe(theme === 'dark' ? 'rgb(40, 44, 51)' : 'rgb(247, 248, 250)');
-    expect(await title.locator('.truncate.text-sm').first().evaluate(element => getComputedStyle(element).color)).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
-    expect(await title.evaluate(element => getComputedStyle(element).backdropFilter)).toBe('none');
+    const row = sidebar.getByTestId('recent-conversation-row').filter({ hasText: 'Browser fixture' }).first();
     await expect(row).toBeVisible();
-    await expect(row).toHaveAttribute('data-session-tone', 'orange');
+    await expect(row).toHaveAttribute('data-session-status', scenario.status);
+    await page.mouse.move(1300, 900);
+    expect((await row.evaluate(material)).background).toBe('rgba(0, 0, 0, 0)');
+    await row.click();
+    await expect(page).toHaveURL(/\/session\/e2e-main$/);
+    const selectedStatus = scenario.pending ? 'pending' : 'neutral';
+    await expect(row).toHaveAttribute('data-session-status', selectedStatus);
     await expect(row).toHaveAttribute('aria-current', 'page');
-    const material = await row.evaluate(readMaterial);
-    expect(material.background).toBe(`rgba(245, 158, 11, ${theme === 'dark' ? '0.14' : '0.1'})`);
-    expect(material.shadow).toMatch(/0px 0px 0px 1px inset/);
-    expect(material.titleWeight).toBe('500');
-    expect(material.haloAnimation).toBe('sidebar-session-breath');
-    if (width >= 768) {
-      await title.hover();
-      await title.getByTitle('Rename project (F2)', { exact: true }).click();
-      const input = title.locator('input');
-      await expect(input).toBeVisible();
-      const colors = await input.evaluate(element => ({ color: getComputedStyle(element).color,
-        background: getComputedStyle(element).backgroundColor }));
-      expect(colors.color).not.toBe(colors.background);
-      await input.press('Escape');
-      await expect(input).toHaveCount(0);
-    }
+    const selected = await row.evaluate(material);
+    expect(selected.shadow).toBe('none');
+    expect(selected.weight).toBe('500');
+    await expect.poll(async () => (await row.evaluate(material)).background).not.toBe('rgba(0, 0, 0, 0)');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    if (scenario.working) await expect.poll(async () => (await row.evaluate(material)).spinnerAnimation).toBe('none');
   });
 }

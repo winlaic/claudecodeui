@@ -1605,6 +1605,8 @@ export type NotificationPreferencesState = {
     desktop: boolean;
     sound: boolean;
   };
+  /** In-page card lifetime in seconds; zero means it remains until dismissed. */
+  inAppDurationSeconds: 0 | 5 | 10 | 30;
   events: {
     actionRequired: boolean;
     stop: boolean;
@@ -1737,12 +1739,14 @@ export type SidebarConversationSelect = (projectId: string | null, sessionId: st
 export type SessionRowActions = {
   /** The rename currently open anywhere in the sidebar, or null. */
   activeRename: ActiveSidebarRename | null;
-  /** Foreground or background work drives the row's breathing halo; foreground work still protects destructive actions. */
+  /** Foreground or background work drives the title spinner; foreground work also protects destructive actions. */
   activeSessions: ReadonlySet<string>;
-  /** The background-only subset distinguishes execution guards without changing the shared breathing rule. */
+  /** The background-only subset distinguishes execution guards while retaining the shared spinner. */
   backgroundSessionIds: ReadonlySet<string>;
   /** Sessions with unread activity; independent from the server's unresolved question membership. */
   attentionSessionIds: ReadonlySet<string>;
+  /** Sessions with unread failed runs; the red indicator clears when their conversation is opened. */
+  failedSessionIds?: ReadonlySet<string>;
   onRenameDraftChange: (draft: string) => void;
   onStartEditingSession: (projectId: string, sessionId: string, initialName: string) => void;
   onCancelEditingSession: () => void;

@@ -88,3 +88,25 @@ test('a scheduled-message announcement does not mark its session as needing atte
   emit({ kind: 'text', sessionId: BACKGROUND_SESSION_ID, content: 'DONE' });
   assert.equal(result.current.sidebarSharedProps.attentionSessionIds.has(BACKGROUND_SESSION_ID), true);
 });
+
+test('a failed run adds a separate indicator even after unread output, and opening it clears both', async () => {
+  const { result } = await renderProjectsState();
+  await waitFor(() => assert.equal(result.current.sidebarSharedProps.isLoading, false));
+  emit({ kind: 'text', sessionId: BACKGROUND_SESSION_ID, content: 'Progress' });
+  emit({ kind: 'session_notification', sessionId: BACKGROUND_SESSION_ID,
+    notice: { id: 'failed-run', sessionId: BACKGROUND_SESSION_ID, event: 'failed' } });
+  assert.equal(result.current.sidebarSharedProps.attentionSessionIds.has(BACKGROUND_SESSION_ID), true);
+  assert.equal(result.current.sidebarSharedProps.failedSessionIds.has(BACKGROUND_SESSION_ID), true);
+  act(() => { result.current.sidebarSharedProps.onSessionSelect({ id: BACKGROUND_SESSION_ID }); });
+  assert.equal(result.current.sidebarSharedProps.attentionSessionIds.has(BACKGROUND_SESSION_ID), false);
+  assert.equal(result.current.sidebarSharedProps.failedSessionIds.has(BACKGROUND_SESSION_ID), false);
+});
+
+test('run errors remain visible independently of popup preferences while manual stops do not mark failure', async () => {
+  const { result } = await renderProjectsState();
+  await waitFor(() => assert.equal(result.current.sidebarSharedProps.isLoading, false));
+  emit({ kind: 'complete', sessionId: BACKGROUND_SESSION_ID, success: false, aborted: true });
+  assert.equal(result.current.sidebarSharedProps.failedSessionIds.has(BACKGROUND_SESSION_ID), false);
+  emit({ kind: 'complete', sessionId: BACKGROUND_SESSION_ID, success: false });
+  assert.equal(result.current.sidebarSharedProps.failedSessionIds.has(BACKGROUND_SESSION_ID), true);
+});

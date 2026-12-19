@@ -41,6 +41,16 @@ export default function SessionNotificationSettings({ preferences, onChange, isD
         <SettingsToggle checked={preferences.channels.inApp} ariaLabel={t('notifications.sessionCards.inApp')}
           onChange={inApp => onChange({ ...preferences, channels: { ...preferences.channels, inApp } })} />
       </SettingsRow>
+      <SettingsRow label={t('notifications.sessionCards.duration')} description={t('notifications.sessionCards.durationDescription')}>
+        <select
+          aria-label={t('notifications.sessionCards.duration')}
+          value={preferences.inAppDurationSeconds}
+          onChange={event => onChange({ ...preferences, inAppDurationSeconds: Number(event.target.value) as NotificationPreferencesState['inAppDurationSeconds'] })}
+          className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
+        >
+          {[5, 10, 30, 0].map(seconds => <option key={seconds} value={seconds}>{t(`notifications.sessionCards.durationOptions.${seconds}`)}</option>)}
+        </select>
+      </SettingsRow>
       {!isDesktop && <SettingsRow label={t('notifications.sessionCards.system')} description={t('notifications.sessionCards.systemDescription')}>
         <SettingsToggle checked={preferences.channels.browser === true} ariaLabel={t('notifications.sessionCards.system')}
           disabled={requesting || (permission === 'unsupported' && !preferences.channels.browser)}

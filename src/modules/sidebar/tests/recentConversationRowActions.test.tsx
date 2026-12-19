@@ -134,7 +134,7 @@ test('a running session breathes its halo and retains its processing guard', () 
   assert.equal(container.querySelectorAll('time').length, 2);
 });
 
-test('background-only work breathes a green halo without enabling foreground guards', () => {
+test('background-only work shows a spinner without enabling foreground guards', () => {
   // Its turn has ended: the row's destructive actions stay available and
   // nothing spins, but the session still counts as running and says so.
   const { container } = renderList(
@@ -144,17 +144,18 @@ test('background-only work breathes a green halo without enabling foreground gua
 
   assert.equal(recordedOptionsProps[0].isProcessing, false);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
-  assert.ok(container.querySelector('[data-session-tone="green"][data-session-working="true"]'));
+  assert.ok(container.querySelector('[data-session-status="neutral"][data-session-working="true"]'));
+  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 1);
   assert.equal(container.querySelectorAll('time').length, 2);
 });
 
-test('unread content produces a green tint', () => {
+test('unread idle content produces a completion indicator', () => {
   const { container } = renderList(
     [conversation('s1'), conversation('s2')],
     makeActions({ attentionSessionIds: new Set(['s2']) }),
   );
 
-  assert.equal(container.querySelectorAll('[data-session-tone="green"]').length, 1);
+  assert.equal(container.querySelectorAll('[data-session-status="completed"]').length, 1);
   const rows = container.querySelectorAll('[data-testid="recent-conversation-row"]');
   assert.equal(rows.length, 2);
 });

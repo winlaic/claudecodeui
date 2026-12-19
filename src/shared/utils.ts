@@ -443,6 +443,7 @@ export const createDefaultNotificationPreferences = (): NotificationPreferencesS
     stop: true,
     error: true,
   },
+  inAppDurationSeconds: 10,
 });
 
 /** Hydrates older preference payloads without enabling missing delivery channels. */
@@ -450,6 +451,7 @@ export const normalizeNotificationPreferences = (
   preferences?: Partial<NotificationPreferencesState> | null,
 ): NotificationPreferencesState => {
   const defaults = createDefaultNotificationPreferences();
+  const duration = preferences?.inAppDurationSeconds;
 
   return {
     channels: {
@@ -464,5 +466,8 @@ export const normalizeNotificationPreferences = (
       stop: preferences?.events?.stop ?? defaults.events.stop,
       error: preferences?.events?.error ?? defaults.events.error,
     },
+    inAppDurationSeconds: duration !== undefined && [0, 5, 10, 30].includes(duration)
+      ? duration
+      : defaults.inAppDurationSeconds,
   };
 };

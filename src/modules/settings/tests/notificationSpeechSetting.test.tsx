@@ -38,6 +38,7 @@ afterEach(() => {
 const preferences = (sound: boolean): NotificationPreferencesState => ({
   channels: { inApp: false, webPush: false, desktop: false, sound },
   events: { actionRequired: true, stop: true, error: true },
+  inAppDurationSeconds: 10,
 });
 
 const renderTab = (sound = true) => {

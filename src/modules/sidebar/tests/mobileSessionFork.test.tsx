@@ -60,6 +60,7 @@ const rowProps = (
   isProcessing: false,
   hasBackgroundWork: false,
   needsAttention: false,
+  failed: false,
   currentTime: new Date('2026-10-17T00:00:00.000Z'),
   isEditing: false,
   renameDraft: '',

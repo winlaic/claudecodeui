@@ -19,6 +19,7 @@ type NotificationPreferences = {
     stop: boolean;
     error: boolean;
   };
+  inAppDurationSeconds: 0 | 5 | 10 | 30;
 };
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
@@ -33,6 +34,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     stop: true,
     error: true,
   },
+  inAppDurationSeconds: 10,
 };
 
 function normalizeNotificationPreferences(value: unknown): NotificationPreferences {
@@ -58,9 +60,11 @@ function normalizeNotificationPreferences(value: unknown): NotificationPreferenc
       stop: source.events?.stop !== false,
       error: source.events?.error !== false,
     },
+    inAppDurationSeconds: [0, 5, 10, 30].includes(source.inAppDurationSeconds) ? source.inAppDurationSeconds : 10,
   };
 }
 
+/** Settings and notification delivery use the same persisted channel, event and in-page lifetime preferences. */
 export const notificationPreferencesDb = {
   /** Returns the normalized preferences for a user, creating defaults on first read. */
   getNotificationPreferences(userId: number): NotificationPreferences {

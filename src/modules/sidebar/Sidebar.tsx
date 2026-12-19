@@ -20,6 +20,7 @@ type SidebarProps = {
   selectedProject: Project | null;
   selectedSession: ProjectSession | null;
   attentionSessionIds: ReadonlySet<string>;
+  failedSessionIds: ReadonlySet<string>;
   onProjectSelect: (project: Project) => void;
   /** Workspace state registers the server-confirmed project before selecting it. */
   onProjectCreated: (project: Project) => void;
@@ -51,6 +52,7 @@ function Sidebar({
   selectedProject,
   selectedSession,
   attentionSessionIds,
+  failedSessionIds,
   onProjectSelect,
   onProjectCreated,
   onSessionSelect,
@@ -223,6 +225,7 @@ function Sidebar({
     activeSessions,
     backgroundSessionIds,
     attentionSessionIds,
+    failedSessionIds,
     isProjectStarred,
     onRenameDraftChange: updateRenameDraft,
     onToggleProject: toggleProject,

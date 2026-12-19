@@ -227,7 +227,10 @@
     "sessionCards": {
       "title": "Session notifications",
       "inApp": "In-page notifications",
-      "inAppDescription": "Show a ten-second card for action required, completed or stopped runs, and failures.",
+      "inAppDescription": "Show a card for action required, completed or stopped runs, and failures.",
+      "duration": "Display duration",
+      "durationDescription": "The timer pauses while the pointer is over a card.",
+      "durationOptions": { "5": "5 seconds", "10": "10 seconds", "30": "30 seconds", "0": "Until dismissed" },
       "system": "System notifications",
       "systemDescription": "Show browser system notifications; clicking opens the corresponding conversation.",
       "unsupported": "System notifications are unavailable in this browser or connection.",
