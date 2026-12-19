@@ -5,6 +5,7 @@
 
 import type { ChatMessage, LiveTaskStatus, NormalizedMessage, SubagentActivity } from '@/shared/types';
 import { formatUsageLimitText } from '@/modules/chat/utils/chatFormatting';
+import { hasVisibleText } from '@/shared/utils';
 
 function formatToolResultContent(content: unknown): string {
   const text = typeof content === 'string' ? content : JSON.stringify(content);
@@ -299,7 +300,8 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
           // Assistant prose and reasoning only, matching the timeline the
           // server builds from the subagent's transcript — user-role rows
           // there are tool results and the echoed task prompt.
-          if ((msg.kind === 'thinking' || msg.role === 'assistant') && msg.content?.trim()) {
+          if ((msg.kind === 'thinking' || msg.role === 'assistant') &&
+            (msg.kind === 'thinking' ? hasVisibleText(msg.content) : msg.content?.trim())) {
             activity.push({
               id: msg.id,
               kind: msg.kind === 'thinking' ? 'thinking' : 'text',
@@ -504,7 +506,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       }
 
       case 'thinking':
-        if (msg.content?.trim()) {
+        if (hasVisibleText(msg.content)) {
           converted.push({
             type: 'assistant',
             content: msg.content,

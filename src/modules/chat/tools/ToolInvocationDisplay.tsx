@@ -87,9 +87,9 @@ export function ToolInvocationDisplay({ title, toolName, input, result, status, 
 
   return (
     <Collapsible open={showDetails} onOpenChange={setOpen}
-      className="group/invocation my-1 min-w-0 rounded-lg border border-transparent transition-colors data-[state=open]:border-border/60 data-[state=open]:bg-muted/10">
+      className="group/invocation min-w-0 rounded-lg border border-transparent transition-colors data-[state=open]:border-border/60 data-[state=open]:bg-muted/10">
       <CollapsibleTrigger title={title}
-        className="flex w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs leading-5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg px-2.5 py-1 text-left text-xs leading-5 text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0">
         <Icon aria-hidden className="h-4 w-4 shrink-0" />
         <span className={`min-w-0 flex-1 ${isExporting ? 'break-words' : 'truncate'}`}>{title}</span>
         {status !== 'completed' && <ToolStatusBadge status={status} />}

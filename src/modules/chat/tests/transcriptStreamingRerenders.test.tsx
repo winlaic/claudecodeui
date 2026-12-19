@@ -137,3 +137,11 @@ test('a stream tick re-renders the growing row, not the collapsed tool groups ab
     `only the streaming row may re-render per flush; got ${JSON.stringify(perFlush)}`,
   );
 });
+
+test('an invisible thinking update cannot replace the latest visible summary', () => {
+  const summary: ChatMessage = { type: 'assistant', content: '**Reviewing layout**', timestamp: '2026-12-19T05:26:38Z', isThinking: true };
+  const placeholder: ChatMessage = { ...summary, content: '\u200b'.repeat(27), timestamp: '2026-12-19T05:26:40Z' };
+  const view = render(pane([summary, placeholder]));
+  assert.equal(view.container.querySelectorAll('svg.lucide-brain').length, 1);
+  assert.ok(view.container.textContent?.includes('Reviewing layout'));
+});

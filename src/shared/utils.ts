@@ -23,6 +23,20 @@ export function appPath(url: string): string {
 
 // ---------------------------
 
+//----------------- TEXT VISIBILITY ------------
+
+/**
+ * Whether text contains a character beyond whitespace and Unicode's default
+ * ignorable format characters. Used by chat projection and rendering to skip
+ * invisible reasoning placeholders. This is a predicate: never strip joiners,
+ * variation selectors or direction marks from the content that is displayed.
+ */
+export function hasVisibleText(text: string | null | undefined): boolean {
+  return /[^\s\p{Default_Ignorable_Code_Point}]/u.test(text ?? '');
+}
+
+// ---------------------------
+
 //----------------- TAILWIND CLASS COMPOSITION ------------
 
 /**

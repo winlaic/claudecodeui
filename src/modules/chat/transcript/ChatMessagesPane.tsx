@@ -6,6 +6,8 @@ import type { ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelAc
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
+import { hasVisibleText } from '@/shared/utils';
+import { getToolConfig } from '@/modules/chat/tools';
 import { TranscriptScrollBoundary } from '@/modules/chat/transcript/TranscriptScrollBoundary';
 import { useTranscriptScrollGestures } from '@/modules/chat/hooks/useTranscriptScrollGestures';
 import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
@@ -81,6 +83,14 @@ type ChatMessagesPaneProps = {
 const getGroupedMessageKey = (message: ChatMessage): string =>
   getIntrinsicMessageKey(message) ?? 'message-generated';
 
+/** Auxiliary invocations sit closer to their neighbours within an assistant turn. */
+function getRowSpacing(message: ChatMessage, previous: ChatMessage | null): string | undefined {
+  if (message.sideQuestion && message.type === 'assistant') return '!mt-0';
+  if (!previous || message.type === 'user' || previous.type === 'user' || message.sideQuestion || previous.sideQuestion) return undefined;
+  const alongsideInvocation = [message, previous].some(row => row.isToolUse && getToolConfig(row.toolName || '').input.type === 'invocation');
+  return alongsideInvocation ? '!mt-1.5' : undefined;
+}
+
 /**
  * Rendered by chat's ChatInterface as the scrolling transcript: the message
  * list and tool groups, the export menu, the provider empty state and the
@@ -134,6 +144,8 @@ function ChatMessagesPane({
   const collapsedVisibleMessages = useMemo(() => {
     const collapsed: ChatMessage[] = [];
     for (const message of visibleMessages) {
+      // Invisible stream placeholders must not replace the last real summary.
+      if (message.isThinking && !hasVisibleText(message.content)) continue;
       const previous = collapsed[collapsed.length - 1];
       if (message.isThinking && previous?.isThinking) {
         // Consecutive provider summaries describe one thinking phase. Keep the
@@ -274,6 +286,7 @@ function ChatMessagesPane({
                     lazyRows={lazyRows}
                     timestamp={item.timestamp}
                     initiallyNearViewport={initiallyNearViewport}
+                    className={getRowSpacing(item.messages[0], groupPrevMessage)}
                     restoringReadingPosition={Boolean(restorationId && item.messages.some(message => message.id === restorationId || message.renderId === restorationId))}
                   >
                     <ToolGroupContainer
@@ -307,7 +320,7 @@ function ChatMessagesPane({
                   initiallyNearViewport={initiallyNearViewport}
                   // A side question's answer is the bottom half of the aside
                   // its question row starts, so the list's gap goes.
-                  className={item.sideQuestion && item.type === 'assistant' ? '!mt-0' : undefined}
+                  className={getRowSpacing(item, messagePrevMessage)}
                   restoringReadingPosition={Boolean(restorationId && (item.id === restorationId || item.renderId === restorationId))}
                 >
                   <MessageComponent

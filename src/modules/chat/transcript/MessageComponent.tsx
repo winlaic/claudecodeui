@@ -17,6 +17,7 @@ import MessageSpeakControl from '@/modules/chat/transcript/MessageSpeakControl';
 import { useIsExportingTranscript } from '@/modules/chat/context/TranscriptRenderContext';
 import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import { useDismissSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
+import { hasVisibleText } from '@/shared/utils';
 
 type MessageComponentProps = {
   message: ChatMessage;
@@ -120,9 +121,9 @@ const MessageComponent = memo(({ message, prevMessage, createDiff, onFileOpen, s
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
   const thinkingContent = String(message.content || '').trim();
-  // Empty provider reasoning has no visible summary. Enforce this at the row
-  // boundary too, so an empty item never leaves an icon, header or timestamp.
-  const shouldHideThinkingMessage = Boolean(message.isThinking && (!showThinking || !thinkingContent));
+  // Streaming providers can send only invisible Unicode format characters.
+  // Enforce the projection's visibility rule here too, without changing text.
+  const shouldHideThinkingMessage = Boolean(message.isThinking && (!showThinking || !hasVisibleText(thinkingContent)));
   // Provider reasoning is usually a short status summary. Keep those summaries
   // readable in the transcript and reserve the accordion for genuinely long notes.
   const shouldInlineThinking = Boolean(
