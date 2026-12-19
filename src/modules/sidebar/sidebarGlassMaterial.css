@@ -69,8 +69,8 @@
     font-weight: 500;
   }
 
-  /* Project headings follow the same quiet neutral hierarchy in both layouts. */
-  .sidebar-project-heading { background: #f8fbff; }
+  /* Opaque group headings stay distinct while covering scrolling sessions. */
+  .sidebar-project-heading { margin-block: 6px 4px; padding-block: 2px; background: #f8fbff; }
   .dark .sidebar-project-heading { background: #171f30; }
 
   .sidebar-project-name:focus-visible {
@@ -109,15 +109,15 @@
 
   .sidebar-material .sidebar-project-surface,
   .sidebar-material .sidebar-project-surface:is(:hover, :active) {
-    --project-card-background: 247 248 250;
+    --project-card-background: 233 238 245;
     --project-card-title: 32 37 44;
     --project-card-detail: 98 105 115;
-    --project-card-contour: 32 37 44 / 0.14;
+    --project-card-contour: 32 37 44 / 0.09;
     --project-card-shadow: none;
-    background-color: transparent;
+    background-color: rgb(var(--project-card-background));
     background-image: none;
-    border-color: transparent;
-    border-radius: 8px;
+    border: 1px solid rgb(var(--project-card-contour));
+    border-radius: 10px;
     color: rgb(var(--project-card-title));
     box-shadow: var(--project-card-shadow);
     backdrop-filter: none;
@@ -125,21 +125,24 @@
   }
 
   .dark .sidebar-material .sidebar-project-surface {
-    --project-card-background: 40 44 51;
+    --project-card-background: 34 44 61;
     --project-card-title: 238 241 245;
     --project-card-detail: 166 173 183;
-    --project-card-contour: 238 241 245 / 0.18;
+    --project-card-contour: 238 241 245 / 0.12;
     --project-card-shadow: none;
   }
 
-  .sidebar-material .sidebar-project-surface:hover,
-  .sidebar-material .sidebar-project-surface[data-project-selected='true'] {
-    background-color: hsl(var(--muted) / 0.52);
+  .sidebar-material .sidebar-project-surface:hover {
+    background-color: rgb(225 232 242);
+    border-color: rgb(32 37 44 / 0.15);
   }
 
-  .sidebar-material .sidebar-project-surface[data-project-selected='true'] { background-color: hsl(var(--muted) / 0.78); }
+  .dark .sidebar-material .sidebar-project-surface:hover { background-color: rgb(41 53 72); border-color: rgb(238 241 245 / 0.19); }
 
-  .sidebar-project-title { color: rgb(var(--project-card-title)); }
+  .sidebar-material .sidebar-project-surface[data-project-selected='true'] { background-color: rgb(224 232 243); border-color: rgb(32 37 44 / 0.19); }
+  .dark .sidebar-material .sidebar-project-surface[data-project-selected='true'] { background-color: rgb(43 57 79); border-color: rgb(238 241 245 / 0.23); }
+
+  .sidebar-project-title { color: rgb(var(--project-card-title)); font-weight: 600; }
   .sidebar-project-detail { color: rgb(var(--project-card-detail)); }
 
   /* Selected project headers retain the same flat material. */

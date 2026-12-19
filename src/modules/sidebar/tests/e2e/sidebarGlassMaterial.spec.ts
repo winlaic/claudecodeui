@@ -7,6 +7,7 @@ async function readMaterial(row: Locator) {
   return row.evaluate(element => {
     const style = getComputedStyle(element);
     return { background: style.backgroundColor, foreground: style.color, gradient: style.backgroundImage, shadow: style.boxShadow,
+      border: style.borderTopStyle, borderColor: style.borderTopColor,
       filter: style.filter, blur: style.backdropFilter, transform: style.transform,
       width: element.getBoundingClientRect().width, height: element.getBoundingClientRect().height };
   });
@@ -58,6 +59,9 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.shadow).toBe('none');
     expect(projectMaterial.gradient).toBe('none');
     expect(projectMaterial.blur).toBe('none');
+    expect(projectMaterial.border).toBe('solid');
+    expect(projectMaterial.background).not.toContain('rgba');
+    expect(await project.locator('.sidebar-project-title').evaluate(element => getComputedStyle(element).fontWeight)).toBe('600');
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const newSession = project.getByRole('button', { name: 'New Session', exact: true });
     await expect(newSession).toBeVisible();
@@ -76,6 +80,8 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     const sessionMaterial = await readMaterial(session);
     expect(sessionMaterial.shadow).toBe('none');
     expect(sessionMaterial.blur).toBe('none');
+    expect(projectMaterial.background).not.toBe(sessionMaterial.background);
+    await sidebar.screenshot({ path: test.info().outputPath('project-hierarchy.png') });
     await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
     const rows = sidebar.getByTestId('recent-conversation-row');
     await expect(rows).toHaveCount(100);
