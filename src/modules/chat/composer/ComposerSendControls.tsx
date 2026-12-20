@@ -27,7 +27,7 @@ export default function ComposerSendControls({
   canAbortSession, sendByCtrlEnter = false, onSubmit, onAbortSession, onStopRecording, onSelect,
 }: Props) {
   const { t } = useTranslation('chat');
-  const hasMenu = state === 'responding' || state === 'background';
+  const hasMenu = (state === 'responding' || state === 'background') && hasInput;
   const stopsTurn = state === 'responding' && !hasInput;
   const variant = stopsTurn ? 'destructive' : 'default';
   const steers = state === 'responding' && canSteer;

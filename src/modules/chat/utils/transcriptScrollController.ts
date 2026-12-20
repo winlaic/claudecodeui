@@ -24,6 +24,8 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   let following = true;
   let restoring: TranscriptReadingPosition | null = null;
   let position: TranscriptScrollSnapshot | null = null;
+  // Manual disclosures own their header position until the reader scrolls or explicitly resumes following.
+  let disclosureAnchor: { element: HTMLElement; offset: number } | null = null;
   // The active touch selects actual reading content and prevents a new partial row from taking its place.
   let touchPoint: { x: number; y: number } | null = null;
   // Native panning can report scroll before its coalesced touchmove coordinates arrive.
@@ -171,6 +173,13 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     }
     if (!initialized) { following = true; initialized = true; onReadingChange(false); }
     let offset = snapshot ? expectedOffset(snapshot.offset, snapshot.touch) : 0;
+    if (disclosureAnchor && container.contains(disclosureAnchor.element)) {
+      writeTop(container.scrollTop + disclosureAnchor.element.getBoundingClientRect().top
+        - container.getBoundingClientRect().top - disclosureAnchor.offset);
+      position = capture(); observedTop = container.scrollTop;
+      return;
+    }
+    disclosureAnchor = null;
     if (following) writeTop(Math.max(0, container.scrollHeight - container.clientHeight));
     else if (snapshot) {
       const restoredOffset = restore(snapshot, snapshot.touch);
@@ -201,7 +210,8 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     const ownScroll = !upwardGesture && Math.abs(container.scrollTop - observedTop) < 0.5;
     // Layout/anchor compensation may reach the bottom before its scroll event.
     // That event must still resume following even when its position was already recorded.
-    if (ownScroll && (following || !atBottom)) return false;
+    if (ownScroll && (disclosureAnchor || following || !atBottom)) return false;
+    disclosureAnchor = null;
     restoring = null;
     // Shorter content or a taller viewport can clamp an out-of-range top to the new bottom without user input.
     // A clamp is not an upward gesture; reaching the bottom resumes following.
@@ -241,6 +251,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
         save(); disconnectObserver();
         container = nextContainer; viewKey = nextKey; observedTop = container.scrollTop;
         initialized = false; following = true; position = null; touchPoint = null;
+        disclosureAnchor = null;
         restoring = readPosition(viewKey);
         rows = []; byId.clear(); byKey.clear();
       }
@@ -286,10 +297,12 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       }
     },
     followBottom() {
+      disclosureAnchor = null;
       restoring = null; following = true; onReadingChange(false);
       reconcile(null); save();
     },
     navigateTo(element) {
+      disclosureAnchor = null;
       if (!container || !container.contains(element)) return;
       restoring = null; following = false; initialized = true;
       // Instant positioning avoids a smooth-scroll animation competing with subsequent image/Markdown layout.
@@ -299,10 +312,17 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       position = capture(); onReadingChange(true); save();
     },
     preserveReading() {
+      disclosureAnchor = null;
       following = false;
       // History can start from a scroll event before its touchmove arrives; keep the gesture's known text anchor.
       position = touchPanning && position ? { ...position, isAtBottom: false } : capture();
       onReadingChange(true);
+    },
+    preserveDisclosure(header) {
+      if (!container || !container.contains(header) || !active || !ready) return;
+      restoring = null; following = false;
+      disclosureAnchor = { element: header, offset: header.getBoundingClientRect().top - container.getBoundingClientRect().top };
+      position = capture(); observedTop = container.scrollTop; onReadingChange(true);
     },
     isRestoring() { return restoring !== null; },
     restorationTarget() { return restoring; },

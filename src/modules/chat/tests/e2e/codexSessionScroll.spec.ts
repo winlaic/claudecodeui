@@ -11,6 +11,45 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
   await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 }
 
+for (const width of [390, 1440]) for (const toolName of ['Edit', 'Write', 'Bash']) {
+  test(`${toolName} expands downward and collapses under the same pointer at ${width}px`, async ({ page, context, request }) => {
+    await signIn(request, context);
+    await page.setViewportSize({ width, height: 900 });
+    const toolInput = toolName === 'Bash' ? { command: 'echo ready', description: 'Check disclosure layout' }
+      : { file_path: '/repo/layout.ts', old_string: 'before', new_string: 'after', content: 'New file content\n'.repeat(30) };
+    const base = { sessionId: 'e2e-main', provider: 'codex', role: 'assistant', timestamp: '2026-12-20T00:00:00Z' };
+    await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: { success: true, data: {
+      messages: [
+        ...Array.from({ length: 12 }, (_, index) => ({ ...base, id: `prose-${index}`, kind: 'text',
+          content: `Earlier paragraph ${index}\n\n${'A paragraph above the tool card.\n\n'.repeat(3)}` })),
+        { ...base, id: 'tool-call', kind: 'tool_use', toolId: 'layout-tool', toolName, toolInput },
+        { ...base, id: 'tool-result', kind: 'tool_result', toolId: 'layout-tool', content: 'Command output\n'.repeat(30) },
+      ], total: 14, hasMore: false,
+    } } }));
+    await page.goto('/session/e2e-main');
+    const pane = page.locator('.chat-messages-pane');
+    const header = pane.locator('.transcript-disclosure-header').last();
+    const trigger = toolName === 'Bash' ? header : header.locator('[aria-expanded]');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(2);
+    const rect = (await header.boundingBox())!;
+    const point = { x: rect.x + rect.width * 0.7, y: rect.y + rect.height / 2 };
+    await page.mouse.click(point.x, point.y);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await page.waitForTimeout(350); // Include the grid transition and ResizeObserver callbacks.
+    expect(Math.abs((await header.boundingBox())!.y - rect.y)).toBeLessThan(2);
+    if (toolName !== 'Bash') {
+      const file = header.getByRole('button', { name: 'layout.ts', exact: true });
+      expect((await file.boundingBox())!.width).toBeLessThan(rect.width / 2);
+      expect(await file.evaluate(element => getComputedStyle(element).textDecorationLine)).toContain('underline');
+    }
+    await page.mouse.click(point.x, point.y);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await page.waitForTimeout(350);
+    expect(Math.abs((await header.boundingBox())!.y - rect.y)).toBeLessThan(2);
+  });
+}
+
 for (const delayedLayout of [false, true]) test(`session switching follows the latest row with equal page sizes${delayedLayout ? ' and delayed content layout' : ''}`, async ({ page, context, request }) => {
   await signIn(request, context);
   for (const session of ['e2e-main', 'e2e-reverted']) await page.route(`**/api/providers/sessions/${session}/messages*`, (route) => route.fulfill({ json: { success: true, data: {

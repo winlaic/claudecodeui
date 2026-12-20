@@ -1,18 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { copyTextToClipboard } from '@/shared/utils';
 
 const COPY_SUCCESS_TIMEOUT_MS = 2000;
-
 type CopyFormat = 'text' | 'markdown';
-
-type CopyFormatOption = {
-  format: CopyFormat;
-  label: string;
-};
 
 // Converts markdown into readable plain text for "Copy as text".
 const convertMarkdownToPlainText = (markdown: string): string => {
@@ -39,221 +32,39 @@ const convertMarkdownToPlainText = (markdown: string): string => {
   return plainText.trim();
 };
 
-/**
- * Rendered by chat's MessageComponent to copy a turn to the clipboard, with a
- * markdown/plain-text format picker on assistant turns.
- */
-const MessageCopyControl = ({
-  content,
-  messageType,
-}: {
-  content: string;
-  messageType: 'user' | 'assistant';
-}) => {
+/** MessageComponent uses these compact capsule actions for direct clipboard formats. */
+const MessageCopyControl = ({ content, messageType }: { content: string; messageType: 'user' | 'assistant' }) => {
   const { t } = useTranslation('chat');
-  const canSelectCopyFormat = messageType === 'assistant';
-  const defaultFormat: CopyFormat = canSelectCopyFormat ? 'markdown' : 'text';
-  const [selectedFormat, setSelectedFormat] = useState<CopyFormat>(defaultFormat);
-  const [copied, setCopied] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties>({});
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const copyFeedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  // The dropdown is rendered in a portal so it escapes the chat message's
-  // `contain: paint` box (which would otherwise clip it). Anchor it to the
-  // trigger, flipping above when there isn't room below.
-  const openDropdown = () => {
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) {
-      const ESTIMATED_MENU_HEIGHT = 84;
-      const openUp = rect.bottom + ESTIMATED_MENU_HEIGHT + 8 > window.innerHeight;
-      setMenuStyle({
-        position: 'fixed',
-        right: Math.max(8, window.innerWidth - rect.right),
-        zIndex: 1000,
-        ...(openUp
-          ? { bottom: window.innerHeight - rect.top + 4 }
-          : { top: rect.bottom + 4 }),
-      });
-    }
-    setIsDropdownOpen(true);
+  // Only the copied format briefly shows confirmation; the other action stays available.
+  const [copiedFormat, setCopiedFormat] = useState<CopyFormat | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timerRef.current) clearTimeout(timerRef.current); }, []);
+  const copy = async (format: CopyFormat) => {
+    const payload = format === 'markdown' ? content : convertMarkdownToPlainText(content);
+    if (!payload.trim() || !await copyTextToClipboard(payload)) return;
+    setCopiedFormat(format);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setCopiedFormat(null), COPY_SUCCESS_TIMEOUT_MS);
   };
-
-  const copyFormatOptions: CopyFormatOption[] = useMemo(
-    () => [
-      {
-        format: 'markdown',
-        label: t('copyMessage.copyAsMarkdown', { defaultValue: 'Copy as markdown' }),
-      },
-      {
-        format: 'text',
-        label: t('copyMessage.copyAsText', { defaultValue: 'Copy as text' }),
-      },
-    ],
-    [t]
-  );
-
-  const selectedFormatTag = selectedFormat === 'markdown'
-    ? t('copyMessage.markdownShort', { defaultValue: 'MD' })
-    : t('copyMessage.textShort', { defaultValue: 'TXT' });
-
-  const copyPayload = useMemo(() => {
-    if (selectedFormat === 'markdown') {
-      return content;
-    }
-    return convertMarkdownToPlainText(content);
-  }, [content, selectedFormat]);
-
-  useEffect(() => {
-    setSelectedFormat(defaultFormat);
-    setIsDropdownOpen(false);
-  }, [defaultFormat]);
-
-  useEffect(() => {
-    if (!isDropdownOpen) return;
-
-    // Close when clicking outside both the control and the portaled menu.
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (dropdownRef.current?.contains(target) || menuRef.current?.contains(target)) {
-        return;
-      }
-      setIsDropdownOpen(false);
-    };
-
-    // The menu is fixed-positioned; close it if the page scrolls so it can't
-    // detach from the trigger.
-    const closeOnScroll = () => setIsDropdownOpen(false);
-
-    window.addEventListener('mousedown', closeOnOutsideClick);
-    window.addEventListener('scroll', closeOnScroll, true);
-    window.addEventListener('resize', closeOnScroll);
-    return () => {
-      window.removeEventListener('mousedown', closeOnOutsideClick);
-      window.removeEventListener('scroll', closeOnScroll, true);
-      window.removeEventListener('resize', closeOnScroll);
-    };
-  }, [isDropdownOpen]);
-
-  useEffect(() => {
-    return () => {
-      if (copyFeedbackTimerRef.current) {
-        clearTimeout(copyFeedbackTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleCopyClick = async () => {
-    if (!copyPayload.trim()) return;
-    const didCopy = await copyTextToClipboard(copyPayload);
-    if (!didCopy) return;
-
-    setCopied(true);
-    if (copyFeedbackTimerRef.current) {
-      clearTimeout(copyFeedbackTimerRef.current);
-    }
-    copyFeedbackTimerRef.current = setTimeout(() => {
-      setCopied(false);
-    }, COPY_SUCCESS_TIMEOUT_MS);
-  };
-
-  const handleFormatChange = (format: CopyFormat) => {
-    setSelectedFormat(format);
-    setIsDropdownOpen(false);
-  };
-
-  const toneClass = messageType === 'user'
-    ? 'text-muted-foreground hover:text-foreground'
-    : 'text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300';
-  const copyTitle = copied ? t('copyMessage.copied') : t('copyMessage.copy');
-  const rootClassName = canSelectCopyFormat
-    ? 'relative flex min-w-0 flex-1 items-center gap-0.5 sm:min-w-max sm:flex-none sm:w-auto'
-    : 'relative flex items-center gap-0.5';
-
+  const tone = messageType === 'user' ? 'text-muted-foreground hover:text-foreground' : 'text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300';
+  const capsule = `inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-1 text-[10px] font-semibold uppercase tracking-wide transition-colors hover:bg-muted ${tone}`;
+  const formats: CopyFormat[] = messageType === 'assistant' ? ['markdown', 'text'] : ['text'];
   return (
-    <div ref={dropdownRef} className={rootClassName}>
-      <button
-        type="button"
-        onClick={handleCopyClick}
-        title={copyTitle}
-        aria-label={copyTitle}
-        className={`inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors ${toneClass}`}
-      >
-        {copied ? (
-          <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
-            <path
-              fillRule="evenodd"
-              d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
-              clipRule="evenodd"
-            />
-          </svg>
-        ) : (
-          <svg
-            className="h-3.5 w-3.5"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-          </svg>
-        )}
-        <span className="text-[10px] font-semibold uppercase tracking-wide">{selectedFormatTag}</span>
-      </button>
-
-      {canSelectCopyFormat && (
-        <>
-          <button
-            ref={triggerRef}
-            type="button"
-            onClick={() => (isDropdownOpen ? setIsDropdownOpen(false) : openDropdown())}
-            className={`rounded px-1 py-0.5 transition-colors ${toneClass}`}
-            aria-label={t('copyMessage.selectFormat', { defaultValue: 'Select copy format' })}
-            title={t('copyMessage.selectFormat', { defaultValue: 'Select copy format' })}
-          >
-            <svg
-              className={`h-3 w-3 transition-transform ${isDropdownOpen ? 'rotate-180' : ''}`}
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
+    <div className="flex items-center gap-1.5">
+      {formats.map(format => {
+        const label = messageType === 'user' ? t('copyMessage.copy')
+          : format === 'markdown' ? t('copyMessage.copyAsMarkdown') : t('copyMessage.copyAsText');
+        const tag = format === 'markdown' ? t('copyMessage.markdownShort', { defaultValue: 'MD' })
+            : t('copyMessage.textShort', { defaultValue: 'TXT' });
+        const Icon = copiedFormat === format ? Check : Copy;
+        return (
+          <button key={format} type="button" onClick={() => void copy(format)} className={capsule}
+            aria-label={label} title={copiedFormat === format ? t('copyMessage.copied') : label}>
+            <Icon aria-hidden className="h-3 w-3" />
+            {messageType === 'assistant' && <span>{tag}</span>}
           </button>
-
-          {isDropdownOpen && createPortal(
-            <div
-              ref={menuRef}
-              style={menuStyle}
-              className="min-w-36 rounded-md border border-border bg-popover p-1 shadow-lg"
-            >
-              {copyFormatOptions.map((option) => {
-                const isSelected = option.format === selectedFormat;
-                return (
-                  <button
-                    key={option.format}
-                    type="button"
-                    onClick={() => handleFormatChange(option.format)}
-                    className={`block w-full rounded px-2 py-1.5 text-left transition-colors ${isSelected
-                      ? 'bg-accent text-foreground'
-                      : 'text-foreground hover:bg-accent'
-                      }`}
-                  >
-                    <span className="block text-xs font-medium">{option.label}</span>
-                  </button>
-                );
-              })}
-            </div>,
-            document.body,
-          )}
-        </>
-      )}
+        );
+      })}
     </div>
   );
 };

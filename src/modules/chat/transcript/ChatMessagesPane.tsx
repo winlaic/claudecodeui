@@ -217,6 +217,11 @@ function ChatMessagesPane({
       // The application owns both prepend and dynamic-size compensation in this container.
       style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
       {...scrollGestures}
+      onClickCapture={event => {
+        const toggle = (event.target as Element).closest<HTMLElement>('[aria-expanded],summary');
+        const header = toggle?.closest<HTMLElement>('.transcript-disclosure-header');
+        if (header && event.currentTarget.contains(header)) scrollController.preserveDisclosure(header);
+      }}
       className="scroll-overlay-viewport chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 pb-3 sm:pb-4"
     >
       <div className="scroll-overlay-top-reserve" aria-hidden />

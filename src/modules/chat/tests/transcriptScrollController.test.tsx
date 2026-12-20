@@ -39,6 +39,46 @@ function transcript() {
   return { container, controller, changed, a, b, read, resize, resizeViewport, writes, addRow, grow: (delta: number) => { height += delta; } };
 }
 
+it('holds a clicked disclosure header through expansion, async layout and collapse at the tail', () => {
+  const view = transcript();
+  const header = view.addRow('tool', 2300, 32).row;
+  view.controller.afterCommit(null);
+  const originalTop = header.getBoundingClientRect().top;
+  try {
+    view.controller.preserveDisclosure(header);
+    const snapshot = view.controller.beforeCommit();
+    view.grow(600); view.controller.afterCommit(snapshot);
+    expect(header.getBoundingClientRect().top).toBe(originalTop);
+    view.controller.userScroll(); // A layout-generated event must not resume tail following.
+    view.grow(200); view.resize();
+    expect(header.getBoundingClientRect().top).toBe(originalTop);
+    view.grow(-800); view.resize();
+    expect(header.getBoundingClientRect().top).toBe(originalTop);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+    view.controller.followBottom();
+    view.grow(100); view.resize();
+    expect(view.container.scrollTop).toBe(2100);
+  } finally { view.controller.disconnect(); }
+});
+
+it('lets manual scrolling take ownership after expanding a disclosure', () => {
+  const view = transcript();
+  const tool = view.addRow('tool', 2300, 32);
+  const header = tool.row;
+  view.container.insertBefore(view.addRow('reading', 1800, 400).row, header);
+  view.controller.afterCommit(null);
+  try {
+    view.controller.preserveDisclosure(header);
+    view.grow(500); view.resize();
+    view.read(1900);
+    tool.move(100); view.grow(100); view.resize();
+    expect(view.container.scrollTop).toBe(1900); // The old header anchor no longer controls the viewport.
+    view.read(2600);
+    view.grow(100); view.resize();
+    expect(view.container.scrollTop).toBe(2700);
+  } finally { view.controller.disconnect(); }
+});
+
 it('stays following when an upward gesture cannot move a fully visible conversation', () => {
   const view = transcript(); view.resizeViewport(3000); view.resize();
   try {

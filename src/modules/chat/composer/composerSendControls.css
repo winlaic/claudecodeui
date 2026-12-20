@@ -31,6 +31,10 @@
   border-bottom-right-radius: 0;
 }
 
+.composer-send-controls[data-has-menu='false'] .composer-send-primary {
+  border-radius: 0.5rem;
+}
+
 .composer-send-content {
   display: grid;
   min-width: 0;

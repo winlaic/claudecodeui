@@ -46,30 +46,31 @@ export const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
 
   return (
     <Collapsible defaultOpen={open || isExporting} className={cn('transcript-disclosure group/section', className)}>
-      {/* When there's a clickable title (Edit/Write), only the chevron toggles collapse */}
+      {/* The whole row discloses; only the underlined file name keeps its separate preview action. */}
       {onTitleClick ? (
-        <div className="transcript-disclosure-header transcript-sticky-header">
-          <ToolIcon toolName={toolName || ''} category={toolCategory} />
+        <div className="transcript-disclosure-header relative">
+          <CollapsibleTrigger aria-label={`${t('tools.viewDiff')} ${title}`} className="absolute inset-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+          <span className="pointer-events-none"><ToolIcon toolName={toolName || ''} category={toolCategory} /></span>
           {toolName && (
-            <span className="flex-shrink-0 font-medium">{toolName}</span>
+            <span className="pointer-events-none flex-shrink-0 font-medium">{toolName}</span>
           )}
           <button
+            type="button"
             onClick={onTitleClick}
             className={cn(
-              'transcript-disclosure-title font-mono transition-colors hover:text-foreground hover:underline focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'relative min-w-0 truncate font-mono underline decoration-muted-foreground/40 underline-offset-2 transition-colors hover:text-foreground focus-visible:rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               titleClassName,
             )}
           >
             {title}
           </button>
-          {badge && <span className="ml-auto flex-shrink-0">{badge}</span>}
-          {action && <span className="ml-1 flex-shrink-0">{action}</span>}
-          <CollapsibleTrigger aria-label={`${t('tools.viewDiff')} ${title}`} className="shrink-0 rounded p-0.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <ChevronRight aria-hidden className="transcript-disclosure-chevron" />
-          </CollapsibleTrigger>
+          <span className="pointer-events-none flex-1" />
+          {badge && <span className="pointer-events-none flex-shrink-0">{badge}</span>}
+          {action && <span className="relative ml-1 flex-shrink-0">{action}</span>}
+          <ChevronRight aria-hidden className="transcript-disclosure-chevron pointer-events-none" />
         </div>
       ) : (
-        <CollapsibleTrigger className="transcript-disclosure-header transcript-sticky-header">
+        <CollapsibleTrigger className="transcript-disclosure-header">
           <ToolIcon toolName={toolName || ''} category={toolCategory} />
           {toolName && (
             <span className="flex-shrink-0 font-medium">{toolName}</span>

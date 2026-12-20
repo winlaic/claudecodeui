@@ -67,7 +67,7 @@ export function BashCommandDisplay({ command, description, output, isError = fal
       </button>
       {!isExporting && (
         <button type="button" onClick={handleCopy}
-          className="absolute right-8 top-3 rounded p-0.5 text-muted-foreground/60 opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/cmd:opacity-100 sm:top-1"
+          className="absolute right-8 top-3 rounded-full bg-muted/60 px-1.5 py-0.5 text-muted-foreground/60 opacity-0 transition-opacity hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/cmd:opacity-100 sm:top-1"
           title={t('misc.copyCommand')} aria-label={t('misc.copyCommand')}>
           {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
         </button>

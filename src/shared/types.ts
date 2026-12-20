@@ -2332,6 +2332,8 @@ export type TranscriptScrollController = {
   followBottom: () => void;
   navigateTo: (element: HTMLElement) => void;
   preserveReading: () => void;
+  /** User-opened details keep their header under the pointer through animated layout changes. */
+  preserveDisclosure: (header: HTMLElement) => void;
   isRestoring: () => boolean;
   restorationTarget: () => TranscriptReadingPosition | null;
   finishUnavailableRestoration: () => void;

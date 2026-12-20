@@ -29,16 +29,24 @@ it('idle has one labelled button and submits through the existing form', () => {
   expect(screen.queryByRole('menu')).toBeNull();
 });
 
-it('a completed turn hides the retained animation trigger and closes its menu before the next turn', () => {
-  const view = controls({ state: 'responding', hasInput: false, hasText: false });
+it('clearing input closes and hides the menu, and restores the single Stop button', () => {
+  const view = controls({ state: 'responding' });
   fireEvent.click(screen.getByRole('button', { name: 'Send options' }));
   expect(screen.getByRole('menu')).toBeTruthy();
+  view.rerender({ hasInput: false, hasText: false });
+  expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
+  expect(screen.queryByRole('menu')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  expect(screen.getByRole('group').getAttribute('data-has-menu')).toBe('false');
+  view.rerender({ hasInput: true, hasText: true });
+  expect(screen.getByRole('group').getAttribute('data-has-menu')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Send options' }).getAttribute('aria-expanded')).toBe('false');
   view.rerender({ state: 'idle', hasInput: true, hasText: true });
   expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
   expect(screen.queryByRole('menu')).toBeNull();
   expect(screen.getByRole('button', { name: 'Send' })).toBeTruthy();
   view.rerender({ state: 'responding', hasInput: false, hasText: false });
-  expect(screen.getByRole('button', { name: 'Send options' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
   expect(screen.queryByRole('menu')).toBeNull();
   expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
 });
@@ -67,16 +75,14 @@ it('a slash command keeps the normal submission path while explicit steering rem
   expect(view.onSelect).not.toHaveBeenCalled();
 });
 
-it('an empty running composer retains one-tap Stop and offers the options menu', () => {
+it('an empty running composer retains one-tap Stop without the redundant options menu', () => {
   const view = controls({ state: 'responding', hasInput: false, hasText: false });
   const stop = screen.getByRole('button', { name: 'Stop' });
   expect(stop.className).toContain('bg-destructive');
   fireEvent.click(stop);
   expect(view.onAbortSession).toHaveBeenCalledTimes(1);
-  const options = screen.getByRole('button', { name: 'Send options' });
-  expect(options.className).toContain('bg-destructive');
-  fireEvent.click(options);
-  expect((screen.getByRole('menuitem', { name: /^Queue/ }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
+  expect(screen.queryByRole('menu')).toBeNull();
 });
 
 it('a non-interruptible session disables the primary Stop', () => {

@@ -108,7 +108,7 @@ test('turn running, composer empty: the primary Stop button aborts once without 
   const onAbortSession = vi.fn();
   render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, activity: { statusText: 'Thinking', canInterrupt: true, startedAt: Date.now() }, onAbortSession, input: '', attachedFiles: [] })} /></UiPreferencesProvider>);
 
-  assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
+  assert.ok(!hasMenuTrigger(), 'an empty running composer shows only Stop');
   const stop = screen.getByRole('button', { name: 'Stop' });
   assert.equal(onAbortSession.mock.calls.length, 0);
 
@@ -126,7 +126,7 @@ test('turn running, composer empty, cannot be interrupted: the one-tap Stop butt
   const onAbortSession = vi.fn();
   render(<UiPreferencesProvider><ChatComposer {...props({ isLoading: true, onAbortSession, input: '', attachedFiles: [], canAbortSession: false })} /></UiPreferencesProvider>);
 
-  assert.ok(hasMenuTrigger(), 'an empty running composer retains its Stop button and separate options');
+  assert.ok(!hasMenuTrigger(), 'an empty running composer shows only Stop');
   const stop = screen.getByRole('button', { name: 'Stop' });
   assert.ok((stop as HTMLButtonElement).disabled, 'disabled like the menu row would be');
 
@@ -138,7 +138,7 @@ test('turn running, composer empty, cannot be interrupted: the one-tap Stop butt
 test('background work, composer empty: the submit button is disabled', () => {
   render(<UiPreferencesProvider><ChatComposer {...props({ activity: BACKGROUND, input: '', attachedFiles: [] })} /></UiPreferencesProvider>);
 
-  assert.ok(hasMenuTrigger(), 'background work exposes options even when the primary Send button is disabled');
+  assert.ok(!hasMenuTrigger(), 'background work with no input shows no menu');
   const submit = screen.getByRole('button', { name: 'Send' });
   assert.ok((submit as HTMLButtonElement).disabled, 'disabled with nothing to send');
 });
