@@ -2314,7 +2314,7 @@ export type TranscriptReadingPosition = {
 export type TranscriptScrollSnapshot = TranscriptReadingPosition & {
   top: number;
   height: number;
-  /** Live touch geometry is transient; persisted reading offsets remain relative to the transcript viewport. */
+  /** Live touch geometry is transient; remembered reading offsets remain relative to the transcript viewport. */
   touch?: { x: number; y: number; viewportTop: number };
 };
 
@@ -2324,8 +2324,8 @@ export type TranscriptTouchInput = { phase: 'start' | 'move'; x: number; y: numb
 /** The chat transcript's sole scroll owner, shared by session state and its React lifecycle bridge. */
 export type TranscriptScrollController = {
   connect: (container: HTMLDivElement, viewKey: string, active: boolean, ready: boolean) => void;
-  beforeCommit: () => TranscriptScrollSnapshot | null;
-  afterCommit: (snapshot: TranscriptScrollSnapshot | null) => void;
+  beforeCommit: (leavingView?: boolean) => TranscriptScrollSnapshot | null;
+  afterCommit: (snapshot: TranscriptScrollSnapshot | null, viewKey?: string) => void;
   disconnect: () => void;
   userScroll: (upwardGesture?: boolean) => boolean;
   touchInput: (input: TranscriptTouchInput) => void;
@@ -2333,9 +2333,10 @@ export type TranscriptScrollController = {
   navigateTo: (element: HTMLElement) => void;
   preserveReading: () => void;
   /** User-opened details keep their header under the pointer through animated layout changes. */
-  preserveDisclosure: (header: HTMLElement) => void;
+  preserveDisclosure: (header: HTMLElement, collapsing: boolean) => void;
   isRestoring: () => boolean;
-  restorationTarget: () => TranscriptReadingPosition | null;
+  /** A new view may read its remembered target before its first DOM commit, so lazy rows mount the anchor immediately. */
+  restorationTarget: (viewKey?: string) => TranscriptReadingPosition | null;
   finishUnavailableRestoration: () => void;
 };
 

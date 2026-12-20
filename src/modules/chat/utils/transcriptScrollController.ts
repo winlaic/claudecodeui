@@ -4,15 +4,8 @@ import { getScrollReadingBounds } from '@/shared/utils';
 
 // Content blocks delimit character anchors and provide a fallback when text cannot be resolved.
 const BLOCK_SELECTOR = '[data-transcript-block],p,pre,li,table,blockquote,h1,h2,h3,h4,h5,h6,img';
-const STORAGE_PREFIX = 'cloudcli:transcript-reading:';
-
-function readPosition(key: string): TranscriptReadingPosition | null {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(STORAGE_PREFIX + key) ?? 'null');
-    return value && typeof value.isAtBottom === 'boolean' && Number.isFinite(value.offset)
-      && (typeof value.messageId === 'string' || typeof value.rowKey === 'string') ? value : null;
-  } catch { return null; }
-}
+// Reading positions belong to this page only; reloads and other devices always start at the tail.
+const readingPositions = new Map<string, TranscriptReadingPosition>();
 
 /** Session state owns this controller; TranscriptScrollBoundary supplies pre-commit snapshots and layout notifications. */
 export function createTranscriptScrollController(onReadingChange: (reading: boolean) => void): TranscriptScrollController {
@@ -25,7 +18,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   let restoring: TranscriptReadingPosition | null = null;
   let position: TranscriptScrollSnapshot | null = null;
   // Manual disclosures own their header position until the reader scrolls or explicitly resumes following.
-  let disclosureAnchor: { element: HTMLElement; offset: number } | null = null;
+  let disclosureAnchor: { element: HTMLElement; offset: number; collapsing: boolean } | null = null;
   // The active touch selects actual reading content and prevents a new partial row from taking its place.
   let touchPoint: { x: number; y: number } | null = null;
   // Native panning can report scroll before its coalesced touchmove coordinates arrive.
@@ -43,7 +36,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   function save() {
     if (!viewKey || !position || restoring || !initialized) return;
     const { messageId, rowKey, blockIndex, textOffset, offset, isAtBottom } = position;
-    try { sessionStorage.setItem(STORAGE_PREFIX + viewKey, JSON.stringify({ messageId, rowKey, blockIndex, textOffset, offset, isAtBottom })); } catch { /* Storage can be unavailable or full. */ }
+    readingPositions.set(viewKey, { messageId, rowKey, blockIndex, textOffset, offset, isAtBottom });
   }
 
   function liveTouchPoint() {
@@ -163,11 +156,14 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   function reconcile(snapshot: TranscriptScrollSnapshot | null) {
     if (!container || !active || !ready || !rows.length) return;
     if (restoring) {
+      // A placeholder has no paragraphs or characters yet; keep restoration pending until its content mounts.
+      if (!restoring.isAtBottom && resolveRow(restoring)?.dataset.rowMounted === 'false') return;
       following = restoring.isAtBottom;
       const offset = following ? restoring.offset : restore(restoring);
       if (offset === null) return;
       snapshot = { ...restoring, offset, top: container.scrollTop, height: container.scrollHeight };
       restoring = null;
+      container.removeAttribute('data-scroll-restoring');
       initialized = true;
       onReadingChange(!following);
     }
@@ -176,6 +172,9 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     if (disclosureAnchor && container.contains(disclosureAnchor.element)) {
       writeTop(container.scrollTop + disclosureAnchor.element.getBoundingClientRect().top
         - container.getBoundingClientRect().top - disclosureAnchor.offset);
+      if (disclosureAnchor.collapsing && container.scrollHeight - container.clientHeight - container.scrollTop <= 1) {
+        disclosureAnchor = null; following = true; onReadingChange(false);
+      }
       position = capture(); observedTop = container.scrollTop;
       return;
     }
@@ -201,8 +200,8 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   function recordScroll(upwardGesture = false): boolean {
     if (!container || !active || !ready) return false;
     if (!initialized) {
-      // Restoring deep history is interruptible: actual user movement takes ownership of the currently loaded page.
-      if (!restoring || (!upwardGesture && Math.abs(container.scrollTop - observedTop) < 0.5)) return false;
+      // Mounting/replacing rows emits native scrolls too; only explicit input may cancel pending restoration.
+      if (!restoring || !upwardGesture) return false;
       initialized = true;
     }
     const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
@@ -213,6 +212,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     if (ownScroll && (disclosureAnchor || following || !atBottom)) return false;
     disclosureAnchor = null;
     restoring = null;
+    container.removeAttribute('data-scroll-restoring');
     // Shorter content or a taller viewport can clamp an out-of-range top to the new bottom without user input.
     // A clamp is not an upward gesture; reaching the bottom resumes following.
     const clampedByLayout = position !== null && observedTop > maxTop && Math.abs(container.scrollTop - maxTop) < 0.5;
@@ -243,8 +243,6 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   }
 
   function disconnectObserver() { observerRevision++; observer?.disconnect(); observer = null; observed.clear(); }
-  const onPageHide = () => save();
-  let listening = false;
   const controller: TranscriptScrollController = {
     connect(nextContainer, nextKey, nextActive, nextReady) {
       if (container !== nextContainer || viewKey !== nextKey) {
@@ -252,10 +250,11 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
         container = nextContainer; viewKey = nextKey; observedTop = container.scrollTop;
         initialized = false; following = true; position = null; touchPoint = null;
         disclosureAnchor = null;
-        restoring = readPosition(viewKey);
+        restoring = readingPositions.get(viewKey) ?? null;
+        // Missing history must be positioned before it becomes visible, rather than flashing the previous viewport.
+        container.toggleAttribute('data-scroll-restoring', Boolean(restoring && !restoring.isAtBottom));
         rows = []; byId.clear(); byKey.clear();
       }
-      if (!listening) { window.addEventListener('pagehide', onPageHide); listening = true; }
       active = nextActive; ready = nextReady;
       if (!active) { save(); disconnectObserver(); return; }
       if (!observer && typeof ResizeObserver !== 'undefined') {
@@ -268,15 +267,22 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
         });
       }
     },
-    beforeCommit() {
+    beforeCommit(leavingView = false) {
       if (!active || !ready || !initialized || restoring) return null;
       if (container && Math.abs(container.scrollTop - observedTop) > 0.5) recordScroll();
       const point = liveTouchPoint();
-      if (point && !touchPanning && (position?.touch?.x !== point.x || position?.touch?.y !== point.y)) position = capture();
+      // A lazy placeholder selected during scrolling may now be real text; remember what is actually visible when leaving.
+      if (leavingView || (point && !touchPanning && (position?.touch?.x !== point.x || position?.touch?.y !== point.y))) position = capture();
       return position;
     },
-    afterCommit(snapshot) { syncRows(); reconcile(snapshot ?? position); },
-    disconnect() { save(); disconnectObserver(); active = false; touchPoint = null; window.removeEventListener('pagehide', onPageHide); listening = false; },
+    afterCommit(snapshot, key) {
+      if (key !== undefined && key !== viewKey) return;
+      syncRows();
+      // Lazy-row commits can precede the native scroll event, just like ResizeObserver callbacks.
+      if (key !== undefined && initialized && container && Math.abs(container.scrollTop - observedTop) > 0.5) recordScroll();
+      reconcile(snapshot ?? position);
+    },
+    disconnect() { save(); disconnectObserver(); active = false; touchPoint = null; },
     userScroll: recordScroll,
     touchInput(input) {
       if (input.phase === 'end') { touchPoint = null; return; }
@@ -299,12 +305,14 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     followBottom() {
       disclosureAnchor = null;
       restoring = null; following = true; onReadingChange(false);
+      container?.removeAttribute('data-scroll-restoring');
       reconcile(null); save();
     },
     navigateTo(element) {
       disclosureAnchor = null;
       if (!container || !container.contains(element)) return;
       restoring = null; following = false; initialized = true;
+      container.removeAttribute('data-scroll-restoring');
       // Instant positioning avoids a smooth-scroll animation competing with subsequent image/Markdown layout.
       const { topInset, height: readingHeight } = getScrollReadingBounds(container);
       writeTop(container.scrollTop + element.getBoundingClientRect().top - container.getBoundingClientRect().top
@@ -318,15 +326,15 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       position = touchPanning && position ? { ...position, isAtBottom: false } : capture();
       onReadingChange(true);
     },
-    preserveDisclosure(header) {
+    preserveDisclosure(header, collapsing) {
       if (!container || !container.contains(header) || !active || !ready) return;
       restoring = null; following = false;
-      disclosureAnchor = { element: header, offset: header.getBoundingClientRect().top - container.getBoundingClientRect().top };
+      disclosureAnchor = { element: header, offset: header.getBoundingClientRect().top - container.getBoundingClientRect().top, collapsing };
       position = capture(); observedTop = container.scrollTop; onReadingChange(true);
     },
     isRestoring() { return restoring !== null; },
-    restorationTarget() { return restoring; },
-    finishUnavailableRestoration() { restoring = null; initialized = false; reconcile(null); save(); },
+    restorationTarget(key = viewKey) { return key === viewKey ? restoring : readingPositions.get(key) ?? null; },
+    finishUnavailableRestoration() { restoring = null; container?.removeAttribute('data-scroll-restoring'); initialized = false; reconcile(null); save(); },
   };
   return controller;
 }

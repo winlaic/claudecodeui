@@ -13,17 +13,20 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     await page.setViewportSize(viewport);
     const requests: number[] = [];
-    let requestState: { released: boolean; ended: boolean; textOffset?: number; top: number } | null = null;
+    let releaseOlder!: () => void;
+    const olderReady = new Promise<void>(resolve => { releaseOlder = resolve; });
+    let requestState: { released: boolean; ended: boolean; hasReadingText: boolean; top: number } | null = null;
     await page.route('**/api/providers/sessions/e2e-main/messages*', async route => {
       const offset = Number(new URL(route.request().url()).searchParams.get('offset') ?? 0);
       requests.push(offset);
-      if (offset > 0) requestState = await page.locator('.chat-messages-pane').evaluate(element => {
-        const key = Object.keys(sessionStorage).find(key => key.startsWith('cloudcli:transcript-reading:') && key.endsWith(':e2e-main'));
-        const anchor = key ? JSON.parse(sessionStorage.getItem(key)!) : null;
+      if (offset > 0) {
+        await olderReady;
+        requestState = await page.locator('.chat-messages-pane').evaluate(element => {
         return { released: element.dataset.released === 'true', ended: element.dataset.ended === 'true',
-          textOffset: anchor?.textOffset, top: element.scrollTop };
-      });
-      // No paused response: this exercises the commit before native momentum finishes.
+          hasReadingText: element.dataset.readingAnchor === 'true', top: element.scrollTop };
+        });
+      }
+      // The history buffer may request before release; commit the response as native momentum begins.
       await route.fulfill({ json: { success: true, data: {
         messages: Array.from({ length: 20 }, (_, index) => {
           const number = offset > 0 ? index : index + 20;
@@ -40,30 +43,36 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 
     await page.waitForTimeout(300); // Initial session completion must precede the native gesture.
     await pane.evaluate(element => {
       let released = false; let ended = false;
-      element.addEventListener('touchend', () => { released = true; element.dataset.released = 'true'; });
+      let pointer: { x: number; y: number } | null = null;
+      let anchor: { glyph: Range; offset: number; top: number } | null = null;
+      const capture = () => {
+        if (!pointer) return;
+        const caret = document.caretRangeFromPoint(pointer.x, pointer.y);
+        const node = caret?.startContainer;
+        if (!caret || node?.nodeType !== Node.TEXT_NODE || !element.contains(node)) return;
+        const offset = Math.min(caret.startOffset, (node as Text).length - 1);
+        if (offset < 0) return;
+        const glyph = document.createRange(); glyph.setStart(node, offset); glyph.setEnd(node, offset + 1);
+        anchor = { glyph, offset: glyph.getBoundingClientRect().top - element.getBoundingClientRect().top, top: element.scrollTop };
+        element.dataset.readingAnchor = 'true';
+      };
+      for (const type of ['touchstart', 'touchmove'] as const) element.addEventListener(type, event => {
+        const touch = (event as TouchEvent).touches[0];
+        if (touch) { pointer = { x: touch.clientX, y: touch.clientY }; capture(); }
+      });
+      element.addEventListener('scroll', () => { if (!released) capture(); });
+      element.addEventListener('touchend', () => { capture(); released = true; element.dataset.released = 'true'; });
       element.addEventListener('scrollend', () => { if (released) { ended = true; element.dataset.ended = 'true'; } });
       const samples: { target: number; actual: number; expected: number; drift: number }[] = [];
       const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
       Object.defineProperty(element, 'scrollTop', { configurable: true, get: () => descriptor.get!.call(element), set: (target: number) => {
+        const beforeTop = descriptor.get!.call(element) as number;
         descriptor.set!.call(element, target);
-        if (!released) return;
-        const key = Object.keys(sessionStorage).find(key => key.startsWith('cloudcli:transcript-reading:') && key.endsWith(':e2e-main'));
-        const anchor = key ? JSON.parse(sessionStorage.getItem(key)!) : null;
-        if (anchor?.textOffset === undefined || anchor.isAtBottom) return;
-        const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => JSON.parse(row.dataset.messageIds!).includes(anchor.messageId));
-        const block = anchor.blockIndex === null ? row : row?.querySelectorAll('[data-transcript-block],p,pre,li,table,blockquote,h1,h2,h3,h4,h5,h6,img')[anchor.blockIndex];
-        if (!block) return;
-        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT); let remaining = anchor.textOffset;
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (remaining < (node as Text).length) {
-            const glyph = document.createRange(); glyph.setStart(node, remaining); glyph.setEnd(node, remaining + 1);
-            const rect = Array.from(glyph.getClientRects()).find(rect => rect.width > 0 && rect.height > 0);
-            if (rect) { const actual = rect.top - element.getBoundingClientRect().top;
-              samples.push({ target, actual, expected: anchor.offset, drift: Math.abs(actual - anchor.offset) }); }
-            break;
-          }
-          remaining -= (node as Text).length;
-        }
+        if (!released || !anchor) return;
+        const expected = anchor.offset + anchor.top - beforeTop;
+        const actual = anchor.glyph.getBoundingClientRect().top - element.getBoundingClientRect().top;
+        samples.push({ target, actual, expected, drift: Math.abs(actual - expected) });
+        anchor = { ...anchor, offset: actual, top: element.scrollTop };
         element.dataset.inertialWrites = JSON.stringify(samples);
       } });
       const observer = new MutationObserver(() => {
@@ -86,11 +95,12 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 
       const atRelease = await pane.evaluate(element => element.scrollTop);
       expect(atRelease).toBeGreaterThan(100);
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', timestamp: timestamp + 0.08, touchPoints: [] });
+      releaseOlder();
       await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
       const result = await pane.evaluate(element => ({ commit: JSON.parse(element.dataset.inertialCommit!),
         writes: JSON.parse(element.dataset.inertialWrites ?? '[]') as { drift: number }[] }));
       console.log(JSON.stringify({ viewport, atRelease, requestState, ...result }));
-      expect(requestState).toMatchObject({ released: true, ended: false, textOffset: expect.any(Number) });
+      expect(requestState).toMatchObject({ released: true, ended: false, hasReadingText: true });
       expect(result.commit).toEqual({ released: true, ended: false });
       expect(result.writes.length).toBeGreaterThan(0);
       expect(Math.max(...result.writes.map(sample => sample.drift))).toBeLessThanOrEqual(2);

@@ -151,6 +151,7 @@ function ChatInterface({
     scrollToBottom,
     scrollToBottomAndReset,
     handleUserScrollUp,
+    handleScroll,
     requestLatestMessages,
   } = useChatSessionState({
     isActive,
@@ -624,6 +625,7 @@ function ChatInterface({
               isActive={isActive}
               // Folded short pages may not scroll; explicit upward gestures still request the next page.
               onUserScrollUp={handleUserScrollUp}
+              onViewportScroll={handleScroll}
               isLoadingSessionMessages={isLoadingSessionMessages}
               sessionLoadError={sessionLoadError}
               onRetrySessionLoad={retrySessionLoad}

@@ -30,6 +30,8 @@ type ChatMessagesPaneProps = {
   isActive: boolean;
   /** Requests older history on explicit upward input, including when the current page is not scrollable. */
   onUserScrollUp: () => void;
+  /** Bind viewport scrolls during the DOM commit so the first visible frame already accepts reading input. */
+  onViewportScroll: () => void;
   isLoadingSessionMessages: boolean;
   /** A failed history read is distinct from an empty conversation and keeps its retry action in view. */
   sessionLoadError?: string | null;
@@ -107,6 +109,7 @@ function ChatMessagesPane({
   scrollController,
   isActive,
   onUserScrollUp,
+  onViewportScroll,
   isLoadingSessionMessages,
   sessionLoadError,
   onRetrySessionLoad,
@@ -152,7 +155,9 @@ function ChatMessagesPane({
   const { t } = useTranslation('chat');
   const scrollGestures = useTranscriptScrollGestures(onUserScrollUp, scrollController.touchInput);
   const lazyRows = useLazyRowObserver(scrollContainerRef);
-  const restorationId = scrollController.restorationTarget()?.messageId;
+  const viewKey = `${selectedProject.projectId}:${selectedSession?.id ?? currentSessionId ?? 'new'}`;
+  const restorationId = scrollController.restorationTarget(viewKey)?.messageId;
+  const handleRowLayout = useCallback(() => scrollController.afterCommit(null, viewKey), [scrollController, viewKey]);
   const collapsedVisibleMessages = useMemo(() => {
     const collapsed: ChatMessage[] = [];
     for (const message of visibleMessages) {
@@ -209,18 +214,20 @@ function ChatMessagesPane({
 
   return (
     <TranscriptScrollBoundary controller={scrollController} containerRef={scrollContainerRef}
-      viewKey={`${selectedProject.projectId}:${selectedSession?.id ?? currentSessionId ?? "new"}`}
+      viewKey={viewKey}
       active={isActive} ready={!isLoadingSessionMessages && chatMessages.length > 0}>
     <div className="relative flex min-h-0 flex-1 flex-col">
     <div
       ref={scrollContainerRef}
       // The application owns both prepend and dynamic-size compensation in this container.
-      style={{ overflowAnchor: "none", scrollBehavior: "auto" }}
+      style={{ overflowAnchor: 'none', scrollBehavior: 'auto', visibility: isLoadingSessionMessages && chatMessages.length > 0 ? 'hidden' : undefined }}
+      onScroll={onViewportScroll}
       {...scrollGestures}
       onClickCapture={event => {
         const toggle = (event.target as Element).closest<HTMLElement>('[aria-expanded],summary');
         const header = toggle?.closest<HTMLElement>('.transcript-disclosure-header');
-        if (header && event.currentTarget.contains(header)) scrollController.preserveDisclosure(header);
+        if (header && event.currentTarget.contains(header)) scrollController.preserveDisclosure(header,
+          toggle?.tagName === 'SUMMARY' ? Boolean(toggle.parentElement?.hasAttribute('open')) : toggle?.getAttribute('aria-expanded') === 'true');
       }}
       className="scroll-overlay-viewport chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 pb-3 sm:pb-4"
     >
@@ -301,6 +308,7 @@ function ChatMessagesPane({
                     scrollKey={`tool-group-${getMessageKey(item.messages[0])}`}
                     messageIds={item.messages.flatMap((message) => [message.renderId, message.id, message.nativeItemId].filter((id): id is string => Boolean(id)))}
                     lazyRows={lazyRows}
+                    onContentLayout={handleRowLayout}
                     timestamp={item.timestamp}
                     initiallyNearViewport={initiallyNearViewport}
                     className={getRowSpacing(item.messages[0], groupPrevMessage)}
@@ -333,6 +341,7 @@ function ChatMessagesPane({
                   messageIds={[item.renderId, item.id, item.nativeItemId].filter((id): id is string => Boolean(id))}
                   readingContent={!item.isToolUse}
                   lazyRows={lazyRows}
+                  onContentLayout={handleRowLayout}
                   timestamp={item.timestamp}
                   initiallyNearViewport={initiallyNearViewport}
                   // A side question's answer is the bottom half of the aside

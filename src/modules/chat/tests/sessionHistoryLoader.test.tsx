@@ -6,6 +6,19 @@ import type { SessionSlot } from '@/shared/types';
 
 const slot = (error?: string) => ({ status: error ? 'error' : 'idle', fetchedAt: error ? 0 : 1, error }) as SessionSlot;
 
+it('reuses hydrated history on return while an explicit retry still fetches a new page', async () => {
+  const cached = slot(); const refreshed = slot();
+  const fetch = vi.fn(async () => refreshed); const onLoaded = vi.fn();
+  const hook = renderHook(() => useSessionHistoryLoader('a', true, fetch));
+  await act(async () => hook.result.current.load('a', onLoaded, () => true, cached));
+  expect(fetch).not.toHaveBeenCalled();
+  expect(onLoaded).toHaveBeenLastCalledWith(cached);
+  expect(hook.result.current.loading).toBe(false);
+  await act(async () => hook.result.current.reload('a', onLoaded, () => true));
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(onLoaded).toHaveBeenLastCalledWith(refreshed);
+});
+
 it('a previous conversation response cannot end the next conversation loading indicator', async () => {
   const finish = new Map<string, (value: SessionSlot) => void>();
   const fetch = vi.fn((id: string) => new Promise<SessionSlot>((resolve) => finish.set(id, resolve)));

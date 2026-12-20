@@ -14,13 +14,14 @@ export function useSessionHistoryLoader(sessionId: string | null, active: boolea
   const currentRequest = useRef<{ sessionId: string; revision: number; promise: Promise<void> } | null>(null);
   useLayoutEffect(() => { target.current = { sessionId, active }; revision.current++; }, [active, sessionId]);
 
-  const start = useCallback((id: string, onLoaded: (slot: SessionSlot) => void, canRequest: CanRequestHistory, retry: boolean): Promise<void> => {
+  const start = useCallback((id: string, onLoaded: (slot: SessionSlot) => void, canRequest: CanRequestHistory, retry: boolean, cached?: SessionSlot): Promise<void> => {
     if (target.current.sessionId !== id || !target.current.active) return Promise.resolve();
     // Re-running the owning effect is not a new user request, even after a failure. Explicit retry gets a new view revision.
     if (!retry && currentRequest.current?.sessionId === id && currentRequest.current.revision === revision.current) return currentRequest.current.promise;
     const epoch = ++revision.current;
     setState({ sessionId: id, loading: true });
-    let request = requests.current.get(id);
+    // A return visit retains already loaded pages; only an explicit retry replaces them with the first page.
+    let request = !retry && cached?.fetchedAt && cached.status !== 'error' ? Promise.resolve(cached) : requests.current.get(id);
     if (!request) {
       request = fetchHistory(id, { limit: SESSION_MESSAGES_PAGE_SIZE, offset: 0, canRequest });
       requests.current.set(id, request);
@@ -41,7 +42,7 @@ export function useSessionHistoryLoader(sessionId: string | null, active: boolea
     return completion;
   }, [fetchHistory]);
 
-  const load = useCallback((id: string, onLoaded: (slot: SessionSlot) => void, canRequest: CanRequestHistory) => start(id, onLoaded, canRequest, false), [start]);
+  const load = useCallback((id: string, onLoaded: (slot: SessionSlot) => void, canRequest: CanRequestHistory, cached?: SessionSlot) => start(id, onLoaded, canRequest, false, cached), [start]);
   const reload = useCallback((id: string, onLoaded: (slot: SessionSlot) => void, canRequest: CanRequestHistory) => start(id, onLoaded, canRequest, true), [start]);
 
   return {

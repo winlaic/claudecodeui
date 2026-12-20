@@ -51,9 +51,11 @@ function fireIntersection(
 
 function Harness({
   initiallyNearViewport,
+  onContentLayout,
   content = <span data-testid="row-content">expensive content</span>,
 }: {
   initiallyNearViewport: boolean;
+  onContentLayout?: () => void;
   content?: ReactNode;
 }) {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -64,6 +66,7 @@ function Harness({
         lazyRows={lazyRows}
         timestamp="2026-01-01T00:00:00.000Z"
         initiallyNearViewport={initiallyNearViewport}
+        onContentLayout={onContentLayout}
       >
         {content}
       </LazyMessageRow>
@@ -114,6 +117,19 @@ afterEach(() => {
 });
 
 describe('LazyMessageRow', () => {
+  it('notifies the scroll owner in the commit that mounts and unmounts content', () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+    const mounted: boolean[] = [];
+    render(<Harness initiallyNearViewport={false} onContentLayout={() => {
+      mounted.push(Boolean(document.querySelector('[data-testid="row-content"]')));
+    }} />);
+    const observer = StubIntersectionObserver.instances[0];
+    const wrapper = observer.observed[0] as HTMLElement;
+    fireIntersection(observer, wrapper, true);
+    fireIntersection(observer, wrapper, false);
+    expect(mounted).toEqual([false, true, false]);
+  });
+
   it('starts far rows as an addressable placeholder instead of mounting content', () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
 

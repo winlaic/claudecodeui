@@ -14,7 +14,7 @@ type Props = {
 
 /** ChatMessagesPane uses React's pre-mutation snapshot lifecycle to anchor its DOM commits before the browser paints. */
 export class TranscriptScrollBoundary extends Component<Props, Record<string, never>, TranscriptScrollSnapshot | null> {
-  getSnapshotBeforeUpdate() { return this.props.controller.beforeCommit(); }
+  getSnapshotBeforeUpdate(previous: Props) { return this.props.controller.beforeCommit(previous.viewKey !== this.props.viewKey); }
   componentDidMount() { this.commit(null); }
   componentDidUpdate(previous: Props, _state: Record<string, never>, snapshot: TranscriptScrollSnapshot | null) { this.commit(previous.viewKey === this.props.viewKey ? snapshot : null); }
   componentWillUnmount() { this.props.controller.disconnect(); }

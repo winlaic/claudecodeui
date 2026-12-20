@@ -518,7 +518,8 @@ export function useChatSessionState({
     const container = scrollContainerRef.current;
     if (!container) return;
 
-    if (!scrollController.userScroll(source === 'upward-gesture')) return;
+    // A lazy-layout commit may already have recorded this same input before its native scroll event.
+    if (!scrollController.userScroll(source === 'upward-gesture') && scrollController.beforeCommit()?.isAtBottom !== false) return;
     // Buffer decisions are shared with layout/resize checks; an explicit upward input can retry a failed page.
     await requestHistoryBuffer(source === 'upward-gesture');
   }, [isActive, isLoadingSessionMessages, requestHistoryBuffer, scrollController]);
@@ -662,7 +663,8 @@ export function useChatSessionState({
       if (slot.tokenUsage !== undefined) {
         setTokenBudget((slot.tokenUsage as Record<string, unknown> | null) ?? null);
       }
-    }, () => isActiveRef.current && activeSessionIdRef.current === selectedSessionId);
+      if (existingSlot?.fetchedAt && sessionStore.isStale(selectedSessionId)) void requestLatestMessages(selectedSessionId);
+    }, () => isActiveRef.current && activeSessionIdRef.current === selectedSessionId, existingSlot);
   }, [
     isActive,
     resetStreamingState,
@@ -868,14 +870,6 @@ export function useChatSessionState({
     };
     fetchInitialTokenUsage();
   }, [selectedSession?.id]);
-
-  useEffect(() => {
-    const container = scrollContainerRef.current;
-    if (!container) return;
-    const onScroll = () => { void handleScroll(); };
-    container.addEventListener('scroll', onScroll);
-    return () => container.removeEventListener('scroll', onScroll);
-  }, [handleScroll]);
 
   /**
    * Fetches the whole transcript into the store and returns it, without

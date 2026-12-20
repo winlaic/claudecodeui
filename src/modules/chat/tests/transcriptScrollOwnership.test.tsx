@@ -204,7 +204,7 @@ it('a late older-page response cannot restore the previous conversation on the f
     [SESSION_B, [buildMessage(1, '2026-01-01T00:00:05.000Z')]],
   ]);
   const store = createStore(messages);
-  store.fetchFromServer.mockImplementation(async (id) => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: id === SESSION_A, offset: 1 }));
+  store.getSessionSlot.mockImplementation(id => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: id === SESSION_A, offset: 1 }));
   let finish!: (value: Awaited<ReturnType<typeof store.fetchMore>>) => void;
   store.fetchMore.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
   const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
@@ -234,7 +234,7 @@ it('a late older-page response cannot restore the previous conversation on the f
 it('a native scroll at the tail of a short first page does not load older history', async () => {
   const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
   const store = createStore(messages);
-  store.fetchFromServer.mockImplementation(async () => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 }));
+  store.getSessionSlot.mockReturnValue({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 });
   const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
   const container = createContainer(548, 500);
@@ -251,10 +251,28 @@ it('a native scroll at the tail of a short first page does not load older histor
   expect(store.fetchMore).toHaveBeenCalledOnce();
 });
 
+it('refills history when a lazy-layout commit already recorded the upcoming native scroll', async () => {
+  const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
+  const store = createStore(messages);
+  store.getSessionSlot.mockReturnValue({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 });
+  const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
+  await act(async () => {});
+  const container = createContainer(5000, 500);
+  act(() => {
+    (result.current.scrollContainerRef as { current: HTMLDivElement | null }).current = container.element;
+    result.current.scrollController.connect(container.element, 'project-1:session-a', true, true);
+    result.current.scrollController.afterCommit(null);
+    container.element.scrollTop = 0;
+    result.current.scrollController.afterCommit(null, 'project-1:session-a');
+  });
+  await act(async () => { await result.current.handleScroll(); });
+  expect(store.fetchMore).toHaveBeenCalledOnce();
+});
+
 it('an unscrollable first page requests older history without claiming upward user intent', async () => {
   const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
   const store = createStore(messages);
-  store.fetchFromServer.mockImplementation(async () => ({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 }));
+  store.getSessionSlot.mockReturnValue({ fetchedAt: 1, status: 'idle', total: 100, hasMore: true, offset: 1 });
   const { result, rerender } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   await act(async () => {});
   const container = createContainer(300, 500);
@@ -271,6 +289,7 @@ it('an unscrollable first page requests older history without claiming upward us
 it('layout scroll events during the first history request do not become user scroll intent', async () => {
   const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(0, '2026-01-01T00:00:00.000Z')]]]);
   const store = createStore(messages);
+  store.getSessionSlot.mockReturnValue({ fetchedAt: 0, status: 'idle', total: 0, hasMore: false, offset: 0 });
   store.fetchFromServer.mockImplementation(() => new Promise(() => {}));
   const { result } = await renderChatSessionState({ session: { id: SESSION_A } as ProjectSession, store });
   const container = createContainer(5000, 500); container.element.scrollTop = 0;
@@ -290,7 +309,7 @@ it('a short history buffer keeps loading after one upward gesture until history 
   const messages = new Map<string, NormalizedMessage[]>([[SESSION_A, [buildMessage(99, '2026-01-01T00:00:02.000Z')]]]);
   const store = createStore(messages);
   const slot = { fetchedAt: 1, status: 'idle' as const, total: 100, hasMore: true, offset: 1 };
-  store.fetchFromServer.mockResolvedValue(slot);
+  store.getSessionSlot.mockReturnValue(slot);
   store.fetchMore.mockImplementation(async () => {
     messages.set(SESSION_A, [buildMessage(messages.get(SESSION_A)!.length, '2026-01-01T00:00:00.000Z'), ...messages.get(SESSION_A)!]);
     const count = messages.get(SESSION_A)!.length;

@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
+import type { createTranscriptScrollController as CreateTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
+
+let createTranscriptScrollController: typeof CreateTranscriptScrollController;
 
 const resizeCallbacks: ResizeObserverCallback[] = [];
 const observedElements: Element[][] = [];
-beforeEach(() => {
+beforeEach(async () => {
+  vi.resetModules();
+  ({ createTranscriptScrollController } = await import('@/modules/chat/utils/transcriptScrollController'));
   sessionStorage.clear();
   vi.stubGlobal('ResizeObserver', class {
     targets: Element[] = [];
@@ -45,17 +49,18 @@ it('holds a clicked disclosure header through expansion, async layout and collap
   view.controller.afterCommit(null);
   const originalTop = header.getBoundingClientRect().top;
   try {
-    view.controller.preserveDisclosure(header);
+    view.controller.preserveDisclosure(header, false);
     const snapshot = view.controller.beforeCommit();
     view.grow(600); view.controller.afterCommit(snapshot);
     expect(header.getBoundingClientRect().top).toBe(originalTop);
     view.controller.userScroll(); // A layout-generated event must not resume tail following.
     view.grow(200); view.resize();
     expect(header.getBoundingClientRect().top).toBe(originalTop);
+    view.controller.preserveDisclosure(header, true);
     view.grow(-800); view.resize();
     expect(header.getBoundingClientRect().top).toBe(originalTop);
-    expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
-    view.controller.followBottom();
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+    expect(view.changed).toHaveBeenLastCalledWith(false);
     view.grow(100); view.resize();
     expect(view.container.scrollTop).toBe(2100);
   } finally { view.controller.disconnect(); }
@@ -68,7 +73,7 @@ it('lets manual scrolling take ownership after expanding a disclosure', () => {
   view.container.insertBefore(view.addRow('reading', 1800, 400).row, header);
   view.controller.afterCommit(null);
   try {
-    view.controller.preserveDisclosure(header);
+    view.controller.preserveDisclosure(header, false);
     view.grow(500); view.resize();
     view.read(1900);
     tool.move(100); view.grow(100); view.resize();
@@ -76,6 +81,36 @@ it('lets manual scrolling take ownership after expanding a disclosure', () => {
     view.read(2600);
     view.grow(100); view.resize();
     expect(view.container.scrollTop).toBe(2700);
+  } finally { view.controller.disconnect(); }
+});
+
+it('does not resume following when closing a disclosure above the tail', () => {
+  const view = transcript(); const header = view.addRow('tool', 400, 32).row;
+  view.controller.afterCommit(null); view.read(300);
+  try {
+    view.controller.preserveDisclosure(header, false);
+    view.grow(500); view.resize();
+    view.controller.preserveDisclosure(header, true);
+    view.grow(-500); view.resize();
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+    expect(view.changed).toHaveBeenLastCalledWith(true);
+    view.grow(100); view.resize();
+    expect(view.container.scrollTop).toBe(300);
+  } finally { view.controller.disconnect(); }
+});
+
+it('does not reveal a restored placeholder before its message content is mounted', () => {
+  const view = transcript(); view.read(220);
+  view.controller.connect(view.container, 'project:unseen', true, true); view.controller.afterCommit(null);
+  view.b.row.dataset.rowMounted = 'false';
+  view.controller.connect(view.container, 'project:session-a', true, true); view.controller.afterCommit(null);
+  try {
+    expect(view.controller.isRestoring()).toBe(true);
+    expect(view.container.hasAttribute('data-scroll-restoring')).toBe(true);
+    view.b.row.dataset.rowMounted = 'true'; view.controller.afterCommit(null);
+    expect(view.controller.isRestoring()).toBe(false);
+    expect(view.container.hasAttribute('data-scroll-restoring')).toBe(false);
+    expect(view.container.scrollTop).toBe(220);
   } finally { view.controller.disconnect(); }
 });
 
@@ -197,7 +232,7 @@ it('resolves a stable ID after a background refresh recreates its DOM node', () 
   view.controller.disconnect();
 });
 
-it('isolates conversations and queued resize callbacks while restoring a persisted reading anchor', () => {
+it('isolates conversations and queued resize callbacks while restoring an in-memory reading anchor', async () => {
   const view = transcript(); view.read();
   const callbackA = resizeCallbacks.at(-1)!;
   view.controller.connect(view.container, 'project:session-b', true, true); view.controller.afterCommit(null);
@@ -209,14 +244,66 @@ it('isolates conversations and queued resize callbacks while restoring a persist
   const restored = createTranscriptScrollController(() => {});
   restored.connect(view.container, 'project:session-a', true, true); restored.afterCommit(null);
   expect(view.container.scrollTop).toBe(220); restored.disconnect();
+  expect(sessionStorage.length).toBe(0);
+  vi.resetModules(); // A page reload creates a fresh JS module, with no remembered position.
+  const { createTranscriptScrollController: createAfterReload } = await import('@/modules/chat/utils/transcriptScrollController');
+  const fresh = createAfterReload(() => {});
+  fresh.connect(view.container, 'project:session-a', true, true); fresh.afterCommit(null);
+  expect(view.container.scrollTop).toBe(2000);
+  expect(fresh.beforeCommit()?.isAtBottom).toBe(true); fresh.disconnect();
 });
 
+function leaveReadingTargetUnloaded() {
+  const view = transcript(); view.a.row.remove();
+  const older = view.addRow('older', 100, 100);
+  view.container.prepend(older.row); view.controller.afterCommit(null); view.read(115);
+  view.controller.connect(view.container, 'project:session-b', true, true); view.controller.afterCommit(null);
+  older.row.remove();
+  view.controller.connect(view.container, 'project:session-a', true, true); view.controller.afterCommit(null);
+  return view;
+}
+
 it('keeps an unloaded restoration target pending until history reaches its message', () => {
-  sessionStorage.setItem('cloudcli:transcript-reading:project:session-a', JSON.stringify({ messageId: 'older', rowKey: 'older', blockIndex: null, offset: -15, isAtBottom: false }));
-  const view = transcript(); expect(view.controller.isRestoring()).toBe(true);
+  const view = leaveReadingTargetUnloaded(); expect(view.controller.isRestoring()).toBe(true);
   view.addRow('older', 100); view.controller.afterCommit(null);
   expect(view.controller.isRestoring()).toBe(false); expect(view.container.scrollTop).toBe(115);
   view.controller.disconnect();
+});
+
+it('ignores layout effects from rows belonging to a previous conversation', () => {
+  const view = transcript(); view.read(220);
+  try {
+    view.controller.connect(view.container, 'project:session-b', true, true); view.controller.afterCommit(null);
+    expect(view.controller.restorationTarget('project:session-a')?.messageId).toBe('b');
+    view.writes.length = 0;
+    view.grow(100); view.controller.afterCommit(null, 'project:session-a');
+    expect(view.writes).toEqual([]);
+    view.controller.afterCommit(null, 'project:session-b');
+    expect(view.container.scrollTop).toBe(2100);
+  } finally { view.controller.disconnect(); }
+});
+
+it('a lazy-row commit does not override user scrolling before the native event arrives', () => {
+  const view = transcript();
+  try {
+    view.container.scrollTop = 0;
+    view.controller.afterCommit(null, 'project:session-a');
+    expect(view.container.scrollTop).toBe(0);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+  } finally { view.controller.disconnect(); }
+});
+
+it('remembers currently visible content instead of the placeholder picked during an earlier scroll', () => {
+  const view = transcript();
+  view.a.row.dataset.rowMounted = 'false'; view.b.row.dataset.readingContent = 'true';
+  view.read(100);
+  expect(view.controller.beforeCommit()?.messageId).toBe('b');
+  view.a.row.dataset.rowMounted = 'true'; view.a.row.dataset.readingContent = 'true';
+  try {
+    expect(view.controller.beforeCommit(true)?.messageId).toBe('a');
+    view.controller.connect(view.container, 'project:session-b', true, true); view.controller.afterCommit(null);
+    expect(view.controller.restorationTarget('project:session-a')?.messageId).toBe('a');
+  } finally { view.controller.disconnect(); }
 });
 
 it('keeps the original reader-selected row when a newly prepended partial row becomes visible above it', () => {
@@ -281,9 +368,8 @@ it('preserves the visible paragraph when a short message loses its grouped heade
 });
 
 it('lets user movement cancel pending deep-history restoration', () => {
-  sessionStorage.setItem('cloudcli:transcript-reading:project:session-a', JSON.stringify({ messageId: 'older', rowKey: 'older', blockIndex: null, offset: -15, isAtBottom: false }));
-  const view = transcript(); expect(view.controller.isRestoring()).toBe(true);
-  view.container.scrollTop = 220; view.controller.userScroll();
+  const view = leaveReadingTargetUnloaded(); expect(view.controller.isRestoring()).toBe(true);
+  view.container.scrollTop = 220; view.controller.userScroll(true);
   expect(view.controller.isRestoring()).toBe(false);
   const snapshot = view.controller.beforeCommit(); view.b.move(500); view.grow(500); view.controller.afterCommit(snapshot);
   expect(view.container.scrollTop).toBe(720); view.controller.disconnect();
@@ -376,7 +462,7 @@ it('keeps grabbed text when scroll precedes touchmove and an older-page request 
   }
 });
 
-it('persists the current bottom-follow policy while retaining a held touch anchor', () => {
+it('remembers the current bottom-follow policy while retaining a held touch anchor', () => {
   const view = transcript(); view.read(220);
   try {
     view.controller.touchInput({ phase: 'start', x: 20, y: 140 });
@@ -384,8 +470,9 @@ it('persists the current bottom-follow policy while retaining a held touch ancho
     view.container.scrollTop = 1970; view.controller.userScroll();
     expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
     view.container.scrollTop += 100; view.controller.userScroll(); // The browser clamps overshooting input to the actual bottom.
-    const saved = JSON.parse(sessionStorage.getItem('cloudcli:transcript-reading:project:session-a')!);
-    expect(saved.isAtBottom).toBe(true);
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+    view.controller.connect(view.container, 'project:session-b', true, true); view.controller.afterCommit(null);
+    view.controller.connect(view.container, 'project:session-a', true, true); view.controller.afterCommit(null);
     expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
   } finally { view.controller.disconnect(); }
 });

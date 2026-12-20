@@ -79,6 +79,7 @@ function paneProps(chatMessages: ChatMessage[]) {
   return {
     ...stable,
     onUserScrollUp: noop,
+    onViewportScroll: noop,
     isLoadingSessionMessages: false,
     chatMessages,
     currentSessionId: 'session-1',

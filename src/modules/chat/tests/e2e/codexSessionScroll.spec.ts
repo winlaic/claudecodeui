@@ -47,8 +47,58 @@ for (const width of [390, 1440]) for (const toolName of ['Edit', 'Write', 'Bash'
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await page.waitForTimeout(350);
     expect(Math.abs((await header.boundingBox())!.y - rect.y)).toBeLessThan(2);
+    await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeHidden();
+    await pane.locator('[data-message-ids]').last().evaluate(element => {
+      const extra = document.createElement('div'); extra.style.height = '120px'; element.appendChild(extra);
+    });
+    await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(2);
   });
 }
+
+for (const scrollBack of [0, 1800, 8000, 24000]) test(`switching back paints the saved ${scrollBack ? `${scrollBack}px reading anchor` : 'bottom'} without intermediate scroll positions`, async ({ page, context, request }) => {
+  await signIn(request, context);
+  for (const session of ['e2e-main', 'e2e-reverted']) await page.route(`**/api/providers/sessions/${session}/messages*`, route => route.fulfill({ json: { success: true, data: {
+    messages: Array.from({ length: 160 }, (_, index) => ({ id: `${session}-${index}`, sessionId: session, provider: 'codex', kind: 'text', role: 'assistant',
+      content: `${session} anchor ${index}\n\n${'A paragraph for restoring a reader position.\n\n'.repeat(session === 'e2e-main' ? 5 : 2)}`,
+      timestamp: new Date(Date.UTC(2026, 11, 11, 0, 0, index)).toISOString() })), total: 160, hasMore: false,
+  } } }));
+  await page.goto('/session/e2e-main');
+  const pane = page.locator('.chat-messages-pane');
+  await expect(page.getByText('e2e-main anchor 159', { exact: true })).toBeVisible();
+  await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThan(2);
+  if (scrollBack) {
+    await pane.hover(); await page.mouse.wheel(0, -scrollBack);
+    await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeVisible();
+    await page.waitForTimeout(300); // Let native input and lazy row mounting settle before choosing A.
+  }
+  const saved = await pane.evaluate(element => {
+    const top = element.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(element).scrollPaddingTop || '0');
+    const row = Array.from(element.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => row.getBoundingClientRect().bottom > top)!;
+    return { id: JSON.parse(row.dataset.messageIds!)[0] as string, offset: row.getBoundingClientRect().top - element.getBoundingClientRect().top };
+  });
+  await page.locator('a[href="/session/e2e-reverted"]').click();
+  await expect(page.getByText('e2e-reverted anchor 159', { exact: true })).toBeVisible();
+  const samples = await page.evaluate(async ({ saved }) => {
+    const samples: { bottom: number; offset: number | null }[] = [];
+    const back = document.querySelector<HTMLAnchorElement>('a[href="/session/e2e-main"]')!;
+    back.click();
+    for (let frame = 0; frame < 120; frame++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const pane = document.querySelector<HTMLElement>('.chat-messages-pane');
+      const row = pane && Array.from(pane.querySelectorAll<HTMLElement>('[data-message-ids]')).find(row => JSON.parse(row.dataset.messageIds!).includes(saved.id));
+      // Inspect every frame in which this conversation's content can actually be painted.
+      const visibleContent = pane?.textContent?.includes('e2e-main anchor');
+      if (pane && visibleContent && getComputedStyle(pane).visibility !== 'hidden') samples.push({
+        bottom: pane.scrollHeight - pane.clientHeight - pane.scrollTop,
+        offset: row ? row.getBoundingClientRect().top - pane.getBoundingClientRect().top : null,
+      });
+    }
+    return samples;
+  }, { saved });
+  expect(samples.length).toBeGreaterThan(100);
+  const drift = samples.map(sample => scrollBack ? sample.offset === null ? Infinity : Math.abs(sample.offset - saved.offset) : sample.bottom);
+  expect(Math.max(...drift), JSON.stringify({ saved, samples })).toBeLessThan(3);
+});
 
 for (const delayedLayout of [false, true]) test(`session switching follows the latest row with equal page sizes${delayedLayout ? ' and delayed content layout' : ''}`, async ({ page, context, request }) => {
   await signIn(request, context);

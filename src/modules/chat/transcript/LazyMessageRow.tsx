@@ -42,6 +42,8 @@ type LazyMessageRowProps = {
   initiallyNearViewport: boolean;
   /** Restoring a saved position must measure its target content rather than a placeholder. */
   restoringReadingPosition?: boolean;
+  /** Local lazy mounts change layout without updating the parent transcript boundary. */
+  onContentLayout?: () => void;
   /** Extra classes on the row's own box, which is what the list spaces. */
   className?: string;
   children: ReactNode;
@@ -55,6 +57,7 @@ export default function LazyMessageRow({
   readingContent,
   initiallyNearViewport,
   restoringReadingPosition = false,
+  onContentLayout,
   className,
   children,
 }: LazyMessageRowProps) {
@@ -93,6 +96,9 @@ export default function LazyMessageRow({
   }, [restoringReadingPosition]);
 
   const isMounted = lazyRows === null || isNearViewport || restoringReadingPosition;
+
+  // Restore before paint on child-only commits; ResizeObserver remains responsible for asynchronous media/layout.
+  useLayoutEffect(() => { onContentLayout?.(); }, [isMounted, measuredHeight, onContentLayout]);
 
   return (
     <div

@@ -10,11 +10,10 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
   expect(account.success).toBe(true);
   await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript((token) => localStorage.setItem('auth-token', token), account.token);
+  await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 }
 
-for (const { width, expireAffordance } of [
-  { width: 390, expireAffordance: false }, { width: 1280, expireAffordance: false }, { width: 390, expireAffordance: true },
-]) test(`the floating history status never enters message flow at ${width}px${expireAffordance ? ' after the load-all affordance expires' : ''}`, async ({ page, context, request }) => {
+for (const width of [390, 1280]) test(`the floating history status never enters message flow at ${width}px`, async ({ page, context, request }) => {
   await signIn(request, context);
   await page.setViewportSize({ width, height: 900 });
   let releaseOlder!: () => void;
@@ -59,11 +58,6 @@ for (const { width, expireAffordance } of [
   expect(statusBounds.y).toBeGreaterThan(paneBounds.y);
   expect(statusBounds.y + statusBounds.height).toBeLessThan(paneBounds.y + paneBounds.height);
   expect(await status.evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none');
-  if (expireAffordance) {
-    const affordance = pane.getByRole('button', { name: /^Load all/ });
-    await expect(affordance).toBeVisible();
-    await expect(affordance).toHaveCount(0);
-  }
   // The status floats above the viewport while the same content remains anchored beneath it.
   const originalRow = pane.locator('[data-message-timestamp="2026-12-11T00:00:20.000Z"]').first();
   const before = await originalRow.evaluate(element => {
@@ -97,7 +91,7 @@ for (const { width, expireAffordance } of [
     const container = element.closest('.chat-messages-pane')!;
     return { offset: element.getBoundingClientRect().top - container.getBoundingClientRect().top, scrollTop: container.scrollTop };
   });
-  console.log(JSON.stringify({ width, expireAffordance, loadingHeight, maxFrameDrift, sampledFrames: paintOffsets.length, before, after, contentShift: after.offset - before.offset }));
+  console.log(JSON.stringify({ width, loadingHeight, maxFrameDrift, sampledFrames: paintOffsets.length, before, after, contentShift: after.offset - before.offset }));
   // Status removal and the history commit preserve the same reading content in every sampled frame.
   expect(before.scrollTop).toBeGreaterThanOrEqual(0);
   expect(loadingHeight).toBeGreaterThan(0);
@@ -225,7 +219,7 @@ test('a delayed Markdown image above the original reading anchor is compensated 
   expect(Math.abs(after - before)).toBeLessThanOrEqual(2);
 });
 
-test('F5 reaches the saved message through existing pages and restores an independent conversation position', async ({ page, context, request }) => {
+test('switching retains a reading anchor and cached pages, while F5 starts at the latest message', async ({ page, context, request }) => {
   await signIn(request, context);
   const offsets = await paginatedHistory(page);
   await page.goto('/session/e2e-main');
@@ -242,20 +236,17 @@ test('F5 reaches the saved message through existing pages and restores an indepe
     const container = element.closest('.chat-messages-pane')!;
     container.scrollTop += element.getBoundingClientRect().top - container.getBoundingClientRect().top - 40;
   });
-  await expect.poll(() => pane.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('cloudcli:transcript-reading:')).map(key => JSON.parse(sessionStorage.getItem(key)!)).some(position => ['rich-29', 'rich-30'].includes(position.messageId)))).toBe(true);
-  const saved = await pane.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('cloudcli:transcript-reading:')).map(key => JSON.parse(sessionStorage.getItem(key)!)));
-  console.log(JSON.stringify({ eventType: 'saved-reading', saved }));
-  expect(saved.some(position => ['rich-29', 'rich-30'].includes(position.messageId) && !position.isAtBottom)).toBe(true);
-  await page.reload();
-  await expect(rowFor(pane, 'rich-30')).toBeAttached();
   await expect.poll(async () => Math.abs(await offsetOf(rowFor(pane, 'rich-30')) - 40)).toBeLessThanOrEqual(2);
   await page.locator('a[href="/session/e2e-reverted"]').click();
   await expect(page.getByText('Replacement prompt after revert', { exact: true })).toBeVisible();
   await page.locator('a[href="/session/e2e-main"]').click();
   await expect.poll(async () => Math.abs(await offsetOf(rowFor(pane, 'rich-30')) - 40)).toBeLessThanOrEqual(2);
-  console.log(JSON.stringify({ eventType: 'reload-and-switch', offsets, restoredOffset: await offsetOf(rowFor(pane, 'rich-30')) }));
-  // The existing initial loader reads a latest page on each visit, so each visit restores exactly one older page.
-  expect(offsets).toEqual([0, 20, 0, 20, 0, 20]);
+  expect(offsets).toEqual([0, 20]);
+  await page.reload();
+  await expect(page.getByText('Rich row 59', { exact: true })).toBeVisible();
+  await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
+  await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeHidden();
+  expect(offsets).toEqual([0, 20, 0]);
 });
 
 test('streaming appends preserve history reading, then follow when the reader returns to the bottom', async ({ page, context, request }) => {
@@ -344,8 +335,18 @@ test('a paragraph in an oversized Markdown message survives prepend and viewport
     releaseOlder();
     await expect(pane.locator('[data-message-ids]')).toHaveCount(40);
     await expect.poll(async () => Math.abs(await offsetOf(paragraph))).toBeLessThanOrEqual(2);
+    const readingGlyph = await paragraph.evaluateHandle(element => {
+      const container = element.closest('.chat-messages-pane')!;
+      const viewport = container.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
+      const top = viewport.top + (Number.parseFloat(getComputedStyle(container).scrollPaddingTop) || 0);
+      const range = document.caretRangeFromPoint((rect.left + rect.right) / 2, top + 12)!.cloneRange();
+      range.setEnd(range.startContainer, range.startOffset + 1);
+      return { range, container, offset: range.getBoundingClientRect().top - viewport.top };
+    });
     await page.setViewportSize({ width: 640, height: 900 });
-    await expect.poll(async () => Math.abs(await offsetOf(paragraph))).toBeLessThanOrEqual(2);
+    // Reflow changes paragraph height; keep the actual visible character, not a distant paragraph origin.
+    await expect.poll(() => readingGlyph.evaluate(({ range, container, offset }) => Math.abs(range.getBoundingClientRect().top - container.getBoundingClientRect().top - offset))).toBeLessThanOrEqual(2);
   } finally { releaseOlder(); }
 });
 
@@ -369,12 +370,13 @@ test('consecutive full pages keep unique rows while streaming grows during the f
     await expect(page.getByText('Rich row 59', { exact: true })).toBeVisible();
     await pane.evaluate(element => { element.scrollTop = 0; });
     await expect(page.getByText('Loading older messages...', { exact: true })).toBeAttached();
+    const readingOffset = await offsetOf(rowFor(pane, 'rich-40'));
     emit({ kind: 'stream_delta', sessionId: 'e2e-main', provider: 'codex', content: 'Concurrent stream output\n\n' });
     // A tail outside the lazy viewport band keeps its wrapper while its Markdown content is deliberately unmounted.
     await expect(rowFor(pane, '__streaming_e2e-main')).toBeAttached();
     releaseOlder();
     await expect(pane.locator('[data-message-ids]')).toHaveCount(41);
-    await expect.poll(async () => Math.abs(await offsetOf(rowFor(pane, 'rich-40')) - 56)).toBeLessThanOrEqual(2);
+    await expect.poll(async () => Math.abs(await offsetOf(rowFor(pane, 'rich-40')) - readingOffset)).toBeLessThanOrEqual(2);
     await pane.evaluate(element => { element.scrollTop = 0; });
     await pane.hover(); await page.mouse.wheel(0, -80);
     await expect(pane.locator('[data-message-ids]')).toHaveCount(61);

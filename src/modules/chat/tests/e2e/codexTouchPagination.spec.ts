@@ -107,34 +107,15 @@ for (const { longNewestPrompt, nativeStart } of [{ longNewestPrompt: false, nati
       }
     }
     if (longNewestPrompt && nativeStart) {
-      // Reverse the same held gesture to leave the reading point within the latest page's restorable range.
-      // A point requiring negative scrollTop after reload is clamped until earlier pages have been loaded.
+      // Finish in history, then verify a reload starts fresh rather than persisting this touch anchor.
       const finalY = startY - 60;
       await move('touchMove', finalY);
       await page.waitForTimeout(180); // Hold still before release; exclude a native fling from the restoration check.
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); touching = false;
-      const saved = await page.evaluate(() => Object.keys(sessionStorage)
-        .filter(key => key.startsWith('cloudcli:transcript-reading:'))
-        .map(key => JSON.parse(sessionStorage.getItem(key)!))
-        .find(position => position.messageId === 'touch-20'));
-      expect(saved.textOffset).toBe(continued.textOffset);
       await page.reload();
-      await expect(pane.locator('[data-message-ids*="touch-20"]')).toHaveAttribute('data-row-mounted', 'true');
-      // Persistent positions are relative to the transcript viewport, whose top can change after a reload.
-      await expect.poll(() => pane.evaluate((element, anchor) => {
-        const row = element.querySelector('[data-message-ids*="touch-20"]')!;
-        const block = row.querySelectorAll('[data-transcript-block]')[anchor.blockIndex];
-        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-        let remaining = anchor.textOffset;
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (remaining < (node as Text).length) {
-            const range = document.createRange(); range.setStart(node, remaining); range.setEnd(node, remaining + 1);
-            return Math.abs(range.getBoundingClientRect().top - element.getBoundingClientRect().top - element.clientTop - anchor.offset);
-          }
-          remaining -= (node as Text).length;
-        }
-        return Infinity;
-      }, saved)).toBeLessThanOrEqual(2);
+      await expect(page.getByText('Touch row 39', { exact: true })).toBeVisible();
+      await expect.poll(() => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(2);
+      await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeHidden();
     }
     if (before.textOffset !== null && continued.textOffset !== null) expect(Math.abs(continued.textOffset - before.textOffset)).toBeLessThanOrEqual(2);
   } finally {

@@ -1,4 +1,8 @@
 @layer components {
+  .chat-messages-pane[data-scroll-restoring] {
+    visibility: hidden;
+  }
+
   /* Conversation prose follows the platform UI, including explicit CJK fallbacks. */
   .chat-message {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
