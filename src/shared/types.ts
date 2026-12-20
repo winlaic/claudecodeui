@@ -2339,6 +2339,9 @@ export type TranscriptScrollController = {
 
 // ---------------------------
 //----------------- COMPOSER EDITING ------------
+/** A comment attached to selected assistant text and prepended to a future reply. */
+export type TranscriptComment = { id: string; quote: string; text: string; anchorKey: string };
+
 
 /** DOM-independent input operations used by chat menus, history recall and the message editor. */
 export type ComposerEditorHandle = {

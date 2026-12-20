@@ -51,9 +51,10 @@ describe('asynchronous questions beside the real composer controls', () => {
     expect((answer as HTMLInputElement).value).toBe('Recommended');
     expect(sendMessage).not.toHaveBeenCalled();
     fireEvent.change(answer, { target: { value: 'Recommended with my revision' } });
-    fireEvent.keyDown(answer, { key: 'Enter' });
+    const newline = fireEvent.keyDown(answer, { key: 'Enter', shiftKey: true });
+    expect(newline).toBe(true);
     expect(sendMessage).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Submit/ }));
+    fireEvent.keyDown(answer, { key: 'Enter' });
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage.mock.calls[0][0]).toMatchObject({ type: 'chat.answer-question', sessionId: 'question-session', questionMessageId: 'message-1', answers: ['Recommended with my revision'] });
     expect((draft as HTMLInputElement).value).toBe('existing draft');

@@ -44,7 +44,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   const [mounted, setMounted] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const otherInputRef = useRef<HTMLInputElement>(null);
+  const otherInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (asyncAnswers) return;
@@ -370,24 +370,24 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
             {(asyncAnswers || (q.custom !== false && isOtherOn)) && (
               <div className={asyncAnswers ? 'px-0.5 pt-1' : 'pl-[30px] pr-0.5'}>
                 <div className="relative">
-                  <input
+                  <textarea
                     ref={otherInputRef}
-                    type="text"
                     aria-label={q.question}
                     value={otherTexts.get(currentStep) || ''}
                     onChange={(e) => setOtherText(currentStep, e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
-                        if (asyncAnswers) { e.preventDefault(); return; }
+                        if (e.shiftKey) return;
                         e.preventDefault();
-                        if (isLast) handleSubmit();
+                        if (asyncAnswers || isLast) handleSubmit();
                         else setCurrentStep(s => s + 1);
                       }
                       // Prevent container keydown from firing
                       e.stopPropagation();
                     }}
                     placeholder={t('chat:misc.typeAnswer')}
-                    className={asyncAnswers ? 'async-question-answer w-full rounded-lg px-3 py-2 text-[13px] placeholder:text-muted-foreground' : 'w-full rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500'}
+                    rows={asyncAnswers ? 2 : undefined}
+                    className={asyncAnswers ? 'async-question-answer w-full resize-y rounded-lg px-3 py-2 text-[13px] placeholder:text-muted-foreground' : 'w-full resize-y rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500'}
                   />
                   {!asyncAnswers && <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-100 px-1 py-0.5 font-mono text-[9px] text-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600">
                     Enter

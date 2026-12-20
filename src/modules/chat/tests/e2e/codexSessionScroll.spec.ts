@@ -42,6 +42,37 @@ for (const delayedLayout of [false, true]) test(`session switching follows the l
   await expect.poll(async () => (await metrics()).bottom).toBeGreaterThan(50);
 });
 
+test('near-bottom wheel input does not snap, while overshooting the bottom resumes following', async ({ page, context, request }) => {
+  await signIn(request, context);
+  await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: { success: true, data: {
+    messages: Array.from({ length: 20 }, (_, index) => ({ id: `wheel-${index}`, sessionId: 'e2e-main', provider: 'codex', kind: 'text', role: 'assistant',
+      content: `Wheel row ${index}\n\n${'A paragraph for reading near the end of a conversation.\n\n'.repeat(4)}`,
+      timestamp: new Date(Date.UTC(2026, 11, 11, 0, 0, index)).toISOString() })), total: 20, hasMore: false,
+  } } }));
+  await page.goto('/session/e2e-main');
+  const pane = page.locator('.chat-messages-pane');
+  const distance = () => pane.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop);
+  const jump = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
+  await expect(page.getByText('Wheel row 19', { exact: true })).toBeVisible();
+  await expect.poll(distance).toBeLessThan(2);
+  await pane.evaluate(element => { element.scrollTop -= 70; });
+  await expect(jump).toBeVisible();
+  await pane.hover();
+  await page.mouse.wheel(0, 40);
+  await expect.poll(distance).toBeLessThan(40);
+  // Let the wheel and any resulting layout commits settle before checking for an unwanted snap.
+  await page.waitForTimeout(250);
+  expect(await distance()).toBeGreaterThan(20);
+  await expect(jump).toBeVisible();
+  await page.mouse.wheel(0, 100); // More than the remaining distance must still reach and lock the bottom.
+  await expect.poll(distance).toBeLessThan(2);
+  await expect(jump).toBeHidden();
+  await pane.locator('[data-message-ids]').last().evaluate(element => {
+    const extra = document.createElement('div'); extra.style.height = '120px'; element.appendChild(extra);
+  });
+  await expect.poll(distance).toBeLessThan(2);
+});
+
 test('a previous conversation page cannot defer its scroll restoration until the next wheel event', async ({ page, context, request }) => {
   await signIn(request, context);
   let releaseOlder!: () => void;

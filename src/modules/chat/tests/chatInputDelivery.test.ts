@@ -88,6 +88,13 @@ test('unknown receipt stays in the pending card, without restoring or inventing 
   expect(view.addMessage).not.toHaveBeenCalled(); expect(view.setInput).not.toHaveBeenCalled();
 });
 
+test('an unconfirmed input cannot be discarded from the local queue', async () => {
+  const view = harness();
+  act(() => view.hook.result.current.handleInputOutcome('A', 'input', 'unknown', 'connection closed'));
+  await act(async () => view.hook.result.current.discardPendingInput(view.hook.result.current.pendingInputs[0]));
+  expect(view.hook.result.current.pendingInputs[0]).toMatchObject({ messageId: 'input', status: 'unknown' });
+});
+
 test('a failed background input leaves both drafts alone until explicitly withdrawn', async () => {
   writeDraftText('A', 'draft A');
   const view = harness('B', 'draft B');

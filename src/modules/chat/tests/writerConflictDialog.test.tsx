@@ -28,6 +28,15 @@ test('ordinary cards keep retry, withdrawal and discard in order; discard needs 
   expect(confirm).not.toHaveBeenCalled();
 });
 
+test('an unconfirmed input cannot be withdrawn or discarded', () => {
+  const restore = vi.fn(); const discard = vi.fn();
+  const view = render(<PendingInputCard input={{ ...input, status: 'unknown' }} providerLabel="Codex" onRestoreInput={restore} onDiscardInput={discard} />);
+  expect(view.getByRole('button', { name: 'submissionQueue.withdraw' }).hasAttribute('disabled')).toBe(true);
+  expect(view.getByRole('button', { name: 'submissionQueue.discard' }).hasAttribute('disabled')).toBe(true);
+  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.discard' }));
+  expect(restore).not.toHaveBeenCalled(); expect(discard).not.toHaveBeenCalled();
+});
+
 test('writer identity is fetched only on request; cancel never terminates or resends', async () => {
   const preview = vi.spyOn(api.sessionWriterRecovery, 'preview').mockResolvedValue(response({ token: 'token', threadId: 'thread', writer }));
   const retry = vi.fn();

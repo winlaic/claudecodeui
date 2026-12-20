@@ -28,7 +28,7 @@ export default function PendingInputCard({ input, transitionId, canSubmit = true
   const [showWriter, setShowWriter] = useState(false);
   const failed = ['failed', 'blocked', 'unknown'].includes(input.status);
   const editable = ['queued', 'failed', 'blocked'].includes(input.status);
-  const discardable = editable || input.status === 'unknown';
+  const discardable = editable;
   const retryable = !input.restoration && (editable || input.status === 'unknown');
   const attachments = input.uploadedAttachments.length || input.attachments.length;
   const actionClass = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-30';

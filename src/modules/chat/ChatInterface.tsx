@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Paperclip } from 'lucide-react';
 
@@ -14,7 +14,7 @@ import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeCompose
 import { useComposerActionError } from '@/modules/chat/hooks/useComposerActionError';
 import { HistoryOperationError } from '@/modules/chat/composer/HistoryOperationError';
 import { restoreHistoryDraftAttachments } from '@/modules/chat/utils/historyDraftAttachments';
-import type { SessionRestoredInput, SessionHistoryOperation, ChatMessage, LLMProvider, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions } from '@/shared/types';
+import type { SessionRestoredInput, SessionHistoryOperation, ChatMessage, LLMProvider, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, TranscriptComment } from '@/shared/types';
 import { useHistoryOperationPreview } from '@/modules/chat/hooks/useHistoryOperationPreview';
 import { SessionHistoryPreviewModal } from '@/modules/chat/modals/SessionHistoryPreviewModal';
 import { useTasksSettings } from '@/modules/task-master';
@@ -283,6 +283,11 @@ function ChatInterface({
   }, [selectedSession?.id, routeSessionId, sessionMetadata.data, applyNativeSessionSettings]);
   const nativeQueue = useNativeQueue(selectedSession?.id ?? routeSessionId ?? null, Boolean(sessionMetadata.data?.native && sessionMetadata.data.capabilities.queue.supported), subscribe);
   const historyPreview = useHistoryOperationPreview(selectedSession?.id ?? routeSessionId);
+  const annotationScope = selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null;
+  // Selection notes belong to one conversation and cannot leak into another session's composer.
+  const [annotations, setAnnotations] = useState<{ scope: string | null; quote: string; comments: TranscriptComment[]; resetKey: number }>(() => ({ scope: annotationScope, quote: '', comments: [], resetKey: 0 }));
+  const quotedSelection = annotations.scope === annotationScope ? annotations.quote : '';
+  const transcriptComments = annotations.scope === annotationScope ? annotations.comments : [];
 
   const {
     input,
@@ -383,6 +388,9 @@ function ChatInterface({
       if (!(await nativeQueue.cancelIntent())) throw new Error(t('submissionQueue.waitForReceipt'));
       nativeQueue.clearIntent();
     },
+    quotedSelection,
+    transcriptComments,
+    onTranscriptAnnotationsConsumed: () => setAnnotations(current => current.scope === annotationScope ? { ...current, quote: '', comments: [], resetKey: current.resetKey + 1 } : current),
   });
 
   const historyDraftSessionRef = useRef(selectedSession?.id);
@@ -646,6 +654,12 @@ function ChatInterface({
               onGrantToolPermission={handleGrantToolPermission}
               showRawParameters={showRawParameters}
               showThinking={showThinking}
+              onQuoteSelected={quote => setAnnotations(current => ({ scope: annotationScope, quote, comments: current.scope === annotationScope ? current.comments : [], resetKey: current.resetKey }))}
+              onCommentAdded={comment => setAnnotations(current => ({ scope: annotationScope, quote: current.scope === annotationScope ? current.quote : '', comments: [...(current.scope === annotationScope ? current.comments : []).filter(item => item.id !== comment.id), comment], resetKey: current.resetKey }))}
+              onCommentRemoved={id => setAnnotations(current => current.scope === annotationScope ? { ...current, comments: current.comments.filter(comment => comment.id !== id) } : current)}
+              anchoredMessageKeys={transcriptComments.map(comment => comment.anchorKey)}
+              annotationsResetKey={annotations.resetKey}
+              quoteActive={Boolean(quotedSelection)}
               selectedProject={selectedProject}
               // Editing replaces the turn and everything after it, so it is only
               // offered when the session is idle — a half-truncated transcript with
@@ -711,6 +725,10 @@ function ChatInterface({
           onSendMenuChoice={handleSendMenuChoice}
           supportsSteering={supportsSteering}
           pendingInputs={pendingInputs}
+          quotedSelection={quotedSelection}
+          transcriptComments={transcriptComments}
+          onRemoveQuotedSelection={() => setAnnotations(current => current.scope === annotationScope ? { ...current, quote: '' } : current)}
+          onClearTranscriptComments={() => setAnnotations(current => current.scope === annotationScope ? { ...current, comments: [], resetKey: current.resetKey + 1 } : current)}
           onRetryWriterConflict={retryWriterConflict}
           onRestorePendingInput={restorePendingInput}
           onRetryPendingInput={retryPendingInput}

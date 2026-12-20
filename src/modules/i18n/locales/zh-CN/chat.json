@@ -1,4 +1,16 @@
 {
+  "transcriptSelection": {
+    "quote": "引用",
+    "comment": "添加评论",
+    "removeComment": "删除评论",
+    "editComment": "编辑评论",
+    "placeholder": "写下评论…",
+    "done": "完成",
+    "removeQuote": "移除引用",
+    "clearComments": "清除全部评论",
+    "commentCount_one": "{{count}} 条评论",
+    "commentCount_other": "{{count}} 条评论"
+  },
   "submissionQueue": {
     "writerOccupied": "另一个 Codex 进程正在占用此会话。",
     "discarding": "正在丢弃…",

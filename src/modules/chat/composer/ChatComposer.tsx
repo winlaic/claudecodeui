@@ -8,11 +8,11 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageSquareIcon, PencilIcon, Minimize2 } from 'lucide-react';
+import { EraserIcon, PaperclipIcon, MessageSquareIcon, PencilIcon, Minimize2, X } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
-import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,TranscriptComment } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -109,6 +109,10 @@ type ChatComposerProps = {
   supportsSteering?: boolean;
   /** Submitted inputs awaiting native acceptance or delivery, shown above the composer instead of in history. */
   pendingInputs?: PendingChatInput[];
+  quotedSelection?: string;
+  transcriptComments?: TranscriptComment[];
+  onRemoveQuotedSelection?: () => void;
+  onClearTranscriptComments?: () => void;
   /** Confirmed native writer recovery retries only the failed input, leaving newer drafts intact. */
   onRetryWriterConflict?: (input: PendingChatInput, token: string) => Promise<void>;
   onRetryPendingInput?: (input: PendingChatInput) => void;
@@ -195,6 +199,10 @@ export default function ChatComposer({
   supportsSideQuestions,
   supportsSteering = false,
   pendingInputs = NO_PENDING_INPUTS,
+  quotedSelection = '',
+  transcriptComments = [],
+  onRemoveQuotedSelection,
+  onClearTranscriptComments,
   onRetryWriterConflict,
   onRestorePendingInput,
   onRetryPendingInput,
@@ -295,7 +303,7 @@ export default function ChatComposer({
   const isAgentWorking = isLoading && !hasPendingPermissions;
 
   const hasQueuedDraft = Boolean(queuedDraft);
-  const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0);
+  const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0 || transcriptComments.length > 0);
   const canQueueDraft = isLoading && hasAnyInput;
   const canSteerDraft = canQueueDraft && supportsSteering && !input.trimStart().startsWith('/');
   // The empty input should describe the same default action as typing a message.
@@ -421,8 +429,12 @@ export default function ChatComposer({
           status={isLoading ? 'streaming' : 'ready'}
           className={isInputExpanded ? 'chat-input-expanded' : ''}
         >
-          {(attachmentRejections.length > 0 || attachedFiles.length > 0) && (
+          {(attachmentRejections.length > 0 || attachedFiles.length > 0 || quotedSelection || transcriptComments.length > 0) && (
             <PromptInputHeader className="flex flex-col gap-2">
+              {(quotedSelection || transcriptComments.length > 0) && <div className="flex flex-wrap gap-2">
+                {quotedSelection && <div className="relative max-w-full rounded-xl bg-muted/55 px-3 py-2 pr-8 text-xs text-muted-foreground"><span className="line-clamp-3 whitespace-pre-wrap">{quotedSelection}</span><button type="button" aria-label={t('transcriptSelection.removeQuote')} onClick={onRemoveQuotedSelection} className="absolute right-1.5 top-1.5 rounded-md p-1 hover:bg-background"><X className="h-3.5 w-3.5" /></button></div>}
+                {transcriptComments.length > 0 && <div className="flex items-center gap-1.5 rounded-xl bg-primary/8 py-1.5 pl-2.5 pr-1.5 text-xs text-primary"><MessageSquareIcon className="h-3.5 w-3.5" />{t('transcriptSelection.commentCount', { count: transcriptComments.length })}<button type="button" aria-label={t('transcriptSelection.clearComments')} title={t('transcriptSelection.clearComments')} onClick={onClearTranscriptComments} className="ml-1 rounded-md p-1 hover:bg-primary/10"><X className="h-3.5 w-3.5" /></button></div>}
+              </div>}
               <AttachmentRejectionNotice
                 rejections={attachmentRejections}
                 onDismiss={onDismissAttachmentRejections}
@@ -507,7 +519,7 @@ export default function ChatComposer({
 
           <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
             <ScheduleMessagePopover
-              disabled={!input.trim()}
+              disabled={!input.trim() && !quotedSelection.trim() && transcriptComments.length === 0}
               onSchedule={onScheduleMessage}
             />
 
@@ -540,7 +552,7 @@ export default function ChatComposer({
             <ComposerSendControls
               state={isTranscribing ? 'transcribing' : isRecording ? 'recording' : isLoading ? 'responding' : activity?.background ? 'background' : 'idle'}
               hasInput={hasAnyInput}
-              hasText={Boolean(input.trim())}
+              hasText={Boolean(input.trim() || transcriptComments.length > 0)}
               canSteer={canSteerDraft}
               canAbortSession={canAbortSession}
               supportsSideQuestions={supportsSideQuestions}

@@ -79,7 +79,7 @@ export function useChatInputDelivery({ draftScopeRef, inputValueRef, setInput, s
   }, [beforeRemove, draftScopeRef, inputValueRef, pendingInputsRef, serializeRestoration, setAttachedFiles, setInput, updatePendingInputs]);
   const discardPendingInput = useCallback(async (input: PendingChatInput) => {
     const current = pendingInputsRef.current.find(candidate => candidate.sessionKey === input.sessionKey && candidate.messageId === input.messageId);
-    if (!current || !['queued', 'failed', 'blocked', 'unknown'].includes(current.status)) return;
+    if (!current || !['queued', 'failed', 'blocked'].includes(current.status)) return;
     updatePendingInputs(inputs => inputs.map(candidate => candidate === current ? { ...candidate, status: 'discarding' } : candidate));
     try {
       await beforeRemove?.(current);

@@ -1,4 +1,16 @@
 {
+  "transcriptSelection": {
+    "quote": "Quote",
+    "comment": "Add comment",
+    "removeComment": "Delete comment",
+    "editComment": "Edit comment",
+    "placeholder": "Write a comment…",
+    "done": "Done",
+    "removeQuote": "Remove quote",
+    "clearComments": "Clear all comments",
+    "commentCount_one": "{{count}} comment",
+    "commentCount_other": "{{count}} comments"
+  },
   "submissionQueue": {
     "writerOccupied": "Another Codex process is holding this conversation.",
     "discarding": "Discarding…",

@@ -4,7 +4,7 @@ import { useDropzone } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
 
 import { useSentMessageEditing } from '@/modules/chat/hooks/useSentMessageEditing';
-import type { ComposerEditorHandle, ComposerEditorKeyEvent, SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, PendingChatInput, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand, ProviderSessionSettings } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, SessionHistoryPreview, AttachmentRejection, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, QueuedDraft, StatusCommandData, PendingChatInput, QueuedSendOptions, ChatAttachment, ChatMessage, PendingPermissionRequest, PermissionMode, SessionEstablishedContext, Project, ProjectSession, LLMProvider, SlashCommand, ProviderSessionSettings, TranscriptComment } from '@/shared/types';
 import { api, ApiRequestError, readApiJson } from '@/shared/api';
 import {
   MAX_CHAT_ATTACHMENT_COUNT,
@@ -35,6 +35,7 @@ import { useSteerRecovery } from '@/modules/chat/hooks/useSteerRecovery';
 import { useChatSubmissionQueue } from '@/modules/chat/hooks/useChatSubmissionQueue';
 import { useChatInputDelivery } from '@/modules/chat/hooks/useChatInputDelivery';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
+import { formatTranscriptAnnotations } from '@/modules/chat/utils/formatTranscriptAnnotations';
 
 type UseChatComposerStateArgs = {
   selectedProject: Project | null;
@@ -104,6 +105,9 @@ type UseChatComposerStateArgs = {
   /** The provider-neutral native API remains callable for an earlier session after navigation changes capabilities. */
   submitNativeQueue?: (sessionId: string, draft: QueuedDraft) => Promise<void>;
   cancelNativeQueueInput?: (messageId: string) => Promise<void>;
+  quotedSelection?: string;
+  transcriptComments?: TranscriptComment[];
+  onTranscriptAnnotationsConsumed?: () => void;
 };
 
 type MentionableFile = {
@@ -261,6 +265,9 @@ export function useChatComposerState({
   enqueueNative,
   submitNativeQueue,
   cancelNativeQueueInput,
+  quotedSelection = '',
+  transcriptComments = [],
+  onTranscriptAnnotationsConsumed,
 }: UseChatComposerStateArgs) {
   const { t } = useTranslation('chat');
   // The composer text together with the chat scope it belongs to. They are one
@@ -1009,7 +1016,7 @@ export function useChatComposerState({
       const previouslyUploadedAttachments = queuedSubmission?.uploadedAttachments ?? [];
       if (
         (
-          !currentInput.trim()
+          !currentInput.trim() && !transcriptComments.some(comment => comment.text.trim())
           && currentAttachments.length === 0
           && previouslyUploadedAttachments.length === 0
         )
@@ -1064,6 +1071,7 @@ export function useChatComposerState({
           && Boolean(sessionKey)
           && !currentInput.trimStart().startsWith('/');
         const queuedOptions = buildSendOptions(currentInput);
+        const annotatedContent = formatTranscriptAnnotations(currentInput, quotedSelection, transcriptComments);
         const queuedSessionKey = sessionKey;
         let uploadedAttachments: unknown[] = [];
         try {
@@ -1077,20 +1085,22 @@ export function useChatComposerState({
 
         if (steersIntoTurn && queuedSessionKey) {
           steerIntoRunningTurn({
-            content: currentInput,
+            content: annotatedContent,
             attachments: currentAttachments,
             uploadedAttachments,
             options: queuedOptions,
           }, queuedSessionKey, submittedScope, submittedRevision);
+          onTranscriptAnnotationsConsumed?.();
           return;
         }
 
         await queueMessage({
-          content: currentInput,
+          content: annotatedContent,
           attachments: currentAttachments,
           uploadedAttachments,
           options: queuedOptions,
         }, queuedSessionKey, { submittedScope, submittedRevision });
+        onTranscriptAnnotationsConsumed?.();
         return;
       }
 
@@ -1128,7 +1138,7 @@ export function useChatComposerState({
         }
       }
 
-      const messageContent = currentInput;
+      const messageContent = formatTranscriptAnnotations(currentInput, quotedSelection, transcriptComments);
 
       let uploadedAttachments = previouslyUploadedAttachments;
       if (uploadedAttachments.length === 0 && currentAttachments.length > 0) {
@@ -1143,7 +1153,7 @@ export function useChatComposerState({
       }
 
       const resolvedProjectPath = selectedProject.fullPath || selectedProject.path || '';
-      const sessionSummary = getNotificationSessionSummary(selectedSession, currentInput);
+      const sessionSummary = getNotificationSessionSummary(selectedSession, messageContent);
 
       // The conversation always has a stable backend-allocated session id
       // BEFORE the first websocket send: brand-new chats allocate one here
@@ -1205,11 +1215,12 @@ export function useChatComposerState({
       // The backend owns queue readiness; background polling cannot change that choice.
       if (!queuedSubmission && submitOptions?.sendIntent === 'queue') {
         await queueMessage({
-          content: currentInput,
+          content: messageContent,
           attachments: currentAttachments,
           uploadedAttachments,
           options: sendOptions,
         }, targetSessionId, { submittedScope, submittedRevision });
+        onTranscriptAnnotationsConsumed?.();
         return;
       }
 
@@ -1229,12 +1240,13 @@ export function useChatComposerState({
       }
       const messageId = pendingEdit?.clientId ?? createClientMessageId();
       updatePendingInputs(current => [...current, { messageId, sessionKey: targetSessionId!, delivery: 'send',
-        content: currentInput, wireContent: messageContent, attachments: currentAttachments, uploadedAttachments, options: sendOptions,
+        content: messageContent, wireContent: messageContent, attachments: currentAttachments, uploadedAttachments, options: sendOptions,
         submittedAt: new Date().toISOString(), status: 'queued', replacesAnchorId: editingAnchorId ?? undefined,
         ...(editingAnchorId ? { frame: { type: 'chat.edit-send', sessionId: targetSessionId, anchorId: editingAnchorId,
           ...(editPreview && pendingEdit ? { previewToken: editPreview.previewToken, historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
           content: messageContent, options: { ...sendOptions, messageId, attachments: uploadedAttachments } } } : {}) }]);
       if (!queuedSubmission) followSubmittedMessage(submittedScope, targetSessionId);
+      onTranscriptAnnotationsConsumed?.();
       // Only this send's edit: an edit begun in another chat during the upload stays.
       setEditingAnchorId((current) => (current === editingAnchorId ? null : current));
 
@@ -1242,7 +1254,7 @@ export function useChatComposerState({
       // message of a new chat lands in the history of the session the user is
       // navigated to. Queued drafts were recorded when they were queued; the
       // consecutive-duplicate check keeps this second call a no-op.
-      recordSentMessage(currentInput, targetSessionId);
+      recordSentMessage(messageContent, targetSessionId);
       // Attachments are not kept per chat, so only the ones just sent go.
       setAttachedFiles((files) => files.filter((file) => !currentAttachments.includes(file)));
       // A brand-new chat moves from its project scope to its allocated session id meanwhile.
@@ -1287,6 +1299,8 @@ export function useChatComposerState({
       selectedProject,
       sessionKey,
       onInputFailure,
+      onTranscriptAnnotationsConsumed,
+      quotedSelection,
       updatePendingInputs,
       pendingInputsRef,
       slashCommands,
@@ -1294,6 +1308,7 @@ export function useChatComposerState({
       supportsSteering,
       refuseUnresolvedRouteSession,
       t,
+      transcriptComments,
     ],
   );
 

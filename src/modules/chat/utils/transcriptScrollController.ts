@@ -210,7 +210,6 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     if (upwardGesture && maxTop > 0) following = false;
     else if (atBottom) following = true;
     else if (!clampedByLayout && movingUp) following = false;
-    else if (!clampedByLayout) following = maxTop - container.scrollTop < 50;
     const viewportTop = container.getBoundingClientRect().top + container.clientTop;
     const point = liveTouchPoint();
     const nextOffset = position ? position.offset + observedTop - container.scrollTop

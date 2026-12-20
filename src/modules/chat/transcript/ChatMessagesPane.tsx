@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { memo, useCallback, useMemo } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
-import type { ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptScrollController } from '@/shared/types';
+import type { ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptComment, TranscriptScrollController } from '@/shared/types';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
@@ -15,6 +15,7 @@ import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelec
 import ToolGroupContainer from '@/modules/chat/transcript/ToolGroupContainer';
 import HistoryLoadingStatus from '@/modules/chat/transcript/HistoryLoadingStatus';
 import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
+import { TranscriptSelectionTools } from '@/modules/chat/transcript/TranscriptSelectionTools';
 
 /**
  * How many of the newest rows mount with real content on the first commit,
@@ -70,6 +71,12 @@ type ChatMessagesPaneProps = {
   onForkFromMessage?: (message: ChatMessage) => void;
   /** Fetches the whole transcript for an export, which otherwise only sees the loaded page. */
   onLoadFullTranscript?: () => Promise<ChatMessage[]>;
+  onQuoteSelected?: (quote: string) => void;
+  onCommentAdded?: (comment: TranscriptComment) => void;
+  onCommentRemoved?: (id: string) => void;
+  anchoredMessageKeys?: string[];
+  annotationsResetKey?: number;
+  quoteActive?: boolean;
 };
 
 /**
@@ -129,6 +136,12 @@ function ChatMessagesPane({
   onRevertFromMessage,
   onForkFromMessage,
   onLoadFullTranscript,
+  onQuoteSelected,
+  onCommentAdded,
+  onCommentRemoved,
+  anchoredMessageKeys = [],
+  annotationsResetKey = 0,
+  quoteActive = false,
   onFileOpen,
   onShowSettings,
   onGrantToolPermission,
@@ -286,7 +299,7 @@ function ChatMessagesPane({
                     timestamp={item.timestamp}
                     initiallyNearViewport={initiallyNearViewport}
                     className={getRowSpacing(item.messages[0], groupPrevMessage)}
-                    restoringReadingPosition={Boolean(restorationId && item.messages.some(message => message.id === restorationId || message.renderId === restorationId))}
+                    restoringReadingPosition={Boolean((restorationId && item.messages.some(message => message.id === restorationId || message.renderId === restorationId)) || anchoredMessageKeys.includes(`tool-group-${getMessageKey(item.messages[0])}`))}
                   >
                     <ToolGroupContainer
                       group={item}
@@ -320,7 +333,7 @@ function ChatMessagesPane({
                   // A side question's answer is the bottom half of the aside
                   // its question row starts, so the list's gap goes.
                   className={getRowSpacing(item, messagePrevMessage)}
-                  restoringReadingPosition={Boolean(restorationId && (item.id === restorationId || item.renderId === restorationId))}
+                  restoringReadingPosition={Boolean((restorationId && (item.id === restorationId || item.renderId === restorationId)) || anchoredMessageKeys.includes(getMessageKey(item)))}
                 >
                   <MessageComponent
                     message={item}
@@ -347,6 +360,7 @@ function ChatMessagesPane({
       </div>
       <div className="scroll-overlay-reserve" aria-hidden />
     </div>
+    {onQuoteSelected && onCommentAdded && onCommentRemoved && <TranscriptSelectionTools key={`${selectedSession?.id ?? currentSessionId ?? 'new'}:${annotationsResetKey}`} quoteActive={quoteActive} onQuote={onQuoteSelected} onComment={onCommentAdded} onRemoveComment={onCommentRemoved} />}
     {chatMessages.length > 0 && <HistoryLoadingStatus containerRef={scrollContainerRef} isLoading={isLoadingMoreMessages} />}
     </div>
     </TranscriptScrollBoundary>

@@ -258,13 +258,17 @@ it('observes dynamic sizes again after the Chat tab is hidden and reactivated', 
   view.controller.disconnect();
 });
 
-it('a small upward scroll exits following even within the bottom threshold', () => {
+it('keeps manual reading ownership until the scroll reaches the actual bottom', () => {
   const view = transcript();
   view.addRow('tail', 1800, 700); view.controller.afterCommit(null);
   view.container.scrollTop = 1990; view.controller.userScroll();
   view.grow(100); view.resize(); expect(view.container.scrollTop).toBe(1990);
   view.container.scrollTop = 2070; view.controller.userScroll(); view.grow(100); view.resize();
-  expect(view.container.scrollTop).toBe(2200); // Scrolling down into the tail resumes following.
+  expect(view.container.scrollTop).toBe(2070);
+  expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+  view.container.scrollTop = 2200; view.controller.userScroll();
+  expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
+  view.grow(100); view.resize(); expect(view.container.scrollTop).toBe(2300);
   view.controller.disconnect();
 });
 
@@ -338,6 +342,8 @@ it('persists the current bottom-follow policy while retaining a held touch ancho
     view.controller.touchInput({ phase: 'start', x: 20, y: 140 });
     view.container.scrollTop = 240; view.controller.userScroll();
     view.container.scrollTop = 1970; view.controller.userScroll();
+    expect(view.controller.beforeCommit()?.isAtBottom).toBe(false);
+    view.container.scrollTop += 100; view.controller.userScroll(); // The browser clamps overshooting input to the actual bottom.
     const saved = JSON.parse(sessionStorage.getItem('cloudcli:transcript-reading:project:session-a')!);
     expect(saved.isAtBottom).toBe(true);
     expect(view.controller.beforeCommit()?.isAtBottom).toBe(true);
