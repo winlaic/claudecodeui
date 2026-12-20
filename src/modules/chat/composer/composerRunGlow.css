@@ -5,7 +5,7 @@
 }
 
 .composer-input-frame {
-  --composer-input-radius: 1.25rem;
+  --composer-input-radius: 1.75rem;
 }
 
 /* Cut the rounded form out AFTER compositing the blurred layers. The wider canvas

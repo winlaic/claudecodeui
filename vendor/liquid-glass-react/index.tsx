@@ -76,7 +76,7 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         <feOffset in="SourceGraphic" dx="0" dy="0" result="CENTER_ORIGINAL" />
 
         {/* Red channel displacement with slight offset */}
-        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "shader" || mode === "bevel" ? 1 : -1)} xChannelSelector="R" yChannelSelector="B" result="RED_DISPLACED" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 - aberrationIntensity * 0.01 : mode === "shader" ? 1 : -1)} xChannelSelector="R" yChannelSelector="B" result="RED_DISPLACED" />
         <feColorMatrix
           in="RED_DISPLACED"
           type="matrix"
@@ -88,7 +88,7 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         />
 
         {/* Green channel displacement */}
-        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 + aberrationIntensity * 0.015 : (mode === "shader" ? 1 : -1) - aberrationIntensity * 0.05)} xChannelSelector="R" yChannelSelector="B" result="GREEN_DISPLACED" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 : (mode === "shader" ? 1 : -1) - aberrationIntensity * 0.05)} xChannelSelector="R" yChannelSelector="B" result="GREEN_DISPLACED" />
         <feColorMatrix
           in="GREEN_DISPLACED"
           type="matrix"
@@ -100,7 +100,7 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         />
 
         {/* Blue channel displacement with slight offset */}
-        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 + aberrationIntensity * 0.03 : (mode === "shader" ? 1 : -1) - aberrationIntensity * 0.1)} xChannelSelector="R" yChannelSelector="B" result="BLUE_DISPLACED" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 + aberrationIntensity * 0.01 : (mode === "shader" ? 1 : -1) - aberrationIntensity * 0.1)} xChannelSelector="R" yChannelSelector="B" result="BLUE_DISPLACED" />
         <feColorMatrix
           in="BLUE_DISPLACED"
           type="matrix"
@@ -116,7 +116,7 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         <feBlend in="RED_CHANNEL" in2="GB_COMBINED" mode="screen" result="RGB_COMBINED" />
 
         {/* Add slight blur to soften the aberration effect */}
-        <feGaussianBlur in="RGB_COMBINED" stdDeviation={Math.max(0.1, 0.5 - aberrationIntensity * 0.1)} result="ABERRATED_BLURRED" />
+        <feGaussianBlur in="RGB_COMBINED" stdDeviation={mode === "bevel" ? 0 : Math.max(0.1, 0.5 - aberrationIntensity * 0.1)} result="ABERRATED_BLURRED" />
 
         {/* Apply edge mask to aberration effect */}
         <feComposite in="ABERRATED_BLURRED" in2="EDGE_MASK" operator="in" result="EDGE_ABERRATION" />
@@ -206,7 +206,7 @@ const GlassContainer = forwardRef<
 
     return (
       <div ref={ref} className={`relative ${className} ${active ? "active" : ""} ${Boolean(onClick) ? "cursor-pointer" : ""}`} style={style} onClick={onClick}>
-        <GlassFilter mode={mode} id={filterId} displacementScale={displacementScale} aberrationIntensity={aberrationIntensity} width={glassSize.width} height={glassSize.height} shaderMapUrl={bevelMap ?? shaderMapUrl} />
+        <GlassFilter mode={mode} id={filterId} displacementScale={displacementScale} aberrationIntensity={aberrationIntensity} width={glassSize.width} height={glassSize.height} shaderMapUrl={bevelMap?.displacement ?? shaderMapUrl} />
 
         <div
           className="glass"
@@ -250,6 +250,8 @@ const GlassContainer = forwardRef<
           >
             {children}
           </div>
+          {bevelMap && <span className="glass__reflection" aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: "inherit",
+            pointerEvents: "none", backgroundImage: `url(${bevelMap.reflection})`, backgroundSize: "100% 100%" }} />}
         </div>
       </div>
     )
