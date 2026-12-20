@@ -117,6 +117,20 @@ afterEach(() => {
 });
 
 describe('LazyMessageRow', () => {
+  it('keeps newly visible content mounted when an old offscreen observation arrives after restoration', () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+    const { queryByTestId } = render(<Harness initiallyNearViewport />);
+    const observer = StubIntersectionObserver.instances[0];
+    const wrapper = observer.observed[0] as HTMLElement;
+    wrapper.parentElement!.getBoundingClientRect = () => ({ top: 0, bottom: 500, height: 500 } as DOMRect);
+    wrapper.getBoundingClientRect = () => ({ top: 100, bottom: 140, height: 40, width: 800 } as DOMRect);
+    fireIntersection(observer, wrapper, false);
+    expect(queryByTestId('row-content')).not.toBeNull();
+    wrapper.getBoundingClientRect = () => ({ top: -2000, bottom: -1960, height: 40, width: 800 } as DOMRect);
+    fireIntersection(observer, wrapper, false);
+    expect(queryByTestId('row-content')).toBeNull();
+  });
+
   it('notifies the scroll owner in the commit that mounts and unmounts content', () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
     const mounted: boolean[] = [];

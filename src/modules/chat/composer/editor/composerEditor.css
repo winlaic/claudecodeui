@@ -5,7 +5,7 @@
 .composer-editor .cm-content{padding:8px 0;line-height:24px;}
 .composer-editor .cm-line{padding:0 16px;line-height:24px;}
 /* Reserve two text rows for both empty hints and short user input. */
-.composer-editor .cm-scroller{min-height:64px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;scrollbar-width:thin;scrollbar-color:hsl(var(--muted-foreground)/.3) transparent;}
+.composer-editor .cm-scroller{min-height:64px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;}
 .composer-editor .cm-cursor{border-left-color:hsl(var(--foreground));}
 .composer-editor__placeholder{pointer-events:none;position:absolute;top:8px;left:16px;right:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;line-height:24px;color:#9ca3af;}
 .dark .composer-editor__placeholder{color:#4b5563;}
@@ -28,7 +28,7 @@
 .composer-paste-popover__editor .cm-editor{height:var(--paste-editor-height);font:13px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;}
 .composer-paste-popover__editor .cm-content{padding:8px 0;line-height:22px;}
 .composer-paste-popover__editor .cm-line{padding:0 12px;line-height:22px;}
-.composer-paste-popover__editor .cm-scroller{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;font:inherit;}
+.composer-paste-popover__editor .cm-scroller{overflow:auto;overscroll-behavior:contain;font:inherit;}
 .composer-paste-popover__editor .cm-focused{outline:none;}
 .composer-paste-popover__editor .cm-cursor{border-left-color:hsl(var(--foreground));}
 .composer-paste-popover__editor .cm-gutters{background:transparent;border:0;color:hsl(var(--muted-foreground));font-size:11px;}

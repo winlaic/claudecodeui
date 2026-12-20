@@ -178,6 +178,8 @@ function ChatMessagesPane({
     () => groupConsecutiveTools(collapsedVisibleMessages, Boolean(showThinking)),
     [collapsedVisibleMessages, showThinking],
   );
+  const restorationIndex = restorationId ? groupedVisibleMessages.findIndex(item =>
+    (isToolGroupItem(item) ? item.messages : [item]).some(message => message.id === restorationId || message.renderId === restorationId)) : -1;
   const latestVisibleMessage = collapsedVisibleMessages[collapsedVisibleMessages.length - 1];
 
   // Stable, deterministic keys for the messages rendered this pass.
@@ -229,11 +231,11 @@ function ChatMessagesPane({
         if (header && event.currentTarget.contains(header)) scrollController.preserveDisclosure(header,
           toggle?.tagName === 'SUMMARY' ? Boolean(toggle.parentElement?.hasAttribute('open')) : toggle?.getAttribute('aria-expanded') === 'true');
       }}
-      className="scroll-overlay-viewport chat-messages-pane relative min-h-0 flex-1 touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 pb-3 sm:pb-4"
+      className="scroll-overlay-viewport scroll-overlay-scrollbar chat-messages-pane relative flex min-h-0 flex-1 flex-col touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 pb-3 sm:pb-4"
     >
       <div className="scroll-overlay-top-reserve" aria-hidden />
       {chatMessages.length > 0 && (
-        <div className="pointer-events-none sticky right-4 top-[calc(var(--scroll-overlay-top-height,0px)+0.75rem)] z-10 mb-2 flex min-h-8 items-center justify-end gap-2 sm:px-4">
+        <div className="pointer-events-none sticky right-4 top-[calc(var(--scroll-overlay-top-height,0px)+0.75rem)] z-10 mb-2 flex min-h-8 shrink-0 items-center justify-end gap-2 sm:px-4">
           <div className="pointer-events-auto">
             <ChatExportMenu
               messages={chatMessages}
@@ -246,7 +248,7 @@ function ChatMessagesPane({
           </div>
         </div>
       )}
-      <div className="chat-content-width mx-auto w-full space-y-3 px-2 sm:space-y-4 sm:px-4">
+      <div className={`chat-content-width mx-auto w-full shrink-0 space-y-3 px-2 sm:space-y-4 sm:px-4 ${chatMessages.length > 0 ? 'mt-auto' : ''}`}>
       {sessionLoadError && <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
         <p className="font-medium">{t('session.loading.failed')}</p>
         <p className="mt-1 break-words text-xs text-muted-foreground">{sessionLoadError}</p>
@@ -297,6 +299,8 @@ function ChatMessagesPane({
               // initial scroll-to-bottom measures real heights; older rows
               // start as placeholders and mount when scrolled toward.
               const initiallyNearViewport = index >= rowCount - INITIAL_MOUNTED_TAIL_ROWS;
+              // Mount the restored viewport before paint, then let the observer take over at its new position.
+              const restoringViewport = restorationIndex >= 0 && Math.abs(index - restorationIndex) < INITIAL_MOUNTED_TAIL_ROWS;
 
               if (isToolGroupItem(item)) {
                 const groupPrevMessage = prevMessage;
@@ -312,7 +316,7 @@ function ChatMessagesPane({
                     timestamp={item.timestamp}
                     initiallyNearViewport={initiallyNearViewport}
                     className={getRowSpacing(item.messages[0], groupPrevMessage)}
-                    restoringReadingPosition={Boolean((restorationId && item.messages.some(message => message.id === restorationId || message.renderId === restorationId)) || anchoredMessageKeys.includes(`tool-group-${getMessageKey(item.messages[0])}`))}
+                    restoringReadingPosition={restoringViewport || anchoredMessageKeys.includes(`tool-group-${getMessageKey(item.messages[0])}`)}
                   >
                     <ToolGroupContainer
                       group={item}
@@ -347,7 +351,7 @@ function ChatMessagesPane({
                   // A side question's answer is the bottom half of the aside
                   // its question row starts, so the list's gap goes.
                   className={getRowSpacing(item, messagePrevMessage)}
-                  restoringReadingPosition={Boolean((restorationId && (item.id === restorationId || item.renderId === restorationId)) || anchoredMessageKeys.includes(getMessageKey(item)))}
+                  restoringReadingPosition={restoringViewport || anchoredMessageKeys.includes(getMessageKey(item))}
                 >
                   <MessageComponent
                     message={item}

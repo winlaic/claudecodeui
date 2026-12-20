@@ -1,27 +1,18 @@
-.composer-pending-card {
-  background: color-mix(in srgb, hsl(var(--primary)) 4%, rgb(var(--glass-overlay-surface)));
-  box-shadow: 0 2px 6px -2px rgb(15 23 42 / 0.08);
-  backdrop-filter: blur(var(--glass-overlay-blur)) saturate(120%);
-  -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(120%);
-}
+/* Queue cards share question-card material; their status and actions keep their own semantics. */
+.composer-pending-card { --queue-accent: var(--primary); }
 
 .composer-pending-card[data-failed="true"] {
-  background: color-mix(in srgb, hsl(var(--destructive)) 6%, rgb(var(--glass-overlay-surface)));
+  --queue-accent: 0 67% 52%;
+  border-color: hsl(var(--queue-accent) / 0.22);
 }
 
-.submission-queue-header {
-  background: hsl(var(--primary) / 0.065);
+.dark .composer-pending-card[data-failed="true"] { --queue-accent: 0 78% 74%; }
+
+.submission-queue-status { color: hsl(var(--queue-accent)); }
+
+.submission-queue-body {
+  border-top: 1px solid hsl(var(--queue-accent) / 0.1);
+  padding: 10px 14px 12px;
 }
 
-.composer-pending-card[data-failed="true"] .submission-queue-header {
-  background: hsl(var(--destructive) / 0.075);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .composer-pending-card,
-  .composer-pending-card[data-failed="true"] {
-    background: hsl(var(--background));
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-}
+.composer-pending-card[data-failed="true"] [role="status"] { color: hsl(var(--queue-accent) / 0.9); }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { QueuedMessageMotionProvider } from '@/modules/chat/context/QueuedMessageMotionContext';
 import { useQueuedMessageSource, useQueuedMessageTarget } from '@/modules/chat/hooks/useQueuedMessageMotion';
 
-function Source() { return <div data-role="source" ref={useQueuedMessageSource('input')}>same prompt</div>; }
+function Source() { return <div data-role="source" style={{ borderRadius: '18px' }} ref={useQueuedMessageSource('input')}>same prompt</div>; }
 function Target({ id }: { id: string }) { return <div data-role="target" ref={useQueuedMessageTarget(id)}>same prompt</div>; }
 function View({ source = true, target, scope = 'A' }: { source?: boolean; target?: string; scope?: string }) {
   return <QueuedMessageMotionProvider scope={scope}>{source && <Source />}{target && <Target key={target} id={target} />}</QueuedMessageMotionProvider>;
@@ -39,7 +39,7 @@ test('a consumed card morphs into its paired bubble without moving transcript la
   act(() => vi.advanceTimersByTime(32));
   expect(document.querySelectorAll('[data-queued-message-flight]')).toHaveLength(1);
   expect(animations).toHaveLength(3);
-  expect(animations[0].frames[0]).toMatchObject({ left: '20px', top: '650px' });
+  expect(animations[0].frames[0]).toMatchObject({ left: '20px', top: '650px', borderRadius: '18px' });
   expect(animations[0].frames[1]).toMatchObject({ left: '280px', top: '120px' });
   expect(bubble.style.transform).toBe('');
   await act(async () => finishes[0]());

@@ -33,6 +33,7 @@ export function useLazyRowObserver(
   const observe = useCallback<LazyRowObserver['observe']>((element, onNearViewportChange) => {
     if (!observerRef.current) {
       observerRef.current = new IntersectionObserver((observerEntries) => {
+        const viewport = scrollContainerRef.current?.getBoundingClientRect();
         for (const entry of observerEntries) {
           // A zero-sized rect means the row is inside a display:none subtree
           // (the Chat tab is hidden), not that the user scrolled away — keep
@@ -44,7 +45,12 @@ export function useLazyRowObserver(
           ) {
             continue;
           }
-          callbacksRef.current.get(entry.target)?.(entry.isIntersecting);
+          // A session restoration can scroll after these entries were sampled; never unmount its now-visible text.
+          const rect = entry.target.getBoundingClientRect();
+          const nearViewport = viewport && viewport.height > 0 && rect.height > 0
+            ? rect.bottom >= viewport.top - LAZY_ROW_VIEWPORT_MARGIN_PX && rect.top <= viewport.bottom + LAZY_ROW_VIEWPORT_MARGIN_PX
+            : entry.isIntersecting;
+          callbacksRef.current.get(entry.target)?.(nearViewport);
         }
       }, {
         root: scrollContainerRef.current,

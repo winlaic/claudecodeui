@@ -42,11 +42,11 @@ for (const theme of ['light', 'dark'] as const) test(`queued input cards use tra
     expect(Number(material.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
     expect(material.blur).toContain('blur(12px)');
     expect(material.opacity).toBe('1');
-    expect(material.corners).toEqual(['12px', '12px', '12px', '12px']);
-    await expect(card.getByRole('button', { name: 'Edit queued message', exact: true })).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Delete queued message', exact: true })).toBeVisible();
+    expect(material.corners).toEqual(['18px', '18px', '18px', '18px']);
+    await expect(card.getByRole('button', { name: 'Withdraw to composer', exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Discard queued message', exact: true })).toBeVisible();
   }
-  await card.getByRole('button', { name: 'Delete queued message', exact: true }).click();
+  await card.getByRole('button', { name: 'Discard queued message', exact: true }).click();
   await expect(card).toHaveCount(0);
   await expect(composer).toHaveText('Keep this draft while inspecting the queued input');
 });

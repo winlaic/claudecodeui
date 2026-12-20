@@ -53,7 +53,7 @@
 .notification-center-clear { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; padding: 7px 9px; color: hsl(var(--foreground)); font-size: 12px; background: hsl(var(--foreground) / .045); transition: background 150ms; }
 .notification-center-clear:hover { background: hsl(var(--primary) / .1); color: hsl(var(--primary)); }
 .notification-center-clear:disabled { opacity: .4; cursor: default; }
-.notification-center-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 12px; scrollbar-width: thin; scrollbar-color: hsl(var(--muted-foreground) / .25) transparent; }
+.notification-center-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 12px; }
 .notification-center-list { display: flex; flex-direction: column; gap: 12px; }
 .notification-center-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; padding: 28px; text-align: center; color: hsl(var(--muted-foreground)); }
 .notification-center-empty-icon { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 18px; border-radius: 20px; background: hsl(var(--primary) / .07); color: hsl(var(--primary) / .7); box-shadow: inset 0 1px 0 rgb(var(--glass-stroke)); }

@@ -57,7 +57,7 @@ test('conflict repair is a separate body action while the header keeps three per
   const header = view.container.querySelector('.submission-queue-header')!;
   expect(header.querySelectorAll('button')).toHaveLength(3);
   expect(header.contains(repair)).toBe(false);
-  expect(view.container.querySelector('.composer-pending-card')!.lastElementChild).toBe(repair);
+  expect(view.container.querySelector('.submission-queue-body')!.lastElementChild).toBe(repair);
 });
 
 test('second confirmation is single flight and passes only the original input plus server-issued token', async () => {

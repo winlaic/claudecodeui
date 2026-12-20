@@ -11,6 +11,37 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
   await context.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 }
 
+for (const width of [390, 1440]) test(`a short conversation rests above the composer and shares the sidebar scrollbar at ${width}px`, async ({ page, context, request }) => {
+  await signIn(request, context); await page.setViewportSize({ width, height: 900 });
+  await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: { success: true, data: {
+    messages: [{ id: 'short-reply', sessionId: 'e2e-main', provider: 'codex', kind: 'text', role: 'assistant', content: 'A short reply.', timestamp: '2026-12-20T00:00:00Z' }],
+    total: 1, hasMore: false,
+  } } }));
+  await page.goto('/session/e2e-main');
+  const pane = page.locator('.chat-messages-pane');
+  await expect(page.getByText('A short reply.', { exact: true })).toBeVisible();
+  for (const dark of [false, true]) {
+    await page.evaluate(dark => document.documentElement.classList.toggle('dark', dark), dark);
+    const layout = await pane.evaluate(element => {
+      const row = element.querySelector<HTMLElement>('[data-message-ids]')!;
+      const footer = element.closest('.scroll-overlay-layout')!.querySelector<HTMLElement>('[data-scroll-overlay-footer]')!;
+      const sidebar = document.querySelector<HTMLElement>('.sidebar-list-material > div')!;
+      const thumb = (target: Element) => {
+        const style = getComputedStyle(target, '::-webkit-scrollbar-thumb');
+        return { color: style.backgroundColor, radius: style.borderRadius, border: style.borderWidth, clip: style.backgroundClip };
+      };
+      return { gap: footer.getBoundingClientRect().top - row.getBoundingClientRect().bottom,
+        scrollable: element.scrollHeight - element.clientHeight, conversation: thumb(element), sidebar: thumb(sidebar) };
+    });
+    expect(layout.scrollable).toBeLessThanOrEqual(1);
+    expect(layout.gap).toBeGreaterThanOrEqual(0);
+    expect(layout.gap).toBeLessThanOrEqual(20);
+    expect(layout.conversation).toEqual(layout.sidebar);
+    await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeHidden();
+    await page.screenshot({ path: `tmp/chat-short-${width}-${dark ? 'dark' : 'light'}.png` });
+  }
+});
+
 for (const width of [390, 1440]) for (const toolName of ['Edit', 'Write', 'Bash']) {
   test(`${toolName} expands downward and collapses under the same pointer at ${width}px`, async ({ page, context, request }) => {
     await signIn(request, context);

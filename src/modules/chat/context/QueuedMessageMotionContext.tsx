@@ -1,7 +1,7 @@
 import { createContext, useEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 
-type Source = { element: HTMLElement; rect: DOMRect; snapshot?: HTMLElement; expires?: ReturnType<typeof setTimeout> };
+type Source = { element: HTMLElement; rect: DOMRect; radius: string; snapshot?: HTMLElement; expires?: ReturnType<typeof setTimeout> };
 
 function visible(element: HTMLElement, rect: DOMRect): boolean {
   if (!element.isConnected || !rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) return false;
@@ -41,12 +41,12 @@ function createMotion(scope: string | null) {
       if (!canAnimate()) return () => {};
       const previous = sources.get(id);
       if (previous?.expires) clearTimeout(previous.expires);
-      const source: Source = { element, rect: element.getBoundingClientRect() };
+      const source: Source = { element, rect: element.getBoundingClientRect(), radius: getComputedStyle(element).borderRadius };
       sources.set(id, source);
       return () => {
         if (sources.get(id) !== source) return;
         const rect = element.getBoundingClientRect();
-        if (visible(element, rect)) { source.rect = rect; source.snapshot = snapshot(element); }
+        if (visible(element, rect)) { source.rect = rect; source.radius = getComputedStyle(element).borderRadius; source.snapshot = snapshot(element); }
         // shortcut: Receipts delayed beyond 1.5 s appear directly; extend this only if native handoffs need it.
         source.expires = setTimeout(() => { if (sources.get(id) === source) sources.delete(id); }, 1500);
       };
@@ -100,13 +100,13 @@ function createMotion(scope: string | null) {
         overlay.setAttribute('aria-hidden', 'true'); overlay.inert = true;
         Object.assign(overlay.style, { position: 'fixed', zIndex: '60', pointerEvents: 'none', overflow: 'hidden',
           left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`,
-          borderRadius: '12px', fontFamily: style.fontFamily, boxSizing: 'border-box' });
+          borderRadius: source.radius, fontFamily: style.fontFamily, boxSizing: 'border-box' });
         const outgoing = source.snapshot ?? snapshot(source.element);
         const incoming = snapshot(target);
         Object.assign(outgoing.style, { position: 'absolute', inset: '0', width: `${origin.width}px`, height: `${origin.height}px`, margin: '0', boxShadow: 'none' });
         Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
         overlay.append(outgoing, incoming); document.body.append(overlay);
-        const frames = () => [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: '12px' },
+        const frames = () => [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: source.radius },
           { left: `${destination.left}px`, top: `${destination.top}px`, width: `${destination.width}px`, height: `${destination.height}px`, borderRadius: style.borderRadius }];
         try {
           animation = overlay.animate(frames(), { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
