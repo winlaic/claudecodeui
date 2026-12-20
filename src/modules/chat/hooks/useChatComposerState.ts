@@ -151,6 +151,7 @@ const restoreQueuedDraft = (sessionKey: string): QueuedDraft | null => {
   const saved = readQueuedMessage(sessionKey);
   return saved
     ? {
+        clientId: typeof saved.options?.messageId === 'string' ? saved.options.messageId : undefined,
         content: saved.content,
         attachments: [],
         uploadedAttachments: saved.attachments ?? saved.images,
@@ -162,7 +163,8 @@ const restoreQueuedDraft = (sessionKey: string): QueuedDraft | null => {
 // Whether the card already shows this stored queued message. Send options are
 // not compared: the card does not show them.
 const showsQueuedMessage = (card: QueuedDraft, stored: QueuedDraft): boolean => (
-  card.content === stored.content
+  card.clientId === stored.clientId
+  && card.content === stored.content
   && JSON.stringify(card.uploadedAttachments ?? []) === JSON.stringify(stored.uploadedAttachments ?? [])
 );
 
@@ -903,7 +905,7 @@ export function useChatComposerState({
       return;
     }
     let queuedResult;
-    try { queuedResult = await appendQueuedMessage(input.sessionKey, { content: input.content, attachments: input.uploadedAttachments, options: input.options }); }
+    try { queuedResult = await appendQueuedMessage(input.sessionKey, { content: input.content, attachments: input.uploadedAttachments, options: { ...input.options, messageId: input.messageId } }); }
     catch (error) {
       if (error instanceof ApiRequestError && error.code === 'QUEUED_MESSAGE_NOT_COMBINABLE') throw new ApiRequestError(t('input.queue.notCombinable'), { status: error.status, code: error.code });
       throw error;
@@ -912,6 +914,7 @@ export function useChatComposerState({
     if (sessionKeyRef.current === input.sessionKey) {
       queuedDraftSessionRef.current = input.sessionKey;
       setQueuedDraft(previous => ({ content: queuedMessage.content,
+        clientId: typeof queuedMessage.options?.messageId === 'string' ? queuedMessage.options.messageId : undefined,
         attachments: appended && previous && extendsQueuedMessage(previous, { content: queuedMessage.content, attachments: [], uploadedAttachments: queuedMessage.attachments })
           ? [...previous.attachments, ...input.attachments] : input.attachments,
         uploadedAttachments: queuedMessage.attachments, options: queuedMessage.options }));

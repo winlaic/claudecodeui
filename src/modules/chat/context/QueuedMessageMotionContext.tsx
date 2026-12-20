@@ -1,0 +1,145 @@
+import { createContext, useEffect, useMemo } from 'react';
+import type { ReactNode } from 'react';
+
+type Source = { element: HTMLElement; rect: DOMRect; snapshot?: HTMLElement; expires?: ReturnType<typeof setTimeout> };
+
+function visible(element: HTMLElement, rect: DOMRect): boolean {
+  if (!element.isConnected || !rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight || rect.right <= 0 || rect.left >= innerWidth) return false;
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    const style = getComputedStyle(parent);
+    if (!/(auto|scroll|hidden|clip)/.test(`${style.overflowX} ${style.overflowY}`)) continue;
+    const clip = parent.getBoundingClientRect();
+    if (rect.bottom <= clip.top || rect.top >= clip.bottom || rect.right <= clip.left || rect.left >= clip.right) return false;
+  }
+  return true;
+}
+
+function canAnimate(): boolean {
+  return typeof HTMLElement.prototype.animate === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && document.visibilityState !== 'hidden';
+}
+
+function snapshot(element: HTMLElement): HTMLElement {
+  const clone = element.cloneNode(true) as HTMLElement;
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach(child => child.removeAttribute('id'));
+  clone.inert = true;
+  clone.setAttribute('aria-hidden', 'true');
+  return clone;
+}
+
+function createMotion(scope: string | null) {
+  // Sources live only in this chat view; short-lived snapshots bridge native queue removal and its user receipt.
+  const sources = new Map<string, Source>();
+  const flights = new Map<string, { bind(element: HTMLElement): void; cancel(): void }>();
+  const match = <T,>(entries: Map<string, T>, id: string) => {
+    const nativeId = id.startsWith('local_') ? id.slice(6) : id;
+    if (entries.has(nativeId)) return nativeId;
+    return [...entries.keys()].find(key => nativeId === key || nativeId.startsWith(`${key}_`));
+  };
+  return {
+    source(id: string, element: HTMLElement) {
+      if (!canAnimate()) return () => {};
+      const previous = sources.get(id);
+      if (previous?.expires) clearTimeout(previous.expires);
+      const source: Source = { element, rect: element.getBoundingClientRect() };
+      sources.set(id, source);
+      return () => {
+        if (sources.get(id) !== source) return;
+        const rect = element.getBoundingClientRect();
+        if (visible(element, rect)) { source.rect = rect; source.snapshot = snapshot(element); }
+        // shortcut: Receipts delayed beyond 1.5 s appear directly; extend this only if native handoffs need it.
+        source.expires = setTimeout(() => { if (sources.get(id) === source) sources.delete(id); }, 1500);
+      };
+    },
+    target(id: string, element: HTMLElement) {
+      if (!canAnimate()) return;
+      const flying = match(flights, id);
+      if (flying) { flights.get(flying)!.bind(element); return; }
+      const key = match(sources, id);
+      if (!key) return;
+      const source = sources.get(key)!;
+      sources.delete(key);
+      if (source.expires) clearTimeout(source.expires);
+      const origin = source.element.isConnected ? source.element.getBoundingClientRect() : source.rect;
+      if ((!source.snapshot && !visible(source.element, origin)) || !origin.width || !origin.height) return;
+      let target = element;
+      let opacity = target.style.opacity;
+      const sourceOpacity = source.element.style.opacity;
+      target.style.opacity = '0';
+      let frame = 0;
+      let overlay: HTMLElement | undefined;
+      let animation: Animation | undefined;
+      let ended = false;
+      const cancel = () => {
+        if (ended) return;
+        ended = true;
+        cancelAnimationFrame(frame);
+        target.style.opacity = opacity;
+        source.element.style.opacity = sourceOpacity;
+        overlay?.remove();
+        animation?.cancel();
+        flights.delete(key);
+        for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'resize']) window.removeEventListener(event, cancel, true);
+      };
+      const bind = (next: HTMLElement) => {
+        if (next === target) return;
+        target.style.opacity = opacity;
+        target = next; opacity = next.style.opacity; next.style.opacity = '0';
+      };
+      flights.set(key, { bind, cancel });
+      for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'resize']) window.addEventListener(event, cancel, { capture: true, passive: true });
+      // Let the transcript's existing scroll controller settle before measuring the destination.
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => {
+        if (ended) return;
+        let destination = target.getBoundingClientRect();
+        if (!visible(target, destination) || !canAnimate()) { cancel(); return; }
+        if (source.element.isConnected) source.element.style.opacity = '0';
+        const style = getComputedStyle(target);
+        overlay = document.createElement('div');
+        overlay.dataset.queuedMessageFlight = scope ?? 'new';
+        overlay.setAttribute('aria-hidden', 'true'); overlay.inert = true;
+        Object.assign(overlay.style, { position: 'fixed', zIndex: '60', pointerEvents: 'none', overflow: 'hidden',
+          left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`,
+          borderRadius: '12px', fontFamily: style.fontFamily, boxSizing: 'border-box' });
+        const outgoing = source.snapshot ?? snapshot(source.element);
+        const incoming = snapshot(target);
+        Object.assign(outgoing.style, { position: 'absolute', inset: '0', width: `${origin.width}px`, height: `${origin.height}px`, margin: '0', boxShadow: 'none' });
+        Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
+        overlay.append(outgoing, incoming); document.body.append(overlay);
+        const frames = () => [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: '12px' },
+          { left: `${destination.left}px`, top: `${destination.top}px`, width: `${destination.width}px`, height: `${destination.height}px`, borderRadius: style.borderRadius }];
+        try {
+          animation = overlay.animate(frames(), { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+          outgoing.animate([{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
+          incoming.animate([{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+          void animation.finished.then(cancel, cancel);
+          const follow = () => {
+            if (ended) return;
+            if (!visible(target, target.getBoundingClientRect())) { cancel(); return; }
+            const next = target.getBoundingClientRect();
+            if (Math.abs(next.top - destination.top) > 0.5 || Math.abs(next.left - destination.left) > 0.5) {
+              destination = next; (animation!.effect as KeyframeEffect).setKeyframes(frames());
+            }
+            frame = requestAnimationFrame(follow);
+          };
+          frame = requestAnimationFrame(follow);
+        } catch { cancel(); }
+      }); });
+    },
+    dispose() {
+      for (const source of sources.values()) if (source.expires) clearTimeout(source.expires);
+      sources.clear();
+      for (const flight of [...flights.values()]) flight.cancel();
+    },
+  };
+}
+
+/** Queue cards and transcript bubbles share only visual handoff state, never submission or history state. */
+export const QueuedMessageMotionContext = createContext<ReturnType<typeof createMotion> | null>(null);
+
+/** ChatInterface scopes motion to the viewed session without remounting its composer or scroll container. */
+export function QueuedMessageMotionProvider({ scope, children }: { scope: string | null; children: ReactNode }) {
+  const motion = useMemo(() => createMotion(scope), [scope]);
+  useEffect(() => () => motion.dispose(), [motion]);
+  return <QueuedMessageMotionContext.Provider value={motion}>{children}</QueuedMessageMotionContext.Provider>;
+}

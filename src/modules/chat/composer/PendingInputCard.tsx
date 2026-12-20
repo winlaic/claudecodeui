@@ -5,11 +5,14 @@ import { useTranslation } from 'react-i18next';
 import type { PendingChatInput } from '@/shared/types';
 import { Button } from '@/shared/ui';
 import { WriterConflictDialog } from '@/modules/chat/modals/WriterConflictDialog';
+import { useQueuedMessageSource } from '@/modules/chat/hooks/useQueuedMessageMotion';
 import '@/modules/chat/composer/composerPendingCard.css';
 
 type PendingInputCardProps = {
   input: PendingChatInput;
   providerLabel: string;
+  /** Native queue entries use their client receipt ID for motion and their queue ID for actions. */
+  transitionId?: string;
   canSubmit?: boolean;
   onRetryInput?: (input: PendingChatInput) => void;
   onRestoreInput?: (input: PendingChatInput) => void;
@@ -18,8 +21,9 @@ type PendingInputCardProps = {
 };
 
 /** ChatComposer and native queues share one pending card, with explicit retry, withdrawal and discard actions. */
-export default function PendingInputCard({ input, canSubmit = true, onRetryInput, onRestoreInput, onDiscardInput, onRetryWriterConflict }: PendingInputCardProps) {
+export default function PendingInputCard({ input, transitionId, canSubmit = true, onRetryInput, onRestoreInput, onDiscardInput, onRetryWriterConflict }: PendingInputCardProps) {
   const { t } = useTranslation('chat');
+  const motionRef = useQueuedMessageSource(transitionId ?? input.messageId);
   // Inspecting a conflicting writer is an explicit action and never terminates it without confirmation.
   const [showWriter, setShowWriter] = useState(false);
   const failed = ['failed', 'blocked', 'unknown'].includes(input.status);
@@ -30,7 +34,7 @@ export default function PendingInputCard({ input, canSubmit = true, onRetryInput
   const actionClass = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground/75 transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-30';
   const status = input.status === 'queued' ? canSubmit ? 'queued' : 'waiting' : input.status === 'blocked' ? 'failed' : input.status;
   return <>
-    <div data-failed={failed} data-status={input.status} className="composer-pending-card chat-content-width mx-auto mb-1.5 rounded-xl px-3 pb-2 pt-1">
+    <div ref={motionRef} data-failed={failed} data-status={input.status} className="composer-pending-card chat-content-width mx-auto mb-1.5 rounded-xl px-3 pb-2 pt-1">
       <div className="submission-queue-header -mx-3 -mt-1 mb-1 flex items-center justify-between gap-2 rounded-t-xl px-3 pb-0.5 pt-1">
         <div className="min-w-0 flex-1">
           <div className={`flex min-h-7 items-center gap-1.5 text-[11px] font-medium ${failed ? 'text-destructive/80 dark:text-red-300/80' : 'text-primary/75'}`}>

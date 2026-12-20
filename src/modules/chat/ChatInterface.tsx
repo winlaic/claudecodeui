@@ -7,6 +7,7 @@ import { ForkOperationError } from '@/modules/chat/composer/ForkOperationError';
 import { NativeRunError } from '@/modules/chat/composer/NativeRunError';
 import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
 import { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
+import { QueuedMessageMotionProvider } from '@/modules/chat/context/QueuedMessageMotionContext';
 import { NativeQueueInputs } from '@/modules/chat/composer/NativeQueueInputs';
 import { MetadataOperationError } from '@/modules/chat/composer/MetadataOperationError';
 import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeComposerControls';
@@ -597,6 +598,7 @@ function ChatInterface({
 
   return (
     <PermissionContext.Provider value={permissionContextValue}>
+      <QueuedMessageMotionProvider scope={routeSessionId ?? selectedSession?.id ?? currentSessionId ?? null}>
       <div {...attachmentDropProps} className="relative h-full min-w-0" data-testid="chat-attachment-dropzone" onDropCapture={event => {
         // CodeMirror otherwise reads dropped files into the prompt as text.
         if (Array.from(event.dataTransfer.types).includes('Files')) handleAttachmentDrop?.(event);
@@ -773,6 +775,7 @@ function ChatInterface({
         savesPickOnSession={savesPickOnSession}
         onSelectProviderModel={selectProviderModel}
       />
+      </QueuedMessageMotionProvider>
     </PermissionContext.Provider>
   );
 }

@@ -597,6 +597,16 @@ test('a tab that is shown again catches up with the queued message at once', asy
   );
 });
 
+test('identical text queued again adopts the new receipt identity for its visual handoff', async () => {
+  const { view } = render();
+  await submit(view, 'same prompt');
+  const previous = queuedOnServer()!;
+  server.set('session-1', { text: '', queuedMessage: { ...previous, options: { ...previous.options, messageId: 'new-client-receipt' } } });
+  await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  await waitFor(() => assert.equal(view.result.current.queuedDraft?.clientId, 'new-client-receipt'));
+  assert.equal(view.result.current.queuedDraft?.content, 'same prompt');
+});
+
 test('files of a message already sent do not come back with a follow-up queued after it', async () => {
   const fileA = new File(['a'], 'a.txt', { type: 'text/plain' });
   const fileB = new File(['b'], 'b.txt', { type: 'text/plain' });

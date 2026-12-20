@@ -75,7 +75,7 @@ export function NativeQueueInputs({ sessionId, queue, onRestore, writable = true
           attachments: [], uploadedAttachments: [...(entry.input.images ?? []), ...(entry.input.files ?? [])],
           status: working.includes(entry.id) ? 'sending' : operation?.status === 'unknown' ? 'unknown' : failed ? 'failed' : 'queued', error: failed ? operation.error : undefined,
           writerThreadId: operation?.errorCode === 'CODEX_THREAD_WRITER_CONFLICT' ? threadId : undefined };
-        return <PendingInputCard key={entry.id} input={input} providerLabel="Codex" canSubmit={writable && index === 0 && (failed || canStart)}
+        return <PendingInputCard key={entry.id} input={input} transitionId={entry.clientId} providerLabel="Codex" canSubmit={writable && index === 0 && (failed || canStart)}
           onRetryInput={() => run(entry.id, async () => {
             if (operation?.needsReconciliation || operation?.status === 'unknown') { await readApiJson(await api.sessionQueue.reconcile(sessionId, operation.operationId)); await refresh(); }
             else await start(input);

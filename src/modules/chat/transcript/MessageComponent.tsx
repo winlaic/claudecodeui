@@ -19,6 +19,7 @@ import { MemoryCitations } from '@/modules/chat/transcript/MemoryCitations';
 import { useDismissSideQuestion } from '@/modules/chat/hooks/useSideQuestions';
 import { hasVisibleText } from '@/shared/utils';
 import { TranscriptNotice } from '@/modules/chat/transcript/TranscriptNotice';
+import { useQueuedMessageTarget } from '@/modules/chat/hooks/useQueuedMessageMotion';
 
 type MessageComponentProps = {
   message: ChatMessage;
@@ -114,6 +115,7 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
   // also pull in browser-only voice state that a document render has no
   // provider for.
   const isExporting = useIsExportingTranscript();
+  const userMotionRef = useQueuedMessageTarget(!isExporting && !message.sideQuestion && message.type === 'user' && typeof message.id === 'string' ? message.id : undefined);
   const shouldShowUserCopyControl = !isExporting && message.type === 'user' && userCopyContent.trim().length > 0;
   const shouldShowAssistantCopyControl = !isExporting &&
     message.type === 'assistant' &&
@@ -199,7 +201,7 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
     >
       {message.type === 'user' ? (
         <div className="flex w-full min-w-0 justify-end sm:w-auto sm:max-w-[85%] md:max-w-[78%] lg:max-w-[72%]">
-          <div className="group flex min-w-0 max-w-full flex-col items-end gap-1">
+          <div ref={userMotionRef} className="group flex min-w-0 max-w-full flex-col items-end gap-1">
             {message.images && message.images.length > 0 && (
               <ChatMessageImages
                 images={message.images}

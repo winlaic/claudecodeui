@@ -355,6 +355,7 @@ export default function ChatComposer({
 
       {queuedDraft && (
         <QueuedMessageCard
+          transitionId={queuedDraft.clientId}
           content={queuedDraft.content}
           attachmentCount={
             queuedDraft.uploadedAttachments?.length ?? queuedDraft.attachments.length
