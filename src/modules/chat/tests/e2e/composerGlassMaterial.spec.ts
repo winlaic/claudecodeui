@@ -19,7 +19,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     const optics = form.locator('[data-composer-glass]');
     await expect(optics.locator('feDisplacementMap')).toHaveCount(3);
     await expect(page.locator('feDisplacementMap')).toHaveCount(3);
-    await expect(optics.locator('.glass__warp')).toHaveCSS('backdrop-filter', 'blur(12px) saturate(1.4)');
+    await expect(optics.locator('.glass__warp')).toHaveCSS('backdrop-filter', 'blur(4px) saturate(1.4)');
     await editor.fill('Native editable text');
     const original = await editor.elementHandle();
     await editor.fill(Array.from({ length: 8 }, (_, i) => `Line ${i}: native input stays clear`).join('\n'));
