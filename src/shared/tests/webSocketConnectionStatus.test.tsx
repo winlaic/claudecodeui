@@ -39,12 +39,15 @@ class FakeWebSocket {
   onmessage: ((event: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
   onerror: ((error: unknown) => void) | null = null;
+  sent: string[] = [];
 
   constructor(readonly url: string) {
     FakeWebSocket.instances.push(this);
   }
 
-  send() {}
+  send(message: string) { this.sent.push(message); }
+
+  serverSends(message: unknown) { this.onmessage?.({ data: JSON.stringify(message) }); }
 
   // A real socket closed by the page still fires `close`; firing it here means
   // a swap that forgot to detach its handler would be caught.
@@ -143,6 +146,58 @@ test('a first attempt that fails reads as disconnected', () => {
   act(() => { vi.advanceTimersByTime(3000); });
   act(() => socket(1).serverOpens());
   assert.equal(lastStatus(), 'connected');
+});
+
+test('an application heartbeat keeps an idle connection verified without dispatching transport frames', () => {
+  const listener = vi.fn();
+  function RecordHeartbeat() {
+    const value = useWebSocket();
+    seen.push(value.connectionStatus);
+    useEffect(() => { isConnected = value.isConnected; });
+    useEffect(() => value.subscribe(listener), [value]);
+    return null;
+  }
+  render(<WebSocketProvider><RecordHeartbeat /></WebSocketProvider>);
+  act(() => socket(0).serverOpens());
+  const ping = JSON.parse(socket(0).sent[0]);
+  assert.deepEqual(ping, { type: 'websocket.ping', nonce: 1 });
+  act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
+  assert.equal(listener.mock.calls.length, 0, 'connection management frames stay inside the transport provider');
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    act(() => { vi.advanceTimersByTime(15_000); });
+    const next = JSON.parse(socket(0).sent.at(-1)!);
+    assert.equal(next.nonce, attempt + 2);
+    act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: next.nonce }));
+  }
+  assert.equal(FakeWebSocket.instances.length, 1, 'a responsive idle socket stays connected');
+  assert.equal(lastStatus(), 'connected');
+});
+
+test('a socket that stays open but stops answering application heartbeats becomes disconnected and reconnects automatically', () => {
+  renderProvider();
+  act(() => socket(0).serverOpens());
+  act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
+  act(() => { vi.advanceTimersByTime(15_000); });
+  assert.deepEqual(JSON.parse(socket(0).sent.at(-1)!), { type: 'websocket.ping', nonce: 2 });
+  act(() => { vi.advanceTimersByTime(10_000); });
+  assert.equal(socket(0).readyState, FakeWebSocket.CLOSED);
+  assert.equal(lastStatus(), 'disconnected');
+  act(() => { vi.advanceTimersByTime(500); });
+  assert.equal(FakeWebSocket.instances.length, 2);
+  assert.equal(lastStatus(), 'disconnected');
+  act(() => socket(1).serverOpens());
+  assert.equal(lastStatus(), 'connected');
+});
+
+test('returning after a suspended heartbeat verifies the socket and exposes a lost link promptly', () => {
+  renderProvider();
+  act(() => socket(0).serverOpens());
+  act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
+  act(() => { vi.setSystemTime(Date.now() + 50_000); window.dispatchEvent(new Event('focus')); });
+  assert.equal(lastStatus(), 'disconnected');
+  act(() => { vi.advanceTimersByTime(500); });
+  assert.equal(FakeWebSocket.instances.length, 2);
+  assert.equal(lastStatus(), 'disconnected', 'the stale socket is replaced by an unverified connection');
 });
 
 test('a token refresh swaps the socket without ever reading as a lost connection', () => {

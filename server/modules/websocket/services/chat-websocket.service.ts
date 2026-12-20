@@ -958,6 +958,9 @@ export function handleChatConnection(
       const messageType = typeof data.type === 'string' ? data.type : '';
 
       switch (messageType) {
+        case 'websocket.ping':
+          if (Number.isSafeInteger(data.nonce)) sendJson(ws, { kind: 'websocket_pong', nonce: data.nonce, timestamp: Date.now() });
+          return;
         case 'chat.edit-send':
           await handleChatEditSend(ws, userId, data, dependencies);
           return;

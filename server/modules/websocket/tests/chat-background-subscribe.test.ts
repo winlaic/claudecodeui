@@ -75,6 +75,20 @@ function startAndCompleteRun(connection: ReturnType<typeof createFakeSocket>) {
 
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 30); });
 
+test('application heartbeats reply only to a valid nonce and do not require a session subscription', async () => {
+  await withIsolatedDatabase(async () => {
+    const socket = createFakeSocket();
+    handleChatConnection(socket as never, { user: { id: 1 } } as never,
+      { runtime: { hasBackgroundWork: () => false, getPendingApprovalsForSession: () => [] } as never });
+    socket.emit('message', JSON.stringify({ type: 'websocket.ping', nonce: 42 }));
+    socket.emit('message', JSON.stringify({ type: 'websocket.ping', nonce: Number.MAX_SAFE_INTEGER + 1 }));
+    await settle();
+    assert.deepEqual(socket.frames, [{ kind: 'websocket_pong', nonce: 42, timestamp: socket.frames[0].timestamp }]);
+    assert.equal(typeof socket.frames[0].timestamp, 'number');
+    socket.emit('close');
+  });
+});
+
 test('a tab that subscribes during background work receives the run\'s later events', async () => {
   await withIsolatedDatabase(async () => {
     const run = startAndCompleteRun(createFakeSocket());
