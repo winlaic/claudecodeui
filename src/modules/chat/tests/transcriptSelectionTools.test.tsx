@@ -1,9 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { TranscriptSelectionTools } from '@/modules/chat/transcript/TranscriptSelectionTools';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key.replace('transcriptSelection.', '') }) }));
+beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    const width = this.getAttribute('role') === 'toolbar' ? 180 : 260;
+    return DOMRect.fromRect({ width, height: 190 });
+  });
+});
 afterEach(() => vi.restoreAllMocks());
 
 test('offers quote and comment only for selected assistant prose', () => {
@@ -59,5 +65,19 @@ test('confirms an anchored comment and lets its collapsed marker reopen or delet
   expect(screen.getByDisplayValue('Please explain this.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'removeComment' }));
   expect(onRemoveComment).toHaveBeenCalledWith(onComment.mock.calls[0][0].id);
+  view.unmount(); window.getSelection()?.removeAllRanges();
+});
+
+test('places the whole measured comment above its text, rather than assuming a shorter editor height', () => {
+  const bounds = DOMRect.fromRect({ x: 40, y: 500, width: 80, height: 20 });
+  Range.prototype.getBoundingClientRect = () => bounds;
+  Range.prototype.getClientRects = () => [bounds] as unknown as DOMRectList;
+  const view = render(<><div className="chat-messages-pane"><div data-scroll-key="assistant-row" className="chat-message assistant"><p className="prose">Agent response to inspect</p></div></div><TranscriptSelectionTools quoteActive={false} onQuote={vi.fn()} onComment={vi.fn()} onRemoveComment={vi.fn()} /></>);
+  const range = document.createRange(); range.selectNodeContents(view.container.querySelector('.prose')!);
+  window.getSelection()?.removeAllRanges(); window.getSelection()?.addRange(range);
+  fireEvent.mouseUp(document);
+  fireEvent.click(screen.getByRole('button', { name: 'comment' }));
+  const editor = screen.getByRole('dialog');
+  expect(Number.parseFloat(editor.style.top) + editor.getBoundingClientRect().height).toBeLessThanOrEqual(bounds.top - 8);
   view.unmount(); window.getSelection()?.removeAllRanges();
 });
