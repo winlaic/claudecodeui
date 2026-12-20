@@ -4,6 +4,7 @@ import { SendHorizonalIcon, SquareIcon } from 'lucide-react';
 import { cn } from '@/shared/utils';
 import { Button, Tooltip } from '@/shared/ui';
 import { useComposerHeightMotion } from '@/modules/chat/hooks/useComposerHeightMotion';
+import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
 
 /* ─── Context ────────────────────────────────────────────────────── */
 
@@ -48,6 +49,7 @@ export const PromptInput = React.forwardRef<HTMLFormElement, PromptInputProps>(
           )}
           {...props}
         >
+          <ComposerGlassMaterial />
           <div ref={contentRef} data-slot="prompt-input-content">{children}</div>
         </form>
       </PromptInputContext.Provider>

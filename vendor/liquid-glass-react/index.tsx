@@ -250,6 +250,8 @@ GlassContainer.displayName = "GlassContainer"
 interface LiquidGlassProps {
   /** Native-host embedding keeps border layers from isolating the external backdrop. */
   embedded?: boolean
+  /** Embedded native hosts can supply their live size without recreating the renderer. */
+  glassSize?: { width: number; height: number }
   children: React.ReactNode
   displacementScale?: number
   blurAmount?: number
@@ -285,12 +287,14 @@ export default function LiquidGlass({
   overLight = false,
   style = {},
   mode = "standard",
+  glassSize: providedGlassSize,
   onClick,
 }: LiquidGlassProps) {
   const glassRef = useRef<HTMLDivElement>(null)
   const [isHovered, setIsHovered] = useState(false)
   const [isActive, setIsActive] = useState(false)
-  const [glassSize, setGlassSize] = useState({ width: 270, height: 69 })
+  const [measuredGlassSize, setGlassSize] = useState({ width: 270, height: 69 })
+  const glassSize = providedGlassSize ?? measuredGlassSize
   const [internalGlobalMousePos, setInternalGlobalMousePos] = useState({ x: 0, y: 0 })
   const [internalMouseOffset, setInternalMouseOffset] = useState({ x: 0, y: 0 })
 
@@ -433,6 +437,7 @@ export default function LiquidGlass({
 
   // Update glass size whenever component mounts or window resizes
   useEffect(() => {
+    if (providedGlassSize) return
     const updateGlassSize = () => {
       if (glassRef.current) {
         const rect = glassRef.current.getBoundingClientRect()
@@ -443,7 +448,7 @@ export default function LiquidGlass({
     updateGlassSize()
     window.addEventListener("resize", updateGlassSize)
     return () => window.removeEventListener("resize", updateGlassSize)
-  }, [])
+  }, [providedGlassSize])
 
   const transformStyle = `translate(calc(-50% + ${calculateElasticTranslation().x}px), calc(-50% + ${calculateElasticTranslation().y}px)) ${isActive && Boolean(onClick) ? "scale(0.96)" : calculateDirectionalScale()}`
 

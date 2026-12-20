@@ -13,6 +13,8 @@ for (const width of [1440, 390]) test(`composer height grows and shrinks continu
   const input = page.locator('[data-slot="composer-text-input"]');
   const form = page.locator('[data-slot="prompt-input"]');
   await expect(input).toBeVisible();
+  await input.fill('');
+  await expect.poll(() => form.evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
   await expect.poll(() => form.evaluate(node => Math.abs(node.getBoundingClientRect().height - node.querySelector('[data-slot="prompt-input-content"]')!.getBoundingClientRect().height - 2))).toBeLessThan(0.5);
   const initial = await form.evaluate(node => node.getBoundingClientRect().height);
   // Control only this form's native height timeline so sampling does not depend on a busy host's frame rate.
