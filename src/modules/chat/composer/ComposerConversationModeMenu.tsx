@@ -29,9 +29,9 @@ function ComposerConversationModeMenu({ mode, status, error, onSelectMode, disab
   const heading = t('composer.conversationMode');
 
   return <>
-    <Button glass variant="ghost" size={null} ref={triggerRef} type="button" disabled={disabled}
+    <Button variant="ghost" size={null} ref={triggerRef} type="button" disabled={disabled}
       onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
-      className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border/60 bg-muted/40 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+      className="composer-toolbar-button flex w-8 items-center gap-1.5 p-0 sm:w-auto sm:px-2.5"
       aria-haspopup="menu" aria-expanded={isOpen} aria-label={`${heading}: ${label}`} aria-busy={status === 'loading'} title={error ?? heading}>
       <Icon className="h-4 w-4 shrink-0" />
       <span className="hidden sm:inline">{label}</span>

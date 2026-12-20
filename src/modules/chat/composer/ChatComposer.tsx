@@ -465,7 +465,7 @@ export default function ChatComposer({
               placeholder={`${placeholder} ${submitHint}`} />
         </PromptInputBody>
 
-        <PromptInputFooter className="flex-wrap gap-y-1">
+        <PromptInputFooter className="flex-wrap">
           <PromptInputTools className="min-w-0">
             <PromptInputButton
               tooltip={{ content: t('input.attachFiles') }}
@@ -517,7 +517,7 @@ export default function ChatComposer({
             {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
           </PromptInputTools>
 
-          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
             <ScheduleMessagePopover
               disabled={!input.trim() && !quotedSelection.trim() && transcriptComments.length === 0}
               onSchedule={onScheduleMessage}

@@ -22,9 +22,9 @@ export function BackgroundActivityMenu({ context }: { context: ComposerBackgroun
   const title = t('backgroundActivities.title');
 
   return <>
-    <Button glass variant="ghost" size={null} ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
+    <Button variant="ghost" size={null} ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
       disabled={!context.sessionId} onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
-      className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-50 ${isOpen ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
+      className="composer-toolbar-button relative flex w-8 items-center justify-center">
       <Activity className="h-4 w-4" />
       {count > 0 && <span aria-label={t('backgroundActivities.runningCount', { count })}
         className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-500 px-0.5 text-[10px] font-semibold tabular-nums text-white ring-2 ring-background">{count}</span>}

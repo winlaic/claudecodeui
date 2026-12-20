@@ -83,14 +83,14 @@ function ComposerModelMenu({
 
   return (
     <>
-      <Button glass variant="ghost" size={null}
+      <Button variant="ghost" size={null}
         ref={triggerRef}
         type="button"
         onClick={() => {
           updateAnchor();
           setIsOpen((current) => !current);
         }}
-        className="flex h-8 w-8 shrink-0 items-center justify-center gap-1 rounded-lg border border-border/60 bg-muted/40 p-0 text-xs font-medium text-foreground transition-colors hover:bg-muted sm:w-auto sm:max-w-56 sm:justify-start sm:px-2"
+        className="composer-toolbar-button flex w-8 items-center justify-center gap-1 p-0 sm:w-auto sm:max-w-56 sm:justify-start sm:px-2.5"
         aria-haspopup="menu"
         aria-expanded={isOpen}
         aria-label={ariaLabel}

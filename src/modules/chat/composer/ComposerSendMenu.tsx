@@ -92,7 +92,6 @@ export default function ComposerSendMenu({ state, variant = 'default', isAvailab
     <>
       <Button
         ref={triggerRef}
-        glass
         type="button"
         variant={variant}
         size="icon"

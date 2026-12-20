@@ -5,6 +5,8 @@ import { cn } from '@/shared/utils';
 import { Button, Tooltip } from '@/shared/ui';
 import { useComposerHeightMotion } from '@/modules/chat/hooks/useComposerHeightMotion';
 import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
+import { useComposerToolbarCorners } from '@/modules/chat/hooks/useComposerToolbarCorners';
+import '@/modules/chat/composer/composerToolbar.css';
 
 /* ─── Context ────────────────────────────────────────────────────── */
 
@@ -96,14 +98,17 @@ PromptInputBody.displayName = 'PromptInputBody';
 export const PromptInputFooter = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
-    ref={ref}
+>(({ className, ...props }, ref) => {
+  const footerRef = React.useRef<HTMLDivElement>(null);
+  React.useImperativeHandle(ref, () => footerRef.current!, []);
+  useComposerToolbarCorners(footerRef);
+  return <div
+    ref={footerRef}
     data-slot="prompt-input-footer"
-    className={cn('flex items-center justify-between border-t border-border/30 px-3 py-2', className)}
+    className={cn('composer-toolbar flex items-center justify-between p-2', className)}
     {...props}
-  />
-));
+  />;
+});
 PromptInputFooter.displayName = 'PromptInputFooter';
 
 /* ─── PromptInputTools ───────────────────────────────────────────── */
@@ -116,7 +121,7 @@ export const PromptInputTools = React.forwardRef<
   <div
     ref={ref}
     data-slot="prompt-input-tools"
-    className={cn('flex items-center gap-1', className)}
+    className={cn('flex items-center gap-1.5', className)}
     {...props}
   />
 ));
@@ -140,11 +145,10 @@ export const PromptInputButton = React.forwardRef<HTMLButtonElement, PromptInput
     const button = (
       <Button
         ref={ref}
-        glass
         type="button"
         variant="ghost"
         size="icon"
-        className={cn('h-8 w-8 [&_svg]:size-4', className)}
+        className={cn('composer-toolbar-button h-8 w-8 [&_svg]:size-4', className)}
         {...props}
       >
         {children}
@@ -190,7 +194,6 @@ export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInput
     return (
       <Button
         ref={ref}
-        glass
         type={isActive ? 'button' : 'submit'}
         variant={variant}
         size="icon"

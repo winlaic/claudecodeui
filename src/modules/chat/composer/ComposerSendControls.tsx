@@ -49,7 +49,7 @@ export default function ComposerSendControls({
   return (
     // Only the primary half changes width; the group's reserved space never moves the toolbar.
     <div role="group" aria-label={t('input.send')} data-has-menu={hasMenu} data-action={action}
-      className="composer-send-controls relative inline-flex h-8 w-[7.5rem] shrink-0 rounded-lg shadow">
+      className="composer-send-controls relative inline-flex h-8 w-[7.5rem] shrink-0">
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant={variant}
