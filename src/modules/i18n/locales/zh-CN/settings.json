@@ -256,6 +256,11 @@
     }
   },
   "appearanceSettings": {
+    "composerGlass": {
+      "title": "输入框玻璃",
+      "blur": "背景模糊半径",
+      "description": "数值越小越通透，调整立即生效并自动保存。"
+    },
     "darkMode": {
       "label": "深色模式",
       "description": "切换浅色和深色主题"

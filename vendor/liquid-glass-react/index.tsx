@@ -1,5 +1,7 @@
 /* rdev/liquid-glass-react 1.1.1, MIT; see README.md for the embedded-mode patch. */
-import { type CSSProperties, forwardRef, useCallback, useEffect, useId, useRef, useState } from "react"
+import { type CSSProperties, forwardRef, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
+import { generateBevelMap } from "./bevel-map"
+export { generateBevelMap } from "./bevel-map"
 import { ShaderDisplacementGenerator, fragmentShaders } from "./shader-utils"
 import { displacementMap, polarDisplacementMap, prominentDisplacementMap } from "./utils"
 
@@ -17,7 +19,8 @@ const generateShaderDisplacementMap = (width: number, height: number): string =>
   return dataUrl
 }
 
-const getMap = (mode: "standard" | "polar" | "prominent" | "shader", shaderMapUrl?: string) => {
+type GlassMode = "standard" | "polar" | "prominent" | "shader" | "bevel"
+const getMap = (mode: GlassMode, shaderMapUrl?: string) => {
   switch (mode) {
     case "standard":
       return displacementMap
@@ -26,6 +29,7 @@ const getMap = (mode: "standard" | "polar" | "prominent" | "shader", shaderMapUr
     case "prominent":
       return prominentDisplacementMap
     case "shader":
+    case "bevel":
       return shaderMapUrl || displacementMap
     default:
       throw new Error(`Invalid mode: ${mode}`)
@@ -33,7 +37,7 @@ const getMap = (mode: "standard" | "polar" | "prominent" | "shader", shaderMapUr
 }
 
 /* ---------- SVG filter (edge-only displacement) ---------- */
-const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationIntensity: number; width: number; height: number; mode: "standard" | "polar" | "prominent" | "shader"; shaderMapUrl?: string }> = ({
+const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationIntensity: number; width: number; height: number; mode: GlassMode; shaderMapUrl?: string }> = ({
   id,
   displacementScale,
   aberrationIntensity,
@@ -49,28 +53,30 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         <stop offset={`${Math.max(30, 80 - aberrationIntensity * 2)}%`} stopColor="black" stopOpacity="0" />
         <stop offset="100%" stopColor="white" stopOpacity="1" />
       </radialGradient>
-      <filter id={id} x="-35%" y="-35%" width="170%" height="170%" colorInterpolationFilters="sRGB">
-        <feImage id="feimage" x="0" y="0" width="100%" height="100%" result="DISPLACEMENT_MAP" href={getMap(mode, shaderMapUrl)} preserveAspectRatio="xMidYMid slice" />
+      <filter id={id} x={mode === "bevel" ? 0 : "-35%"} y={mode === "bevel" ? 0 : "-35%"}
+        width={mode === "bevel" ? width : "170%"} height={mode === "bevel" ? height : "170%"}
+        filterUnits={mode === "bevel" ? "userSpaceOnUse" : "objectBoundingBox"} colorInterpolationFilters="sRGB">
+        <feImage x="0" y="0" width={mode === "bevel" ? width : "100%"} height={mode === "bevel" ? height : "100%"} result="DISPLACEMENT_MAP" href={getMap(mode, shaderMapUrl)} preserveAspectRatio={mode === "bevel" ? "none" : "xMidYMid slice"} />
 
         {/* Create edge mask using the displacement map itself */}
         <feColorMatrix
           in="DISPLACEMENT_MAP"
           type="matrix"
-          values="0.3 0.3 0.3 0 0
+          values={mode === "bevel" ? "0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 1 0 0 0" : `0.3 0.3 0.3 0 0
                  0.3 0.3 0.3 0 0
                  0.3 0.3 0.3 0 0
-                 0 0 0 1 0"
-          result="EDGE_INTENSITY"
+                 0 0 0 1 0`}
+          result={mode === "bevel" ? "EDGE_MASK" : "EDGE_INTENSITY"}
         />
-        <feComponentTransfer in="EDGE_INTENSITY" result="EDGE_MASK">
+        {mode !== "bevel" && <feComponentTransfer in="EDGE_INTENSITY" result="EDGE_MASK">
           <feFuncA type="discrete" tableValues={`0 ${aberrationIntensity * 0.05} 1`} />
-        </feComponentTransfer>
+        </feComponentTransfer>}
 
         {/* Original undisplaced image for center */}
         <feOffset in="SourceGraphic" dx="0" dy="0" result="CENTER_ORIGINAL" />
 
         {/* Red channel displacement with slight offset */}
-        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "shader" ? 1 : -1)} xChannelSelector="R" yChannelSelector="B" result="RED_DISPLACED" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "shader" || mode === "bevel" ? 1 : -1)} xChannelSelector="R" yChannelSelector="B" result="RED_DISPLACED" />
         <feColorMatrix
           in="RED_DISPLACED"
           type="matrix"
@@ -82,7 +88,7 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         />
 
         {/* Green channel displacement */}
-        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * ((mode === "shader" ? 1 : -1) - aberrationIntensity * 0.05)} xChannelSelector="R" yChannelSelector="B" result="GREEN_DISPLACED" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 + aberrationIntensity * 0.015 : (mode === "shader" ? 1 : -1) - aberrationIntensity * 0.05)} xChannelSelector="R" yChannelSelector="B" result="GREEN_DISPLACED" />
         <feColorMatrix
           in="GREEN_DISPLACED"
           type="matrix"
@@ -94,7 +100,7 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         />
 
         {/* Blue channel displacement with slight offset */}
-        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * ((mode === "shader" ? 1 : -1) - aberrationIntensity * 0.1)} xChannelSelector="R" yChannelSelector="B" result="BLUE_DISPLACED" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale={displacementScale * (mode === "bevel" ? 1 + aberrationIntensity * 0.03 : (mode === "shader" ? 1 : -1) - aberrationIntensity * 0.1)} xChannelSelector="R" yChannelSelector="B" result="BLUE_DISPLACED" />
         <feColorMatrix
           in="BLUE_DISPLACED"
           type="matrix"
@@ -122,7 +128,8 @@ const GlassFilter: React.FC<{ id: string; displacementScale: number; aberrationI
         <feComposite in="CENTER_ORIGINAL" in2="INVERTED_MASK" operator="in" result="CENTER_CLEAN" />
 
         {/* Combine edge aberration with clean center */}
-        <feComposite in="EDGE_ABERRATION" in2="CENTER_CLEAN" operator="over" />
+        {mode === "bevel" ? <feComposite in="EDGE_ABERRATION" in2="CENTER_CLEAN" operator="arithmetic" k2="1" k3="1" />
+          : <feComposite in="EDGE_ABERRATION" in2="CENTER_CLEAN" operator="over" />}
       </filter>
     </defs>
   </svg>
@@ -136,6 +143,7 @@ const GlassContainer = forwardRef<
     style?: React.CSSProperties
     displacementScale?: number
     blurAmount?: number
+    backdropBlur?: number
     saturation?: number
     aberrationIntensity?: number
     mouseOffset?: { x: number; y: number }
@@ -149,7 +157,7 @@ const GlassContainer = forwardRef<
     padding?: string
     glassSize?: { width: number; height: number }
     onClick?: () => void
-    mode?: "standard" | "polar" | "prominent" | "shader"
+    mode?: GlassMode
   }>
 >(
   (
@@ -159,6 +167,7 @@ const GlassContainer = forwardRef<
       style,
       displacementScale = 25,
       blurAmount = 12,
+      backdropBlur,
       saturation = 180,
       aberrationIntensity = 2,
       onMouseEnter,
@@ -177,6 +186,8 @@ const GlassContainer = forwardRef<
   ) => {
     const filterId = useId()
     const [shaderMapUrl, setShaderMapUrl] = useState<string>("")
+    const bevelMap = useMemo(() => mode === "bevel" ? generateBevelMap(glassSize.width, glassSize.height, cornerRadius) : undefined,
+      [mode, glassSize.width, glassSize.height, cornerRadius])
 
     const isFirefox = navigator.userAgent.toLowerCase().includes("firefox")
 
@@ -189,13 +200,13 @@ const GlassContainer = forwardRef<
     }, [mode, glassSize.width, glassSize.height])
 
     const backdropStyle = {
-      filter: isFirefox ? null : `url(#${filterId})`,
-      backdropFilter: `blur(${(overLight ? 12 : 4) + blurAmount * 32}px) saturate(${saturation}%)`,
+      filter: isFirefox || (mode === "bevel" && !bevelMap) ? null : `url(#${filterId})`,
+      backdropFilter: `blur(${backdropBlur ?? (overLight ? 12 : 4) + blurAmount * 32}px) saturate(${saturation}%)`,
     }
 
     return (
       <div ref={ref} className={`relative ${className} ${active ? "active" : ""} ${Boolean(onClick) ? "cursor-pointer" : ""}`} style={style} onClick={onClick}>
-        <GlassFilter mode={mode} id={filterId} displacementScale={displacementScale} aberrationIntensity={aberrationIntensity} width={glassSize.width} height={glassSize.height} shaderMapUrl={shaderMapUrl} />
+        <GlassFilter mode={mode} id={filterId} displacementScale={displacementScale} aberrationIntensity={aberrationIntensity} width={glassSize.width} height={glassSize.height} shaderMapUrl={bevelMap ?? shaderMapUrl} />
 
         <div
           className="glass"
@@ -255,6 +266,8 @@ interface LiquidGlassProps {
   children: React.ReactNode
   displacementScale?: number
   blurAmount?: number
+  /** Gaussian backdrop radius in CSS pixels; omitted values retain the upstream blurAmount behaviour. */
+  backdropBlur?: number
   saturation?: number
   aberrationIntensity?: number
   elasticity?: number
@@ -266,7 +279,7 @@ interface LiquidGlassProps {
   padding?: string
   style?: React.CSSProperties
   overLight?: boolean
-  mode?: "standard" | "polar" | "prominent" | "shader"
+  mode?: GlassMode
   onClick?: () => void
 }
 
@@ -274,6 +287,7 @@ export default function LiquidGlass({
   children,
   displacementScale = 70,
   blurAmount = 0.0625,
+  backdropBlur,
   saturation = 140,
   aberrationIntensity = 2,
   elasticity = 0.15,
@@ -497,6 +511,7 @@ export default function LiquidGlass({
         cornerRadius={cornerRadius}
         displacementScale={overLight ? displacementScale * 0.5 : displacementScale}
         blurAmount={blurAmount}
+        backdropBlur={backdropBlur}
         saturation={saturation}
         aberrationIntensity={aberrationIntensity}
         glassSize={glassSize}

@@ -198,6 +198,11 @@
     }
   },
   "appearanceSettings": {
+    "composerGlass": {
+      "title": "輸入框玻璃",
+      "blur": "背景模糊半徑",
+      "description": "數值越小越通透，調整立即生效並自動儲存。"
+    },
     "darkMode": {
       "label": "深色模式",
       "description": "切換淺色和深色佈景主題"

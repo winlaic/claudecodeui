@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useTheme } from '@/shared/context/ThemeContext';
+import { useComposerGlassBlur } from '@/shared/hooks/useComposerGlassBlur';
 import type { CodeEditorSettingsState, ProjectSortOrder, ThemeMode } from '@/shared/types';
 import { LanguageSelector } from '@/modules/i18n';
 import SettingsCard from '@/modules/settings/SettingsCard';
@@ -33,6 +34,7 @@ export default function AppearanceSettingsTab({
   const { themeMode, setThemeMode } = useTheme();
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
+  const [composerGlassBlur, setComposerGlassBlur] = useComposerGlassBlur();
 
   return (
     <div className="space-y-8">
@@ -59,6 +61,20 @@ export default function AppearanceSettingsTab({
       <SettingsSection title={t('mainTabs.appearance')}>
         <SettingsCard>
           <LanguageSelector />
+        </SettingsCard>
+      </SettingsSection>
+
+      <SettingsSection title={t('appearanceSettings.composerGlass.title')}>
+        <SettingsCard>
+          <SettingsRow label={t('appearanceSettings.composerGlass.blur')} description={t('appearanceSettings.composerGlass.description')}>
+            <div className="flex w-36 items-center gap-2">
+              <input type="range" min="0" max="12" step="1" value={composerGlassBlur}
+                aria-label={t('appearanceSettings.composerGlass.blur')} aria-valuetext={`${composerGlassBlur}px`}
+                onChange={event => setComposerGlassBlur(Number(event.target.value))}
+                className="min-w-0 flex-1 cursor-pointer accent-primary" />
+              <output className="w-9 text-right text-xs tabular-nums text-muted-foreground">{composerGlassBlur}px</output>
+            </div>
+          </SettingsRow>
         </SettingsCard>
       </SettingsSection>
 

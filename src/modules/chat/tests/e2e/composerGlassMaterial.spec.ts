@@ -19,7 +19,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     const optics = form.locator('[data-composer-glass]');
     await expect(optics.locator('feDisplacementMap')).toHaveCount(3);
     await expect(page.locator('feDisplacementMap')).toHaveCount(3);
-    await expect(optics.locator('.glass__warp')).toHaveCSS('backdrop-filter', 'blur(4px) saturate(1.4)');
+    await expect(optics.locator('.glass__warp')).toHaveCSS('backdrop-filter', 'blur(2px) saturate(1)');
     await editor.fill('Native editable text');
     const original = await editor.elementHandle();
     await editor.fill(Array.from({ length: 8 }, (_, i) => `Line ${i}: native input stays clear`).join('\n'));
@@ -45,27 +45,37 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await page.locator('.liquid-header').click();
     await page.screenshot({ path: `tmp/composer-optics-${width}-${theme}.png` });
 
-    if (width === 1440 && theme === 'light') {
+    if (theme === 'light') for (const direction of ['90deg', '0deg']) {
       // A neutral striped backdrop exposes real displacement and RGB separation, independently of flat theme colours.
-      await form.evaluate(element => {
+      await form.evaluate((element, direction) => {
+        document.querySelector('[data-optics-test-backdrop]')?.remove();
         const pattern = document.createElement('div'); pattern.dataset.opticsTestBackdrop = '';
         Object.assign(pattern.style, { position: 'absolute', inset: '0', pointerEvents: 'none',
-          background: 'repeating-linear-gradient(90deg,#202020 0 12px,#f0f0f0 12px 24px)' });
+          background: `repeating-linear-gradient(${direction},#202020 0 12px,#f0f0f0 12px 24px)` });
         element.before(pattern);
-      });
-      const warped = await sharp(await form.screenshot({ path: 'tmp/composer-optics-pattern.png' })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      }, direction);
+      const warped = await sharp(await form.screenshot({ path: `tmp/composer-bevel-pattern-${width}-${direction}.png` })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const filter = await optics.locator('.glass__warp').evaluate(element => (element as HTMLElement).style.filter);
       await optics.locator('.glass__warp').evaluate(element => { (element as HTMLElement).style.filter = 'none'; });
       const plain = await sharp(await form.screenshot()).removeAlpha().raw().toBuffer();
       let difference = 0; let chroma = 0; let plainChroma = 0; let count = 0;
-      for (let y = 4; y < 30; y++) for (let x = 4; x < warped.info.width - 4; x++) {
+      let centerDifference = 0; let centerCount = 0;
+      for (let y = 3; y < warped.info.height - 3; y++) for (let x = 3; x < warped.info.width - 3; x++) {
         const offset = (y * warped.info.width + x) * 3;
         const a = [...warped.data.subarray(offset, offset + 3)]; const b = [...plain.subarray(offset, offset + 3)];
-        difference += a.reduce((sum, channel, i) => sum + Math.abs(channel - b[i]), 0) / 3;
-        chroma += Math.max(...a) - Math.min(...a); plainChroma += Math.max(...b) - Math.min(...b); count++;
+        const delta = a.reduce((sum, channel, i) => sum + Math.abs(channel - b[i]), 0) / 3;
+        const edgeDistance = Math.min(x, y, warped.info.width - 1 - x, warped.info.height - 1 - y);
+        if (edgeDistance >= 22) { centerDifference += delta; centerCount++; }
+        else if (edgeDistance < 12) {
+          difference += delta; chroma += Math.max(...a) - Math.min(...a); plainChroma += Math.max(...b) - Math.min(...b); count++;
+        }
       }
-      console.log(JSON.stringify({ opticalDifference: difference / count, chroma: chroma / count, plainChroma: plainChroma / count }));
+      console.log(JSON.stringify({ width, direction, edgeDifference: difference / count, centerDifference: centerDifference / centerCount,
+        edgeChroma: chroma / count, plainChroma: plainChroma / count }));
       expect(difference / count).toBeGreaterThan(0.5);
       expect(chroma / count - plainChroma / count).toBeGreaterThan(0.2);
+      expect(centerDifference / centerCount).toBeLessThan(0.1);
+      await optics.locator('.glass__warp').evaluate((element, filter) => { (element as HTMLElement).style.filter = filter; }, filter);
     }
     const client = await context.newCDPSession(page);
     await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }] });

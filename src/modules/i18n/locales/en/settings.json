@@ -259,6 +259,11 @@
     }
   },
   "appearanceSettings": {
+    "composerGlass": {
+      "title": "Input glass",
+      "blur": "Background blur",
+      "description": "Lower values keep the backdrop clearer. Applies immediately and is saved automatically."
+    },
     "darkMode": {
       "label": "Dark Mode",
       "description": "Toggle between light and dark themes"
