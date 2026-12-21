@@ -2,3 +2,8 @@
 .scroll-overlay-footer .chat-content-width {
   pointer-events: auto;
 }
+
+/* Long drafts stay readable on wide monitors; narrow panes keep their available width. */
+.composer-input-frame.chat-content-width {
+  max-width: 60rem;
+}

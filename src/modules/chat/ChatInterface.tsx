@@ -267,13 +267,6 @@ function ChatInterface({
     }
   }, [addMessage, currentSessionId, requestLatestMessages, routeSessionId, selectedSession?.id, setTokenBudget, supportsContextClearing, t]);
 
-  // The button asks first: unlike a typed `/clear`, a click can be a slip.
-  const handleClearContextClick = useCallback(() => {
-    if (window.confirm(t('misc.clearContextConfirm'))) {
-      void handleClearContext();
-    }
-  }, [handleClearContext, t]);
-
   const sessionMetadata = useSessionMetadata(selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null, subscribe);
   const { refresh: refreshSessionMetadata } = sessionMetadata;
   const nativeComposer = useNativeComposerControls({
@@ -727,7 +720,6 @@ function ChatInterface({
           } : undefined}
           tokenBudget={tokenBudget}
           onShowTokenUsage={showCostModal}
-          onClearContext={supportsContextClearing && (currentSessionId || selectedSession?.id) ? handleClearContextClick : undefined}
           isEditingSentMessage={Boolean(editingAnchorId)}
           onCancelEditMessage={cancelEditMessage}
           scheduledMessages={scheduledMessages}

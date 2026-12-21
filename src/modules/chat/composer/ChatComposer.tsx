@@ -8,7 +8,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X } from 'lucide-react';
+import { PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
@@ -91,8 +91,6 @@ type ChatComposerProps = {
   backgroundContext?: ComposerBackgroundContext;
   tokenBudget: Record<string, unknown> | null;
   onShowTokenUsage: () => void;
-  /** Clears the session's context; absent when the session cannot be cleared. */
-  onClearContext?: () => void;
   slashCommandsCount: number;
   onToggleCommandMenu: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement> | MouseEvent<HTMLButtonElement> | TouchEvent<HTMLButtonElement>) => void;
@@ -191,7 +189,6 @@ export default function ChatComposer({
   onDismissActionError,
   backgroundContext,
   tokenBudget,
-  onClearContext,
   onShowTokenUsage,
   slashCommandsCount,
   onToggleCommandMenu,
@@ -491,18 +488,6 @@ export default function ChatComposer({
             )}
 
             <TokenUsageSummary usage={tokenBudget} onClick={onShowTokenUsage} />
-
-            {onClearContext && (
-              <PromptInputButton
-                tooltip={{ content: t('misc.clearContext') }}
-                onClick={onClearContext}
-                // A running turn is still writing to the context being cleared.
-                disabled={isLoading}
-                aria-label={t('misc.clearContext')}
-              >
-                <EraserIcon />
-              </PromptInputButton>
-            )}
 
             <PromptInputButton
               tooltip={{ content: t('input.showAllCommands') }}
