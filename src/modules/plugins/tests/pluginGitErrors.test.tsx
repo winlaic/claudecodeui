@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 
 import { i18n } from '@/modules/i18n';
 import { PluginsProvider, usePlugins } from '@/modules/plugins/context/PluginsContext';
@@ -82,6 +82,62 @@ describe('Settings > Plugins shows why a git install or update failed', () => {
 
     expect(await screen.findByText(AUTH_MESSAGE)).toBeTruthy();
     expect(screen.getByLabelText('Plugin git repository URL')).toBeTruthy();
+  });
+
+  it('installs the recommended Terminal from the fixed host-transport branch', async () => {
+    stubPluginsApi({
+      '/api/plugins': { status: 200, body: { plugins: [] } },
+      '/api/plugins/install': { status: 422, body: envelope('PLUGIN_GIT_FAILED', 'test install') },
+    });
+    renderPluginSettings();
+    const source = { url: 'https://github.com/winlaic/cloudcli-plugin-terminal', branch: 'fix/host-transport-terminal-rendering' };
+    const link = await screen.findByRole('link', { name: 'winlaic/cloudcli-plugin-terminal · fix/host-transport-terminal-rendering' });
+    expect(link).toHaveProperty('href', source.url);
+    fireEvent.click(within(link.closest('.relative') as HTMLElement).getByRole('button', { name: 'Install' }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/plugins/install', expect.objectContaining({ body: JSON.stringify(source) })));
+  });
+
+  it('saves a repository and branch, restores them after remount, and uses them to install', async () => {
+    const source = { url: 'https://github.com/example/fork', branch: 'fix/custom' };
+    let stored = {};
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/plugins/web-terminal/source') {
+        stored = { 'web-terminal': JSON.parse(String(init?.body)) };
+        return Response.json({ success: true, source });
+      }
+      if (url === '/api/plugins/install') return Response.json({ success: true });
+      return Response.json({ plugins: [], sources: stored });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(<PluginsProvider><PluginSettingsTab /></PluginsProvider>);
+    const link = await screen.findByRole('link', { name: /winlaic\/cloudcli-plugin-terminal/ });
+    fireEvent.click(within(link.closest('.relative') as HTMLElement).getByRole('button', { name: 'Configure repository' }));
+    fireEvent.change(screen.getByLabelText('Repository URL'), { target: { value: source.url } });
+    fireEvent.change(screen.getByLabelText('Branch'), { target: { value: source.branch } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    view.unmount();
+    renderPluginSettings();
+    const restored = await screen.findByRole('link', { name: 'example/fork · fix/custom' });
+    fireEvent.click(within(restored.closest('.relative') as HTMLElement).getByRole('button', { name: 'Install' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/plugins/install', expect.objectContaining({ body: JSON.stringify(source) })));
+  });
+
+  it('keeps failed source edits open and allows cancellation without changing the saved source', async () => {
+    stubPluginsApi({
+      '/api/plugins': { status: 200, body: { plugins: [] } },
+      '/api/plugins/web-terminal/source': { status: 400, body: envelope('INVALID_PLUGIN_BRANCH', 'Invalid branch name') },
+    });
+    renderPluginSettings();
+    const link = await screen.findByRole('link', { name: /winlaic\/cloudcli-plugin-terminal/ });
+    fireEvent.click(within(link.closest('.relative') as HTMLElement).getByRole('button', { name: 'Configure repository' }));
+    fireEvent.change(screen.getByLabelText('Branch'), { target: { value: 'invalid branch' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Invalid branch name');
+    expect(screen.getByLabelText('Branch')).toHaveProperty('value', 'invalid branch');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(link.textContent).toContain('fix/host-transport-terminal-rendering');
   });
 
   it('shows the message of a failed update on the plugin card', async () => {

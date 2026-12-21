@@ -57,3 +57,36 @@ test('setEnabled persists configuration and starts an enabled plugin server', as
   await service.setEnabled('demo', true);
   assert.deepEqual(operations, ['save', 'start']);
 });
+
+test('repository sources persist independently of installed plugins and preserve runtime configuration', () => {
+  let config: ReturnType<Dependencies['readConfig']> = { demo: { enabled: false, secrets: { token: 'kept' } } };
+  const service = createPluginsService(dependencies({ readConfig: () => structuredClone(config), saveConfig: value => { config = value; } }));
+  const source = { url: 'https://github.com/owner/plugin', branch: 'fix/a-b' };
+  service.saveSource('demo', source.url, source.branch);
+  assert.deepEqual(config.demo, { enabled: false, secrets: { token: 'kept' }, source });
+  const reloaded = createPluginsService(dependencies({ readConfig: () => structuredClone(config) }));
+  assert.deepEqual(reloaded.list().sources, { demo: source });
+  assert.deepEqual(reloaded.list().plugins, []);
+});
+
+test('install forwards the chosen branch while blank branch retains the default', async () => {
+  const requests: unknown[] = [];
+  const service = createPluginsService(dependencies({ install: async (...args) => { requests.push(args); return { name: 'demo' }; } }));
+  await service.install('https://github.com/owner/plugin', 'fix/terminal');
+  await service.install('https://github.com/owner/plugin', '');
+  assert.deepEqual(requests, [['https://github.com/owner/plugin', 'fix/terminal'], ['https://github.com/owner/plugin', undefined]]);
+});
+
+test('invalid sources never persist or install', async () => {
+  const save = () => assert.fail('invalid source persisted');
+  const install = async () => assert.fail('invalid source installed');
+  const service = createPluginsService(dependencies({ saveConfig: save, install }));
+  for (const branch of ['--upload-pack=bad', '../main', 'fix..main', 'fix branch', 'a.lock', '@', 12, null]) {
+    assert.throws(() => service.saveSource('demo', 'https://github.com/owner/plugin', branch), /Invalid branch/);
+    await assert.rejects(service.install('https://github.com/owner/plugin', branch), /Invalid branch/);
+  }
+  for (const url of ['file:///tmp/repo', 'https://', 'https://github.com/repo two', 'https://user:password@github.com/repo', 'https://github.com/repo?token=secret']) {
+    assert.throws(() => service.saveSource('demo', url, ''), /URL|repository/);
+  }
+  assert.throws(() => service.saveSource('../demo', 'https://github.com/owner/plugin', ''), /Invalid plugin name/);
+});

@@ -1419,8 +1419,12 @@ type McpImportMode = 'form' | 'json';
 
 //----------------- PLUGINS ------------
 
-/** An installed CloudCLI plugin's manifest and runtime status (entry point, slot, permissions, enabled and server-running flags); always import this type explicitly from `@/shared/types`, because `Plugin` is also a DOM global and an unimported reference silently resolves to that instead. */
+/** Saved repository and optional branch used when installing a plugin. Empty branch follows the repository default. */
+export type PluginSource = { url: string; branch: string };
+
+/** An installed CloudCLI plugin's manifest and runtime status; import explicitly since Plugin is also a DOM global. */
 export type Plugin = {
+  repoBranch?: string | null;
   name: string;
   displayName: string;
   version: string;

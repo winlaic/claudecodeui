@@ -689,6 +689,16 @@
     }
   },
   "pluginSettings": {
+    "repository": {
+      "configure": "Configure repository",
+      "title": "Repository source",
+      "url": "Repository URL",
+      "branch": "Branch",
+      "defaultBranch": "Repository default branch",
+      "description": "Saved on this server for future installations. Reinstall an installed plugin to switch its source; Update follows its current branch.",
+      "save": "Save",
+      "saveFailed": "Could not save repository"
+    },
     "title": "Plugins",
     "description": "Extend the interface with custom plugins. Install from git or drop a folder in ~/.claude-code-ui/plugins/",
     "installPlaceholder": "https://github.com/user/my-plugin",

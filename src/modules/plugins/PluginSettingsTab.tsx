@@ -22,12 +22,13 @@ import {
 
 import { usePlugins } from '@/modules/plugins/context/PluginsContext';
 import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { Plugin } from '@/shared/types';
+import type { Plugin, PluginSource } from '@/shared/types';
 import { getLocalizedPluginText } from '@/shared/utils';
 import PluginIcon from '@/modules/plugins/PluginIcon';
+import { PluginSourceDialog } from '@/modules/plugins/PluginSourceDialog';
 
 const STARTER_PLUGIN_URL = 'https://github.com/cloudcli-ai/cloudcli-plugin-starter';
-const TERMINAL_PLUGIN_URL = 'https://github.com/cloudcli-ai/cloudcli-plugin-terminal';
+const TERMINAL_PLUGIN_URL = 'https://github.com/winlaic/cloudcli-plugin-terminal';
 const SCHEDULED_PROMPT_PLUGIN_URL = 'https://github.com/grostim/cloudcli-cron';
 const PRISM_CLOUDCLI_PLUGIN_URL = 'https://github.com/jakeefr/cloudcli-plugin-prism';
 const SESSION_MANAGER_PLUGIN_URL = 'https://github.com/strykereye2/cloudcli-plugin-session-manager';
@@ -42,6 +43,7 @@ const AGENT_MONITOR_PLUGIN_URL = 'https://github.com/notetook/cloudcli-plugin-ag
 type PluginRecommendation = {
   id: keyof typeof PLUGIN_TRANSLATION_KEYS;
   repoUrl: string;
+  branch?: string;
   installedNames: string[];
   icon: LucideIcon;
   source: 'official' | 'unofficial';
@@ -58,6 +60,7 @@ const OFFICIAL_PLUGIN_RECOMMENDATIONS: PluginRecommendation[] = [
   {
     id: 'web-terminal',
     repoUrl: TERMINAL_PLUGIN_URL,
+    branch: 'fix/host-transport-terminal-rendering',
     installedNames: ['web-terminal'],
     icon: Terminal,
     source: 'official',
@@ -204,6 +207,7 @@ type PluginCardProps = {
   confirmingUninstall: boolean;
   onCancelUninstall: () => void;
   updateError: string | null;
+  onConfigureSource: () => void;
 };
 
 function PluginCard({
@@ -216,6 +220,7 @@ function PluginCard({
   confirmingUninstall,
   onCancelUninstall,
   updateError,
+  onConfigureSource,
 }: PluginCardProps) {
   const { t, i18n } = useTranslation('settings');
   const { name, description } = getLocalizedPluginText(plugin, i18n);
@@ -318,6 +323,10 @@ function PluginCard({
           </div>
         </div>
 
+        <button type="button" onClick={onConfigureSource} className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+          <GitBranch className="h-3 w-3" />{t('pluginSettings.repository.configure')}
+        </button>
+
         {/* Confirm uninstall banner */}
         {confirmingUninstall && (
           <div className="mt-3 flex items-center justify-between gap-3 rounded border border-red-200 bg-red-50 px-3 py-2 dark:border-red-800/50 dark:bg-red-950/30">
@@ -386,11 +395,15 @@ function PluginRecommendationCard({
   onInstall,
   disabled,
   installing,
+  onConfigureSource,
+  source,
 }: {
   recommendation: PluginRecommendation;
   onInstall: () => void;
   disabled: boolean;
   installing: boolean;
+  onConfigureSource: () => void;
+  source: PluginSource;
 }) {
   const { t } = useTranslation('settings');
   const Icon = recommendation.icon;
@@ -422,17 +435,17 @@ function PluginRecommendationCard({
                 {t(`pluginSettings.${translationKey}.description`)}
               </p>
               <a
-                href={recommendation.repoUrl}
+                href={source.url}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground/60 transition-colors hover:text-foreground"
               >
                 <GitBranch className="h-3 w-3" />
-                {repoSlug(recommendation.repoUrl)}
+                <span className="min-w-0 break-all">{repoSlug(source.url)}{source.branch && ` · ${source.branch}`}</span>
               </a>
             </div>
           </div>
-          <button
+          <div className="flex shrink-0 flex-col items-end gap-2"><button
             onClick={onInstall}
             disabled={disabled}
             className="flex flex-shrink-0 items-center gap-1.5 rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-50"
@@ -444,6 +457,8 @@ function PluginRecommendationCard({
             )}
             {installing ? t('pluginSettings.installing') : t(`pluginSettings.${translationKey}.install`)}
           </button>
+          <button type="button" onClick={onConfigureSource} disabled={disabled}
+            className="text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50">{t('pluginSettings.repository.configure')}</button></div>
         </div>
       </div>
     </div>
@@ -453,9 +468,13 @@ function PluginRecommendationCard({
 /* ─── Main Component ────────────────────────────────────────────────────── */
 /** Rendered by the settings module as its Plugins tab, for installing, updating and toggling plugins. */
 export default function PluginSettingsTab() {
-  const { t } = useTranslation('settings');
-  const { plugins, loading, installPlugin, uninstallPlugin, updatePlugin, togglePlugin } =
+  const { t, i18n } = useTranslation('settings');
+  const { plugins, sources, saveSource, loading, installPlugin, uninstallPlugin, updatePlugin, togglePlugin } =
     usePlugins();
+
+  // One source editor serves every card, and unmounts on close to discard unsaved edits.
+  const [editingSource, setEditingSource] = useState<{ key: string; name: string; source: PluginSource } | null>(null);
+  const sourceFor = (recommendation: PluginRecommendation): PluginSource => sources[recommendation.id] ?? { url: recommendation.repoUrl, branch: recommendation.branch ?? '' };
 
   const [gitUrl, setGitUrl] = useState('');
   const [installing, setInstalling] = useState(false);
@@ -493,7 +512,8 @@ export default function PluginSettingsTab() {
     setInstallingRecommendation(recommendation.id);
     setInstallError(null);
     try {
-      const result = await installPlugin(recommendation.repoUrl);
+      const source = sourceFor(recommendation);
+      const result = await installPlugin(source.url, source.branch);
       if (!result.success) {
         setInstallError(result.error || t('pluginSettings.installFailed'));
       }
@@ -557,12 +577,16 @@ export default function PluginSettingsTab() {
         confirmingUninstall={confirmUninstall === plugin.name}
         onCancelUninstall={() => setConfirmUninstall(null)}
         updateError={updateErrors[plugin.name] ?? null}
+        onConfigureSource={() => setEditingSource({ key: plugin.name, name: getLocalizedPluginText(plugin, i18n).name,
+          source: sources[plugin.name] ?? { url: plugin.repoUrl ?? '', branch: plugin.repoBranch ?? '' } })}
       />
     );
   };
 
   return (
     <div className="space-y-6">
+      {editingSource && <PluginSourceDialog name={editingSource.name} source={editingSource.source}
+        onSave={source => saveSource(editingSource.key, source)} onClose={() => setEditingSource(null)} />}
       {/* Header */}
       <div>
         <h3 className="mb-1 text-base font-semibold text-foreground">
@@ -634,6 +658,8 @@ export default function PluginSettingsTab() {
                 <PluginRecommendationCard
                   key={recommendation.id}
                   recommendation={recommendation}
+                  source={sourceFor(recommendation)}
+                  onConfigureSource={() => setEditingSource({ key: recommendation.id, name: t(`pluginSettings.${PLUGIN_TRANSLATION_KEYS[recommendation.id]}.name`), source: sourceFor(recommendation) })}
                   onInstall={() => void handleInstallRecommendation(recommendation)}
                   disabled={!!installingRecommendation}
                   installing={installingRecommendation === recommendation.id}
@@ -652,6 +678,8 @@ export default function PluginSettingsTab() {
                 <PluginRecommendationCard
                   key={recommendation.id}
                   recommendation={recommendation}
+                  source={sourceFor(recommendation)}
+                  onConfigureSource={() => setEditingSource({ key: recommendation.id, name: t(`pluginSettings.${PLUGIN_TRANSLATION_KEYS[recommendation.id]}.name`), source: sourceFor(recommendation) })}
                   onInstall={() => void handleInstallRecommendation(recommendation)}
                   disabled={!!installingRecommendation}
                   installing={installingRecommendation === recommendation.id}

@@ -686,6 +686,16 @@
     }
   },
   "pluginSettings": {
+    "repository": {
+      "configure": "配置仓库地址",
+      "title": "仓库来源",
+      "url": "仓库地址",
+      "branch": "分支",
+      "defaultBranch": "留空使用仓库默认分支",
+      "description": "保存在服务器，后续安装使用此来源。已安装的插件需重新安装才会切换来源；更新会继续跟踪当前分支。",
+      "save": "保存",
+      "saveFailed": "保存仓库配置失败"
+    },
     "title": "插件",
     "description": "通过自定义插件扩展界面。从 git 安装或直接将文件夹放入 ~/.claude-code-ui/plugins/",
     "installPlaceholder": "https://github.com/user/my-plugin",

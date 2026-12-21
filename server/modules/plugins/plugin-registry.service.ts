@@ -196,7 +196,10 @@ export function scanPlugins() {
 
       // Try to read git remote URL
       let repoUrl = null;
+      let repoBranch = null;
       try {
+        const head = fs.readFileSync(path.join(pluginsDir, entry.name, '.git', 'HEAD'), 'utf-8').trim();
+        repoBranch = head.startsWith('ref: refs/heads/') ? head.slice('ref: refs/heads/'.length) : null;
         const gitConfigPath = path.join(pluginsDir, entry.name, '.git', 'config');
         if (fs.existsSync(gitConfigPath)) {
           const gitConfig = fs.readFileSync(gitConfigPath, 'utf-8');
@@ -229,6 +232,7 @@ export function scanPlugins() {
         enabled: config[manifest.name]?.enabled !== false, // enabled by default
         dirName: entry.name,
         repoUrl,
+        repoBranch,
       });
     } catch (err) {
       console.warn(`[Plugins] Failed to read manifest for ${entry.name}:`, err.message);
@@ -263,7 +267,7 @@ export function resolvePluginAssetPath(name, assetPath) {
   return realResolved;
 }
 
-export function installPluginFromGit(url) {
+export function installPluginFromGit(url, requestedBranch = '') {
   return new Promise((resolve, reject) => {
     if (typeof url !== 'string' || !url.trim()) {
       return reject(new Error('Invalid URL: must be a non-empty string'));
@@ -272,8 +276,11 @@ export function installPluginFromGit(url) {
       return reject(new Error('Invalid URL: must not start with "-"'));
     }
 
-    // Extract repo name from URL for directory name
-    const urlClean = url.replace(/\.git$/, '').replace(/\/$/, '');
+    // GitHub tree links name a branch (which can contain slashes), not a clone endpoint.
+    const githubBranch = url.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+)\/tree\/([^?#\s]+?)\/?$/);
+    const cloneUrl = githubBranch?.[1] ?? url;
+    const branch = requestedBranch || (githubBranch ? decodeURIComponent(githubBranch[2]) : null);
+    const urlClean = cloneUrl.replace(/\/$/, '').replace(/\.git$/, '');
     const repoName = urlClean.split('/').pop();
 
     if (!repoName || !/^[a-zA-Z0-9_.-]+$/.test(repoName)) {
@@ -309,7 +316,7 @@ export function installPluginFromGit(url) {
       resolve(manifest);
     };
 
-    const gitProcess = spawn('git', ['clone', '--depth', '1', '--', url, tempDir], {
+    const gitProcess = spawn('git', ['clone', '--depth', '1', ...(branch ? [`--branch=${branch}`, '--single-branch'] : []), '--', cloneUrl, tempDir], {
       stdio: ['ignore', 'pipe', 'pipe'],
       ...getPluginGitSpawnOptions(),
     });
@@ -484,8 +491,9 @@ export async function uninstallPlugin(name) {
     }
   }
 
-  // Remove from config
+  // Keep the chosen source across uninstall/reinstall; drop runtime settings and secrets.
   const config = getPluginsConfig();
-  delete config[name];
+  if (config[name]?.source) config[name] = { source: config[name].source };
+  else delete config[name];
   savePluginsConfig(config);
 }

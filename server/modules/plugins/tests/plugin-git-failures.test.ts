@@ -36,7 +36,7 @@ delete process.env.GIT_TERMINAL_PROMPT;
 delete process.env.GIT_ASKPASS;
 delete process.env.SSH_ASKPASS;
 
-const { getPluginsDir, installPluginFromGit, updatePluginFromGit } = await import(
+const { getPluginsDir, getPluginsConfig, savePluginsConfig, installPluginFromGit, updatePluginFromGit, uninstallPlugin } = await import(
   '@/modules/plugins/plugin-registry.service.js'
 );
 const { createPluginGitError, createPluginGitSpawnError, stopPluginGitOnServerExit } = await import(
@@ -274,6 +274,43 @@ test('the install route answers a git failure with its code and message instead 
     assert.match(body.error.message, /^Could not install the plugin: the git host could not be reached/);
     assert.match(body.error.details.gitOutput, /Failed to connect to 127\.0\.0\.1/);
   });
+});
+
+test('GitHub tree links install the requested slash-named branch and keep it tracked for updates', async () => {
+  const seed = await mkdtemp(path.join(os.tmpdir(), 'plugin-branch-'));
+  const repository = 'https://github.com/example/branch-plugin';
+  const branch = 'fix/host-transport-terminal-rendering';
+  const target = path.join(getPluginsDir(), 'branch-plugin');
+  try {
+    await execFileAsync('git', ['init', '-q', '--initial-branch=main', seed]);
+    await writeFile(path.join(seed, 'manifest.json'), JSON.stringify({ name: 'branch-test', displayName: 'Branch test', entry: 'index.js' }));
+    await writeFile(path.join(seed, 'index.js'), 'original');
+    await execFileAsync('git', ['-C', seed, 'add', '.']);
+    const commit = () => execFileAsync('git', ['-C', seed, '-c', 'user.name=Plugin Test', '-c', 'user.email=plugin@example.test', 'commit', '-q', '-am', 'fixture']);
+    await commit();
+    await execFileAsync('git', ['-C', seed, 'checkout', '-qb', branch]);
+    await writeFile(path.join(seed, 'index.js'), 'fixed');
+    await commit();
+    // Keep the real clone/pull path while routing the GitHub URL to a local repository.
+    await writeFile(gitConfigPath, `[url "file://${seed}"]\n\tinsteadOf = ${repository}\n`);
+    await installPluginFromGit(`${repository}/tree/${branch}`);
+    assert.equal(fs.readFileSync(path.join(target, 'index.js'), 'utf8'), 'fixed');
+    assert.equal((await execFileAsync('git', ['-C', target, 'branch', '--show-current'])).stdout.trim(), branch);
+    await writeFile(path.join(seed, 'index.js'), 'next fix');
+    await commit();
+    await updatePluginFromGit('branch-test');
+    assert.equal(fs.readFileSync(path.join(target, 'index.js'), 'utf8'), 'next fix');
+    const source = { url: repository, branch };
+    savePluginsConfig({ 'branch-test': { source, enabled: false, secrets: { discarded: true } } });
+    await uninstallPlugin('branch-test');
+    assert.deepEqual(getPluginsConfig()['branch-test'], { source });
+    await installPluginFromGit(repository, branch);
+    assert.equal(fs.readFileSync(path.join(target, 'index.js'), 'utf8'), 'next fix');
+  } finally {
+    await writeFile(gitConfigPath, '');
+    fs.rmSync(seed, { recursive: true, force: true });
+    fs.rmSync(target, { recursive: true, force: true });
+  }
 });
 
 // git's stderr as measured with git 2.43 against GitHub, over HTTPS and SSH.

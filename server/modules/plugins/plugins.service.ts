@@ -7,7 +7,7 @@ type PluginManifest = Record<string, unknown> & {
   server?: unknown;
 };
 
-type PluginConfig = Record<string, { enabled?: boolean; secrets?: Record<string, unknown> }>;
+type PluginConfig = Record<string, { enabled?: boolean; secrets?: Record<string, unknown>; source?: { url: string; branch: string } }>;
 
 type PluginDependencies = {
   scanPlugins(): PluginManifest[];
@@ -18,7 +18,7 @@ type PluginDependencies = {
   resolveAsset(pluginName: string, assetPath: string): string | null;
   assetIsFile(assetPath: string): boolean;
   contentType(assetPath: string): string;
-  install(url: string): Promise<unknown>;
+  install(url: string, branch?: string): Promise<unknown>;
   update(pluginName: string): Promise<unknown>;
   uninstall(pluginName: string): Promise<unknown>;
   startServer(pluginName: string, pluginDirectory: string, serverConfig: unknown): Promise<number>;
@@ -33,6 +33,26 @@ function validatePluginName(pluginName: string): void {
   if (!/^[a-zA-Z0-9_-]+$/.test(pluginName)) {
     throw new AppError('Invalid plugin name', { code: 'INVALID_PLUGIN_NAME', statusCode: 400 });
   }
+}
+
+function readSource(urlInput: unknown, branchInput: unknown) {
+  const url = typeof urlInput === 'string' ? urlInput.trim() : '';
+  const branch = typeof branchInput === 'string' ? branchInput.trim() : '';
+  if (!url || url.length > 2048 || /\s/.test(url) || (!url.startsWith('https://') && !/^git@[^:]+:.+/.test(url))) {
+    throw new AppError('URL must start with https:// or git@', { code: 'INVALID_PLUGIN_URL', statusCode: 400 });
+  }
+  if (url.startsWith('https://')) {
+    try {
+      const parsed = new URL(url);
+      if (!parsed.hostname || parsed.username || parsed.password || parsed.hash || parsed.search) throw new Error();
+    } catch {
+      throw new AppError('Invalid repository URL', { code: 'INVALID_PLUGIN_URL', statusCode: 400 });
+    }
+  }
+  if ((branchInput !== undefined && typeof branchInput !== 'string') || branch.length > 255 || branch === '@' || /^-/.test(branch) || /[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|\/\/|\/$|\.$|(^|\/)\.|\.lock(\/|$)/.test(branch)) {
+    throw new AppError('Invalid branch name', { code: 'INVALID_PLUGIN_BRANCH', statusCode: 400 });
+  }
+  return { url, branch };
 }
 
 function normalizePluginManifest(value: unknown): PluginManifest {
@@ -68,11 +88,20 @@ export function createPluginsService(dependencies: PluginDependencies) {
   return {
     list() {
       return {
+        sources: Object.fromEntries(Object.entries(dependencies.readConfig()).filter(([, config]) => config.source).map(([name, config]) => [name, config.source])),
         plugins: dependencies.scanPlugins().map((plugin) => ({
           ...plugin,
           serverRunning: plugin.server ? dependencies.isServerRunning(plugin.name) : false,
         })),
       };
+    },
+    saveSource(pluginName: string, url: unknown, branch: unknown) {
+      validatePluginName(pluginName);
+      const source = readSource(url, branch);
+      const config = dependencies.readConfig();
+      config[pluginName] = { ...config[pluginName], source };
+      dependencies.saveConfig(config);
+      return { success: true, source };
     },
     getManifest(pluginName: string) {
       validatePluginName(pluginName);
@@ -104,12 +133,9 @@ export function createPluginsService(dependencies: PluginDependencies) {
       }
       return { success: true, name: pluginName, enabled };
     },
-    async install(urlInput: unknown) {
-      const url = typeof urlInput === 'string' ? urlInput.trim() : '';
-      if (!url || (!url.startsWith('https://') && !url.startsWith('git@'))) {
-        throw new AppError('URL must start with https:// or git@', { code: 'INVALID_PLUGIN_URL', statusCode: 400 });
-      }
-      const plugin = normalizePluginManifest(await dependencies.install(url));
+    async install(urlInput: unknown, branchInput?: unknown) {
+      const { url, branch } = readSource(urlInput, branchInput);
+      const plugin = normalizePluginManifest(await dependencies.install(url, branch || undefined));
       await startServerIfAvailable(plugin);
       return { success: true, plugin };
     },

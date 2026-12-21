@@ -2,16 +2,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 
 import { api, readApiErrorMessage } from '@/shared/api';
-import type { Plugin } from '@/shared/types';
+import type { Plugin, PluginSource } from '@/shared/types';
 import { invalidateToolRendererModules } from '@/modules/plugins/tool-renderers/loadToolRendererModule';
 
 
 type PluginsContextValue = {
   plugins: Plugin[];
+  sources: Record<string, PluginSource>;
   loading: boolean;
   pluginsError: string | null;
   refreshPlugins: () => Promise<void>;
-  installPlugin: (url: string) => Promise<{ success: boolean; error?: string }>;
+  installPlugin: (url: string, branch?: string) => Promise<{ success: boolean; error?: string }>;
+  saveSource: (name: string, source: PluginSource) => Promise<{ success: boolean; error?: string }>;
   uninstallPlugin: (name: string) => Promise<{ success: boolean; error?: string }>;
   updatePlugin: (name: string) => Promise<{ success: boolean; error?: string }>;
   togglePlugin: (name: string, enabled: boolean) => Promise<{ success: boolean; error: string | null }>;
@@ -36,6 +38,8 @@ const NO_PLUGINS: Plugin[] = [];
 /** Mounted by the app root so the plugins and project-workspace modules can read and mutate installed plugins through usePlugins. */
 export function PluginsProvider({ children }: { children: ReactNode }) {
   const [plugins, setPlugins] = useState<Plugin[]>([]);
+  // Installation sources live alongside enabled flags on the server and survive plugin removal.
+  const [sources, setSources] = useState<Record<string, PluginSource>>({});
   const [loading, setLoading] = useState(true);
   const [pluginsError, setPluginsError] = useState<string | null>(null);
 
@@ -45,6 +49,7 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
       if (res.ok) {
         const data = await res.json();
         setPlugins(data.plugins || []);
+        setSources(data.sources || {});
         setPluginsError(null);
       } else {
         let errorMessage = `Failed to fetch plugins (${res.status})`;
@@ -69,9 +74,9 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
     void refreshPlugins();
   }, [refreshPlugins]);
 
-  const installPlugin = useCallback(async (url: string) => {
+  const installPlugin = useCallback(async (url: string, branch?: string) => {
     try {
-      const res = await api.plugins.install(url);
+      const res = await api.plugins.install(url, branch);
       const data = await res.json();
       if (res.ok) {
         await refreshPlugins();
@@ -82,6 +87,18 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
       return { success: false, error: err instanceof Error ? err.message : 'Install failed' };
     }
   }, [refreshPlugins]);
+
+  const saveSource = useCallback(async (name: string, source: PluginSource) => {
+    try {
+      const res = await api.plugins.saveSource(name, source);
+      const data = await res.json();
+      if (!res.ok) return { success: false, error: readApiErrorMessage(data) ?? 'Could not save repository' };
+      setSources(previous => ({ ...previous, [name]: data.source }));
+      return { success: true };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Could not save repository' };
+    }
+  }, []);
 
   const uninstallPlugin = useCallback(async (name: string) => {
     try {
@@ -137,8 +154,8 @@ export function PluginsProvider({ children }: { children: ReactNode }) {
   // Built once per change: an inline object would re-render every consumer on
   // any render of this provider.
   const value = useMemo(
-    () => ({ plugins, loading, pluginsError, refreshPlugins, installPlugin, uninstallPlugin, updatePlugin, togglePlugin }),
-    [installPlugin, loading, plugins, pluginsError, refreshPlugins, togglePlugin, uninstallPlugin, updatePlugin],
+    () => ({ plugins, sources, loading, pluginsError, refreshPlugins, installPlugin, saveSource, uninstallPlugin, updatePlugin, togglePlugin }),
+    [installPlugin, sources, saveSource, loading, plugins, pluginsError, refreshPlugins, togglePlugin, uninstallPlugin, updatePlugin],
   );
 
   return (

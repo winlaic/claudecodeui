@@ -585,6 +585,16 @@
     }
   },
   "pluginSettings": {
+    "repository": {
+      "configure": "設定倉庫位址",
+      "title": "倉庫來源",
+      "url": "倉庫位址",
+      "branch": "分支",
+      "defaultBranch": "留空使用倉庫預設分支",
+      "description": "儲存在伺服器，後續安裝使用此來源。已安裝的外掛需重新安裝才會切換來源；更新會繼續追蹤目前分支。",
+      "save": "儲存",
+      "saveFailed": "無法儲存倉庫設定"
+    },
     "title": "外掛",
     "description": "透過自訂外掛擴充介面。從 git 安裝或直接將資料夾放入 ~/.claude-code-ui/plugins/",
     "installPlaceholder": "https://github.com/user/my-plugin",
