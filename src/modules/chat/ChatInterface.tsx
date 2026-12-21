@@ -38,9 +38,10 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
+import ModelLibraryPanel from '@/modules/chat/modals/ModelLibraryPanel';
 import { useCodexInteractions } from '@/modules/chat/hooks/useCodexInteractions';
 import { ComposerTranscriptOverlay } from '@/modules/chat/composer/ComposerTranscriptOverlay';
-import { ScrollOverlayLayout } from '@/shared/ui';
+import { Dialog, DialogContent, DialogTitle, ScrollOverlayLayout } from '@/shared/ui';
 import '@/modules/chat/composer/composerOverlay.css';
 import '@/modules/chat/transcript/transcriptFloatingSurface.css';
 
@@ -91,6 +92,9 @@ function ChatInterface({
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
   const { t } = useTranslation('chat');
+  // The existing model library is also reachable while a conversation has messages.
+  const [modelLibraryOpen, setModelLibraryOpen] = useState(false);
+  const openModelLibrary = useCallback(() => setModelLibraryOpen(true), []);
   const operationScope = selectedSession?.id ?? (selectedProject ? `project:${selectedProject.projectId}` : 'new');
   const actionErrors = useComposerActionError(operationScope);
   const reportInputFailure = useCallback((message: string) => {
@@ -182,6 +186,9 @@ function ChatInterface({
     currentProviderModel,
     currentProviderModelOptions,
     permissionMode,
+    permissionModeNotice,
+    permissionModeSaving,
+    notifyPermissionSettingsChange,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,
@@ -277,6 +284,7 @@ function ChatInterface({
     snapshot: sessionMetadata.data,
     metadataError: sessionMetadata.error,
     onRefresh: refreshSessionMetadata,
+    onPermissionSettingsChange: notifyPermissionSettingsChange,
   });
   useEffect(() => {
     const sessionId = selectedSession?.id ?? routeSessionId;
@@ -704,7 +712,10 @@ function ChatInterface({
           availableModelOptions={currentProviderModelOptions}
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
-          nativeControls={nativeComposer.controls}
+          onManageModels={openModelLibrary}
+          permissionModeNotice={permissionModeNotice ? t(`composer.${permissionModeNotice}`) : null}
+          permissionControlsDisabled={nativeComposer.controls?.settingsDisabled}
+          nativeControls={nativeComposer.controls ? { ...nativeComposer.controls, settingsDisabled: nativeComposer.controls.settingsDisabled || permissionModeSaving } : undefined}
           backgroundContext={sessionMetadata.data?.capabilities.activities.supported ? {
             sessionId: selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null,
             available: sessionMetadata.data.capabilities.activities.available,
@@ -785,6 +796,14 @@ function ChatInterface({
       </div>
 
       <SessionHistoryPreviewModal confirmation={historyPreview.confirmation} onResolve={historyPreview.resolve} onMigrationStarted={refreshSessionMetadata} />
+      <Dialog open={modelLibraryOpen} onOpenChange={setModelLibraryOpen}>
+        <DialogContent wrapperClassName="z-[10050]" data-escape-layer aria-label={t('providerSelection.manageModels')}
+          className="flex h-[min(90dvh,46rem)] w-[calc(100vw-1rem)] max-w-4xl flex-col overflow-hidden rounded-3xl p-4 sm:p-5">
+          <DialogTitle>{t('providerSelection.manageModels')}</DialogTitle>
+          <ModelLibraryPanel initialProvider={provider} providerModelCatalog={providerModelCatalog}
+            actions={providerModelActions} onDone={() => setModelLibraryOpen(false)} />
+        </DialogContent>
+      </Dialog>
       <CommandResultModal
         payload={commandModalPayload}
         onClose={closeCommandModal}

@@ -535,6 +535,26 @@ export function useChatProviderState({
   // The latest permission-mode pick per session: only that one may roll back.
   const permissionPickRef = useRef(new Map<string, number>());
   const permissionPickCountRef = useRef(0);
+  // A failed save in an older conversation cannot undo a newer provider-wide default, even if both picked the same mode.
+  const permissionDefaultPickRef = useRef(new Map<string, number>());
+  // Serialize saves per conversation; rollbacks restore the last confirmed choice, never an unsaved intermediate pick.
+  const permissionSavesRef = useRef(new Map<string, { tail: Promise<unknown>; confirmed: {
+    composer: PermissionMode; stored: string | null; last: string | null; selection: string | null;
+  } }>());
+  // Brief feedback belongs to the view that issued the change and expires instead of implying the running turn changed.
+  const [permissionFeedback, setPermissionFeedback] = useState<{ sessionId: string; key: 'permissionModeNextTurn' | 'permissionModeSaveFailed' } | null>(null);
+  // Native policy controls wait for the ordinary permission saves to finish, so the two menus cannot overwrite each other.
+  const [permissionSavingSessions, setPermissionSavingSessions] = useState<string[]>([]);
+  const permissionViewRef = useRef(0);
+  useLayoutEffect(() => {
+    permissionViewRef.current += 1;
+    setPermissionFeedback(null);
+  }, [selectedSessionId, currentSessionId, provider, newSessionTrigger, selectedProjectPath]);
+  useEffect(() => {
+    if (!permissionFeedback) return;
+    const timer = window.setTimeout(() => setPermissionFeedback(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [permissionFeedback]);
   const sessionSelectionRef = useRef(sessionSelection);
 
   /**
@@ -576,6 +596,11 @@ export function useChatProviderState({
   const isComposerTarget = useCallback((sessionId: string) => (
     composerSessionRef.current?.sessionId === sessionId
   ), []);
+  const notifyPermissionSettingsChange = useCallback((sessionId: string, status: 'saving' | 'saved') => {
+    if (composerSessionRef.current?.provider === 'codex' && isComposerTarget(sessionId)) {
+      setPermissionFeedback(status === 'saved' ? { sessionId, key: 'permissionModeNextTurn' } : null);
+    }
+  }, [isComposerTarget]);
   /** Native settings notifications hydrate the existing composer selections without issuing another write. */
   const applyNativeSessionSettings = useCallback((sessionId: string, settings: ProviderSessionSettings) => {
     const target = composerSessionRef.current;
@@ -740,6 +765,10 @@ export function useChatProviderState({
     // reads once that session is selected.
     const lastModeKey = `permissionMode-last-${target?.provider ?? provider}`;
     const previousLastMode = localStorage.getItem(lastModeKey);
+    const pick = ++permissionPickCountRef.current;
+    permissionDefaultPickRef.current.set(lastModeKey, pick);
+    const view = permissionViewRef.current;
+    setPermissionFeedback(null);
     setPermissionMode(nextMode);
 
     // Persist per provider as well as per session: a brand-new chat has no
@@ -751,12 +780,14 @@ export function useChatProviderState({
       return;
     }
 
-    const pick = ++permissionPickCountRef.current;
+    setPermissionSavingSessions(current => current.includes(target.sessionId) ? current : [...current, target.sessionId]);
     permissionPickRef.current.set(target.sessionId, pick);
     const storageKey = `permissionMode-${target.sessionId}`;
     const previousStoredMode = localStorage.getItem(storageKey);
     const currentSelection = sessionSelectionRef.current;
     const previousMode = currentSelection?.sessionId === target.sessionId ? currentSelection.permissionMode : null;
+    const queued = permissionSavesRef.current.get(target.sessionId);
+    const confirmed = queued?.confirmed ?? { composer: previousComposerMode, stored: previousStoredMode, last: previousLastMode, selection: previousMode };
     localStorage.setItem(storageKey, nextMode);
     // Also before the session's own row has loaded, so a load that has to
     // keep this field (its save still running) has a value to keep.
@@ -772,7 +803,8 @@ export function useChatProviderState({
         return;
       }
       // The restore effect falls back to both keys, so both go back.
-      for (const [key, previous] of [[storageKey, previousStoredMode], [lastModeKey, previousLastMode]] as const) {
+      for (const [key, previous] of [[storageKey, confirmed.stored], [lastModeKey, confirmed.last]] as const) {
+        if (key === lastModeKey && permissionDefaultPickRef.current.get(lastModeKey) !== pick) continue;
         if (localStorage.getItem(key) !== nextMode) {
           continue;
         }
@@ -784,30 +816,39 @@ export function useChatProviderState({
       }
       setSessionSelection((current) => (
         current?.sessionId === target.sessionId && current.permissionMode === nextMode
-          ? { ...current, permissionMode: previousMode }
+          ? { ...current, permissionMode: confirmed.selection }
           : current
       ));
       // Set directly too: when the pick and its rollback land in one render,
       // the restore effect sees no change and would leave the refused mode.
       if (isComposerTarget(target.sessionId)) {
-        setPermissionMode((current) => (current === nextMode ? previousComposerMode : current));
+        setPermissionMode((current) => (current === nextMode ? confirmed.composer : current));
+        if (permissionViewRef.current === view) setPermissionFeedback({ sessionId: target.sessionId, key: 'permissionModeSaveFailed' });
       }
     };
-    trackSessionSave(
-      target.sessionId,
-      'permissionMode',
-      api.providers.setSessionActivePermissionMode(target.provider, target.sessionId, nextMode)
+    const submit = () => api.providers.setSessionActivePermissionMode(target.provider, target.sessionId, nextMode);
+    const save = (queued ? queued.tail.then(submit) : submit())
         .then((response) => {
           if (!response.ok) {
             rollBack(`HTTP ${response.status}`);
+            return;
+          }
+          Object.assign(confirmed, { composer: nextMode, stored: nextMode, last: nextMode, selection: nextMode });
+          if (permissionPickRef.current.get(target.sessionId) === pick && permissionViewRef.current === view) {
+            notifyPermissionSettingsChange(target.sessionId, 'saved');
           }
         })
         .catch(rollBack)
         .finally(() => {
-          if (permissionPickRef.current.get(target.sessionId) === pick) permissionPickRef.current.delete(target.sessionId);
-        }),
-    );
-  }, [clearProjectSelectionField, isComposerTarget, provider, trackSessionSave]);
+          if (permissionPickRef.current.get(target.sessionId) === pick) {
+            permissionPickRef.current.delete(target.sessionId);
+            setPermissionSavingSessions(current => current.filter(id => id !== target.sessionId));
+          }
+          if (permissionSavesRef.current.get(target.sessionId)?.tail === save) permissionSavesRef.current.delete(target.sessionId);
+        });
+    permissionSavesRef.current.set(target.sessionId, { tail: save, confirmed });
+    return trackSessionSave(target.sessionId, 'permissionMode', save);
+  }, [clearProjectSelectionField, isComposerTarget, notifyPermissionSettingsChange, provider, trackSessionSave]);
 
   const cyclePermissionMode = useCallback(() => {
     const modes = getPermissionModesForProvider(provider);
@@ -1255,6 +1296,9 @@ export function useChatProviderState({
     currentProviderModel,
     currentProviderModelOptions,
     permissionMode,
+    permissionModeNotice: permissionFeedback && permissionFeedback.sessionId === composerSession?.sessionId ? permissionFeedback.key : null,
+    permissionModeSaving: Boolean(composerSession && permissionSavingSessions.includes(composerSession.sessionId)),
+    notifyPermissionSettingsChange,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,

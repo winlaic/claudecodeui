@@ -428,6 +428,108 @@ test('an older failed mode save does not roll back a newer pick of the same mode
   assert.equal(localStorage.getItem('permissionMode-session-1'), 'acceptEdits');
 });
 
+test('Codex permission saves stay ordered, including a return to the original choice, and notify only the final save', async () => {
+  backend.row.permissionMode = 'default';
+  const { result } = await renderProviderState({ id: 'codex-1', __provider: 'codex' } as ProjectSession);
+  await waitFor(() => assert.equal(result.current.permissionMode, 'default'));
+  const { api } = await import('@/shared/api');
+  const gates = [gate(), gate(), gate()];
+  const saved: string[] = [];
+  vi.spyOn(api.providers, 'setSessionActivePermissionMode').mockImplementation(async (_provider, _sessionId, mode) => {
+    const index = saved.length;
+    saved.push(mode);
+    await gates[index].promise;
+    return await backend.save('permissionMode', mode) as Response;
+  });
+  act(() => {
+    result.current.selectPermissionMode('bypassPermissions');
+    result.current.selectPermissionMode('acceptEdits');
+    result.current.selectPermissionMode('default');
+  });
+  assert.deepEqual(saved, ['bypassPermissions']);
+  assert.equal(result.current.permissionModeSaving, true);
+  await act(async () => gates[0].open());
+  await waitFor(() => assert.equal(saved.length, 2));
+  assert.equal(result.current.permissionModeNotice, null);
+  await act(async () => gates[1].open());
+  await waitFor(() => assert.equal(saved.length, 3));
+  assert.equal(result.current.permissionModeNotice, null);
+  await act(async () => gates[2].open());
+  await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
+  assert.equal(backend.row.permissionMode, 'default');
+  assert.equal(result.current.permissionMode, 'default');
+  assert.equal(result.current.permissionModeNotice, 'permissionModeNextTurn');
+});
+
+test('failed consecutive picks restore the last confirmed mode and never announce success', async () => {
+  backend.row.permissionMode = 'default';
+  const { result } = await renderProviderState({ id: 'codex-1', __provider: 'codex' } as ProjectSession);
+  await waitFor(() => assert.equal(result.current.permissionMode, 'default'));
+  const { api } = await import('@/shared/api');
+  const first = gate();
+  vi.spyOn(api.providers, 'setSessionActivePermissionMode')
+    .mockImplementationOnce(async () => { await first.promise; return new Response(null, { status: 500 }); })
+    .mockResolvedValue(new Response(null, { status: 500 }));
+  act(() => { result.current.selectPermissionMode('acceptEdits'); result.current.selectPermissionMode('bypassPermissions'); });
+  await act(async () => first.open());
+  await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
+  assert.equal(result.current.permissionMode, 'default');
+  assert.equal(result.current.permissionModeNotice, 'permissionModeSaveFailed');
+});
+
+test('a last failed pick restores an earlier pick that actually saved', async () => {
+  backend.row.permissionMode = 'default';
+  const { result } = await renderProviderState({ id: 'codex-1', __provider: 'codex' } as ProjectSession);
+  await waitFor(() => assert.equal(result.current.permissionMode, 'default'));
+  const { api } = await import('@/shared/api');
+  const first = gate();
+  vi.spyOn(api.providers, 'setSessionActivePermissionMode')
+    .mockImplementationOnce(async () => { await first.promise; return await backend.save('permissionMode', 'acceptEdits') as Response; })
+    .mockResolvedValue(new Response(null, { status: 500 }));
+  act(() => { result.current.selectPermissionMode('acceptEdits'); result.current.selectPermissionMode('bypassPermissions'); });
+  await act(async () => first.open());
+  await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
+  assert.equal(result.current.permissionMode, 'acceptEdits');
+  assert.equal(localStorage.getItem('permissionMode-codex-1'), 'acceptEdits');
+});
+
+test('a permission save completed after leaving and returning to a conversation never resurrects its notice', async () => {
+  backend.row.permissionMode = 'default';
+  const codex = { id: 'codex-1', __provider: 'codex' } as ProjectSession;
+  const { result, rerender } = await renderProviderState(codex);
+  await waitFor(() => assert.equal(result.current.permissionMode, 'default'));
+  const { api } = await import('@/shared/api');
+  const pending = gate();
+  vi.spyOn(api.providers, 'setSessionActivePermissionMode').mockImplementationOnce(async () => {
+    await pending.promise;
+    return await backend.save('permissionMode', 'acceptEdits') as Response;
+  });
+  act(() => { result.current.selectPermissionMode('acceptEdits'); });
+  rerender({ selectedSession: { id: 'codex-2', __provider: 'codex' } as ProjectSession, currentSessionId: 'codex-2' });
+  rerender({ selectedSession: codex, currentSessionId: 'codex-1' });
+  await act(async () => pending.open());
+  await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
+  assert.equal(result.current.permissionModeNotice, null);
+});
+
+test('a failed old session save cannot revert the same mode newly saved in another session', async () => {
+  backend.row.permissionMode = 'default';
+  const { result, rerender } = await renderProviderState({ id: 'codex-1', __provider: 'codex' } as ProjectSession);
+  await waitFor(() => assert.equal(result.current.permissionMode, 'default'));
+  const { api } = await import('@/shared/api');
+  const pending = gate();
+  vi.spyOn(api.providers, 'setSessionActivePermissionMode')
+    .mockImplementationOnce(async () => { await pending.promise; return new Response(null, { status: 500 }); })
+    .mockImplementation(async (_provider, _id, mode) => await backend.save('permissionMode', mode) as Response);
+  act(() => { result.current.selectPermissionMode('acceptEdits'); });
+  rerender({ selectedSession: { id: 'codex-2', __provider: 'codex' } as ProjectSession, currentSessionId: 'codex-2' });
+  await act(async () => { await result.current.selectPermissionMode('acceptEdits'); });
+  await act(async () => pending.open());
+  assert.equal(localStorage.getItem('permissionMode-last-codex'), 'acceptEdits');
+  assert.equal(result.current.permissionMode, 'acceptEdits');
+  assert.equal(result.current.permissionModeNotice, 'permissionModeNextTurn');
+});
+
 test('a failed effort save rolls back only the effort', async () => {
   backend.failEffort = true;
   backend.row = { model: 'sonnet', effort: 'low', permissionMode: 'plan' };

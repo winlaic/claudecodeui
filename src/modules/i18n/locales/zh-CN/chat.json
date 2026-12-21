@@ -418,6 +418,8 @@
     "answeredBy": "由 {{model}} 回答"
   },
   "composer": {
+    "permissionModeNextTurn": "权限设置已保存，下一轮对话生效。当前授权请求仍需处理。",
+    "permissionModeSaveFailed": "权限设置保存失败，已恢复上次保存的选项。",
     "permissionHeading": "如何批准 {{provider}} 的操作？",
     "permissionCycleHint": "在输入框中按 Tab 切换模式",
     "permissionTriggerLabel": "{{mode}}：{{heading}}",

@@ -316,6 +316,8 @@
     }
   },
   "composer": {
+    "permissionModeNextTurn": "Permission settings saved for the next turn. Existing approval requests still need a response.",
+    "permissionModeSaveFailed": "Could not save permission settings. Restored the last saved choice.",
     "reasoning": "Reasoning",
     "model": "Model",
     "effortDefault": "Default",

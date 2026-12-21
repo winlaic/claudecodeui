@@ -130,6 +130,40 @@ it('the existing model menu exposes approval policy alongside reasoning and reta
   expect(native.onSelectServiceTier).toHaveBeenCalledWith(null);
 });
 
+it('model management stays at the menu bottom, even when the catalog is empty', () => {
+  const onManageModels = vi.fn();
+  render(<ComposerModelMenu model="" modelOptions={[]} effort="default" effortOptions={[]} onSelectModel={vi.fn()}
+    onSelectEffort={vi.fn()} modelsLoading={false} onManageModels={onManageModels} />);
+  fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
+  const manage = screen.getByRole('menuitem', { name: 'Manage models' });
+  expect(screen.getByRole('menu').lastElementChild).toBe(manage);
+  fireEvent.click(manage);
+  expect(onManageModels).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('menu')).toBeNull();
+});
+
+it('native approval settings announce next-turn timing only after a successful save in the same view', async () => {
+  let finish!: (response: Response) => void;
+  vi.spyOn(api.sessionMetadata, 'updateSettings').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const onPermissionSettingsChange = vi.fn();
+  const hook = renderHook(({ sessionId }) => useNativeComposerControls({ provider: 'codex', sessionId, draftScope: 'draft', snapshot: snapshot(),
+    onRefresh: vi.fn().mockResolvedValue(undefined), onPermissionSettingsChange }), { initialProps: { sessionId: 'session-a' } });
+  act(() => hook.result.current.controls!.onSelectApprovalPolicy('never'));
+  expect(onPermissionSettingsChange).toHaveBeenCalledExactlyOnceWith('session-a', 'saving');
+  await act(async () => finish(response({})));
+  expect(onPermissionSettingsChange).toHaveBeenLastCalledWith('session-a', 'saved');
+  onPermissionSettingsChange.mockClear();
+  act(() => hook.result.current.controls!.onSelectApprovalPolicy('on-request'));
+  await act(async () => finish(response({}, 409)));
+  expect(onPermissionSettingsChange).toHaveBeenCalledExactlyOnceWith('session-a', 'saving');
+  onPermissionSettingsChange.mockClear();
+  act(() => hook.result.current.controls!.onSelectApprovalPolicy('never'));
+  hook.rerender({ sessionId: 'session-b' });
+  hook.rerender({ sessionId: 'session-a' });
+  await act(async () => finish(response({})));
+  expect(onPermissionSettingsChange).toHaveBeenCalledExactlyOnceWith('session-a', 'saving');
+});
+
 it('conversation mode uses the composer menu surface and preserves unknown native choices', () => {
   const select = vi.fn();
   render(<ComposerConversationModeMenu mode={undefined} onSelectMode={select} disabled={false} />);

@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { BrainCircuit, ChevronDown, ChevronRight } from 'lucide-react';
+import { BrainCircuit, ChevronDown, ChevronRight, Settings2 } from 'lucide-react';
 
 import { Button } from '@/shared/ui';
 import type { NativeComposerControls, ProviderModelOption } from '@/shared/types';
@@ -26,6 +26,7 @@ type ComposerModelMenuProps = {
   modelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  onManageModels?: () => void;
   nativeControls?: NativeComposerControls;
 };
 
@@ -41,6 +42,7 @@ function ComposerModelMenu({
   modelOptions,
   onSelectModel,
   modelsLoading,
+  onManageModels,
   nativeControls,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
@@ -72,7 +74,7 @@ function ComposerModelMenu({
 
   const hasEffortSection = resolvedEffortOptions.length > 0;
   const hasModelSection = modelOptions.length > 0 || modelsLoading;
-  if (!hasEffortSection && !hasModelSection && !nativeControls) {
+  if (!hasEffortSection && !hasModelSection && !nativeControls && !onManageModels) {
     return null;
   }
 
@@ -187,6 +189,12 @@ function ComposerModelMenu({
               )}
             </>
           )}
+          {onManageModels && <>
+            <ComposerMenuSeparator />
+            <ComposerMenuItem role="menuitem" label={t('providerSelection.manageModels')}
+              icon={<Settings2 className="h-4 w-4" />} isSelected={false}
+              onSelect={() => { setIsOpen(false); onManageModels(); }} />
+          </>}
         </ComposerMenuSurface>,
         document.body,
       )}

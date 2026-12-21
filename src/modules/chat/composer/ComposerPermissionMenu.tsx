@@ -75,6 +75,7 @@ type ComposerPermissionMenuProps = {
   permissionModes: PermissionMode[];
   onSelectPermissionMode: (mode: PermissionMode) => void;
   providerLabel: string;
+  disabled?: boolean;
 };
 
 /**
@@ -86,6 +87,7 @@ function ComposerPermissionMenu({
   permissionModes,
   onSelectPermissionMode,
   providerLabel,
+  disabled = false,
 }: ComposerPermissionMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -120,6 +122,7 @@ function ComposerPermissionMenu({
       <Button variant="ghost" size={null}
         ref={triggerRef}
         type="button"
+        disabled={disabled}
         onClick={() => {
           updateAnchor();
           setIsOpen((current) => !current);
