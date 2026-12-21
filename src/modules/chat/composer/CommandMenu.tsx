@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
-import type { CSSProperties, ReactElement } from 'react';
+import type { CSSProperties, ReactElement, RefObject } from 'react';
 import {
   CornerDownLeft,
   Folder,
@@ -33,6 +33,7 @@ type CommandMenuProps = {
   position?: { top: number; left: number; bottom?: number };
   isOpen?: boolean;
   frequentCommands?: CommandMenuCommand[];
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 };
 
 type CommandMenuRow = {
@@ -136,6 +137,7 @@ export default function CommandMenu({
   position = { top: 0, left: 0 },
   isOpen = false,
   frequentCommands = [],
+  triggerRef,
 }: CommandMenuProps) {
   const { t } = useTranslation();
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -165,13 +167,14 @@ export default function CommandMenu({
       if (!menuRef.current || !(event.target instanceof Node)) {
         return;
       }
-      if (!menuRef.current.contains(event.target)) {
+      // Leave trigger clicks to the toggle; closing on mousedown would reopen it on click.
+      if (!menuRef.current.contains(event.target) && !triggerRef?.current?.contains(event.target)) {
         onClose();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, triggerRef]);
 
   useEffect(() => {
     if (!selectedItemRef.current || !menuRef.current) {

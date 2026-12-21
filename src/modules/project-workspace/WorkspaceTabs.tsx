@@ -1,9 +1,9 @@
-import { MessageSquare, Terminal, Folder, GitBranch, ClipboardCheck, MonitorPlay, type LucideIcon } from 'lucide-react';
+import { Check, Puzzle, MessageSquare, Terminal, Folder, GitBranch, ClipboardCheck, MonitorPlay, type LucideIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Tooltip, PillBar, Pill } from '@/shared/ui';
+import { ActionMenu, Tooltip, PillBar, Pill } from '@/shared/ui';
 import type { AppTab } from '@/shared/types';
 import { getLocalizedPluginText } from '@/shared/utils';
 import { usePlugins, PluginIcon } from '@/modules/plugins';
@@ -13,6 +13,7 @@ type WorkspaceTabsProps = {
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
   shouldShowTasksTab: boolean;
   shouldShowBrowserTab: boolean;
+  mobile?: boolean;
 };
 
 type BuiltInTab = {
@@ -53,12 +54,13 @@ const TASKS_TAB: BuiltInTab = {
   icon: ClipboardCheck,
 };
 
-/** Rendered by WorkspaceHeader to show the built-in workspace tabs plus any enabled plugin tabs. */
+/** WorkspaceHeader uses one view list for its mobile menu and desktop tabs, including enabled plugins. */
 export default function WorkspaceTabs({
   activeTab,
   setActiveTab,
   shouldShowTasksTab,
   shouldShowBrowserTab,
+  mobile = false,
 }: WorkspaceTabsProps) {
   const { t, i18n } = useTranslation(['common', 'settings']);
   const { plugins } = usePlugins();
@@ -80,6 +82,22 @@ export default function WorkspaceTabs({
     }));
 
   const tabs: TabDefinition[] = [...builtInTabs, ...pluginTabs];
+  const labelOf = (tab: TabDefinition) => tab.kind === 'builtin' ? t(tab.labelKey) : tab.label;
+
+  if (mobile) {
+    const active = tabs.find(tab => tab.id === activeTab) ?? tabs[0];
+    const label = t('tabs.views', { defaultValue: 'Workspace views' });
+    return <ActionMenu label={label} ariaLabel={`${label}: ${labelOf(active)}`}
+      icon={active.kind === 'builtin' ? active.icon : Puzzle} iconOnly variant="ghost" portal
+      triggerClassName="liquid-control h-8 w-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-5"
+      menuClassName="w-[260px] min-w-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border-border/50 bg-[rgb(var(--glass-surface))] p-1.5 backdrop-blur-xl"
+      items={tabs.map(tab => ({
+        key: tab.id,
+        label: labelOf(tab),
+        icon: tab.id === activeTab ? Check : tab.kind === 'builtin' ? tab.icon : Puzzle,
+        onSelect: () => setActiveTab(tab.id),
+      }))} />;
+  }
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const tabList = event.currentTarget.closest('[role="tablist"]');

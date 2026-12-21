@@ -1,7 +1,7 @@
 import type { ComposerEditorHandle } from '@/shared/types';
 import assert from 'node:assert/strict';
 
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
@@ -102,6 +102,27 @@ test('idle: the plain send button, and no send menu', () => {
 
   assert.ok(screen.queryByRole('button', { name: 'Send' }) !== null, 'the send button is there');
   assert.ok(!hasMenuTrigger(), 'no menu while nothing runs');
+});
+
+test('the slash command trigger closes on a second physical click instead of reopening', () => {
+  function Composer() {
+    // Mirror ChatInterface's controlled command menu so outside-close and toggle can race.
+    const [open, setOpen] = useState(false);
+    return <UiPreferencesProvider><ChatComposer {...props({ isCommandMenuOpen: open,
+      onToggleCommandMenu: () => setOpen(value => !value), onCloseCommandMenu: () => setOpen(false),
+    })} /></UiPreferencesProvider>;
+  }
+  render(<Composer />);
+  const trigger = screen.getByRole('button', { name: 'Show all commands' });
+  assert.ok(trigger.querySelector('.lucide-square-slash'));
+  for (const expanded of ['true', 'false', 'true']) {
+    fireEvent.pointerDown(trigger);
+    fireEvent.mouseDown(trigger);
+    fireEvent.click(trigger);
+    assert.equal(trigger.getAttribute('aria-expanded'), expanded);
+  }
+  fireEvent.mouseDown(document.body);
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false');
 });
 
 test('turn running, composer empty: the primary Stop button aborts once without opening the menu', () => {

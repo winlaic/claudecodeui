@@ -93,7 +93,7 @@ const header = (activeTab: AppTab) => (
 const latestSocket = () => FakeWebSocket.instances[FakeWebSocket.instances.length - 1] as FakeWebSocket;
 // A boolean, not the element: a failed assertion on a jsdom node makes node:assert
 // inspect the whole DOM tree, which can exhaust the worker's memory.
-const isIndicatorShown = () => screen.queryByText('Reconnecting...') !== null;
+const isIndicatorShown = () => screen.queryByTitle('Chat connection lost. Reconnecting...') !== null;
 // What a screen reader is told, or null when the header has no polite live region.
 const liveRegionText = () => {
   const region = document.querySelector('header [role="status"][aria-live="polite"]');
@@ -135,6 +135,7 @@ test('the header says it is reconnecting while the chat socket is down, and clea
 
   act(() => latestSocket().serverDrops());
   assert.equal(isIndicatorShown(), true, 'a dropped socket is shown');
+  assert.equal(screen.queryByText('Reconnecting...'), null, 'the visible warning is icon-only');
   assert.equal(liveRegionText(), 'Chat connection lost. Reconnecting...', 'and announced, naming the chat connection');
 
   // Still down while the retry handshakes, and on another tab too.

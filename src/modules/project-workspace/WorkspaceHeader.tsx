@@ -22,7 +22,7 @@ type WorkspaceHeaderProps = {
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
 };
 
-/** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
+/** WorkspaceMain places the title and connection status beside mobile view navigation or the desktop tab bar. */
 export default function WorkspaceHeader({
   activeTab,
   setActiveTab,
@@ -57,7 +57,7 @@ export default function WorkspaceHeader({
     if (el.firstElementChild) observer.observe(el.firstElementChild);
 
     return () => observer.disconnect();
-  }, [updateScrollState]);
+  }, [updateScrollState, isMobile]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -77,7 +77,7 @@ export default function WorkspaceHeader({
 
     el.addEventListener('wheel', handleWheel, { passive: false });
     return () => el.removeEventListener('wheel', handleWheel);
-  }, []);
+  }, [isMobile]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
@@ -87,7 +87,7 @@ export default function WorkspaceHeader({
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [activeTab, updateScrollState]);
+  }, [activeTab, updateScrollState, isMobile]);
 
   const scrollTabs = (direction: -1 | 1) => {
     const el = scrollRef.current;
@@ -97,8 +97,8 @@ export default function WorkspaceHeader({
 
   return (
     <header className="liquid-header pwa-header-safe flex-shrink-0 border-b border-border/60 px-3 py-1.5 sm:px-4 sm:py-2">
-      <div className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-        <div className="flex min-w-0 items-center gap-2 sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className={cn('flex min-w-0 flex-1 items-center gap-2', !isMobile && 'sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]')}>
           {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
           <WorkspaceTitle
             activeTab={activeTab}
@@ -108,9 +108,11 @@ export default function WorkspaceHeader({
             onRenameSession={onRenameSession}
           />
           <WorkspaceConnectionStatus />
+          {isMobile && <WorkspaceTabs mobile activeTab={activeTab} setActiveTab={setActiveTab}
+            shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />}
         </div>
 
-        <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
+        {!isMobile && <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
           <div className="relative ml-auto w-fit max-w-full">
             {canScrollLeft && (
               <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background via-background/90 to-transparent" />
@@ -155,7 +157,7 @@ export default function WorkspaceHeader({
               </button>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </header>
   );

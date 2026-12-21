@@ -39,7 +39,7 @@ type ActionMenuProps = {
   onOpenChange?: (open: boolean) => void;
 };
 
-/** Used by the mcp and sidebar modules for the "…" overflow menu on a server or session row. */
+/** MCP, Sidebar and Chat use action lists; Project Workspace uses the same menu for mobile view navigation. */
 export function ActionMenu({
   label,
   items,
@@ -58,7 +58,8 @@ export function ActionMenu({
   onOpenChange,
 }: ActionMenuProps) {
   const [isOpen, setIsOpen] = React.useState(false);
-  const [portalPosition, setPortalPosition] = React.useState<{ top: number; left: number } | null>(null);
+  // Portal coordinates and height keep the menu beside its trigger within the viewport.
+  const [portalPosition, setPortalPosition] = React.useState<{ top: number; left: number; maxHeight: number } | null>(null);
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement | null>(null);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
@@ -168,11 +169,13 @@ export function ActionMenu({
       const menuWidth = 260;
       const estimatedHeight = (header ? 52 : 0)
         + items.reduce((height, item) => height + (item.description ? 58 : 40) + (item.showDividerBefore ? 9 : 0), 12);
+      const below = Math.max(0, window.innerHeight - rect.bottom - 14);
+      const above = Math.max(0, rect.top - 14);
+      const opensBelow = estimatedHeight <= below || below >= above;
       setPortalPosition({
-        top: rect.bottom + 6 + estimatedHeight <= window.innerHeight - 8
-          ? rect.bottom + 6
-          : Math.max(8, rect.top - estimatedHeight - 6),
+        top: opensBelow ? rect.bottom + 6 : Math.max(8, rect.top - Math.min(estimatedHeight, above) - 6),
         left: Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8)),
+        maxHeight: opensBelow ? below : above,
       });
     }
     setMenuOpen(true);
@@ -187,7 +190,7 @@ export function ActionMenu({
       data-escape-layer
       className={cn(
         portal ? 'fixed z-[70]' : 'absolute top-full z-50 mt-2',
-        'min-w-[220px] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
+        'min-w-[220px] overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg',
         'animate-in fade-in-0 zoom-in-95',
         !portal && (align === 'right' ? 'right-0' : 'left-0'),
         menuClassName,

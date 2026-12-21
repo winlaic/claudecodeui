@@ -8,7 +8,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageSquareIcon, PencilIcon, Minimize2, X } from 'lucide-react';
+import { EraserIcon, PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
@@ -240,6 +240,7 @@ export default function ChatComposer({
 }: ChatComposerProps) {
   const { t } = useTranslation('chat');
   const fileDropdownRef = useRef<HTMLDivElement | null>(null);
+  const commandTriggerRef = useRef<HTMLButtonElement | null>(null);
   const selectedFileRef = useRef<HTMLDivElement | null>(null);
   const commandMenuPosition = useMemo(() => {
     if (!isCommandMenuOpen) {
@@ -415,6 +416,7 @@ export default function ChatComposer({
         )}
 
         <CommandMenu
+          triggerRef={commandTriggerRef}
           commands={filteredCommands}
           selectedIndex={selectedCommandIndex}
           onSelect={onCommandSelect}
@@ -495,10 +497,14 @@ export default function ChatComposer({
 
             <PromptInputButton
               tooltip={{ content: t('input.showAllCommands') }}
+              ref={commandTriggerRef}
+              aria-label={t('input.showAllCommands')}
+              aria-haspopup="listbox"
+              aria-expanded={isCommandMenuOpen}
               onClick={onToggleCommandMenu}
               className="relative"
             >
-              <MessageSquareIcon />
+              <SquareSlash />
               {slashCommandsCount > 0 && (
                 <span
                   className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
