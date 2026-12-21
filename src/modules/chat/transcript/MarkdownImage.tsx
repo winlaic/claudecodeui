@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ImageOff } from 'lucide-react';
 
 import { api } from '@/shared/api';
+import type { ImageVariant } from '@/shared/api';
 import { useMarkdownWorkspaceProjectId } from '@/modules/chat/context/MarkdownWorkspaceContext';
 import { ImageLightbox } from '@/modules/chat/transcript/ChatMessageImages';
 
@@ -43,12 +44,21 @@ type LoadedImage = { key: string; url: string | null; failed: boolean };
  * and blob URLs pass through untouched; workspace paths are fetched as blobs
  * (a bare <img src> cannot carry the auth header) and exposed as object URLs.
  */
-function useMarkdownImageSrc(src: string, projectId: string | null): { src: string | null; failed: boolean } {
+function useMarkdownImageSrc(src: string, projectId: string | null): {
+  src: string | null;
+  failed: boolean;
+  loadVariant?: (variant: ImageVariant, signal: AbortSignal) => Promise<Response | null>;
+} {
   const passthrough = isBrowserLoadableSrc(src);
   // Keyed by what was requested so a src change reads as "loading" until the
   // new fetch settles, without resetting state synchronously in the effect.
   const key = `${projectId ?? ''}:${src}`;
   const [loaded, setLoaded] = useState<LoadedImage | null>(null);
+  const loadVariant = useCallback(async (variant: ImageVariant, signal: AbortSignal) => {
+    if (passthrough || !projectId) return null;
+    const response = await api.readFileBlob(projectId, toWorkspacePath(src), { signal }, variant);
+    return response.ok ? response : null;
+  }, [passthrough, projectId, src]);
 
   useEffect(() => {
     if (passthrough || !projectId) {
@@ -60,8 +70,8 @@ function useMarkdownImageSrc(src: string, projectId: string | null): { src: stri
 
     const load = async () => {
       try {
-        const response = await api.readFileBlob(projectId, toWorkspacePath(src), { signal: controller.signal });
-        if (!response.ok) {
+        const response = await loadVariant('preview', controller.signal);
+        if (!response) {
           setLoaded({ key, url: null, failed: true });
           return;
         }
@@ -84,7 +94,7 @@ function useMarkdownImageSrc(src: string, projectId: string | null): { src: stri
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [key, passthrough, projectId, src]);
+  }, [key, passthrough, projectId, src, loadVariant]);
 
   if (passthrough) {
     return { src, failed: false };
@@ -93,7 +103,7 @@ function useMarkdownImageSrc(src: string, projectId: string | null): { src: stri
     return { src: null, failed: true };
   }
   const current = loaded && loaded.key === key ? loaded : null;
-  return { src: current?.url ?? null, failed: current?.failed ?? false };
+  return { src: current?.url ?? null, failed: current?.failed ?? false, loadVariant };
 }
 
 /**
@@ -106,7 +116,7 @@ export function MarkdownImage({ node: _node, src, alt, title }: MarkdownImagePro
   const { t } = useTranslation();
   const projectId = useMarkdownWorkspaceProjectId();
   const source = src ?? '';
-  const { src: resolved, failed } = useMarkdownImageSrc(source, projectId);
+  const { src: resolved, failed, loadVariant } = useMarkdownImageSrc(source, projectId);
   const [expanded, setExpanded] = useState(false);
 
   if (!source) {
@@ -147,7 +157,7 @@ export function MarkdownImage({ node: _node, src, alt, title }: MarkdownImagePro
           className="block max-h-96 max-w-full cursor-zoom-in object-contain"
         />
       </button>
-      {expanded && <ImageLightbox src={resolved} alt={label} onClose={() => setExpanded(false)} />}
+      {expanded && <ImageLightbox src={resolved} alt={label} loadVariant={loadVariant} onClose={() => setExpanded(false)} />}
     </>
   );
 }

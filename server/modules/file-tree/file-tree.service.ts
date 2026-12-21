@@ -492,6 +492,29 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
       };
     },
 
+    async readImageFile(projectId, filePath) {
+      const projectRoot = await resolveProjectRoot(projectId);
+      const resolvedPath = await resolveReadablePath(projectRoot, filePath);
+      try {
+        const metadata = await fileSystem.stat(resolvedPath);
+        const contentType = dependencies.resolveMimeType(resolvedPath);
+        if (!contentType.startsWith('image/')) throw createFileTreeError('File is not an image', 415, 'NOT_AN_IMAGE');
+        if (!metadata.isDirectory() && metadata.size > 32 * 1024 * 1024) throw createFileTreeError('Image is too large to preview', 413, 'IMAGE_PREVIEW_TOO_LARGE');
+        if (metadata.isDirectory()) throw createFileTreeError('File is not an image', 415, 'NOT_AN_IMAGE');
+        const content = await fileSystem.readBuffer(resolvedPath);
+        if (content.length > 32 * 1024 * 1024) throw createFileTreeError('Image is too large to preview', 413, 'IMAGE_PREVIEW_TOO_LARGE');
+        return { content, contentType,
+          sourceKey: `project:${projectId}:${resolvedPath}:${metadata.size}:${metadata.mtime.getTime()}` };
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        mapFileSystemError(error, {
+          ENOENT: { message: 'File not found', statusCode: 404 },
+          EACCES: { message: 'Permission denied', statusCode: 403 },
+          EISDIR: { message: 'Path is a directory, not a file', statusCode: 415 },
+        });
+      }
+    },
+
     async saveTextFile(projectId, filePath, content) {
       const projectRoot = await resolveProjectRoot(projectId);
       const resolvedPath = resolvePathInsideProject(projectRoot, filePath);

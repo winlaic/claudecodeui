@@ -35,6 +35,8 @@ for (const short of [true, false]) test(`reaching the latest messages restores f
   } else {
     await page.mouse.wheel(0, -100);
     await expect(jump).toBeVisible();
+    await expect(jump).toHaveCSS('backdrop-filter', 'blur(2px) saturate(1.5)');
+    await expect(jump).toHaveCSS('border-radius', '9999px');
     await page.setViewportSize({ width: 820, height: 1300 });
     await expect.poll(async () => (await metrics()).gap).toBeLessThan(2);
   }

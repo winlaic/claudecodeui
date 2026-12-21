@@ -19,6 +19,8 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     const optics = form.locator('[data-composer-glass]');
     await expect(optics.locator('feDisplacementMap')).toHaveCount(3);
     await expect(page.locator('feDisplacementMap')).toHaveCount(3);
+    const channelScales = await optics.locator('feDisplacementMap').evaluateAll(elements => elements.map(element => Number(element.getAttribute('scale'))));
+    expect(channelScales).toEqual([23.04, 24, 24.96]);
     await expect(optics.locator('.glass__warp')).toHaveCSS('backdrop-filter', 'blur(2px) saturate(1)');
     await editor.fill('Native editable text');
     const original = await editor.elementHandle();

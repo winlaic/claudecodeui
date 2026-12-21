@@ -53,6 +53,23 @@ test('a workspace image path is fetched through the project files route and show
   assert.deepEqual(readFileBlob.mock.calls[0].slice(0, 2), ['project-1', 'imagenes/gato.png']);
 });
 
+test('the lightbox requests a compressed image first and the original only on activation', async () => {
+  readFileBlob.mockImplementation(async (_projectId, _path, _options, variant) => ({
+    ok: true,
+    headers: { get: () => variant === 'compressed' ? 'compressed' : 'original' },
+    blob: async () => new Blob([String(variant)]),
+  }));
+  const { findByRole, findByText } = renderInProject('![large image](images/large.jpg)');
+  const image = await findByRole('img') as HTMLImageElement;
+  image.closest('button')!.click();
+  await findByRole('dialog', { name: 'large image' });
+  await waitFor(() => assert.equal(readFileBlob.mock.calls.some(call => call[3] === 'compressed'), true));
+  assert.equal(readFileBlob.mock.calls.some(call => call[3] === 'original'), false);
+  (await findByRole('button', { name: 'chat:misc.loadOriginalImage' })).click();
+  await findByText('chat:misc.originalImageLoaded');
+  assert.equal(readFileBlob.mock.calls.at(-1)?.[3], 'original');
+});
+
 test('a leading ./ is dropped before asking the server', async () => {
   readFileBlob.mockResolvedValue({ ok: true, blob: async () => new Blob(['png']) });
 

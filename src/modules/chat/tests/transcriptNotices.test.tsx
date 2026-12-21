@@ -27,7 +27,7 @@ it('shows an image-view notice with its actual image and an expandable preview',
   expect(screen.queryByText('imageView')).toBeNull();
   expect(container.querySelector('.transcript-inline-note .lucide-image')).not.toBeNull();
   expect((await screen.findByRole('img', { name: 'chart.png' })).getAttribute('src')).toBe('blob:preview');
-  expect(file).toHaveBeenCalledWith('project', '/tmp/chart.png', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(file).toHaveBeenCalledWith('project', '/tmp/chart.png', expect.objectContaining({ signal: expect.any(AbortSignal) }), 'preview');
   fireEvent.click(screen.getByRole('button', { name: /chart.png/ }));
   expect(screen.getByRole('dialog', { name: 'chart.png' })).toBeDefined();
   fireEvent.keyDown(document, { key: 'Escape' });
@@ -42,7 +42,7 @@ it('reads the native record by session and item without reading a temporary file
   render(<TranscriptSessionContext.Provider value={{ sessionId: 'session' }}>{row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
     summary: 'Viewed image', images: [{ path: '/tmp/screen.png', name: 'screen.png', nativeSource: { turnId: 'turn', itemId: 'image' } }] })}</TranscriptSessionContext.Provider>);
   expect((await screen.findByRole('img', { name: 'screen.png' })).getAttribute('src')).toBe('blob:native');
-  expect(recorded).toHaveBeenCalledWith('session', 'turn', 'image', expect.anything());
+  expect(recorded).toHaveBeenCalledWith('session', 'turn', 'image', expect.anything(), 'preview');
   expect(asset).not.toHaveBeenCalled();
   expect(file).not.toHaveBeenCalled();
 });
@@ -58,7 +58,7 @@ it('decodes legacy file URIs and explains unavailable media without showing an u
   render(row({ ...base, id: 'image', kind: 'task_notification', notificationType: 'image_view',
     images: [{ path: 'file:///project/screen%20shot.png' }] }));
   await screen.findByText('Image unavailable; the source file may have been removed.');
-  expect(file).toHaveBeenCalledWith('project', '/project/screen shot.png', expect.anything());
+  expect(file).toHaveBeenCalledWith('project', '/project/screen shot.png', expect.anything(), 'preview');
   expect(asset).not.toHaveBeenCalled();
   expect(screen.queryByRole('img')).toBeNull();
 });

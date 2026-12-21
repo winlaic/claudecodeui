@@ -8,7 +8,9 @@ import {
   ensureImageAssetsDir,
   isAllowedImageMimeType,
   openStoredAttachmentAsset,
+  readStoredImageAsset,
 } from '@/modules/assets/services/image-assets.service.js';
+import { getImageVariant, type ImageVariant } from '@/modules/assets/services/image-variants.service.js';
 
 const router = express.Router();
 const IMAGE_UPLOAD_LIMITS = { fileSize: 5 * 1024 * 1024, files: 5 };
@@ -82,15 +84,38 @@ router.post('/files', createAssetUploadMiddleware(attachmentUpload.array('files'
  * global assets folder are reachable; traversal attempts resolve to null.
  */
 router.get('/images/:filename', async (req, res) => {
-  const asset = await openStoredAttachmentAsset(req.params.filename);
+  const requestedVariant = req.query.variant ?? 'original';
+  if (!['preview', 'compressed', 'original'].includes(String(requestedVariant))) {
+    return res.status(400).json({ error: 'Invalid image variant' });
+  }
+  if (requestedVariant === 'original') {
+    const asset = await openStoredAttachmentAsset(req.params.filename);
+    if (asset.status === 'invalid') return res.status(400).json({ error: 'Invalid asset filename' });
+    if (asset.status === 'missing') return res.status(404).json({ error: 'Asset not found' });
+    res.setHeader('Content-Type', asset.contentType);
+    res.setHeader('X-Image-Variant', 'original');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    if (asset.contentType === 'image/svg+xml') res.setHeader('Content-Disposition', 'attachment');
+    asset.stream.pipe(res);
+    asset.stream.on('error', (error) => {
+      console.error('Error streaming image asset:', error);
+      if (!res.headersSent) res.status(500).json({ error: 'Error reading asset' });
+    });
+    return;
+  }
+  const asset = await readStoredImageAsset(req.params.filename);
   if (asset.status === 'invalid') {
     return res.status(400).json({ error: 'Invalid asset filename' });
   }
   if (asset.status === 'missing') {
     return res.status(404).json({ error: 'Asset not found' });
   }
+  if (asset.status === 'too-large') return res.status(413).json({ error: 'Image is too large to preview' });
 
-  res.setHeader('Content-Type', asset.contentType);
+  const image = await getImageVariant(asset.sourceKey, asset.content, asset.contentType, requestedVariant as ImageVariant);
+  res.setHeader('Content-Type', image.contentType);
+  res.setHeader('X-Image-Variant', image.variant);
+  res.setHeader('Cache-Control', 'private, no-store');
   // Stored-XSS hardening: never let the browser sniff a different type, and
   // force SVGs (which can carry scripts when rendered as a document) to
   // download instead of rendering inline. The chat UI is unaffected — it
@@ -100,13 +125,7 @@ router.get('/images/:filename', async (req, res) => {
   if (asset.contentType === 'image/svg+xml') {
     res.setHeader('Content-Disposition', 'attachment');
   }
-  asset.stream.pipe(res);
-  asset.stream.on('error', (error) => {
-    console.error('Error streaming image asset:', error);
-    if (!res.headersSent) {
-      res.status(500).json({ error: 'Error reading asset' });
-    }
-  });
+  res.send(image.content);
 });
 
 /**

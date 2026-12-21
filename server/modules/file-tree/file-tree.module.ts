@@ -43,6 +43,7 @@ const fileTreeFileSystem: FileTreeFileSystem = {
   },
   realpath: (candidatePath) => fsPromises.realpath(candidatePath),
   readTextFile: (filePath) => fsPromises.readFile(filePath, 'utf8'),
+  readBuffer: (filePath) => fsPromises.readFile(filePath),
   writeTextFile: (filePath, content) => fsPromises.writeFile(filePath, content, 'utf8'),
   async makeDirectory(directoryPath, recursive) {
     await fsPromises.mkdir(directoryPath, { recursive });

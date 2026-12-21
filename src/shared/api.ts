@@ -12,6 +12,7 @@ import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
 export type ApiRequestOptions = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
 };
+export type ImageVariant = 'preview' | 'compressed' | 'original';
 
 // Utility function for authenticated API calls
 export const authenticatedFetch = (
@@ -188,8 +189,8 @@ export const sessionMessagesUrl = (
     : `${base}${query({ limit, offset: offset ?? 0, cursor })}`;
 };
 
-const fileContentPath = (projectId: string, filePath: string) =>
-  `/api/file-tree/projects/${projectId}/files/content${query({ path: filePath })}`;
+const fileContentPath = (projectId: string, filePath: string, variant: ImageVariant = 'original') =>
+  `/api/file-tree/projects/${projectId}/files/content${query({ path: filePath, variant: variant === 'original' ? undefined : variant })}`;
 
 const pluginAssetPath = (pluginName: string, assetFile: string) =>
   `/api/plugins/${encodeURIComponent(pluginName)}/assets/${encodeURIComponent(assetFile)}`;
@@ -341,8 +342,8 @@ export const api = {
     syncArchive: (sessionId: string) => post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/metadata/sync-archive`),
   },
   sessionHistory: {
-    viewedImage: (sessionId: string, turnId: string, itemId: string, options: ApiRequestOptions = {}) =>
-      get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/viewed-images/${encodeURIComponent(itemId)}${query({ turnId })}`, options),
+    viewedImage: (sessionId: string, turnId: string, itemId: string, options: ApiRequestOptions = {}, variant: ImageVariant = 'original') =>
+      get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/viewed-images/${encodeURIComponent(itemId)}${query({ turnId, variant: variant === 'original' ? undefined : variant })}`, options),
     cancelUnsubmitted: (sessionId: string, operationId: string, targetTurnId: string, historyVersion: number) =>
       post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}/cancel-unsubmitted`, { targetTurnId, historyVersion }),
     operation: (sessionId: string, operationId: string) => get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/history/operations/${encodeURIComponent(operationId)}`),
@@ -374,8 +375,8 @@ export const api = {
     get(`/api/file-tree/projects/${projectId}/file${query({ filePath })}`),
   // Raw bytes for a workspace file. The endpoint requires the auth header, so
   // media call sites fetch a blob through here instead of using a bare `src`.
-  readFileBlob: (projectId: string, filePath: string, options: ApiRequestOptions = {}) =>
-    get(fileContentPath(projectId, filePath), options),
+  readFileBlob: (projectId: string, filePath: string, options: ApiRequestOptions = {}, variant: ImageVariant = 'original') =>
+    get(fileContentPath(projectId, filePath, variant), options),
   saveFile: (projectId: string, filePath: string, content: string) =>
     put(`/api/file-tree/projects/${projectId}/file`, { filePath, content }),
   getFiles: (projectId: string, options: ApiRequestOptions = {}) =>
@@ -578,8 +579,8 @@ export const api = {
         body: formData,
       }),
     file: (storedName: string) => get(`/api/assets/files/${encodeURIComponent(storedName)}`),
-    image: (filename: string, options: ApiRequestOptions = {}) =>
-      get(`/api/assets/images/${encodeURIComponent(filename)}`, options),
+    image: (filename: string, options: ApiRequestOptions = {}, variant: ImageVariant = 'original') =>
+      get(`/api/assets/images/${encodeURIComponent(filename)}${query({ variant: variant === 'original' ? undefined : variant })}`, options),
   },
 
   // TaskMaster endpoints — all addressed by DB projectId post-migration.

@@ -69,7 +69,7 @@ export function ComposerTranscriptOverlay({ questions, showJump, onJump, sendMes
         {showJump && <button type="button" onClick={onJump}
           aria-label={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
           title={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
-          className="liquid-control transcript-floating-surface pointer-events-auto absolute left-1/2 top-0 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95">
+          className="liquid-control transcript-floating-surface composer-scroll-bottom-glass pointer-events-auto absolute left-1/2 top-0 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95">
           <ArrowDown className="h-4 w-4" aria-hidden />
         </button>}
         {pendingCount > 0 && <button type="button" onClick={() => setCardsHidden(hidden => !hidden)}

@@ -7,6 +7,7 @@ import type {
   FileTreeUploadedFile,
 } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
+import { getImageVariant, type ImageVariant } from '@/modules/assets/index.js';
 
 type FileTreeUploadLimits = {
   maximumFileSizeMegabytes: number;
@@ -132,6 +133,20 @@ export function createFileTreeRouter(
 
   router.get('/projects/:projectId/files/content', createRouteHandler(async (request, response) => {
     const filePath = readRequiredString(request.query.path, 'path', 'Invalid file path');
+    const requestedVariant = request.query.variant ?? 'original';
+    if (!['preview', 'compressed', 'original'].includes(String(requestedVariant))) {
+      throw new AppError('Invalid image variant', { code: 'INVALID_IMAGE_VARIANT', statusCode: 400 });
+    }
+    if (requestedVariant !== 'original') {
+      const source = await services.readImageFile(readProjectId(request), filePath);
+      const image = await getImageVariant(source.sourceKey, source.content, source.contentType, requestedVariant as ImageVariant);
+      response.setHeader('Content-Type', image.contentType);
+      response.setHeader('X-Image-Variant', image.variant);
+      response.setHeader('X-Content-Type-Options', 'nosniff');
+      response.setHeader('Cache-Control', 'private, no-store');
+      response.send(image.content);
+      return;
+    }
     const file = await services.openFile(readProjectId(request), filePath);
     response.setHeader('Content-Type', file.contentType);
     file.stream.pipe(response);

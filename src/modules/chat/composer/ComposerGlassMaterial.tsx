@@ -31,7 +31,7 @@ export function ComposerGlassMaterial() {
 
   return <div ref={surfaceRef} data-composer-glass aria-hidden="true" className="composer-glass-material">
     {size.width > 0 && size.height > 0 && <LiquidGlass glassSize={size}
-      embedded mode="bevel" displacementScale={24} backdropBlur={blurRadius} saturation={100} aberrationIntensity={2}
+      embedded mode="bevel" displacementScale={24} backdropBlur={blurRadius} saturation={100} aberrationIntensity={4}
       elasticity={0} globalMousePos={STILL_POINTER} mouseOffset={STILL_POINTER} cornerRadius={size.radius} padding="0"
       style={{ position: 'absolute', left: '50%', top: '50%', width: size.width, height: size.height }}>
       <span className="composer-glass-material__tint" style={{ display: 'block', width: size.width, height: size.height }} />

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 
+import { getImageVariant, type ImageVariant } from '@/modules/assets/index.js';
 import { readSessionAttachment } from '@/modules/providers/services/session-attachments.service.js';
 import { readSessionViewedImage } from '@/modules/providers/services/session-viewed-image.service.js';
 import type { SessionAttachmentSource } from '@/shared/index.js';
@@ -13,12 +14,16 @@ function id(value: unknown): string {
 /** Provider router serves attachments and viewed images selected by native or application ownership. */
 export const sessionAttachmentsRoutes = Router();
 sessionAttachmentsRoutes.get('/sessions/:sessionId/viewed-images/:itemId', asyncHandler(async (req, res) => {
+  const requestedVariant = req.query.variant ?? 'original';
+  if (!['preview', 'compressed', 'original'].includes(String(requestedVariant))) throw new AppError('Invalid image variant.', { code: 'INVALID_IMAGE_VARIANT', statusCode: 400 });
   const image = await readSessionViewedImage(id(req.params.sessionId), id(req.query.turnId), id(req.params.itemId));
-  res.setHeader('Content-Type', image.contentType);
+  const delivered = await getImageVariant(`native:${req.params.sessionId}:${req.query.turnId}:${req.params.itemId}`, image.content, image.contentType, requestedVariant as ImageVariant);
+  res.setHeader('Content-Type', delivered.contentType);
+  res.setHeader('X-Image-Variant', delivered.variant);
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
   if (image.contentType === 'image/svg+xml') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
-  res.send(image.content);
+  res.send(delivered.content);
 }));
 sessionAttachmentsRoutes.get('/sessions/:sessionId/attachments', asyncHandler(async (req, res) => {
   const index = Number(req.query.index);

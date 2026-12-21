@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { Check, Loader2, X } from 'lucide-react';
 
 import { api } from '@/shared/api';
+import type { ImageVariant } from '@/shared/api';
 import type { ChatImage } from '@/shared/types';
 import { useTranscriptSessionId } from '@/modules/chat/context/TranscriptSessionContext';
 
@@ -13,6 +15,15 @@ type ChatMessageImagesProps = {
   variant?: 'attachment' | 'preview';
 };
 
+function normalizeImagePath(imagePath?: string): string | undefined {
+  if (!imagePath?.startsWith('file:')) return imagePath;
+  try {
+    const url = new URL(imagePath);
+    return !url.hostname || url.hostname === 'localhost'
+      ? decodeURIComponent(url.pathname).replace(/^\/([a-z]:\/)/i, '$1') : imagePath;
+  } catch { return imagePath; }
+}
+
 /**
  * Resolves one chat image to a displayable src. Inline data URLs are used
  * directly; path-based attachments are fetched as blobs (a bare <img src>
@@ -21,12 +32,37 @@ type ChatMessageImagesProps = {
  * older attachments. Native previews read the provider's original record,
  * addressed by session, turn and item, without another persistent image store.
  */
-function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile = false): { src: string | null; failed: boolean; onError: () => void } {
+function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile = false): {
+  src: string | null;
+  failed: boolean;
+  onError: () => void;
+  loadVariant?: (variant: ImageVariant, signal: AbortSignal) => Promise<Response | null>;
+} {
   const sessionId = useTranscriptSessionId();
   // Keep authenticated media alive as an object URL until this image unmounts.
   const [src, setSrc] = useState<string | null>(image.data || null);
   // Covers missing source files, failed requests and browser image decode failures.
   const [failed, setFailed] = useState(false);
+  const imagePath = normalizeImagePath(image.path);
+  const nativeTurnId = image.nativeSource?.turnId;
+  const nativeItemId = image.nativeSource?.itemId;
+  const loadVariant = useCallback(async (variant: ImageVariant, signal: AbortSignal): Promise<Response | null> => {
+    if (image.data || !imagePath) return null;
+    const filename = imagePath.split(/[\\/]/).pop() || '';
+    const fileRequests = projectId ? [() => api.readFileBlob(projectId, imagePath, { signal }, variant)] : [];
+    const requests = nativeTurnId && nativeItemId && sessionId
+      ? [() => api.sessionHistory.viewedImage(sessionId, nativeTurnId, nativeItemId, { signal }, variant)]
+      : preferFile ? fileRequests : [() => api.assets.image(filename, { signal }, variant), ...fileRequests];
+    for (const request of requests) {
+      try {
+        const response = await request();
+        if (response.ok) return response;
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') throw error;
+      }
+    }
+    return null;
+  }, [image.data, imagePath, nativeItemId, nativeTurnId, preferFile, projectId, sessionId]);
 
   useEffect(() => {
     if (image.data) {
@@ -35,60 +71,29 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
       return;
     }
 
-    let imagePath = image.path;
-    // Compatibility with existing native notices emitted before snapshots:
-    // file URIs encode spaces and non-ASCII names; file-tree expects a path.
-    if (imagePath?.startsWith('file:')) {
-      try {
-        const url = new URL(imagePath);
-        if (!url.hostname || url.hostname === 'localhost') {
-          imagePath = decodeURIComponent(url.pathname).replace(/^\/([a-z]:\/)/i, '$1');
-        }
-      } catch { /* The failed request will use the normal unavailable state. */ }
-    }
     if (!imagePath) {
       setSrc(null);
       setFailed(true);
       return;
     }
 
-    const filename = imagePath.split(/[\\/]/).pop() || '';
     let objectUrl: string | null = null;
     const controller = new AbortController();
-
-    const assetRequest = () => api.assets.image(filename, { signal: controller.signal });
-    const fileRequests = projectId
-        ? [() => api.readFileBlob(projectId, imagePath, { signal: controller.signal })]
-        : [];
-    // Native files never fall back to an unrelated upload with the same name.
-    // Recorded views are resolved by the backend from Codex's own history.
-    const nativeSource = image.nativeSource;
-    const candidateRequests = nativeSource && sessionId
-      ? [() => api.sessionHistory.viewedImage(sessionId, nativeSource.turnId, nativeSource.itemId, { signal: controller.signal })]
-      : preferFile ? fileRequests : [assetRequest, ...fileRequests];
 
     const load = async () => {
       setSrc(null);
       setFailed(false);
-      for (const requestCandidate of candidateRequests) {
-        try {
-          const response = await requestCandidate();
-          if (!response.ok) {
-            continue;
-          }
-          const blob = await response.blob();
-          if (controller.signal.aborted) return;
-          objectUrl = URL.createObjectURL(blob);
-          setSrc(objectUrl);
-          return;
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') {
-            return;
-          }
-        }
+      try {
+        const response = await loadVariant('preview', controller.signal);
+        if (!response) { setFailed(true); return; }
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        setFailed(true);
       }
-      setSrc(null);
-      setFailed(true);
     };
 
     void load();
@@ -99,9 +104,9 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [image.data, image.path, image.nativeSource?.turnId, image.nativeSource?.itemId, sessionId, projectId, preferFile]);
+  }, [image.data, imagePath, loadVariant]);
 
-  return { src, failed, onError: () => setFailed(true) };
+  return { src, failed, onError: () => setFailed(true), loadVariant: image.data ? undefined : loadVariant };
 }
 
 /**
@@ -111,8 +116,66 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
  * Used by chat's ChatMessageImages and ComposerAttachment to expand a
  * thumbnail to full size.
  */
-export function ImageLightbox({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
+export function ImageLightbox({ src, alt, onClose, loadVariant }: {
+  src: string;
+  alt: string;
+  onClose: () => void;
+  loadVariant?: (variant: ImageVariant, signal: AbortSignal) => Promise<Response | null>;
+}) {
   const { t } = useTranslation();
+  const [displaySrc, setDisplaySrc] = useState(src);
+  const [canLoadOriginal, setCanLoadOriginal] = useState(Boolean(loadVariant));
+  const [isOriginal, setIsOriginal] = useState(false);
+  const [loadingOriginal, setLoadingOriginal] = useState(false);
+  const [originalError, setOriginalError] = useState(false);
+  const originalUrl = useRef<string | null>(null);
+  const originalRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setDisplaySrc(src);
+    setIsOriginal(false);
+    setOriginalError(false);
+    if (!loadVariant) { setCanLoadOriginal(false); return; }
+    const controller = new AbortController();
+    let compressedUrl: string | null = null;
+    void loadVariant('compressed', controller.signal).then(async response => {
+      if (!response || controller.signal.aborted) { setCanLoadOriginal(false); return; }
+      setCanLoadOriginal(response.headers.get('X-Image-Variant') !== 'original');
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      compressedUrl = URL.createObjectURL(blob);
+      setDisplaySrc(compressedUrl);
+    }).catch(() => { if (!controller.signal.aborted) setCanLoadOriginal(false); });
+    return () => {
+      controller.abort();
+      if (compressedUrl) URL.revokeObjectURL(compressedUrl);
+      originalRequest.current?.abort();
+      if (originalUrl.current) URL.revokeObjectURL(originalUrl.current);
+      originalUrl.current = null;
+    };
+  }, [loadVariant, src]);
+
+  const loadOriginal = async (event: MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (!loadVariant || loadingOriginal || isOriginal) return;
+    const controller = new AbortController();
+    originalRequest.current = controller;
+    setLoadingOriginal(true);
+    setOriginalError(false);
+    try {
+      const response = await loadVariant('original', controller.signal);
+      if (!response?.ok) throw new Error('Image unavailable');
+      const url = URL.createObjectURL(await response.blob());
+      if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
+      originalUrl.current = url;
+      setDisplaySrc(originalUrl.current);
+      setIsOriginal(true);
+    } catch {
+      if (!controller.signal.aborted) setOriginalError(true);
+    } finally {
+      if (!controller.signal.aborted) setLoadingOriginal(false);
+      if (originalRequest.current === controller) originalRequest.current = null;
+    }
+  };
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -141,11 +204,16 @@ export function ImageLightbox({ src, alt, onClose }: { src: string; alt: string;
         <X className="h-5 w-5" />
       </button>
       <img
-        src={src}
+        src={displaySrc}
         alt={alt}
         onClick={(event) => event.stopPropagation()}
         className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
       />
+      {canLoadOriginal && <button type="button" onClick={loadOriginal} disabled={loadingOriginal || isOriginal}
+        className="absolute bottom-5 left-5 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 text-sm font-medium text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/65 disabled:cursor-default disabled:opacity-80">
+        {loadingOriginal ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : isOriginal ? <Check className="h-4 w-4" aria-hidden /> : null}
+        {loadingOriginal ? t('chat:misc.loadingOriginalImage') : isOriginal ? t('chat:misc.originalImageLoaded') : originalError ? t('chat:misc.originalImageLoadFailed') : t('chat:misc.loadOriginalImage')}
+      </button>}
     </div>,
     document.body,
   );
@@ -153,7 +221,7 @@ export function ImageLightbox({ src, alt, onClose }: { src: string; alt: string;
 
 function ChatMessageImage({ image, projectId, preview }: { image: ChatImage; projectId?: string | null; preview: boolean }) {
   const { t } = useTranslation();
-  const { src, failed, onError } = useChatImageSrc(image, projectId, preview);
+  const { src, failed, onError, loadVariant } = useChatImageSrc(image, projectId, preview);
   // The lightbox is opened only when the user activates a loaded thumbnail.
   const [expanded, setExpanded] = useState(false);
   const alt = image.name || image.path?.split(/[\\/]/).pop() || 'Attached image';
@@ -191,7 +259,7 @@ function ChatMessageImage({ image, projectId, preview }: { image: ChatImage; pro
           className={preview ? 'max-h-60 max-w-full cursor-zoom-in object-contain' : 'h-28 w-28 cursor-zoom-in object-cover transition-transform duration-200 hover:scale-105'}
         />
       </button>
-      {expanded && <ImageLightbox src={src} alt={alt} onClose={() => setExpanded(false)} />}
+      {expanded && <ImageLightbox src={src} alt={alt} loadVariant={loadVariant} onClose={() => setExpanded(false)} />}
     </>
   );
 }

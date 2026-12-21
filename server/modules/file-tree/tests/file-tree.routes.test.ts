@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 
 import express, { type RequestHandler } from 'express';
+import sharp from 'sharp';
 
 import { createFileTreeRouter } from '@/modules/file-tree/file-tree.routes.js';
 import type { FileTreeServices } from '@/shared/types.js';
@@ -17,6 +18,7 @@ function createFakeServices(overrides: Partial<FileTreeServices> = {}): FileTree
     browseWorkspace: unexpectedOperation,
     createWorkspaceFolder: unexpectedOperation,
     readTextFile: unexpectedOperation,
+    readImageFile: unexpectedOperation,
     openFile: unexpectedOperation,
     saveTextFile: unexpectedOperation,
     listProjectFiles: unexpectedOperation,
@@ -93,6 +95,20 @@ test('project files route requests gitignore filtering when explicitly enabled',
   });
 
   assert.deepEqual(inputs, [['project-1', { respectGitignore: true }]]);
+});
+
+test('image content requests return a bounded compressed variant and reject unknown variants', async () => {
+  const source = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#829ab1' } }).jpeg().toBuffer();
+  const services = createFakeServices({ readImageFile: async () => ({ content: source, contentType: 'image/jpeg', sourceKey: 'route-test:2400x1200' }) });
+
+  await withFileTreeServer(services, async baseUrl => {
+    const preview = await fetch(`${baseUrl}/api/file-tree/projects/project-1/files/content?path=screen.png&variant=preview`);
+    assert.equal(preview.headers.get('X-Image-Variant'), 'preview');
+    assert.equal(preview.headers.get('Content-Type'), 'image/webp');
+    assert.deepEqual(await sharp(Buffer.from(await preview.arrayBuffer())).metadata().then(({ width, height }) => [width, height]), [480, 240]);
+    const invalid = await fetch(`${baseUrl}/api/file-tree/projects/project-1/files/content?path=screen.png&variant=full`);
+    assert.equal(invalid.status, 400);
+  });
 });
 
 test('create route parses the transport payload before invoking the service', async () => {

@@ -125,3 +125,20 @@ export async function openStoredAttachmentAsset(filename: string) {
     stream: fsSync.createReadStream(resolved),
   };
 }
+
+/** Reads one validated image and includes a source version for derived-memory-cache keys. */
+export async function readStoredImageAsset(filename: string) {
+  const resolved = resolveImageAssetFile(filename);
+  if (!resolved) return { status: 'invalid' as const };
+  try {
+    const metadata = await fs.stat(resolved);
+    if (!metadata.isFile()) return { status: 'invalid' as const };
+    if (metadata.size > 32 * 1024 * 1024) return { status: 'too-large' as const };
+    const content = await fs.readFile(resolved);
+    return { status: 'found' as const, content, contentType: mime.lookup(resolved) || 'application/octet-stream',
+      sourceKey: `asset:${filename}:${metadata.size}:${metadata.mtimeMs}` };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { status: 'missing' as const };
+    throw error;
+  }
+}

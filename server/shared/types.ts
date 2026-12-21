@@ -1717,6 +1717,7 @@ export type FileTreeFileSystem = {
   openDirectory(directoryPath: string): AsyncIterable<FileTreeDirectoryEntry>;
   realpath(candidatePath: string): Promise<string>;
   readTextFile(filePath: string): Promise<string>;
+  readBuffer(filePath: string): Promise<Buffer>;
   writeTextFile(filePath: string, content: string): Promise<void>;
   makeDirectory(directoryPath: string, recursive: boolean): Promise<void>;
   rename(oldPath: string, newPath: string): Promise<void>;
@@ -1809,6 +1810,7 @@ export type FileTreeServices = {
   createWorkspaceFolder(folderPath: string): Promise<{ success: true; path: string }>;
   readTextFile(projectId: string, filePath: string): Promise<{ content: string; path: string }>;
   openFile(projectId: string, filePath: string): Promise<{ contentType: string; stream: Readable }>;
+  readImageFile(projectId: string, filePath: string): Promise<{ content: Buffer; contentType: string; sourceKey: string }>;
   saveTextFile(projectId: string, filePath: string, content: string): Promise<{
     success: true;
     path: string;
