@@ -63,10 +63,14 @@ export default function LazyMessageRow({
 }: LazyMessageRowProps) {
   const [isNearViewport, setIsNearViewport] = useState(initiallyNearViewport);
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null);
+  // A loaded image owns a blob URL; keep its message mounted so virtualization cannot revoke and reload it.
+  const [hasLoadedImage, setHasLoadedImage] = useState(false);
   const elementRef = useRef<HTMLDivElement | null>(null);
 
   const handleNearViewportChange = useCallback((nextIsNearViewport: boolean) => {
     if (!nextIsNearViewport) {
+      const image = elementRef.current?.querySelector('img');
+      if (image?.complete && image.naturalWidth > 0) setHasLoadedImage(true);
       // Measured now, while the content is still in the DOM, so the
       // placeholder that replaces it occupies exactly the same space. That
       // includes 0px (a hidden thinking row renders nothing) and fractions of
@@ -95,7 +99,7 @@ export default function LazyMessageRow({
     if (restoringReadingPosition) setIsNearViewport(true);
   }, [restoringReadingPosition]);
 
-  const isMounted = lazyRows === null || isNearViewport || restoringReadingPosition;
+  const isMounted = lazyRows === null || isNearViewport || restoringReadingPosition || hasLoadedImage;
 
   // Restore before paint on child-only commits; ResizeObserver remains responsible for asynchronous media/layout.
   useLayoutEffect(() => { onContentLayout?.(); }, [isMounted, measuredHeight, onContentLayout]);

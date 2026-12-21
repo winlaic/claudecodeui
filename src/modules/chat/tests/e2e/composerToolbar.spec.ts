@@ -65,12 +65,14 @@ for (const theme of ['light', 'dark'] as const) test(`composer toolbar uses one 
       return { x: box.x, right: box.right, height: box.height, blur: style.backdropFilter, filter: style.filter,
         glass: button.classList.contains('liquid-control'), background: style.backgroundColor,
         topLeft: style.borderTopLeftRadius, topRight: style.borderTopRightRadius,
+        alpha: Number(style.backgroundColor.match(/rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)/)?.[1] ?? 1),
         neutral: button.classList.contains('composer-toolbar-button') };
     }));
     for (const button of controls) {
       expect(button.glass).toBe(false);
       expect(button.blur).toBe('none'); expect(button.filter).toBe('none');
       expect(button.height).toBe(32); expect(button.x).toBeGreaterThanOrEqual(0); expect(button.right).toBeLessThanOrEqual(width);
+      if (button.neutral) expect(button.alpha).toBeLessThan(1);
       if (button.neutral) { expect(button.topLeft).toBe('10px'); expect(button.topRight).toBe('10px'); }
     }
     expect(new Set(controls.filter(button => button.neutral).map(button => button.background)).size).toBe(1);

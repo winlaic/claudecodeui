@@ -175,6 +175,22 @@ describe('LazyMessageRow', () => {
     expect(wrapper.style.height).toBe('');
   });
 
+  it('keeps a row mounted after its image has loaded so scrolling cannot revoke its image URL', () => {
+    vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
+
+    const { container, queryByRole } = render(<Harness initiallyNearViewport content={<img src="blob:loaded" alt="Viewed image" />} />);
+    const observer = StubIntersectionObserver.instances[0];
+    const wrapper = observer.observed[0] as HTMLElement;
+    const image = container.querySelector('img')!;
+    Object.defineProperty(image, 'complete', { value: true, configurable: true });
+    Object.defineProperty(image, 'naturalWidth', { value: 320, configurable: true });
+
+    fireIntersection(observer, wrapper, false);
+
+    expect(queryByRole('img', { name: 'Viewed image' })).not.toBeNull();
+    expect(wrapper.style.height).toBe('');
+  });
+
   it('keeps a row whose content renders nothing at 0px once it leaves the band', () => {
     vi.stubGlobal('IntersectionObserver', StubIntersectionObserver);
 
