@@ -251,7 +251,7 @@ const GlassContainer = forwardRef<
             {children}
           </div>
           {bevelMap && <span className="glass__reflection" aria-hidden="true" style={{ position: "absolute", inset: 0, borderRadius: "inherit",
-            pointerEvents: "none", backgroundImage: `url(${bevelMap.reflection})`, backgroundSize: "100% 100%" }} />}
+            pointerEvents: "none", opacity: "var(--glass-reflection-opacity, 1)", backgroundImage: `url(${bevelMap.reflection})`, backgroundSize: "100% 100%" }} />}
         </div>
       </div>
     )
@@ -542,7 +542,7 @@ export default function LiquidGlass({
           transition: baseStyle.transition,
           pointerEvents: "none",
           mixBlendMode: embedded ? "normal" : "screen",
-          opacity: 0.2,
+          opacity: "var(--glass-rim-opacity, 0.2)",
           padding: "1.5px",
           WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
           WebkitMaskComposite: "xor",
@@ -569,6 +569,7 @@ export default function LiquidGlass({
           transition: baseStyle.transition,
           pointerEvents: "none",
           mixBlendMode: embedded ? "normal" : "overlay",
+          opacity: "var(--glass-rim-opacity, 1)",
           padding: "1.5px",
           WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
           WebkitMaskComposite: "xor",

@@ -7,6 +7,8 @@
 /* Reserve two text rows for both empty hints and short user input. */
 .composer-editor .cm-scroller{min-height:64px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;}
 .composer-editor .cm-cursor{border-left-color:hsl(var(--foreground));}
+/* These editors use the native caret; .cm-cursor only styles drawn selections. */
+.composer-editor .cm-editor .cm-content,.composer-paste-popover__editor .cm-editor .cm-content{caret-color:hsl(var(--foreground));}
 .composer-editor__placeholder{pointer-events:none;position:absolute;top:8px;left:16px;right:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;line-height:24px;color:#9ca3af;}
 .dark .composer-editor__placeholder{color:#4b5563;}
 .composer-file-mention{border-radius:4px;background:hsl(var(--primary)/.16);}
