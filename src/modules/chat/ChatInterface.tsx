@@ -276,8 +276,9 @@ function ChatInterface({
     snapshot: sessionMetadata.data,
     metadataError: sessionMetadata.error,
     onRefresh: refreshSessionMetadata,
+    isRunning: isProcessing,
   });
-  const lastTurnPermission = provider === 'codex' ? sessionMetadata.data?.native?.lastTurn?.settings : undefined;
+  const lastTurnPermission = provider === 'codex' && isProcessing ? sessionMetadata.data?.native?.lastTurn?.settings : undefined;
   const effectivePermissionMode = lastTurnPermission?.approvalPolicy
     ? lastTurnPermission.approvalPolicy !== 'never' ? 'default'
       : lastTurnPermission.permissions === ':danger-full-access' ? 'bypassPermissions' : 'acceptEdits'

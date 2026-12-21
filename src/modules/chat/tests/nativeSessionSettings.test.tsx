@@ -164,13 +164,17 @@ it('permission menus keep the current check separate from the outlined future ch
 it('native approval policy keeps the last started turn separate from future settings', () => {
   const metadata = snapshot({ approvalPolicy: 'never' });
   metadata.native!.lastTurn = { id: 'old-turn', settings: { approvalPolicy: 'on-request' } };
-  const hook = renderHook(({ data }) => useNativeComposerControls({ provider: 'codex', sessionId: 'a', draftScope: 'draft', snapshot: data, onRefresh: vi.fn() }),
-    { initialProps: { data: metadata } });
+  const hook = renderHook(({ data, isRunning }) => useNativeComposerControls({ provider: 'codex', sessionId: 'a', draftScope: 'draft', snapshot: data, onRefresh: vi.fn(), isRunning }),
+    { initialProps: { data: metadata, isRunning: true } });
   expect(hook.result.current.controls!.activeApprovalPolicy).toBe('on-request');
   expect(hook.result.current.controls!.settings.approvalPolicy).toBe('never');
+  hook.rerender({ data: metadata, isRunning: false });
+  expect(hook.result.current.controls!.activeApprovalPolicy).toBe('never');
+  hook.rerender({ data: metadata, isRunning: true });
+  expect(hook.result.current.controls!.activeApprovalPolicy).toBe('on-request');
   const next = snapshot({ approvalPolicy: 'never' });
   next.native!.lastTurn = { id: 'new-turn', settings: { approvalPolicy: 'never' } };
-  hook.rerender({ data: next });
+  hook.rerender({ data: next, isRunning: true });
   expect(hook.result.current.controls!.activeApprovalPolicy).toBe('never');
 });
 

@@ -97,8 +97,23 @@ for (const width of [390, 1200]) test(`model management and next-turn permission
   await expect(input).toHaveText('Keep this unsent draft');
   await deny.click();
   await expect(deny).toHaveCount(0);
-  await expect(permission).toHaveAccessibleName(/^Default Mode:/);
+  await expect(permission).toHaveAccessibleName(/^Bypass Permissions:/);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  // Idle changes need no deferred marker, even though the previous native turn used another mode.
+  await permission.click();
+  await expect(notice).toHaveCount(0);
+  await page.getByRole('menuitemradio', { name: /^Accept Edits/ }).click();
+  await expect(permission).toHaveAccessibleName(/^Accept Edits:/);
+  await permission.click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole('menuitemradio', { name: /^Accept Edits/ })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('menuitemradio', { name: /^Bypass Permissions/ }).click();
+  await expect(permission).toHaveAccessibleName(/^Bypass Permissions:/);
+  await page.reload();
+  await expect(permission).toHaveAccessibleName(/^Bypass Permissions:/);
+  await permission.click();
+  await expect(notice).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await input.fill('approval fixture for the new permissions');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(deny).toBeVisible();

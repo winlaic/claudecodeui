@@ -4,13 +4,15 @@ import { api, readApiJson } from '@/shared/api';
 import type { LLMProvider, NativeComposerControls, ProviderSessionSettings, SessionMetadataSnapshot } from '@/shared/types';
 
 /** ChatInterface integrates native settings and compaction with the existing composer, scoped to its current conversation. */
-export function useNativeComposerControls({ provider, sessionId, draftScope, snapshot, metadataError, onRefresh }: {
+export function useNativeComposerControls({ provider, sessionId, draftScope, snapshot, metadataError, onRefresh, isRunning = false }: {
   provider: LLMProvider;
   sessionId: string | null;
   draftScope: string;
   snapshot: SessionMetadataSnapshot | null;
   metadataError?: string | null;
   onRefresh: () => Promise<void>;
+  /** Only a running turn owns frozen permissions; idle conversations use the saved settings. */
+  isRunning?: boolean;
 }): { controls: NativeComposerControls | undefined; startupSettings: ProviderSessionSettings | undefined } {
   const scope = sessionId ?? draftScope;
   // A new conversation retains only explicitly chosen settings until its first native thread is created.
@@ -59,7 +61,7 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
     startupSettings,
     controls: {
       settings: sessionId ? snapshot?.native?.settings ?? {} : { mode: 'default', ...startupSettings },
-      activeApprovalPolicy: sessionId ? snapshot?.native?.lastTurn?.settings.approvalPolicy ?? snapshot?.native?.settings.approvalPolicy : startupSettings?.approvalPolicy,
+      activeApprovalPolicy: sessionId ? (isRunning ? snapshot?.native?.lastTurn?.settings.approvalPolicy : undefined) ?? snapshot?.native?.settings.approvalPolicy : startupSettings?.approvalPolicy,
       settingsDisabled: pending || Boolean(sessionId && !snapshot?.capabilities.metadata.available),
       settingsStatus: !sessionId ? 'ready' : metadataError ? 'error' : !snapshot ? 'loading' : snapshot.native?.settings.mode ? 'ready' : 'unavailable',
       settingsReadError: sessionId ? metadataError ?? undefined : undefined,
