@@ -6,6 +6,7 @@ import type { RequestHandler, Response } from 'express';
 import { asyncHandler } from '@/shared/index.js';
 import { stripApplicationPrefix } from '@/modules/deployment/index.js';
 import { readApplicationHtml, readApplicationManifest } from '@/modules/web-app/web-app.service.js';
+import { createCompressedAssetsMiddleware } from '@/modules/web-app/compressed-assets.middleware.js';
 
 type WebAppOptions = {
   applicationRoot: string;
@@ -44,6 +45,7 @@ export function createWebAppRouter({ applicationRoot, prefix, developmentUrl }: 
     }));
   }
 
+  router.use('/assets', createCompressedAssetsMiddleware(path.resolve(applicationRoot, 'dist', 'assets')));
   router.use(express.static(path.join(applicationRoot, 'public')));
   router.use(express.static(path.join(applicationRoot, 'dist'), {
     // The index must pass through runtime deployment configuration, even at /.

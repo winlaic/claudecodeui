@@ -1,1 +1,1 @@
-export { default as Shell } from '@/modules/shell/Shell';
+export { ShellLoader as Shell } from '@/modules/shell/ShellLoader';

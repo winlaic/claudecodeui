@@ -1,9 +1,11 @@
-import { useCallback, useState, useEffect, useRef } from 'react';
+import { lazy, useCallback, useState, useEffect, useRef } from 'react';
 import type { MouseEvent, MutableRefObject } from 'react';
 
 import type { CodeEditorFile } from '@/shared/types';
 import { cn } from '@/shared/utils';
-import CodeEditor from '@/modules/code-editor/CodeEditor';
+import { ModuleLoadingBoundary } from '@/shared/ui';
+
+const CodeEditor = lazy(() => import('@/modules/code-editor/CodeEditor'));
 
 type EditorSidebarProps = {
   editingFile: CodeEditorFile | null;
@@ -140,7 +142,7 @@ export default function EditorSidebar({
           : `h-full overflow-hidden border-l border-gray-200 dark:border-gray-700 ${useFlexLayout ? 'min-w-0 flex-1' : ''}`}
         style={isFloating || useFlexLayout ? undefined : { width: `${effectiveWidth}px`, minWidth: `${MIN_EDITOR_WIDTH}px` }}
       >
-        <CodeEditor
+        <ModuleLoadingBoundary><CodeEditor
           file={editingFile}
           onClose={handleClose}
           onUnsavedChangesChange={onUnsavedChangesChange}
@@ -149,7 +151,7 @@ export default function EditorSidebar({
           isExpanded={!isFloating && editorExpanded}
           onToggleExpand={isFloating ? null : onToggleEditorExpand}
           onPopOut={isFloating ? null : handlePopOut}
-        />
+        /></ModuleLoadingBoundary>
       </div>
     </div>
   );

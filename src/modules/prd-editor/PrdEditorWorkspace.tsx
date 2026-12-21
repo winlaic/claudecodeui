@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 
 import { cn } from '@/shared/utils';
 import { ensurePrdExtension } from '@/modules/prd-editor/utils/fileName';
 import GenerateTasksModal from '@/modules/prd-editor/modals/GenerateTasksModal';
-import PrdEditorBody from '@/modules/prd-editor/PrdEditorBody';
+import { ModuleLoadingBoundary } from '@/shared/ui';
 import PrdEditorFooter from '@/modules/prd-editor/PrdEditorFooter';
 import PrdEditorHeader from '@/modules/prd-editor/PrdEditorHeader';
+
+const PrdEditorBody = lazy(() => import('@/modules/prd-editor/PrdEditorBody'));
 
 type PrdEditorWorkspaceProps = {
   content: string;
@@ -94,13 +96,13 @@ export default function PrdEditorWorkspace({
         />
 
         <div className="flex-1 overflow-hidden">
-          <PrdEditorBody
+          <ModuleLoadingBoundary><PrdEditorBody
             content={content}
             onContentChange={onContentChange}
             previewMode={previewMode}
             isDarkMode={isDarkMode}
             wordWrap={wordWrap}
-          />
+          /></ModuleLoadingBoundary>
         </div>
 
         <PrdEditorFooter content={content} />

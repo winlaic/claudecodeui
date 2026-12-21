@@ -10,6 +10,7 @@ import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequests
 import { getPermissionPanel } from '@/modules/chat/tools/configs/permissionPanelRegistry';
 import type { AsyncQuestionMessage } from '@/shared/types';
 import { cn, getLatestAsyncQuestion, getPendingAsyncQuestions } from '@/shared/utils';
+import LiquidGlass from 'liquid-glass-react';
 import '@/modules/chat/composer/composerTranscriptOverlay.css';
 
 type Props = {
@@ -69,8 +70,16 @@ export function ComposerTranscriptOverlay({ questions, showJump, onJump, sendMes
         {showJump && <button type="button" onClick={onJump}
           aria-label={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
           title={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
-          className="liquid-control transcript-floating-surface composer-scroll-bottom-glass pointer-events-auto absolute left-1/2 top-0 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95">
-          <ArrowDown className="h-4 w-4" aria-hidden />
+          className="transcript-floating-surface composer-scroll-bottom-glass pointer-events-auto absolute left-1/2 top-0 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border text-muted-foreground transition-all duration-200 hover:text-foreground active:scale-95">
+          <span data-composer-scroll-glass aria-hidden="true" className="absolute inset-0 overflow-hidden rounded-full">
+            <LiquidGlass embedded mode="bevel" glassSize={{ width: 32, height: 32 }} cornerRadius={16}
+              displacementScale={24} aberrationIntensity={8} backdropBlur={2} saturation={120}
+              elasticity={0} globalMousePos={{ x: 0, y: 0 }} mouseOffset={{ x: 0, y: 0 }} padding="0"
+              style={{ position: 'absolute', left: '50%', top: '50%', width: 32, height: 32 }}>
+              <span style={{ display: 'block', width: 32, height: 32, background: 'rgb(var(--glass-overlay-surface))' }} />
+            </LiquidGlass>
+          </span>
+          <ArrowDown className="relative z-[1] h-4 w-4" aria-hidden />
         </button>}
         {pendingCount > 0 && <button type="button" onClick={() => setCardsHidden(hidden => !hidden)}
           aria-label={visibilityLabel} title={visibilityLabel} aria-expanded={!cardsHidden} aria-controls={stackId}

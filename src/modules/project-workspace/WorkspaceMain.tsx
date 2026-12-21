@@ -1,21 +1,25 @@
-import React, { useCallback, useEffect, type Dispatch, type SetStateAction, useState } from 'react';
+import React, { lazy, useCallback, useEffect, type Dispatch, type SetStateAction, useState } from 'react';
 
 import { ChatInterface } from '@/modules/chat';
-import { FileTree } from '@/modules/file-tree';
-import { StandaloneShell } from '@/modules/standalone-shell';
-import { GitPanel } from '@/modules/git-panel';
-import { PluginTabContent } from '@/modules/plugins';
-import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
+import { useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
-import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
+import { useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
 import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
-import { ScrollOverlayLayout } from '@/shared/ui';
+import { ModuleLoadingBoundary, ScrollOverlayLayout } from '@/shared/ui';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
-import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
+import { useEditorSidebar } from '@/modules/code-editor';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
+
+const FileTree = lazy(() => import('@/modules/file-tree').then(module => ({ default: module.FileTree })));
+const StandaloneShell = lazy(() => import('@/modules/standalone-shell').then(module => ({ default: module.StandaloneShell })));
+const GitPanel = lazy(() => import('@/modules/git-panel').then(module => ({ default: module.GitPanel })));
+const PluginTabContent = lazy(() => import('@/modules/plugins').then(module => ({ default: module.PluginTabContent })));
+const BrowserUsePanel = lazy(() => import('@/modules/browser-use').then(module => ({ default: module.BrowserUsePanel })));
+const TaskMasterPanel = lazy(() => import('@/modules/task-master').then(module => ({ default: module.TaskMasterPanel })));
+const EditorSidebar = lazy(() => import('@/modules/code-editor').then(module => ({ default: module.EditorSidebar })));
 
 type WorkspaceMainProps = {
   selectedProject: Project | null;
@@ -185,57 +189,57 @@ function WorkspaceMain({
 
           {activeTab === 'files' && (
             <div className="h-full overflow-hidden">
-              <FileTree
+              <ModuleLoadingBoundary><FileTree
                 selectedProject={selectedProject}
                 onFileOpen={handleFileOpen}
                 revealDirectory={revealDirectory}
-              />
+              /></ModuleLoadingBoundary>
             </div>
           )}
 
           {activeTab === 'shell' && (
             <div className="h-full w-full overflow-hidden">
-              <StandaloneShell
+              <ModuleLoadingBoundary><StandaloneShell
                 project={selectedProject}
                 session={selectedSession}
                 showHeader={false}
                 isActive={activeTab === 'shell'}
-              />
+              /></ModuleLoadingBoundary>
             </div>
           )}
 
           {activeTab === 'git' && (
             <div className="h-full overflow-hidden">
-              <GitPanel
+              <ModuleLoadingBoundary><GitPanel
                 selectedProject={selectedProject}
                 isMobile={isMobile}
                 onFileOpen={handleFileOpen}
                 onProjectSelect={onProjectSelect}
                 onProjectsRefresh={onProjectsRefresh}
-              />
+              /></ModuleLoadingBoundary>
             </div>
           )}
 
-          {shouldShowTasksTab && <TaskMasterPanel isVisible={activeTab === 'tasks'} />}
+          {shouldShowTasksTab && activeTab === 'tasks' && <ModuleLoadingBoundary><TaskMasterPanel isVisible /></ModuleLoadingBoundary>}
 
           {shouldShowBrowserTab && activeTab === 'browser' && (
             <div className="h-full overflow-hidden">
-              <BrowserUsePanel isVisible={activeTab === 'browser'} onShowSettings={onShowSettings} />
+            <ModuleLoadingBoundary><BrowserUsePanel isVisible onShowSettings={onShowSettings} /></ModuleLoadingBoundary>
             </div>
           )}
 
           {activeTab.startsWith('plugin:') && (
             <div className="h-full overflow-hidden">
-              <PluginTabContent
+              <ModuleLoadingBoundary><PluginTabContent
                 pluginName={activeTab.replace('plugin:', '')}
                 selectedProject={selectedProject}
                 selectedSession={selectedSession}
-              />
+              /></ModuleLoadingBoundary>
             </div>
           )}
         </div>
 
-        <EditorSidebar
+        <ModuleLoadingBoundary><EditorSidebar
           className={activeTab === 'chat' ? 'pt-[var(--scroll-overlay-top-height,0px)]' : undefined}
           editingFile={editingFile}
           isMobile={isMobile}
@@ -249,7 +253,7 @@ function WorkspaceMain({
           onUnsavedChangesChange={handleUnsavedChangesChange}
           projectPath={selectedProject.path}
           fillSpace={activeTab === 'files'}
-        />
+        /></ModuleLoadingBoundary>
       </div>
     </ScrollOverlayLayout>
   );

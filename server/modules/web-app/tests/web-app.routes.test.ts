@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import path from 'node:path';
 import test from 'node:test';
 import type { AddressInfo } from 'node:net';
@@ -16,6 +17,10 @@ async function withWebApp(prefix: string, run: (url: string) => Promise<void>) {
   await fs.mkdir(path.join(root, 'public'));
   await fs.writeFile(path.join(root, 'dist', 'index.html'), HTML);
   await fs.writeFile(path.join(root, 'dist', 'assets', 'main.js'), 'console.log("asset");');
+  const largeAsset = `const payload="${'mobile-bandwidth-audit-'.repeat(256)}";`;
+  await fs.writeFile(path.join(root, 'dist', 'assets', 'large.js'), largeAsset);
+  await fs.writeFile(path.join(root, 'dist', 'assets', 'large.js.br'), brotliCompressSync(largeAsset));
+  await fs.writeFile(path.join(root, 'dist', 'assets', 'large.js.gz'), gzipSync(largeAsset));
   await fs.writeFile(path.join(root, 'public', 'api-docs.html'), HTML);
   await fs.writeFile(path.join(root, 'public', 'manifest.json'), JSON.stringify({ start_url: '/', scope: '/', icons: [{ src: '/icons/app.png' }] }));
   const app = express();
@@ -31,6 +36,23 @@ async function withWebApp(prefix: string, run: (url: string) => Promise<void>) {
     await fs.rm(root, { recursive: true, force: true });
   }
 }
+
+test('static assets select a build-generated compression format and preserve range requests', async () => {
+  const largeAsset = `const payload="${'mobile-bandwidth-audit-'.repeat(256)}";`;
+  await withWebApp('', async url => {
+    const brotli = await fetch(`${url}/assets/large.js`, { headers: { 'Accept-Encoding': 'br' } });
+    assert.equal(brotli.headers.get('content-encoding'), 'br');
+    assert.equal(await brotli.text(), largeAsset);
+    assert.match(brotli.headers.get('vary') ?? '', /Accept-Encoding/i);
+    const gzipResponse = await fetch(`${url}/assets/large.js`, { headers: { 'Accept-Encoding': 'br;q=0, gzip' } });
+    assert.equal(gzipResponse.headers.get('content-encoding'), 'gzip');
+    assert.equal(await gzipResponse.text(), largeAsset);
+    const range = await fetch(`${url}/assets/large.js`, { headers: { Range: 'bytes=0-4' } });
+    assert.equal(range.status, 206);
+    assert.equal(range.headers.get('content-encoding'), null);
+    assert.equal(await range.text(), largeAsset.slice(0, 5));
+  });
+});
 
 for (const prefix of ['/cloudcli', '/apps/chat', '/api', '/assets']) test(`direct and gateway-stripped requests share one deployment at ${prefix}`, async () => {
   await withWebApp(prefix, async url => {
