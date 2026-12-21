@@ -57,3 +57,40 @@ test('real native metadata, isolated titles, settings, archive and legacy local 
   assert.equal(await metadata.deleteNative('metadata-app'), true);
   console.log('[INFO] Verified isolated structured titles, manual provenance and native session settings', { root: fixture.root });
 });
+
+test('real Codex keeps active permissions frozen through future edits and restores them after reconnect', { skip: process.env.CODEX_NATIVE_TEST !== '1', timeout: 60_000 }, async t => {
+  const fixture = await createNativeCodexFixture();
+  t.mock.method(codexAppServer, 'resolveCommand', () => fixture.launch);
+  t.after(() => fixture.close());
+  let reference = { nativeSessionId: '', projectPath: fixture.project };
+  let firstTurn = '';
+  await fixture.run(async (rpc, connection) => {
+    codexSessionMetadata.observe(connection);
+    const { thread } = await rpc.call('thread/start', { cwd: fixture.project, historyMode: 'paginated', permissions: ':workspace', approvalPolicy: 'on-request' });
+    reference = { ...reference, nativeSessionId: thread.id };
+    firstTurn = (await rpc.call('turn/start', { threadId: thread.id, input: [{ type: 'text', text: 'native-test-permissions-hold', text_elements: [] }] })).turn.id;
+    await waitForNative(() => fixture.inputs.some(input => input.marker === 'native-test-permissions-hold'));
+    codexSessionMetadata.rememberResume(connection, await rpc.call('thread/resume', { threadId: thread.id, excludeTurns: true }));
+  });
+  await codexSessionMetadata.updateSettings(reference, { permissions: ':danger-full-access', approvalPolicy: 'never' });
+  let native = await codexSessionMetadata.read(reference);
+  assert.equal(native.lastTurn?.id, firstTurn);
+  assert.equal(native.lastTurn?.settings.approvalPolicy, 'on-request');
+  assert.equal(native.settings.approvalPolicy, 'never');
+  await fixture.restart();
+  native = await codexSessionMetadata.read(reference);
+  assert.equal(native.lastTurn?.id, firstTurn);
+  assert.equal(native.lastTurn?.settings.approvalPolicy, 'on-request');
+  assert.equal(native.settings.approvalPolicy, 'never');
+  await fixture.run(async (rpc, connection) => {
+    codexSessionMetadata.rememberResume(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
+    const completed = new Set<string>();
+    const stop = connection.onNotification((method, raw) => { if (method === 'turn/completed') completed.add((raw as AnyRecord).turn.id); });
+    const next = await rpc.call('turn/start', { threadId: reference.nativeSessionId, input: [{ type: 'text', text: 'native-test-permissions-next', text_elements: [] }] });
+    await waitForNative(() => completed.has(next.turn.id));
+    stop();
+    native = await codexSessionMetadata.read(reference);
+    assert.equal(native.lastTurn?.id, next.turn.id);
+    assert.equal(native.lastTurn?.settings.approvalPolicy, 'never');
+  });
+});

@@ -186,9 +186,8 @@ function ChatInterface({
     currentProviderModel,
     currentProviderModelOptions,
     permissionMode,
-    permissionModeNotice,
+    permissionModeError,
     permissionModeSaving,
-    notifyPermissionSettingsChange,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,
@@ -284,8 +283,12 @@ function ChatInterface({
     snapshot: sessionMetadata.data,
     metadataError: sessionMetadata.error,
     onRefresh: refreshSessionMetadata,
-    onPermissionSettingsChange: notifyPermissionSettingsChange,
   });
+  const lastTurnPermission = provider === 'codex' ? sessionMetadata.data?.native?.lastTurn?.settings : undefined;
+  const effectivePermissionMode = lastTurnPermission?.approvalPolicy
+    ? lastTurnPermission.approvalPolicy !== 'never' ? 'default'
+      : lastTurnPermission.permissions === ':danger-full-access' ? 'bypassPermissions' : 'acceptEdits'
+    : permissionMode;
   useEffect(() => {
     const sessionId = selectedSession?.id ?? routeSessionId;
     if (sessionId && sessionMetadata.data?.native) applyNativeSessionSettings(sessionId, sessionMetadata.data.native.settings);
@@ -701,7 +704,8 @@ function ChatInterface({
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           canAbortSession={canAbortSession}
-          permissionMode={permissionMode}
+          permissionMode={effectivePermissionMode}
+          pendingPermissionMode={permissionMode !== effectivePermissionMode ? permissionMode : undefined}
           availablePermissionModes={availablePermissionModes}
           onSelectPermissionMode={selectPermissionMode}
           providerLabel={selectedProviderLabel}
@@ -713,7 +717,7 @@ function ChatInterface({
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
           onManageModels={openModelLibrary}
-          permissionModeNotice={permissionModeNotice ? t(`composer.${permissionModeNotice}`) : null}
+          permissionModeError={permissionModeError ? t('composer.permissionModeSaveFailed') : null}
           permissionControlsDisabled={nativeComposer.controls?.settingsDisabled}
           nativeControls={nativeComposer.controls ? { ...nativeComposer.controls, settingsDisabled: nativeComposer.controls.settingsDisabled || permissionModeSaving } : undefined}
           backgroundContext={sessionMetadata.data?.capabilities.activities.supported ? {

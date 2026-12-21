@@ -541,20 +541,15 @@ export function useChatProviderState({
   const permissionSavesRef = useRef(new Map<string, { tail: Promise<unknown>; confirmed: {
     composer: PermissionMode; stored: string | null; last: string | null; selection: string | null;
   } }>());
-  // Brief feedback belongs to the view that issued the change and expires instead of implying the running turn changed.
-  const [permissionFeedback, setPermissionFeedback] = useState<{ sessionId: string; key: 'permissionModeNextTurn' | 'permissionModeSaveFailed' } | null>(null);
+  // Failed saves stay in the permission menu of the conversation that issued them.
+  const [permissionError, setPermissionError] = useState<{ sessionId: string } | null>(null);
   // Native policy controls wait for the ordinary permission saves to finish, so the two menus cannot overwrite each other.
   const [permissionSavingSessions, setPermissionSavingSessions] = useState<string[]>([]);
   const permissionViewRef = useRef(0);
   useLayoutEffect(() => {
     permissionViewRef.current += 1;
-    setPermissionFeedback(null);
+    setPermissionError(null);
   }, [selectedSessionId, currentSessionId, provider, newSessionTrigger, selectedProjectPath]);
-  useEffect(() => {
-    if (!permissionFeedback) return;
-    const timer = window.setTimeout(() => setPermissionFeedback(null), 6000);
-    return () => window.clearTimeout(timer);
-  }, [permissionFeedback]);
   const sessionSelectionRef = useRef(sessionSelection);
 
   /**
@@ -596,11 +591,6 @@ export function useChatProviderState({
   const isComposerTarget = useCallback((sessionId: string) => (
     composerSessionRef.current?.sessionId === sessionId
   ), []);
-  const notifyPermissionSettingsChange = useCallback((sessionId: string, status: 'saving' | 'saved') => {
-    if (composerSessionRef.current?.provider === 'codex' && isComposerTarget(sessionId)) {
-      setPermissionFeedback(status === 'saved' ? { sessionId, key: 'permissionModeNextTurn' } : null);
-    }
-  }, [isComposerTarget]);
   /** Native settings notifications hydrate the existing composer selections without issuing another write. */
   const applyNativeSessionSettings = useCallback((sessionId: string, settings: ProviderSessionSettings) => {
     const target = composerSessionRef.current;
@@ -611,7 +601,14 @@ export function useChatProviderState({
       const current = previous?.sessionId === sessionId ? previous : { provider: target.provider, sessionId, model: null, effort: null, permissionMode: null };
       const model = !saving.has('model') && typeof settings.model === 'string' ? settings.model : current.model;
       const effort = !saving.has('effort') && settings.effort !== undefined ? settings.effort : current.effort;
-      return model === current.model && effort === current.effort ? previous : { ...current, model, effort };
+      const nativePermission = target.provider === 'codex' && settings.approvalPolicy
+        ? settings.approvalPolicy !== 'never' ? 'default'
+          : settings.permissions === ':danger-full-access' ? 'bypassPermissions'
+            : settings.permissions === ':workspace' ? 'acceptEdits' : null
+        : null;
+      const permission = !saving.has('permissionMode') && nativePermission ? nativePermission : current.permissionMode;
+      return model === current.model && effort === current.effort && permission === current.permissionMode
+        ? previous : { ...current, model, effort, permissionMode: permission };
     });
   }, []);
 
@@ -768,7 +765,7 @@ export function useChatProviderState({
     const pick = ++permissionPickCountRef.current;
     permissionDefaultPickRef.current.set(lastModeKey, pick);
     const view = permissionViewRef.current;
-    setPermissionFeedback(null);
+    setPermissionError(null);
     setPermissionMode(nextMode);
 
     // Persist per provider as well as per session: a brand-new chat has no
@@ -823,7 +820,7 @@ export function useChatProviderState({
       // the restore effect sees no change and would leave the refused mode.
       if (isComposerTarget(target.sessionId)) {
         setPermissionMode((current) => (current === nextMode ? confirmed.composer : current));
-        if (permissionViewRef.current === view) setPermissionFeedback({ sessionId: target.sessionId, key: 'permissionModeSaveFailed' });
+        if (permissionViewRef.current === view) setPermissionError({ sessionId: target.sessionId });
       }
     };
     const submit = () => api.providers.setSessionActivePermissionMode(target.provider, target.sessionId, nextMode);
@@ -834,9 +831,6 @@ export function useChatProviderState({
             return;
           }
           Object.assign(confirmed, { composer: nextMode, stored: nextMode, last: nextMode, selection: nextMode });
-          if (permissionPickRef.current.get(target.sessionId) === pick && permissionViewRef.current === view) {
-            notifyPermissionSettingsChange(target.sessionId, 'saved');
-          }
         })
         .catch(rollBack)
         .finally(() => {
@@ -848,7 +842,7 @@ export function useChatProviderState({
         });
     permissionSavesRef.current.set(target.sessionId, { tail: save, confirmed });
     return trackSessionSave(target.sessionId, 'permissionMode', save);
-  }, [clearProjectSelectionField, isComposerTarget, notifyPermissionSettingsChange, provider, trackSessionSave]);
+  }, [clearProjectSelectionField, isComposerTarget, provider, trackSessionSave]);
 
   const cyclePermissionMode = useCallback(() => {
     const modes = getPermissionModesForProvider(provider);
@@ -1296,9 +1290,8 @@ export function useChatProviderState({
     currentProviderModel,
     currentProviderModelOptions,
     permissionMode,
-    permissionModeNotice: permissionFeedback && permissionFeedback.sessionId === composerSession?.sessionId ? permissionFeedback.key : null,
+    permissionModeError: permissionError?.sessionId === composerSession?.sessionId && permissionError !== null,
     permissionModeSaving: Boolean(composerSession && permissionSavingSessions.includes(composerSession.sessionId)),
-    notifyPermissionSettingsChange,
     pendingPermissionRequests,
     setPendingPermissionRequests,
     availablePermissionModes,

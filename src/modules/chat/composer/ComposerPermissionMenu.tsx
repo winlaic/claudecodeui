@@ -71,6 +71,8 @@ const getAppearance = (mode: PermissionMode | string): ModeAppearance =>
 
 type ComposerPermissionMenuProps = {
   permissionMode: PermissionMode;
+  pendingPermissionMode?: PermissionMode;
+  error?: string | null;
   /** Modes the active provider supports, in the order the backend reports them. */
   permissionModes: PermissionMode[];
   onSelectPermissionMode: (mode: PermissionMode) => void;
@@ -84,6 +86,8 @@ type ComposerPermissionMenuProps = {
  */
 function ComposerPermissionMenu({
   permissionMode,
+  pendingPermissionMode,
+  error,
   permissionModes,
   onSelectPermissionMode,
   providerLabel,
@@ -147,6 +151,8 @@ function ComposerPermissionMenu({
 
       {isOpen && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={heading}>
+          {pendingPermissionMode && pendingPermissionMode !== permissionMode && <p role="status" className="px-2.5 py-2 text-xs leading-5 text-muted-foreground">{t('composer.permissionModeNextTurn')}</p>}
+          {error && <p role="alert" className="px-2.5 py-2 text-xs text-destructive">{error}</p>}
           <ComposerMenuHeading>{heading}</ComposerMenuHeading>
           {permissionModes.map((mode) => {
             const appearance = getAppearance(mode);
@@ -156,13 +162,14 @@ function ComposerPermissionMenu({
                 key={mode}
                 icon={<ModeIcon className="h-4 w-4" />}
                 label={modeLabel(mode)}
-                description={t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined}
+                description={mode === pendingPermissionMode ? t('composer.permissionModePending') : t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined}
                 isSelected={mode === permissionMode}
                 onSelect={() => {
                   onSelectPermissionMode(mode);
                   setIsOpen(false);
                 }}
-                className={appearance.item}
+                disabled={disabled}
+                className={`${appearance.item} ${mode === pendingPermissionMode && mode !== permissionMode ? 'ring-1 ring-inset ring-primary/50' : ''}`}
               />
             );
           })}

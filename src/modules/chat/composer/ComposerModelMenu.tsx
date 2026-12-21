@@ -108,12 +108,14 @@ function ComposerModelMenu({
       {isOpen && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={ariaLabel}>
           {nativeControls && <>
+            {nativeControls.activeApprovalPolicy && nativeControls.settings.approvalPolicy !== nativeControls.activeApprovalPolicy && <p role="status" className="px-2.5 py-2 text-xs leading-5 text-muted-foreground">{t('composer.permissionModeNextTurn')}</p>}
             <ComposerMenuHeading>{t('composer.approvalPolicy')}</ComposerMenuHeading>
             {!nativeControls.settings.approvalPolicy && <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('composer.settingsUnknown', { defaultValue: 'Unknown' })}</p>}
             {(['on-request', 'untrusted', 'never'] as const).map((policy) => <ComposerMenuItem key={policy}
               label={t(`composer.approvalPolicies.${policy}`)}
               description={t(`composer.approvalPolicyDescriptions.${policy}`)}
-              isSelected={nativeControls.settings.approvalPolicy === policy} disabled={nativeControls.settingsDisabled}
+              isSelected={(nativeControls.activeApprovalPolicy ?? nativeControls.settings.approvalPolicy) === policy} disabled={nativeControls.settingsDisabled}
+              className={nativeControls.activeApprovalPolicy && nativeControls.activeApprovalPolicy !== policy && nativeControls.settings.approvalPolicy === policy ? 'ring-1 ring-inset ring-primary/50' : undefined}
               onSelect={() => { nativeControls.onSelectApprovalPolicy(policy); setIsOpen(false); }} />)}
             {(hasEffortSection || hasModelSection) && <ComposerMenuSeparator />}
           </>}

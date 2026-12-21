@@ -59,26 +59,54 @@ for (const width of [390, 1200]) test(`model management and next-turn permission
   const starts = calls().filter(call => call.method === 'turn/start').length;
   const interruptions = calls().filter(call => call.method === 'turn/interrupt').length;
   const permission = page.getByRole('button', { name: /How should Codex actions be approved/ });
-  const notice = page.getByRole('status').filter({ hasText: 'Permission settings saved for the next turn.' });
-  for (const mode of ['Bypass Permissions', 'Accept Edits', 'Default Mode']) {
+  const notice = page.getByText('The mode change will take effect on the next turn.', { exact: true });
+  for (const mode of ['Bypass Permissions', 'Accept Edits', 'Default Mode', 'Bypass Permissions']) {
     await permission.click();
     await page.getByRole('menuitemradio', { name: new RegExp(`^${mode}`) }).click();
-    await expect(notice).toBeVisible();
+    await expect(permission).toHaveAccessibleName(/^Default Mode:/);
+    await expect(notice).toHaveCount(0);
+    await expect.poll(() => calls().filter(call => call.method === 'thread/settings/update' && call.params.permissions).at(-1)?.params.permissions)
+      .toBe(mode === 'Bypass Permissions' ? ':danger-full-access' : ':workspace');
+    await permission.click();
+    const menu = page.getByRole('menu', { name: /How should Codex/ });
+    await expect(menu.getByRole('menuitemradio', { name: /^Default Mode/ })).toHaveAttribute('aria-checked', 'true');
+    if (mode === 'Default Mode') {
+      await expect(notice).toHaveCount(0);
+      expect(await menu.locator('button').evaluateAll(elements => elements.some(element => element.className.includes('ring-inset')))).toBe(false);
+    } else {
+      await expect(notice).toBeVisible();
+      const future = menu.getByRole('menuitemradio', { name: new RegExp(`^${mode}`) });
+      await expect(future).toHaveAttribute('aria-checked', 'false');
+      await expect(future).toHaveClass(/ring-inset/);
+    }
+    await page.keyboard.press('Escape');
     await expect(deny).toBeVisible();
   }
-  const updates = calls().filter(call => call.method === 'thread/settings/update' && call.params.permissions).slice(-3);
+  const updates = calls().filter(call => call.method === 'thread/settings/update' && call.params.permissions).slice(-4);
   expect(updates.map(call => [call.params.permissions, call.params.approvalPolicy])).toEqual([
-    [':danger-full-access', 'never'], [':workspace', 'never'], [':workspace', 'on-request'],
+    [':danger-full-access', 'never'], [':workspace', 'never'], [':workspace', 'on-request'], [':danger-full-access', 'never'],
   ]);
-  const bubble = (await notice.boundingBox())!;
-  expect(bubble.x).toBeGreaterThanOrEqual(0);
-  expect(bubble.x + bubble.width).toBeLessThanOrEqual(width);
+  await page.reload();
+  await expect(permission).toHaveAccessibleName(/^Default Mode:/);
+  await permission.click();
+  await expect(notice).toBeVisible();
   await page.screenshot({ path: `tmp/permission-timing-${width}.png`, animations: 'disabled' });
+  await page.keyboard.press('Escape');
   expect(calls().filter(call => call.method === 'turn/start')).toHaveLength(starts);
   expect(calls().filter(call => call.method === 'turn/interrupt')).toHaveLength(interruptions);
   await expect(input).toHaveText('Keep this unsent draft');
   await deny.click();
   await expect(deny).toHaveCount(0);
+  await expect(permission).toHaveAccessibleName(/^Default Mode:/);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+  await input.fill('approval fixture for the new permissions');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(deny).toBeVisible();
+  await expect(permission).toHaveAccessibleName(/^Bypass Permissions:/);
+  await permission.click();
+  await expect(notice).toHaveCount(0);
+  await expect(page.getByRole('menuitemradio', { name: /^Bypass Permissions/ })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await deny.click();
   expect(errors).toEqual([]);
 });

@@ -62,6 +62,8 @@ function startTurn(params: AnyRecord, reply: (result: AnyRecord) => void): void 
     state.turns.push(turn);
     save();
     history('event_msg', { type: 'task_started', turn_id: turn.id });
+    history('turn_context', { turn_id: turn.id, model: state.settings.model, approval_policy: state.settings.approvalPolicy,
+      active_permission_profile: { id: state.settings.permissions }, collaboration_mode: { mode: state.settings.mode } });
     reply({ turn });
     notify('turn/started', { turn });
     userItem(params);

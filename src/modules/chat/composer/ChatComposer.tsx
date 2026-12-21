@@ -63,6 +63,7 @@ type ChatComposerProps = {
   /** Whether the viewed session can currently be interrupted; threaded to the send menu's Stop row, which otherwise looks actionable while `onAbortSession` already no-ops. Defaults to true so existing callers and tests, which never had a non-interruptible turn, keep working. */
   canAbortSession?: boolean;
   permissionMode: PermissionMode;
+  pendingPermissionMode?: PermissionMode;
   availablePermissionModes: PermissionMode[];
   onSelectPermissionMode: (mode: PermissionMode) => void;
   providerLabel: string;
@@ -74,8 +75,8 @@ type ChatComposerProps = {
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
   onManageModels?: () => void;
-  /** A confirmed future-turn change, or a failed save, shown briefly above the input. */
-  permissionModeNotice?: string | null;
+  /** Failed permission saves are shown inside their menu, without a floating notice. */
+  permissionModeError?: string | null;
   permissionControlsDisabled?: boolean;
   /** Native session settings and compaction use the same controls as the ordinary composer. */
   nativeControls?: NativeComposerControls;
@@ -169,6 +170,7 @@ export default function ChatComposer({
   onAbortSession,
   canAbortSession = true,
   permissionMode,
+  pendingPermissionMode,
   availablePermissionModes,
   onSelectPermissionMode,
   providerLabel,
@@ -180,7 +182,7 @@ export default function ChatComposer({
   onSelectModel,
   modelsLoading,
   onManageModels,
-  permissionModeNotice,
+  permissionModeError,
   permissionControlsDisabled,
   nativeControls,
   operationScope = 'new',
@@ -326,10 +328,6 @@ export default function ChatComposer({
       : t('input.hintText.enter');
   return (
     <div className="chat-composer-shell relative flex-shrink-0 px-2 pb-2 pt-0 sm:px-4 sm:pb-4 md:px-4 md:pb-6">
-      {permissionModeNotice && <div role="status"
-        className="pointer-events-none absolute bottom-full right-3 z-[110] mb-2 max-w-[min(22rem,calc(100vw-2rem))] rounded-xl border border-border/60 bg-popover/95 px-3 py-2 text-xs leading-5 text-popover-foreground shadow-lg backdrop-blur-xl animate-in fade-in slide-in-from-bottom-1 motion-reduce:animate-none">
-        {permissionModeNotice}
-      </div>}
       {interactiveRequests.length > 0 && (
         <div className="mx-auto mb-3 chat-content-width">
           <PermissionRequestsBanner
@@ -562,6 +560,8 @@ export default function ChatComposer({
 
             <ComposerPermissionMenu
               permissionMode={permissionMode}
+              pendingPermissionMode={pendingPermissionMode}
+              error={permissionModeError}
               permissionModes={availablePermissionModes}
               disabled={permissionControlsDisabled}
               onSelectPermissionMode={onSelectPermissionMode}

@@ -15,17 +15,27 @@ const sourceKinds: ThreadSourceKind[] = ['cli', 'vscode', 'exec', 'appServer', '
 class CodexSessionMetadata implements IProviderSessionMetadata {
   private readonly observed = new WeakMap<CodexAppServerConnection, Map<string, ProviderSessionSettings>>();
   // Concurrent metadata consumers share one native hydration per thread and connection.
-  private readonly settingsLoads = new WeakMap<CodexAppServerConnection, Map<string, Promise<ProviderSessionSettings | undefined>>>();
+  private readonly settingsLoads = new WeakMap<CodexAppServerConnection, Map<string, ReturnType<typeof codexPersistedSettingsReader.read>>>();
+  // Turn snapshots stay frozen while the thread's editable settings continue changing.
+  private readonly lastTurns = new WeakMap<CodexAppServerConnection, Map<string, NonNullable<ProviderSessionMetadata['lastTurn']>>>();
 
   /** Main runtime registers before resume so native settings notifications are not missed. */
   observe(connection: CodexAppServerConnection): void {
     if (this.observed.has(connection)) return;
     const settings = new Map<string, ProviderSessionSettings>();
-    const loads = new Map<string, Promise<ProviderSessionSettings | undefined>>();
+    const loads = new Map<string, ReturnType<typeof codexPersistedSettingsReader.read>>();
+    const turns = new Map<string, NonNullable<ProviderSessionMetadata['lastTurn']>>();
     this.observed.set(connection, settings);
     this.settingsLoads.set(connection, loads);
+    this.lastTurns.set(connection, turns);
     connection.onNotification((method, raw) => {
-      if (method === 'thread/closed' || method === 'thread/deleted') { settings.delete((raw as { threadId: string }).threadId); return; }
+      if (method === 'thread/closed' || method === 'thread/deleted') { settings.delete((raw as { threadId: string }).threadId); turns.delete((raw as { threadId: string }).threadId); return; }
+      if (method === 'turn/started') {
+        const { threadId, turn } = raw as { threadId: string; turn: { id: string } };
+        const current = settings.get(threadId);
+        if (current) turns.set(threadId, { id: turn.id, settings: { ...current } });
+        return;
+      }
       if (method !== 'thread/settings/updated') return;
       const notification = raw as ThreadSettingsUpdatedNotification;
       const native = notification.threadSettings;
@@ -36,12 +46,13 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
         permissions: native.activePermissionProfile?.id,
       });
     });
-    connection.onExit(() => { settings.clear(); loads.clear(); });
+    connection.onExit(() => { settings.clear(); loads.clear(); turns.clear(); });
   }
 
-  private async loadSettings(connection: CodexAppServerConnection, threadId: string, filePath: string | null): Promise<ProviderSessionSettings | undefined> {
+  private async loadSettings(connection: CodexAppServerConnection, threadId: string, filePath: string | null): ReturnType<typeof codexPersistedSettingsReader.read> {
     const observed = this.observed.get(connection)?.get(threadId);
-    if (observed) return observed;
+    const lastTurn = this.lastTurns.get(connection)?.get(threadId);
+    if (observed && lastTurn) return { settings: observed, lastTurn };
     const loads = this.settingsLoads.get(connection)!;
     let load = loads.get(threadId);
     if (!load) {
@@ -52,7 +63,8 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
     }
     const persisted = await load;
     // Live notifications received during the file read remain authoritative.
-    return this.observed.get(connection)?.get(threadId) ?? persisted;
+    return { settings: this.observed.get(connection)?.get(threadId) ?? persisted.settings,
+      lastTurn: this.lastTurns.get(connection)?.get(threadId) ?? persisted.lastTurn };
   }
 
   /** Resume results expose settings even when the asynchronous update notification has not arrived. */
@@ -85,11 +97,11 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
       const rpc = new CodexProtocolClient(connection);
       const { thread } = await rpc.call('thread/read', { threadId: reference.nativeSessionId });
       const archived = await rpc.call('thread/list', { includedThreadIds: [thread.id], archived: true, limit: 1, sourceKinds });
-      const known = await this.loadSettings(connection, thread.id, thread.path);
+      const { settings: known, lastTurn } = await this.loadSettings(connection, thread.id, thread.path);
       return { nativeSessionId: thread.id, forkedFromId: thread.forkedFromId, title: thread.name, path: thread.path, archived: archived.data.some((entry) => entry.id === thread.id),
         historyMode: thread.historyMode, active: thread.status.type === 'active', modelProvider: thread.modelProvider,
         // Native thread summaries use null for unavailable values; a full observed resume remains authoritative.
-        settings: { ...known, model: thread.model ?? known?.model, effort: thread.reasoningEffort ?? known?.effort }, settingsKnown: Boolean(known?.mode) };
+        settings: { ...known, model: thread.model ?? known?.model, effort: thread.reasoningEffort ?? known?.effort }, settingsKnown: Boolean(known?.mode), lastTurn };
     });
   }
 

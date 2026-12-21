@@ -1,5 +1,5 @@
 import { codexRolloutStorage } from '@/modules/providers/list/codex/codex-rollout-storage.js';
-import type { AnyRecord, ProviderSessionSettings } from '@/shared/index.js';
+import type { AnyRecord, ProviderSessionMetadata, ProviderSessionSettings } from '@/shared/index.js';
 import { readObjectRecord } from '@/shared/index.js';
 
 function projectSettings(snapshot: AnyRecord): ProviderSessionSettings {
@@ -7,7 +7,9 @@ function projectSettings(snapshot: AnyRecord): ProviderSessionSettings {
   const mode = collaboration?.mode;
   const effort = snapshot.reasoning_effort ?? readObjectRecord(collaboration?.settings)?.reasoning_effort;
   const approvalPolicy = snapshot.approval_policy;
-  const permissions = readObjectRecord(snapshot.active_permission_profile)?.id;
+  const sandbox = readObjectRecord(snapshot.sandbox_policy)?.type;
+  const permissions = readObjectRecord(snapshot.active_permission_profile)?.id
+    ?? (sandbox === 'danger-full-access' ? ':danger-full-access' : sandbox === 'workspace-write' ? ':workspace' : undefined);
   return {
     model: typeof snapshot.model === 'string' ? snapshot.model : undefined,
     effort: typeof effort === 'string' ? effort : null,
@@ -20,12 +22,13 @@ function projectSettings(snapshot: AnyRecord): ProviderSessionSettings {
 
 /** Metadata uses native persisted checkpoints when its connection has no live settings; reading never loads or runs the thread. */
 export const codexPersistedSettingsReader = {
-  async read(filePath: string | null, threadId: string): Promise<ProviderSessionSettings | undefined> {
-    if (!filePath) return undefined;
+  async read(filePath: string | null, threadId: string): Promise<{ settings?: ProviderSessionSettings; lastTurn?: ProviderSessionMetadata['lastTurn'] }> {
+    if (!filePath) return {};
     let sourceId: string | undefined;
     let owned: ProviderSessionSettings | undefined;
     let applied: ProviderSessionSettings | undefined;
     let turn: ProviderSessionSettings | undefined;
+    let lastTurn: ProviderSessionMetadata['lastTurn'];
     for await (const line of codexRolloutStorage.readLines(filePath)) {
       let entry: AnyRecord | undefined;
       try { entry = readObjectRecord(JSON.parse(line)) ?? undefined; } catch { continue; }
@@ -48,8 +51,9 @@ export const codexPersistedSettingsReader = {
         }
       } else if (entry?.type === 'turn_context' && payload && sourceId === threadId) {
         turn = projectSettings(payload);
+        if (typeof payload.turn_id === 'string') lastTurn = { id: payload.turn_id, settings: turn };
       }
     }
-    return applied ?? turn;
+    return { settings: applied ?? turn, lastTurn };
   },
 };

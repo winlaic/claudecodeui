@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import '@/modules/i18n';
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import ComposerConversationModeMenu from '@/modules/chat/composer/ComposerConversationModeMenu';
+import ComposerPermissionMenu from '@/modules/chat/composer/ComposerPermissionMenu';
 import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeComposerControls';
 import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
 import { api } from '@/shared/api';
@@ -142,26 +143,51 @@ it('model management stays at the menu bottom, even when the catalog is empty', 
   expect(screen.queryByRole('menu')).toBeNull();
 });
 
-it('native approval settings announce next-turn timing only after a successful save in the same view', async () => {
-  let finish!: (response: Response) => void;
-  vi.spyOn(api.sessionMetadata, 'updateSettings').mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  const onPermissionSettingsChange = vi.fn();
-  const hook = renderHook(({ sessionId }) => useNativeComposerControls({ provider: 'codex', sessionId, draftScope: 'draft', snapshot: snapshot(),
-    onRefresh: vi.fn().mockResolvedValue(undefined), onPermissionSettingsChange }), { initialProps: { sessionId: 'session-a' } });
-  act(() => hook.result.current.controls!.onSelectApprovalPolicy('never'));
-  expect(onPermissionSettingsChange).toHaveBeenCalledExactlyOnceWith('session-a', 'saving');
-  await act(async () => finish(response({})));
-  expect(onPermissionSettingsChange).toHaveBeenLastCalledWith('session-a', 'saved');
-  onPermissionSettingsChange.mockClear();
-  act(() => hook.result.current.controls!.onSelectApprovalPolicy('on-request'));
-  await act(async () => finish(response({}, 409)));
-  expect(onPermissionSettingsChange).toHaveBeenCalledExactlyOnceWith('session-a', 'saving');
-  onPermissionSettingsChange.mockClear();
-  act(() => hook.result.current.controls!.onSelectApprovalPolicy('never'));
-  hook.rerender({ sessionId: 'session-b' });
-  hook.rerender({ sessionId: 'session-a' });
-  await act(async () => finish(response({})));
-  expect(onPermissionSettingsChange).toHaveBeenCalledExactlyOnceWith('session-a', 'saving');
+it('permission menus keep the current check separate from the outlined future choice and remove it on revert', () => {
+  const props = { permissionMode: 'default' as const, permissionModes: ['default', 'acceptEdits', 'bypassPermissions'] as const,
+    providerLabel: 'Codex', onSelectPermissionMode: vi.fn() };
+  const view = render(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} pendingPermissionMode="bypassPermissions" />);
+  fireEvent.click(screen.getByRole('button', { name: /^Default Mode:/ }));
+  expect(screen.getByRole('menuitemradio', { name: /^Default Mode/ }).getAttribute('aria-checked')).toBe('true');
+  const pending = screen.getByRole('menuitemradio', { name: /^Bypass Permissions/ });
+  expect(pending.getAttribute('aria-checked')).toBe('false');
+  expect(pending.className).toContain('ring-inset');
+  expect(screen.getByRole('status').textContent).toBe('The mode change will take effect on the next turn.');
+  view.rerender(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} pendingPermissionMode="acceptEdits" />);
+  expect(screen.getByRole('menuitemradio', { name: /^Accept Edits/ }).className).toContain('ring-inset');
+  expect(screen.getByRole('menuitemradio', { name: /^Bypass Permissions/ }).className).not.toContain('ring-inset');
+  view.rerender(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} />);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(screen.getAllByRole('menuitemradio').every(item => !item.className.includes('ring-inset'))).toBe(true);
+});
+
+it('native approval policy keeps the last started turn separate from future settings', () => {
+  const metadata = snapshot({ approvalPolicy: 'never' });
+  metadata.native!.lastTurn = { id: 'old-turn', settings: { approvalPolicy: 'on-request' } };
+  const hook = renderHook(({ data }) => useNativeComposerControls({ provider: 'codex', sessionId: 'a', draftScope: 'draft', snapshot: data, onRefresh: vi.fn() }),
+    { initialProps: { data: metadata } });
+  expect(hook.result.current.controls!.activeApprovalPolicy).toBe('on-request');
+  expect(hook.result.current.controls!.settings.approvalPolicy).toBe('never');
+  const next = snapshot({ approvalPolicy: 'never' });
+  next.native!.lastTurn = { id: 'new-turn', settings: { approvalPolicy: 'never' } };
+  hook.rerender({ data: next });
+  expect(hook.result.current.controls!.activeApprovalPolicy).toBe('never');
+});
+
+it('the native approval menu checks the current policy, outlines the future one, then removes pending styling when applied', () => {
+  const native = { ...controls({ approvalPolicy: 'never' }), activeApprovalPolicy: 'on-request' as const };
+  const props = { model: 'test', modelOptions: [], effort: 'default', effortOptions: [], modelsLoading: false,
+    onSelectModel: vi.fn(), onSelectEffort: vi.fn() };
+  const view = render(<ComposerModelMenu {...props} nativeControls={native} />);
+  fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
+  expect(screen.getByRole('menuitemradio', { name: /^On request/ }).getAttribute('aria-checked')).toBe('true');
+  const pending = screen.getByRole('menuitemradio', { name: /^Never ask/ });
+  expect(pending.className).toContain('ring-inset');
+  expect(pending.getAttribute('aria-checked')).toBe('false');
+  view.rerender(<ComposerModelMenu {...props} nativeControls={{ ...native, activeApprovalPolicy: 'never' }} />);
+  expect(screen.queryByRole('status')).toBeNull();
+  expect(pending.className).not.toContain('ring-inset');
+  expect(pending.getAttribute('aria-checked')).toBe('true');
 });
 
 it('conversation mode uses the composer menu surface and preserves unknown native choices', () => {

@@ -2224,6 +2224,8 @@ export type ProviderSessionSettings = { model?: string | null; effort?: string |
 /** Native controls shared by the chat coordinator and composer; settings refer to subsequent turns, compaction to the current thread. */
 export type NativeComposerControls = {
   settings: ProviderSessionSettings;
+  /** Policy frozen in the last started turn; settings.approvalPolicy is the saved next-turn choice. */
+  activeApprovalPolicy?: ProviderSessionSettings['approvalPolicy'];
   settingsDisabled: boolean;
   /** Distinguishes initial hydration, read failures and unavailable native modes from an effective selection. */
   settingsStatus?: 'loading' | 'ready' | 'error' | 'unavailable';
@@ -2251,7 +2253,7 @@ export type SessionMetadataOperation = { operationId: string; sessionId: string;
   title?: string; settings?: ProviderSessionSettings; origin?: 'native' | 'manual'; historyVersion?: number;
   status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; error?: string };
 /** Current metadata and availability for one app session, used by chat tool controls. */
-export type SessionMetadataSnapshot = { historyVersion?: number; native: { title: string | null; archived: boolean; historyMode: 'legacy' | 'paginated'; settings: ProviderSessionSettings; settingsKnown: boolean } | null; titleSource: 'manual' | 'native' | 'fallback' | 'legacy'; nativeArchiveSynced: boolean; capabilities: Record<'history' | 'metadata' | 'queue' | 'titles' | 'activities' | 'nativeRuns' | 'migration' | 'search', { supported: boolean; available: boolean; reason?: string }> };
+export type SessionMetadataSnapshot = { historyVersion?: number; native: { title: string | null; archived: boolean; historyMode: 'legacy' | 'paginated'; settings: ProviderSessionSettings; settingsKnown: boolean; lastTurn?: { id: string; settings: ProviderSessionSettings } } | null; titleSource: 'manual' | 'native' | 'fallback' | 'legacy'; nativeArchiveSynced: boolean; capabilities: Record<'history' | 'metadata' | 'queue' | 'titles' | 'activities' | 'nativeRuns' | 'migration' | 'search', { supported: boolean; available: boolean; reason?: string }> };
 
 //----------------- NATIVE INPUT QUEUE ------------
 /** Native pending input identity; its attachments are stored references, not browser File objects. */

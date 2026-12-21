@@ -26,9 +26,13 @@ export function useSessionMetadata(sessionId: string | null, subscribe: (listene
   }, [sessionId]);
   useEffect(() => {
     let stopped = false;
+    let turnId: string | undefined;
     queueMicrotask(() => { if (!stopped) void refresh(); });
     const stop = subscribe((event) => {
-      if (event.sessionId === sessionId && ['session_upserted', 'history_operation', 'session_metadata', 'complete'].includes(event.kind ?? '')) void refresh();
+      if (event.sessionId !== sessionId) return;
+      const newTurn = event.kind === 'status' && typeof event.turnId === 'string' && event.turnId !== turnId;
+      if (newTurn && typeof event.turnId === 'string') turnId = event.turnId;
+      if (['session_upserted', 'history_operation', 'session_metadata', 'complete'].includes(event.kind ?? '') || newTurn) void refresh();
     });
     return () => { stopped = true; stop(); };
   }, [refresh, sessionId, subscribe]);

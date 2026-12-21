@@ -450,15 +450,15 @@ test('Codex permission saves stay ordered, including a return to the original ch
   assert.equal(result.current.permissionModeSaving, true);
   await act(async () => gates[0].open());
   await waitFor(() => assert.equal(saved.length, 2));
-  assert.equal(result.current.permissionModeNotice, null);
+  assert.equal(result.current.permissionModeError, false);
   await act(async () => gates[1].open());
   await waitFor(() => assert.equal(saved.length, 3));
-  assert.equal(result.current.permissionModeNotice, null);
+  assert.equal(result.current.permissionModeError, false);
   await act(async () => gates[2].open());
   await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
   assert.equal(backend.row.permissionMode, 'default');
   assert.equal(result.current.permissionMode, 'default');
-  assert.equal(result.current.permissionModeNotice, 'permissionModeNextTurn');
+  assert.equal(result.current.permissionModeError, false);
 });
 
 test('failed consecutive picks restore the last confirmed mode and never announce success', async () => {
@@ -474,7 +474,7 @@ test('failed consecutive picks restore the last confirmed mode and never announc
   await act(async () => first.open());
   await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
   assert.equal(result.current.permissionMode, 'default');
-  assert.equal(result.current.permissionModeNotice, 'permissionModeSaveFailed');
+  assert.equal(result.current.permissionModeError, true);
 });
 
 test('a last failed pick restores an earlier pick that actually saved', async () => {
@@ -509,7 +509,7 @@ test('a permission save completed after leaving and returning to a conversation 
   rerender({ selectedSession: codex, currentSessionId: 'codex-1' });
   await act(async () => pending.open());
   await waitFor(() => assert.equal(result.current.permissionModeSaving, false));
-  assert.equal(result.current.permissionModeNotice, null);
+  assert.equal(result.current.permissionModeError, false);
 });
 
 test('a failed old session save cannot revert the same mode newly saved in another session', async () => {
@@ -527,7 +527,23 @@ test('a failed old session save cannot revert the same mode newly saved in anoth
   await act(async () => pending.open());
   assert.equal(localStorage.getItem('permissionMode-last-codex'), 'acceptEdits');
   assert.equal(result.current.permissionMode, 'acceptEdits');
-  assert.equal(result.current.permissionModeNotice, 'permissionModeNextTurn');
+  assert.equal(result.current.permissionModeError, false);
+});
+
+test('native future permission updates hydrate the choice without overwriting a newer save or another session', async () => {
+  backend.row.permissionMode = 'default';
+  const { result } = await renderProviderState({ id: 'codex-1', __provider: 'codex' } as ProjectSession);
+  await waitFor(() => assert.equal(result.current.permissionMode, 'default'));
+  act(() => result.current.applyNativeSessionSettings('codex-1', { approvalPolicy: 'never', permissions: ':danger-full-access' }));
+  assert.equal(result.current.permissionMode, 'bypassPermissions');
+  const pending = gate();
+  backend.beforeSave = pending.promise;
+  act(() => { result.current.selectPermissionMode('acceptEdits'); });
+  act(() => result.current.applyNativeSessionSettings('codex-1', { approvalPolicy: 'never', permissions: ':danger-full-access' }));
+  assert.equal(result.current.permissionMode, 'acceptEdits');
+  act(() => result.current.applyNativeSessionSettings('codex-2', { approvalPolicy: 'on-request', permissions: ':workspace' }));
+  assert.equal(result.current.permissionMode, 'acceptEdits');
+  await act(async () => pending.open());
 });
 
 test('a failed effort save rolls back only the effort', async () => {

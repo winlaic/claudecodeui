@@ -40,6 +40,7 @@ async function connectionHarness(t: TestContext) {
   return { connection, calls, filePath, thread,
     saveMode(mode: string) { return fs.appendFile(filePath, JSON.stringify(persisted(mode)) + '\n'); },
     exit() { for (const handler of exits) handler('connection closed'); },
+    startTurn(id: string) { for (const handler of notifications) handler('turn/started', { threadId: reference.nativeSessionId, turn: { id } }); },
     notify(settings: ProviderSessionSettings) {
       for (const handler of notifications) handler('thread/settings/updated', { threadId: reference.nativeSessionId,
         threadSettings: { ...settings, collaborationMode: { mode: settings.mode }, activePermissionProfile: { id: settings.permissions } } });
@@ -66,6 +67,7 @@ test('concurrent cold reads share hydration and warm reads use observed native u
   assert.ok(metadata.every((entry) => entry.settings.mode === 'plan'));
   assert.equal(read.mock.callCount(), 1);
   harness.notify({ mode: 'default', approvalPolicy: 'never', model: 'test-model', effort: 'high', permissions: ':workspace' });
+  harness.startTurn('observed-turn');
   assert.equal((await codexSessionMetadata.read(reference)).settings.mode, 'default');
   assert.equal(read.mock.callCount(), 1);
 });
@@ -113,7 +115,47 @@ test('older native histories use their own turn context and missing modes remain
     { type: 'session_meta', payload: { id: reference.nativeSessionId } },
     { type: 'turn_context', payload: { model: 'test-model', approval_policy: 'never', collaboration_mode: { mode: 'plan' } } },
   ].map((entry) => JSON.stringify(entry)).join('\n') + '\n');
-  assert.equal((await codexPersistedSettingsReader.read(harness.filePath, reference.nativeSessionId))?.mode, 'plan');
+  assert.equal((await codexPersistedSettingsReader.read(harness.filePath, reference.nativeSessionId)).settings?.mode, 'plan');
   await fs.writeFile(harness.filePath, JSON.stringify({ type: 'session_meta', payload: { id: reference.nativeSessionId } }) + '\n');
-  assert.equal(await codexPersistedSettingsReader.read(harness.filePath, reference.nativeSessionId), undefined);
+  assert.deepEqual(await codexPersistedSettingsReader.read(harness.filePath, reference.nativeSessionId), { settings: undefined, lastTurn: undefined });
+});
+
+test('observed turn permissions remain frozen through changes, reverting and completion until another turn starts', async (t) => {
+  const harness = await connectionHarness(t);
+  t.mock.method(codexAppServer, 'withConnection', async (run: (connection: CodexAppServerConnection) => Promise<unknown>) => run(harness.connection));
+  await codexSessionMetadata.read(reference);
+  const original = { mode: 'default', approvalPolicy: 'on-request', permissions: ':workspace' } as const;
+  harness.notify(original);
+  harness.startTurn('turn-one');
+  harness.notify({ ...original, permissions: ':danger-full-access', approvalPolicy: 'never' });
+  let metadata = await codexSessionMetadata.read(reference);
+  assert.equal(metadata.lastTurn?.settings.approvalPolicy, 'on-request');
+  assert.equal(metadata.settings.approvalPolicy, 'never');
+  harness.notify(original);
+  metadata = await codexSessionMetadata.read(reference);
+  assert.equal(metadata.lastTurn?.settings.approvalPolicy, metadata.settings.approvalPolicy);
+  assert.equal(metadata.lastTurn?.settings.permissions, metadata.settings.permissions);
+  harness.notify({ ...original, approvalPolicy: 'never' });
+  harness.startTurn('turn-two');
+  metadata = await codexSessionMetadata.read(reference);
+  assert.equal(metadata.lastTurn?.id, 'turn-two');
+  assert.equal(metadata.lastTurn?.settings.approvalPolicy, 'never');
+});
+
+test('cold reads recover the last owned turn separately from future settings, including after a restart', async (t) => {
+  const harness = await connectionHarness(t);
+  await fs.appendFile(harness.filePath, [
+    { type: 'turn_context', payload: { turn_id: 'turn-old', approval_policy: 'on-request', sandbox_policy: { type: 'workspace-write' } } },
+    { type: 'event_msg', payload: { type: 'thread_settings_applied', thread_id: reference.nativeSessionId,
+      thread_settings: { approval_policy: 'never', active_permission_profile: { id: ':danger-full-access' } } } },
+  ].map(row => JSON.stringify(row)).join('\n') + '\n');
+  t.mock.method(codexAppServer, 'withConnection', async (run: (connection: CodexAppServerConnection) => Promise<unknown>) => run(harness.connection));
+  let metadata = await codexSessionMetadata.read(reference);
+  assert.equal(metadata.settings.permissions, ':danger-full-access');
+  assert.equal(metadata.lastTurn?.settings.permissions, ':workspace');
+  assert.equal(metadata.lastTurn?.settings.approvalPolicy, 'on-request');
+  await fs.appendFile(harness.filePath, JSON.stringify({ type: 'turn_context', payload: { turn_id: 'turn-new', approval_policy: 'never', sandbox_policy: { type: 'danger-full-access' } } }) + '\n');
+  metadata = await codexSessionMetadata.read(reference);
+  assert.equal(metadata.lastTurn?.id, 'turn-new');
+  assert.equal(metadata.lastTurn?.settings.permissions, ':danger-full-access');
 });

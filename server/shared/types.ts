@@ -2084,6 +2084,8 @@ export type ProviderSessionMetadata = {
   modelProvider: string;
   settings: ProviderSessionSettings;
   settingsKnown: boolean;
+  /** Frozen settings of the latest native turn, distinct from editable settings for the next turn. */
+  lastTurn?: { id: string; settings: ProviderSessionSettings };
 };
 
 /** Isolated title request using the visible conversation's actual model provider. */

@@ -4,14 +4,13 @@ import { api, readApiJson } from '@/shared/api';
 import type { LLMProvider, NativeComposerControls, ProviderSessionSettings, SessionMetadataSnapshot } from '@/shared/types';
 
 /** ChatInterface integrates native settings and compaction with the existing composer, scoped to its current conversation. */
-export function useNativeComposerControls({ provider, sessionId, draftScope, snapshot, metadataError, onRefresh, onPermissionSettingsChange }: {
+export function useNativeComposerControls({ provider, sessionId, draftScope, snapshot, metadataError, onRefresh }: {
   provider: LLMProvider;
   sessionId: string | null;
   draftScope: string;
   snapshot: SessionMetadataSnapshot | null;
   metadataError?: string | null;
   onRefresh: () => Promise<void>;
-  onPermissionSettingsChange?: (sessionId: string, status: 'saving' | 'saved') => void;
 }): { controls: NativeComposerControls | undefined; startupSettings: ProviderSessionSettings | undefined } {
   const scope = sessionId ?? draftScope;
   // A new conversation retains only explicitly chosen settings until its first native thread is created.
@@ -19,9 +18,8 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
   // Per-conversation write state survives navigation while a native request is still awaiting its receipt.
   const [operations, setOperations] = useState<Record<string, { pending: boolean; error?: string }>>({});
   const currentScope = useRef(scope);
-  const viewRevision = useRef(0);
   const pendingScopes = useRef(new Set<string>());
-  useLayoutEffect(() => { currentScope.current = scope; viewRevision.current += 1; }, [scope]);
+  useLayoutEffect(() => { currentScope.current = scope; }, [scope]);
 
   const perform = useCallback(async (action: () => Promise<void>) => {
     if (currentScope.current !== scope || pendingScopes.current.has(scope)) return;
@@ -45,14 +43,9 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
     if (!sessionId) {
       setDraft((previous) => ({ scope, settings: { ...(previous?.scope === scope ? previous.settings : {}), ...settings } }));
     } else if (snapshot?.capabilities.metadata.available) {
-      const revision = viewRevision.current;
-      void perform(async () => {
-        if (settings.approvalPolicy) onPermissionSettingsChange?.(sessionId, 'saving');
-        await readApiJson(await api.sessionMetadata.updateSettings(sessionId, settings));
-        if (settings.approvalPolicy && currentScope.current === scope && viewRevision.current === revision) onPermissionSettingsChange?.(sessionId, 'saved');
-      });
+      void perform(async () => { await readApiJson(await api.sessionMetadata.updateSettings(sessionId, settings)); });
     }
-  }, [onPermissionSettingsChange, perform, scope, sessionId, snapshot?.capabilities.metadata.available]);
+  }, [perform, scope, sessionId, snapshot?.capabilities.metadata.available]);
 
   const operation = operations[scope];
   const dismissError = useCallback(() => setOperations((previous) => previous[scope]?.error
@@ -66,6 +59,7 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
     startupSettings,
     controls: {
       settings: sessionId ? snapshot?.native?.settings ?? {} : { mode: 'default', ...startupSettings },
+      activeApprovalPolicy: sessionId ? snapshot?.native?.lastTurn?.settings.approvalPolicy ?? snapshot?.native?.settings.approvalPolicy : startupSettings?.approvalPolicy,
       settingsDisabled: pending || Boolean(sessionId && !snapshot?.capabilities.metadata.available),
       settingsStatus: !sessionId ? 'ready' : metadataError ? 'error' : !snapshot ? 'loading' : snapshot.native?.settings.mode ? 'ready' : 'unavailable',
       settingsReadError: sessionId ? metadataError ?? undefined : undefined,
