@@ -269,12 +269,11 @@
         "desktop": "Saved for computers on this account. Phones and tablets use a separate profile.",
         "mobile": "Saved for phones and tablets on this account. Low effects is the default; computer settings are separate."
       },
-      "description": "Applies immediately to glass surfaces and controls, and saves automatically. Automatic preserves Glisse’s component and theme defaults. The running rainbow glow is unchanged.",
+      "description": "Applies immediately to glass surfaces and controls, and saves automatically. Tint follows the light or dark theme. The running rainbow glow is unchanged.",
       "preview": "Glass preview · move the sliders to compare",
       "previewButton": "Preview button",
       "reset": "Restore defaults",
       "automatic": "Automatic",
-      "opacity": "Tint opacity",
       "blur": {
         "label": "Background blur",
         "description": "Frost radius. Lower values keep the backdrop clearer."
@@ -298,10 +297,6 @@
       "shine": {
         "label": "Rim brightness",
         "description": "Rim lighting strength. Zero skips rendering the highlight map."
-      },
-      "tint": {
-        "label": "Glass tint",
-        "description": "Choose a tint color and its opacity. Automatic follows the theme."
       },
       "corners": {
         "label": "Corner shape",

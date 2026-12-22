@@ -19,8 +19,6 @@ export default function LiquidGlassSettings() {
   const { t } = useTranslation('settings');
   const { preferences, preset, isDefault, deviceGroup, updatePreferences, selectPreset } = useLiquidGlassPreferences();
   const text = (key: string) => t(`appearanceSettings.liquidGlass.${key}`);
-  const tint = preferences.tint ?? '#ffffff99';
-  const alpha = Math.round(parseInt(tint.slice(7, 9), 16) / 255 * 100);
 
   return <SettingsSection title="Liquid Glass" description={text('description')}>
     <p className="text-xs text-muted-foreground">{text(`device.${deviceGroup}`)}</p>
@@ -56,17 +54,6 @@ export default function LiquidGlassSettings() {
           </div>
         </SettingsRow>;
       })}
-      <SettingsRow label={text('tint.label')} description={text('tint.description')}
-        className="flex-col items-stretch gap-2 [&>div:last-child]:w-full">
-        <div className="flex items-center gap-3">
-          <input type="color" aria-label={text('tint.label')} value={tint.slice(0, 7)}
-            className="h-8 w-10 shrink-0 cursor-pointer rounded border border-input bg-transparent"
-            onChange={event => updatePreferences({ tint: `${event.target.value}${tint.slice(7, 9)}` })} />
-          <Slider aria-label={text('opacity')} className="min-w-0 flex-1" min={0} max={100} step={1} value={alpha}
-            onValueChange={value => updatePreferences({ tint: `${tint.slice(0, 7)}${Math.round(value / 100 * 255).toString(16).padStart(2, '0')}` })} />
-          <output className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{preferences.tint ? `${alpha}%` : text('automatic')}</output>
-        </div>
-      </SettingsRow>
       <SettingsRow label={text('corners.label')} className="flex-wrap">
         <Select aria-label={text('corners.label')} size="sm" value={preferences.corners ?? 'auto'}
           onValueChange={value => updatePreferences({ corners: value === 'auto' ? undefined : value as 'round' | 'squircle' })}

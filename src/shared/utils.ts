@@ -26,7 +26,6 @@ export function normalizeLiquidGlassPreferences(value: unknown): LiquidGlassPref
     const { min, max } = LIQUID_GLASS_CONTROLS[key];
     if (typeof number === 'number' && Number.isFinite(number)) result[key] = Math.min(max, Math.max(min, number));
   }
-  if (typeof saved.tint === 'string' && /^#[\da-f]{8}$/i.test(saved.tint)) result.tint = saved.tint;
   if (saved.corners === 'round' || saved.corners === 'squircle') result.corners = saved.corners;
   if (saved.stretch === 'normal' || saved.stretch === 'none') result.stretch = saved.stretch;
   if (saved.preset === 'low' || saved.preset === 'custom') result.preset = saved.preset;
@@ -44,18 +43,17 @@ export function isLiquidGlassRefractionDisabled(preferences: LiquidGlassPreferen
   return preferences.bend === 0;
 }
 
-/** Applies only explicit overrides directly to Glisse surfaces so component-local defaults cannot shadow them. */
+/** Applies theme-selected glass tint plus user-set optical overrides to Glisse surfaces. */
 export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): string {
-  const declarations: string[] = [];
+  const declarations: string[] = ['--lg-glass:#edf4ffb8'];
   for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
     const value = preferences[key];
     const { property, unit } = LIQUID_GLASS_CONTROLS[key];
     if (value !== undefined) declarations.push(`${property}:${value}${unit}`);
   }
-  if (preferences.tint) declarations.push(`--lg-glass:${preferences.tint}`);
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
-  let css = declarations.length ? `:root .lg-glass{${declarations.join(';')}}` : '';
+  let css = `:root .lg-glass{${declarations.join(';')}}:root[data-theme='dark'] .lg-glass{--lg-glass:#26384fc2}@media(prefers-color-scheme:dark){:root:not([data-theme='light']) .lg-glass{--lg-glass:#26384fc2}}`;
   // Removing blur() avoids scheduling even a zero-radius backdrop blur.
   if (preferences.blur === 0) css += ':root .lg-glass{backdrop-filter:var(--lg-filter,var(--lg-finish,none));-webkit-backdrop-filter:var(--lg-filter,var(--lg-finish,none))}';
   if (preferences.blur === 0 && preferences.bend === 0) css += ':root .lg-glass{backdrop-filter:none;-webkit-backdrop-filter:none}';

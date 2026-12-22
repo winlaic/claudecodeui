@@ -17,17 +17,18 @@ afterEach(() => {
 
 test('untrusted persisted values are bounded, invalid CSS and unknown properties are ignored', () => {
   expect(normalizeLiquidGlassPreferences({ blur: 200, bend: -20, dispersion: NaN, depth: Infinity, zoom: '2', shine: -1,
-    tint: 'red;}body{display:none', corners: 'bad', stretch: 'normal', extra: true })).toEqual({ blur: 32, bend: -3, shine: 0, stretch: 'normal' });
+    tint: '#11223388', corners: 'bad', stretch: 'normal', extra: true })).toEqual({ blur: 32, bend: -3, shine: 0, stretch: 'normal' });
   for (const value of [null, [], false, 'bad']) expect(normalizeLiquidGlassPreferences(value)).toEqual({});
-  expect(liquidGlassPreferenceCss({})).toBe('');
+  expect(liquidGlassPreferenceCss({})).toContain('--lg-glass:#edf4ffb8');
+  expect(liquidGlassPreferenceCss({})).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384fc2}");
 });
 
 test('live overrides persist through the existing store and reset only removes glass customizations', () => {
   writeUserPreference('uiPreferences', { keepProjectsExpanded: true, futureSetting: 42 });
   const { result } = renderHook(() => useLiquidGlassPreferences());
   const appearance = render(<LiquidGlassAppearance />);
-  act(() => result.current.updatePreferences({ blur: 2, dispersion: 1.2, tint: '#11223388' }));
-  expect(result.current.preferences).toMatchObject({ blur: 2, dispersion: 1.2, tint: '#11223388', preset: 'custom' });
+  act(() => result.current.updatePreferences({ blur: 2, dispersion: 1.2 }));
+  expect(result.current.preferences).toMatchObject({ blur: 2, dispersion: 1.2, preset: 'custom' });
   expect(appearance.container.textContent).toContain('--lg-blur:2px');
   expect(appearance.container.textContent).toContain('--lg-glass-dispersion:1.2');
   expect(JSON.parse(localStorage.getItem('user-preferences')!).liquidGlassDesktop.blur).toBe(2);
@@ -37,7 +38,7 @@ test('live overrides persist through the existing store and reset only removes g
   expect(result.current.preferences).toEqual({ bend: 1 });
   act(() => result.current.updatePreferences(null));
   expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42 });
-  expect(appearance.container.textContent).toBe('');
+  expect(appearance.container.textContent).toContain('--lg-glass:#edf4ffb8');
 });
 
 test('automatic enum selection removes that override and reset preserves unrelated preferences', () => {
@@ -91,6 +92,7 @@ test('phones and tablets default to low effects, can opt into full, and reset on
   expect(mobile.result.current.preset).toBe('full');
   expect(mobile.result.current.isDefault).toBe(false);
   expect(document.documentElement.hasAttribute('data-glisse-refraction')).toBe(false);
+  expect(appearance.container.textContent).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384fc2}");
   act(() => mobile.result.current.updatePreferences({ blur: 8 }));
   expect(mobile.result.current.preset).toBe('custom');
   act(() => mobile.result.current.updatePreferences(null));
