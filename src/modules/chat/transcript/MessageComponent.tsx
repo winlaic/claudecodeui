@@ -1,6 +1,6 @@
 import { memo, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Bot, BrainIcon, ImageIcon, Info, LoaderCircle, RotateCcwIcon, GitBranchIcon, PencilIcon, TriangleAlert, XIcon } from 'lucide-react';
+import { Archive, Bot, BrainIcon, CircleHelp, ImageIcon, Info, LoaderCircle, RotateCcwIcon, GitBranchIcon, PencilIcon, TriangleAlert, XIcon } from 'lucide-react';
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
@@ -122,6 +122,24 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
     assistantCopyContent.trim().length > 0 &&
     !isCommandOrFileEditToolResponse &&
     !message.isThinking;
+  const questionReplyMetadata = message.providerMetadata as { questionReplies?: unknown } | undefined;
+  const metadataQuestionReplies = Array.isArray(questionReplyMetadata?.questionReplies)
+    ? questionReplyMetadata.questionReplies.filter((reply): reply is { question: string; answer: string } => Boolean(reply && typeof reply === 'object'
+      && typeof (reply as Record<string, unknown>).question === 'string'
+      && typeof (reply as Record<string, unknown>).answer === 'string'))
+    : [];
+  const adjacentQuestion = message.type === 'user' && prevMessage?.type === 'assistant'
+    ? String(prevMessage.content || '').split(/\r?\n/).map(line => line.trim()).find(line => /[?？]\s*$/.test(line))
+    : undefined;
+  const userLines = String(message.content || '').split(/\r?\n/);
+  const inferredQuestionReplies = adjacentQuestion && userLines[0]?.trim() === adjacentQuestion
+    ? [{ question: adjacentQuestion, answer: userLines.slice(1).join('\n').trim() }]
+    : [];
+  const questionReplies = metadataQuestionReplies.length > 0 ? metadataQuestionReplies : inferredQuestionReplies;
+  const messageHistoryAnchor = provider === 'codex' ? message.transcriptAnchorId ?? message.turnId : message.transcriptAnchorId;
+  const messageWithHistoryAnchor = messageHistoryAnchor && !message.transcriptAnchorId
+    ? { ...message, transcriptAnchorId: messageHistoryAnchor }
+    : message;
 
 
   const formattedTime = useMemo(() => new Date(message.timestamp).toLocaleTimeString(), [message.timestamp]);
@@ -213,41 +231,57 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
             )}
             {userCopyContent.trim().length > 0 || (!message.images?.length && !message.files?.length) ? (
               <>
-              <div className="transcript-user-bubble">
-                <div dir="auto" className="break-words text-sm">
-                  <Markdown
-                    breaks
-                    className="prose prose-sm max-w-none dark:prose-invert"
-                  >
-                    {message.content}
-                  </Markdown>
+              {questionReplies.length > 0 ? (
+                <div className="flex flex-col items-end gap-1">
+                  {questionReplies.map((reply, index) => (
+                    <div key={`${reply.question}-${index}`} className="flex flex-col items-end gap-1">
+                      <div className="rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-left text-xs text-foreground shadow-sm dark:bg-primary/15">
+                        <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-primary">
+                          <CircleHelp className="h-3.5 w-3.5" aria-hidden />
+                          <span>系统问题</span>
+                        </div>
+                        <Markdown breaks className="prose prose-xs max-w-none dark:prose-invert">{reply.question}</Markdown>
+                      </div>
+                      <div className="transcript-user-bubble">
+                        <div dir="auto" className="break-words text-sm">
+                          <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{reply.answer}</Markdown>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
+              ) : (
+                <div className="transcript-user-bubble">
+                  <div dir="auto" className="break-words text-sm">
+                    <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{message.content}</Markdown>
+                  </div>
+                </div>
+              )}
                 <div className="flex items-center justify-end gap-1 px-3 text-[11px] text-muted-foreground/70">
-                  {onEditMessage && message.transcriptAnchorId && (
+                  {onEditMessage && messageHistoryAnchor && (
                     <button
                       type="button"
-                      onClick={() => onEditMessage(message)}
+                      onClick={() => onEditMessage(messageWithHistoryAnchor)}
                       title={t('message.editAndResend')}
                       aria-label={t('message.editAndResend')}
-                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                      className="rounded p-1 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground"
                     >
                       <PencilIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {onRevertFromMessage && message.transcriptAnchorId && (
-                    <button type="button" onClick={() => onRevertFromMessage(message)} title={t('historyOperation.revertTitle')} aria-label={t('historyOperation.revertTitle')}
-                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100">
+                  {onRevertFromMessage && messageHistoryAnchor && (
+                    <button type="button" onClick={() => onRevertFromMessage(messageWithHistoryAnchor)} title={t('historyOperation.revertTitle')} aria-label={t('historyOperation.revertTitle')}
+                      className="rounded p-1 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground">
                       <RotateCcwIcon className="h-3.5 w-3.5" />
                     </button>
                   )}
-                  {onForkFromMessage && message.transcriptAnchorId && (
+                  {onForkFromMessage && messageHistoryAnchor && (
                     <button
                       type="button"
-                      onClick={() => onForkFromMessage(message)}
+                      onClick={() => onForkFromMessage(messageWithHistoryAnchor)}
                       title={t('message.forkFromHere')}
                       aria-label={t('message.forkFromHere')}
-                      className="rounded p-1 opacity-0 transition-opacity hover:bg-muted focus-visible:opacity-100 group-hover:opacity-100"
+                      className="rounded p-1 text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:text-foreground"
                     >
                       <GitBranchIcon className="h-3.5 w-3.5" />
                     </button>

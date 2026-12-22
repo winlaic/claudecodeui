@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 import type { AnyRecord, NormalizedMessage } from '@/shared/index.js';
-import { parseFilesInputTag, createNormalizedMessage, generateMessageId, formatQuestionReply, readObjectRecord, readCodexMemoryCitations, readCodexProposedPlan, unifiedDiffToTexts, createCodexFileChangeInput } from '@/shared/index.js';
+import { parseFilesInputTag, createNormalizedMessage, generateMessageId, formatQuestionReply, parseQuestionReplyEnvelope, readObjectRecord, readCodexMemoryCitations, readCodexProposedPlan, unifiedDiffToTexts, createCodexFileChangeInput } from '@/shared/index.js';
 import { readNonEmptyString } from '@/shared/utils.js';
 
 
@@ -67,6 +67,7 @@ export class CodexMessageProjector {
             .join('\n')
           : String(raw.message.content || '');
       const parsedFiles = parseFilesInputTag(content);
+      const questionReplies = parseQuestionReplyEnvelope(parsedFiles.text);
       const rawImages = Array.isArray(raw.images) && raw.images.length > 0 ? raw.images : undefined;
       const files = parsedFiles.attachments.length > 0 ? parsedFiles.attachments : undefined;
       if (!parsedFiles.text.trim() && !rawImages && !files) {
@@ -82,6 +83,7 @@ export class CodexMessageProjector {
         content: formatQuestionReply(parsedFiles.text),
         images: rawImages,
         files,
+        ...(questionReplies ? { providerMetadata: { questionReplies } } : {}),
         // The enclosing turn, when the reader could name one. `baseId` is not
         // usable for this: Codex rows carry no id, so it is synthesized per
         // read and would address a different message every time.

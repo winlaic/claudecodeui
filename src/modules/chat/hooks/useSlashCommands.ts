@@ -4,7 +4,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react';
 import { safeLocalStorage } from '@/modules/chat/utils/chatStorage';
 import { useProjectSlashCommands } from '@/shared/hooks/useProjectSlashCommands';
 import type { LLMProvider, ComposerEditorHandle, ComposerEditorKeyEvent, Project, SlashCommand } from '@/shared/types';
-import { isSkillCommand } from '@/shared/utils';
+import { fuzzySearch, isSkillCommand } from '@/shared/utils';
 
 const COMMAND_QUERY_DEBOUNCE_MS = 150;
 
@@ -45,34 +45,19 @@ const filterSlashCommands = (
   commands: SlashCommand[],
   query: string,
 ): SlashCommand[] => {
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = query.trim().replace(/^[/\$]/, '');
   if (!normalizedQuery) {
     return commands;
   }
 
-  const commandPrefix = normalizedQuery.startsWith('/')
-    ? normalizedQuery
-    : `/${normalizedQuery}`;
-  const namePrefixMatches = commands.filter((command) =>
-    command.name.toLowerCase().startsWith(commandPrefix),
-  );
-
-  // Namespaced commands should behave like path completion. Once a provider
-  // namespace is typed, only exact command-prefix matches should stay visible.
-  if (normalizedQuery.includes(':') || namePrefixMatches.length > 0) {
-    return namePrefixMatches;
-  }
-
-  const nameSubstringMatches = commands.filter((command) =>
-    command.name.toLowerCase().includes(normalizedQuery),
-  );
-  if (nameSubstringMatches.length > 0) {
-    return nameSubstringMatches;
-  }
-
-  return commands.filter((command) =>
-    command.description?.toLowerCase().includes(normalizedQuery),
-  );
+  // `/` and `$` are provider syntax, not part of the searchable command name.
+  const searchableCommands = commands.map(command => ({
+    command,
+    name: command.name.replace(/^[/\$]/, ''),
+    description: command.description,
+  }));
+  return fuzzySearch(searchableCommands, normalizedQuery, ['name', 'description'])
+    .map(result => result.command);
 };
 
 export function useSlashCommands({
@@ -123,14 +108,10 @@ export function useSlashCommands({
   }, [projectCommands, selectedProject]);
 
   useEffect(() => {
-    if (!showCommandMenu) {
-      setSelectedCommandIndex(-1);
-    }
-  }, [showCommandMenu]);
-
-  useEffect(() => {
-    setFilteredCommands(filterSlashCommands(slashCommands, commandQuery));
-  }, [commandQuery, slashCommands]);
+    const matches = filterSlashCommands(slashCommands, commandQuery);
+    setFilteredCommands(matches);
+    setSelectedCommandIndex(showCommandMenu && matches.length > 0 ? 0 : -1);
+  }, [commandQuery, showCommandMenu, slashCommands]);
 
   const frequentCommands = useMemo(() => {
     if (!selectedProject || slashCommands.length === 0) {
@@ -273,9 +254,9 @@ export function useSlashCommands({
         return;
       }
 
-      // Match / at start of input OR after whitespace, capturing the /word up to cursor.
-      const slashPattern = /(?:^|\s)(\/\S*)$/;
-      const match = textBeforeCursor.match(slashPattern);
+      // Match either provider prefix at start of input or after whitespace.
+      const commandPattern = /(?:^|\s)([/\$]\S*)$/;
+      const match = textBeforeCursor.match(commandPattern);
 
       if (!match) {
         resetCommandMenuState();
@@ -313,7 +294,7 @@ export function useSlashCommands({
         return false;
       }
 
-      if (event.key === 'ArrowDown') {
+      if (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey)) {
         event.preventDefault();
         setSelectedCommandIndex((previousIndex) =>
           previousIndex < filteredCommands.length - 1 ? previousIndex + 1 : 0,
@@ -321,7 +302,7 @@ export function useSlashCommands({
         return true;
       }
 
-      if (event.key === 'ArrowUp') {
+      if (event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey)) {
         event.preventDefault();
         setSelectedCommandIndex((previousIndex) =>
           previousIndex > 0 ? previousIndex - 1 : filteredCommands.length - 1,
@@ -329,23 +310,16 @@ export function useSlashCommands({
         return true;
       }
 
-      if (event.key === 'Tab' || event.key === 'Enter') {
+      if (event.key === 'Enter') {
         event.preventDefault();
         // Until the user arrows through the menu nothing is highlighted, so both
-        // keys act on the first match — the entry the menu renders at the top.
+        // Enter acts on the first match — the entry the menu renders at the top.
         const targetCommand = filteredCommands[selectedCommandIndex >= 0 ? selectedCommandIndex : 0];
         if (!targetCommand) {
           return true;
         }
 
-        // Tab is completion, not submission: it only writes "<name> " into the
-        // input and closes the menu, so an argument can still be typed before
-        // Enter runs the command. Enter keeps executing the highlighted entry.
-        if (event.key === 'Tab') {
-          insertCommandIntoInput(targetCommand);
-        } else {
-          selectCommandFromKeyboard(targetCommand);
-        }
+        selectCommandFromKeyboard(targetCommand);
         return true;
       }
 

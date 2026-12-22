@@ -1,6 +1,9 @@
 /* Queue cards share question-card material; their status and actions keep their own semantics. */
 .composer-pending-card { --queue-accent: var(--primary); }
 
+/* Queue cards follow the composer frame instead of the wider transcript column. */
+.composer-pending-card.chat-content-width { max-width: min(60rem, 100%); }
+
 .composer-pending-card[data-failed="true"] {
   --queue-accent: 0 67% 52%;
   border-color: hsl(var(--queue-accent) / 0.22);

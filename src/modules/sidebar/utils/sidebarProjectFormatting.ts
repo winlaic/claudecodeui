@@ -8,6 +8,7 @@ import type {
   SessionWithProvider,
   SettingsProject,
 } from '@/shared/types';
+import { fuzzySearch } from '@/shared/utils';
 
 // Presentation data the sidebar derives from a session before rendering its row.
 type SessionViewModel = {
@@ -162,18 +163,9 @@ export const sortProjects = (
 };
 
 export const filterProjects = (projects: Project[], searchFilter: string): Project[] => {
-  const normalizedSearch = searchFilter.trim().toLowerCase();
-  if (!normalizedSearch) {
-    return projects;
-  }
-
-  return projects.filter((project) => {
-    const displayName = (project.displayName || project.projectId).toLowerCase();
-    // `project.path`/`fullPath` is the most useful search target now that the
-    // folder-derived name is gone; fall back to displayName above.
-    const searchPath = (project.path || project.fullPath || '').toLowerCase();
-    return displayName.includes(normalizedSearch) || searchPath.includes(normalizedSearch);
-  });
+  // `path`/`fullPath` remains searchable because a folder-derived name is no
+  // longer guaranteed; Fuse handles typos and non-contiguous characters.
+  return fuzzySearch(projects, searchFilter, ['displayName', 'projectId', 'path', 'fullPath']);
 };
 
 export const getTaskIndicatorStatus = (

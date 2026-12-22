@@ -395,6 +395,7 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
       // Set by the provider only on an assistant reply, and only when it knows
       // which model produced it, so every other row simply carries undefined.
       model: msg.model,
+      providerMetadata: msg.providerMetadata,
     };
 
     if (appendCompactionRow(msg, converted, sharedMetadata, {

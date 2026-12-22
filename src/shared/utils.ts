@@ -1,4 +1,5 @@
 import { clsx, type ClassValue } from 'clsx';
+import Fuse from 'fuse.js';
 import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
@@ -19,6 +20,19 @@ export function appPath(url: string): string {
   const base = typeof configured === 'string' ? configured.replace(/\/+$/, '') : '';
   if (!base || !url.startsWith('/') || url.startsWith('//')) return url;
   return `${base}${url}`;
+}
+
+/** Returns items whose configured text fields fuzzy-match the query, preserving the input order for an empty query. */
+export function fuzzySearch<T>(items: T[], query: string, keys: string[]): T[] {
+  const normalizedQuery = query.trim();
+  if (!normalizedQuery) return items;
+
+  return new Fuse(items, {
+    keys,
+    threshold: 0.38,
+    ignoreLocation: true,
+    minMatchCharLength: 1,
+  }).search(normalizedQuery).map(result => result.item);
 }
 
 // ---------------------------

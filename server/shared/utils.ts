@@ -1653,6 +1653,17 @@ export const SIDE_CONVERSATION_BOUNDARY_PROMPT = "Side conversation boundary.\n\
 
 // ---------------------------
 //----------------- QUESTION REPLY DISPLAY ------------
+/** Parses Codex's official async answer envelope into question/answer pairs; malformed envelopes are left to the normal text path. */
+export function parseQuestionReplyEnvelope(content: string): Array<{ question: string; answer: string }> | null {
+  const match = /<send_user_message_question_reply>([\s\S]*?)<\/send_user_message_question_reply>/.exec(content);
+  if (!match) return null;
+  try {
+    const replies: unknown = JSON.parse(match[1]);
+    if (!Array.isArray(replies) || replies.some((reply) => typeof reply?.question !== 'string' || typeof reply?.answer !== 'string')) return null;
+    return replies.map((reply) => ({ question: reply.question, answer: reply.answer }));
+  } catch { return null; }
+}
+
 /** History and live Codex adapters render official async answer envelopes as readable Q&A without exposing protocol tags. */
 export function formatQuestionReply(content: string): string {
   return content.replace(/<send_user_message_question_reply>([\s\S]*?)<\/send_user_message_question_reply>/g, (_match, json: string) => {

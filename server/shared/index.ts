@@ -20,7 +20,7 @@ export type { SessionForkAncestor } from './types.js';
 export type { CodexConversationMessage } from './types.js';
 export { extractCodexTextContent, isVisibleCodexResponseItem, readCodexConversationMessage, readCodexMemoryCitations, readCodexProposedPlan, unifiedDiffToTexts, createCodexFileChangeInput } from './utils.js';
 // Providers uses these transcript readers and formatters when projecting searchable and displayed content.
-export { generateMessageId, formatQuestionReply, readObjectRecord, truncateSubagentActivity, isClaudeNonTurnMessageRow, stripAnsiSequences } from './utils.js';
+export { generateMessageId, formatQuestionReply, parseQuestionReplyEnvelope, readObjectRecord, truncateSubagentActivity, isClaudeNonTurnMessageRow, stripAnsiSequences } from './utils.js';
 export { parseFilesInputTag } from './image-attachments.js';
 
 // Providers consumes the shared session contract and transcript attachment/unification helpers.
