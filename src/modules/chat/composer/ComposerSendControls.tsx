@@ -57,8 +57,11 @@ export default function ComposerSendControls({
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant="glass"
         style={{
-          color: '#fff',
-          '--lg-glass': `color-mix(in srgb, ${glassTint} 86%, transparent)`,
+          color: disabled ? 'color-mix(in srgb, #fff 58%, var(--lg-muted))' : '#fff',
+          '--lg-glass': disabled
+            ? `color-mix(in srgb, ${glassTint} 36%, var(--lg-field-glass))`
+            : `color-mix(in srgb, ${glassTint} 86%, transparent)`,
+          ...(disabled ? { '--lg-glass-active': `color-mix(in srgb, ${glassTint} 36%, var(--lg-field-glass))` } : {}),
         } as CSSProperties}
         destructive={stopsTurn}
         className="composer-send-primary"
