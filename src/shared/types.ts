@@ -13,7 +13,6 @@ export type LiquidGlassPreferences = {
   depth?: number;
   zoom?: number;
   shine?: number;
-  glow?: number;
   tint?: string;
   corners?: 'round' | 'squircle';
   stretch?: 'normal' | 'none';

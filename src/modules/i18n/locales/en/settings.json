@@ -316,10 +316,6 @@
         "low": "Low effects",
         "custom": "Custom"
       },
-      "glow": {
-        "label": "Running glow",
-        "description": "Animated rainbow light around the input. Snap to zero to remove the animation and its blurred layers."
-      },
       "off": "Off"
     },
     "composerGlass": {

@@ -25,11 +25,10 @@ export const LIQUID_GLASS_CONTROLS = {
   depth: { property: '--lg-glass-depth', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
   zoom: { property: '--lg-glass-zoom', min: 0.5, max: 2, step: 0.05, initial: 1, unit: '' },
   shine: { property: '--lg-rim-shine', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
-  glow: { property: '--composer-glow-opacity', min: 0, max: 1, step: 0.05, initial: 1, unit: '' },
 } as const;
 
 /** Low effects keeps theme tint and a soft frost, disabling the expensive optical and continuously animated layers. */
-export const LIQUID_GLASS_LOW_EFFECTS = { preset: 'low', blur: 6, bend: 0, dispersion: 0, shine: 0, glow: 0, stretch: 'none' } as const;
+export const LIQUID_GLASS_LOW_EFFECTS = { preset: 'low', blur: 6, bend: 0, dispersion: 0, shine: 0, stretch: 'none' } as const;
 
 /** The four buckets the git changes view sorts working-tree files into. */
 type GitStatusFileGroup = 'modified' | 'added' | 'deleted' | 'untracked';

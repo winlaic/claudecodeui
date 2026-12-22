@@ -313,10 +313,6 @@
         "low": "低特效",
         "custom": "自定义"
       },
-      "glow": {
-        "label": "运行光晕",
-        "description": "输入框周围的五彩旋转光晕。吸附到 0 后移除动画及其模糊图层。"
-      },
       "off": "关闭"
     },
     "composerGlass": {

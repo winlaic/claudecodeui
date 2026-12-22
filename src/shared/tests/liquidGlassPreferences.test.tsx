@@ -47,7 +47,7 @@ test('automatic enum selection removes that override and reset preserves unrelat
   expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42 });
 });
 
-test('zero snaps expensive effects off and low effects keeps frost while disabling optics', () => {
+test('zero snaps expensive glass effects off and low effects keeps frost while disabling optics', () => {
   expect(snapLiquidGlassValue('bend', 0.05)).toBe(0);
   expect(snapLiquidGlassValue('dispersion', 0.05)).toBe(0);
   expect(snapLiquidGlassValue('shine', 0.01)).toBe(0);
