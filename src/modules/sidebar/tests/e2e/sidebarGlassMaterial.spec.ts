@@ -91,7 +91,6 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     }));
     expect(materials.every(material => material.shadow === 'none')).toBe(true);
     expect(materials.every(material => material.blur === 'none' && material.filter === 'none')).toBe(true);
-    await expect(sidebar.locator('feDisplacementMap')).toHaveCount(0);
     await scroller.evaluate(element => { element.scrollTop = element.scrollHeight; });
     await expect(rows.last()).toBeInViewport();
     await expect(sidebar.locator('.liquid-sidebar-footer')).toHaveCount(0);

@@ -245,12 +245,12 @@ test('the trigger and the menu speak the user\'s language', async () => {
     assert.match(trigger.getAttribute('aria-label') ?? '', /^Mode planification : /);
 
     fireEvent.click(trigger);
-    const rows = getAllByRole('menuitemradio');
+    const rows = getAllByRole('menuitem').slice(0, MODES.length);
     assert.equal(rows.length, MODES.length);
     MODES.forEach((mode, index) => {
       assert.ok(rows[index].textContent?.startsWith(frChat.codex.modes[mode]), `${mode} row is in French`);
     });
-    assert.equal(getByRole('menu').lastElementChild?.textContent, frChat.composer.permissionCycleHint);
+    assert.match(getByRole('menu').textContent ?? '', new RegExp(`${frChat.composer.permissionCycleHint}$`));
   } finally {
     await act(async () => {
       await i18n.changeLanguage('en');
@@ -262,5 +262,5 @@ test('the menu ends by saying Tab in the message box switches modes', () => {
   const { getByRole } = renderMenu('default');
   fireEvent.click(getByRole('button'));
 
-  assert.equal(getByRole('menu').lastElementChild?.textContent, 'Press Tab in the message box to switch modes');
+    assert.match(getByRole('menu').textContent ?? '', /Press Tab in the message box to switch modes$/);
 });

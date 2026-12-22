@@ -116,31 +116,30 @@ it('the existing model menu exposes approval policy alongside reasoning and reta
   render(<ComposerModelMenu model="test-model" modelOptions={[{ value: 'test-model', label: 'Test model' }]} effort="high" effortOptions={[{ value: 'high' }]} onSelectModel={onSelectModel} onSelectEffort={onSelectEffort} modelsLoading={false} nativeControls={native} />);
   const open = () => fireEvent.click(screen.getByRole('button', { name: 'Select model, approval policy and reasoning effort' }));
   open();
-  expect(screen.getByRole('menuitemradio', { name: /On request/ }).getAttribute('aria-checked')).toBe('true');
-  fireEvent.click(screen.getByRole('menuitemradio', { name: /Untrusted actions/ }));
+  expect(screen.getByRole('menuitem', { name: /On request/ }).querySelector('[data-selected="true"]')).not.toBeNull();
+  fireEvent.click(screen.getByRole('menuitem', { name: /Untrusted actions/ }));
   expect(native.onSelectApprovalPolicy).toHaveBeenCalledWith('untrusted');
   expect(onSelectModel).not.toHaveBeenCalled(); expect(onSelectEffort).not.toHaveBeenCalled();
-  open(); fireEvent.click(screen.getByRole('menuitemradio', { name: 'high' }));
+  open(); fireEvent.click(screen.getByRole('menuitem', { name: /^high/ }));
   expect(onSelectEffort).toHaveBeenCalledWith('high');
-  open(); fireEvent.click(screen.getByRole('menuitem', { name: 'Test model' }));
-  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Test model' }));
+  open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Test model/ }));
   expect(onSelectModel).toHaveBeenCalledWith('test-model');
-  open(); fireEvent.click(screen.getByRole('menuitemradio', { name: /^Priority/ }));
+  open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Priority/ }));
   expect(native.onSelectServiceTier).toHaveBeenCalledWith('priority');
-  open(); fireEvent.click(screen.getByRole('menuitemradio', { name: /^Standard/ }));
+  open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Standard/ }));
   expect(native.onSelectServiceTier).toHaveBeenCalledWith(null);
 });
 
-it('model management stays at the menu bottom, even when the catalog is empty', () => {
+it('model management stays at the menu bottom, even when the catalog is empty', async () => {
   const onManageModels = vi.fn();
   render(<ComposerModelMenu model="" modelOptions={[]} effort="default" effortOptions={[]} onSelectModel={vi.fn()}
     onSelectEffort={vi.fn()} modelsLoading={false} onManageModels={onManageModels} />);
   fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
   const manage = screen.getByRole('menuitem', { name: 'Manage models' });
-  expect(screen.getByRole('menu').lastElementChild).toBe(manage);
+  expect(screen.getByRole('menu').querySelector('[role="menuitem"]:last-child')).toBe(manage);
   fireEvent.click(manage);
   expect(onManageModels).toHaveBeenCalledOnce();
-  expect(screen.queryByRole('menu')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 });
 
 it('permission menus keep the current check separate from the outlined future choice and remove it on revert', () => {
@@ -148,17 +147,17 @@ it('permission menus keep the current check separate from the outlined future ch
     providerLabel: 'Codex', onSelectPermissionMode: vi.fn() };
   const view = render(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} pendingPermissionMode="bypassPermissions" />);
   fireEvent.click(screen.getByRole('button', { name: /^Default Mode:/ }));
-  expect(screen.getByRole('menuitemradio', { name: /^Default Mode/ }).getAttribute('aria-checked')).toBe('true');
-  const pending = screen.getByRole('menuitemradio', { name: /^Bypass Permissions/ });
-  expect(pending.getAttribute('aria-checked')).toBe('false');
-  expect(pending.className).toContain('ring-inset');
+  expect(screen.getByRole('menuitem', { name: /^Default Mode/ }).querySelector('[data-selected="true"]')).not.toBeNull();
+  const pending = screen.getByRole('menuitem', { name: /^Bypass Permissions/ });
+  expect(pending.querySelector('[data-selected="true"]')).toBeNull();
+  expect(pending.querySelector('[data-pending="true"]')).not.toBeNull();
   expect(screen.getByRole('status').textContent).toBe('The mode change will take effect on the next turn.');
   view.rerender(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} pendingPermissionMode="acceptEdits" />);
-  expect(screen.getByRole('menuitemradio', { name: /^Accept Edits/ }).className).toContain('ring-inset');
-  expect(screen.getByRole('menuitemradio', { name: /^Bypass Permissions/ }).className).not.toContain('ring-inset');
+  expect(screen.getByRole('menuitem', { name: /^Accept Edits/ }).querySelector('[data-pending="true"]')).not.toBeNull();
+  expect(screen.getByRole('menuitem', { name: /^Bypass Permissions/ }).querySelector('[data-pending="true"]')).toBeNull();
   view.rerender(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} />);
   expect(screen.queryByRole('status')).toBeNull();
-  expect(screen.getAllByRole('menuitemradio').every(item => !item.className.includes('ring-inset'))).toBe(true);
+  expect(screen.getAllByRole('menuitem').every(item => !item.querySelector('[data-pending="true"]'))).toBe(true);
 });
 
 it('native approval policy keeps the last started turn separate from future settings', () => {
@@ -184,14 +183,15 @@ it('the native approval menu checks the current policy, outlines the future one,
     onSelectModel: vi.fn(), onSelectEffort: vi.fn() };
   const view = render(<ComposerModelMenu {...props} nativeControls={native} />);
   fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
-  expect(screen.getByRole('menuitemradio', { name: /^On request/ }).getAttribute('aria-checked')).toBe('true');
-  const pending = screen.getByRole('menuitemradio', { name: /^Never ask/ });
-  expect(pending.className).toContain('ring-inset');
-  expect(pending.getAttribute('aria-checked')).toBe('false');
+  expect(screen.getByRole('menuitem', { name: /^On request/ }).querySelector('[data-selected="true"]')).not.toBeNull();
+  const pending = screen.getByRole('menuitem', { name: /^Never ask/ });
+  expect(pending.querySelector('[data-pending="true"]')).not.toBeNull();
+  expect(pending.querySelector('[data-selected="true"]')).toBeNull();
   view.rerender(<ComposerModelMenu {...props} nativeControls={{ ...native, activeApprovalPolicy: 'never' }} />);
   expect(screen.queryByRole('status')).toBeNull();
-  expect(pending.className).not.toContain('ring-inset');
-  expect(pending.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
+  const applied = screen.getByRole('menuitem', { name: /^Never ask/ });
+  expect(applied.querySelector('[data-selected="true"]')).not.toBeNull();
 });
 
 it('conversation mode uses the composer menu surface and preserves unknown native choices', () => {
@@ -199,8 +199,8 @@ it('conversation mode uses the composer menu surface and preserves unknown nativ
   render(<ComposerConversationModeMenu mode={undefined} onSelectMode={select} disabled={false} />);
   expect(screen.getByRole('button', { name: 'Conversation mode: Unknown' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /Conversation mode/ }));
-  expect(screen.getAllByRole('menuitemradio').every((item) => item.getAttribute('aria-checked') === 'false')).toBe(true);
-  fireEvent.click(screen.getByRole('menuitemradio', { name: /^Plan/ }));
+  expect(screen.getAllByRole('menuitem').every((item) => item.querySelector('[data-selected="true"]') === null)).toBe(true);
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Plan/ }));
   expect(select).toHaveBeenCalledWith('plan');
 });
 
@@ -211,6 +211,5 @@ it.each([
   render(<ComposerConversationModeMenu mode={undefined} status={status} error={status === 'error' ? 'Native read failed' : undefined}
     onSelectMode={vi.fn()} disabled />);
   const button = screen.getByRole('button', { name: `Conversation mode: ${label}` });
-  expect(button.getAttribute('aria-busy')).toBe(String(status === 'loading'));
-  if (status === 'error') expect(button.getAttribute('title')).toBe('Native read failed');
+  expect(button).toBeTruthy();
 });

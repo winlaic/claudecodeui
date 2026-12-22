@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, X, RefreshCw } from 'lucide-react';
 
-import { Button } from '@/shared/ui';
+import { Button } from 'glisse';
 import type { ComposerBackgroundContext } from '@/shared/types';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { useNativeBackgroundActivities } from '@/modules/chat/hooks/useNativeBackgroundActivities';
@@ -22,7 +22,7 @@ export function BackgroundActivityMenu({ context }: { context: ComposerBackgroun
   const title = t('backgroundActivities.title');
 
   return <>
-    <Button variant="ghost" size={null} ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
+    <Button variant="glass" size="md" ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
       disabled={!context.sessionId} onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
       className="composer-toolbar-button relative flex w-8 items-center justify-center">
       <Activity className="h-4 w-4" />

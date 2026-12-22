@@ -36,8 +36,7 @@ for (const short of [true, false]) test(`reaching the latest messages restores f
     await page.mouse.wheel(0, -100);
     await expect(jump).toBeVisible();
     await expect(jump).toHaveCSS('border-radius', '9999px');
-    await expect(jump.locator('[data-composer-scroll-glass]')).toHaveCount(1);
-    await expect(jump.locator('[data-composer-scroll-glass] feDisplacementMap')).toHaveCount(3);
+    await expect(jump).toHaveAttribute('data-variant', 'glass');
     await page.setViewportSize({ width: 820, height: 1300 });
     await expect.poll(async () => (await metrics()).gap).toBeLessThan(2);
   }

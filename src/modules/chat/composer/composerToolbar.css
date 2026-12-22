@@ -1,44 +1,16 @@
 .composer-toolbar {
   column-gap: 8px;
-  row-gap: 6px;
+  row-gap: 8px;
+  align-items: center;
 }
 
-/* The shell owns backdrop sampling; controls stay translucent without their own filter. */
-button.composer-toolbar-button {
-  height: 32px;
+/* Glisse owns the material; this only provides the composer layout and edge alignment. */
+.composer-toolbar-button {
   flex-shrink: 0;
-  border: 1px solid hsl(var(--foreground) / 0.07);
-  border-radius: 10px;
-  border-bottom-left-radius: var(--composer-toolbar-bl, 10px);
-  border-bottom-right-radius: var(--composer-toolbar-br, 10px);
-  background: rgb(255 255 255 / 64%);
   color: hsl(var(--muted-foreground));
-  font-size: 12px;
-  font-weight: 500;
-  box-shadow: none;
-  transition: background-color 150ms ease, color 150ms ease;
 }
-
-button.composer-toolbar-button:hover,
-button.composer-toolbar-button[aria-expanded='true'] {
-  background: rgb(255 255 255 / 78%);
-  color: hsl(var(--foreground));
-}
-
-button.composer-toolbar-button:active {
-  background: rgb(255 255 255 / 84%);
-}
-
-.dark button.composer-toolbar-button {
-  border-color: hsl(var(--foreground) / 0.09);
-  background: rgb(210 222 245 / 11%);
-}
-
-.dark button.composer-toolbar-button:hover,
-.dark button.composer-toolbar-button[aria-expanded='true'] { background: rgb(210 222 245 / 16%); }
-.dark button.composer-toolbar-button:active { background: rgb(210 222 245 / 20%); }
-
-button.composer-toolbar-button:disabled { opacity: 0.4; }
+.composer-toolbar-button:hover,
+.composer-toolbar-button[aria-expanded='true'] { color: hsl(var(--foreground)); }
 .composer-toolbar-button[data-tone='auto'] { color: #305da8; }
 .composer-toolbar-button[data-tone='acceptEdits'] { color: #34734d; }
 .composer-toolbar-button[data-tone='bypassPermissions'] { color: #a05a20; }
@@ -47,6 +19,28 @@ button.composer-toolbar-button:disabled { opacity: 0.4; }
 .dark .composer-toolbar-button[data-tone='acceptEdits'] { color: #a0cdae; }
 .dark .composer-toolbar-button[data-tone='bypassPermissions'] { color: #e3b187; }
 
-@media (prefers-reduced-motion: reduce) {
-  button.composer-toolbar-button { transition: none; }
+.composer-picker > .lg-button {
+  max-width: 14rem;
+  min-width: 2rem;
+}
+.composer-picker > .lg-button[data-icon='only']:has(.composer-picker-name) {
+  width: auto;
+  padding-inline: 14px;
+}
+.composer-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-picker-name--permission { max-width: 11rem; }
+.composer-picker-option {
+  display: flex;
+  min-width: 12rem;
+  align-items: flex-start;
+  gap: .65rem;
+}
+.composer-picker-option[data-pending='true'] {
+  outline: 1px solid color-mix(in srgb, var(--lg-fill), transparent 45%);
+  outline-offset: 2px;
 }

@@ -1,14 +1,12 @@
-import { memo, useCallback, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Menu } from 'glisse';
 import { ClipboardList, MessageSquare } from 'lucide-react';
 
-import { Button } from '@/shared/ui';
 import type { NativeComposerControls, ProviderSessionSettings } from '@/shared/types';
-import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
-import { ComposerMenuHeading, ComposerMenuItem, ComposerMenuSurface } from '@/modules/chat/composer/ComposerMenuPrimitives';
+import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';
 
-/** ChatComposer places the native conversation mode between its model and permission menus. */
+/** ChatComposer uses Glisse's menu for the native conversation mode. */
 function ComposerConversationModeMenu({ mode, status, error, onSelectMode, disabled }: {
   mode: ProviderSessionSettings['mode'];
   status?: NativeComposerControls['settingsStatus'];
@@ -17,35 +15,20 @@ function ComposerConversationModeMenu({ mode, status, error, onSelectMode, disab
   disabled: boolean;
 }) {
   const { t } = useTranslation('chat');
-  // The popover opens independently of model selection and never changes the input draft.
-  const [isOpen, setIsOpen] = useState(false);
-  const close = useCallback(() => setIsOpen(false), []);
-  const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen, close);
   const Icon = mode === 'plan' ? ClipboardList : MessageSquare;
   const label = status === 'loading' ? t('composer.conversationModeLoading', { defaultValue: 'Loading mode…' })
     : status === 'error' ? t('composer.conversationModeReadFailed', { defaultValue: 'Could not load mode' })
     : mode ? t(`composer.conversationModes.${mode}`)
     : t('composer.conversationModeUnavailable', { defaultValue: 'Unknown' });
   const heading = t('composer.conversationMode');
-
-  return <>
-    <Button variant="ghost" size={null} ref={triggerRef} type="button" disabled={disabled}
-      onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
-      className="composer-toolbar-button flex w-8 items-center gap-1.5 p-0 sm:w-auto sm:px-2.5"
-      aria-haspopup="menu" aria-expanded={isOpen} aria-label={`${heading}: ${label}`} aria-busy={status === 'loading'} title={error ?? heading}>
-      <Icon className="h-4 w-4 shrink-0" />
-      <span className="hidden sm:inline">{label}</span>
-    </Button>
-    {isOpen && anchor && createPortal(
-      <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={heading}>
-        <ComposerMenuHeading>{heading}</ComposerMenuHeading>
-        {(['default', 'plan'] as const).map((value) => <ComposerMenuItem key={value}
-          label={t(`composer.conversationModes.${value}`)} description={t(`composer.conversationModeDescriptions.${value}`)}
-          isSelected={mode === value} disabled={disabled}
-          onSelect={() => { onSelectMode(value); setIsOpen(false); }} />)}
-      </ComposerMenuSurface>, document.body,
-    )}
-  </>;
+  return <Menu className="composer-picker" inert={disabled || undefined} aria-disabled={disabled || undefined}
+    aria-label={`${heading}: ${label}`} aria-busy={status === 'loading'} title={error ?? heading}
+    icon={<><Icon /><span className="composer-picker-name">{label}</span></>}
+    items={(['default', 'plan'] as const).map(value => ({
+      label: <ComposerPickerOption label={t(`composer.conversationModes.${value}`)}
+        description={t(`composer.conversationModeDescriptions.${value}`)} selected={mode === value} />,
+      disabled, onSelect: () => onSelectMode(value),
+    }))} />;
 }
 
 export default memo(ComposerConversationModeMenu);

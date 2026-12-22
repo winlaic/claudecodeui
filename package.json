@@ -18,8 +18,7 @@
     "dist-server/",
     "scripts/",
     "README.md",
-    "vendor/codex-app-server-protocol/",
-    "vendor/liquid-glass-react/"
+    "vendor/codex-app-server-protocol/"
   ],
   "homepage": "https://cloudcli.ai",
   "repository": {
@@ -206,13 +205,13 @@
     "dompurify": "^3.4.7",
     "express": "^4.18.2",
     "fuse.js": "^7.0.0",
+    "glisse": "^1.0.2",
     "gray-matter": "^4.0.3",
     "i18next": "^25.7.4",
     "ignore": "^7.0.6",
     "jsonwebtoken": "^9.0.2",
     "jszip": "^3.10.1",
     "katex": "^0.16.25",
-    "liquid-glass-react": "1.1.1",
     "lucide-react": "^0.515.0",
     "mermaid": "^11.16.1",
     "mime-types": "^3.0.1",

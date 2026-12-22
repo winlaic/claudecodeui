@@ -4,9 +4,6 @@ export default {
   content: [
     "./index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
-    // rdev ships utility class names in its published component rather than a stylesheet.
-    "./node_modules/liquid-glass-react/dist/*.js",
-    "./vendor/liquid-glass-react/**/*.tsx",
   ],
   theme: {
     container: {

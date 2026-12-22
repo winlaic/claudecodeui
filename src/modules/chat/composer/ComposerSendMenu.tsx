@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronUpIcon } from 'lucide-react';
 
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
-import { Button } from '@/shared/ui/Button';
+import { Button } from 'glisse';
 import {
   ComposerMenuItem,
   ComposerMenuSeparator,
@@ -57,7 +57,7 @@ function ShortcutHint({ children }: { children: string }) {
 }
 
 /** ComposerSendControls uses this menu for explicit delivery choices. Stop remains the last destructive action during a response. */
-export default function ComposerSendMenu({ state, variant = 'default', isAvailable = true, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
+export default function ComposerSendMenu({ state, variant = 'filled', isAvailable = true, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
@@ -94,7 +94,8 @@ export default function ComposerSendMenu({ state, variant = 'default', isAvailab
         ref={triggerRef}
         type="button"
         variant={variant}
-        size="icon"
+        size="md"
+        destructive={state === 'responding'}
         onClick={() => {
           updateAnchor();
           setIsOpen((current) => !current);

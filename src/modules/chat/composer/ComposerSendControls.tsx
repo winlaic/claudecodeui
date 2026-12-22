@@ -29,7 +29,7 @@ export default function ComposerSendControls({
   const { t } = useTranslation('chat');
   const hasMenu = (state === 'responding' || state === 'background') && hasInput;
   const stopsTurn = state === 'responding' && !hasInput;
-  const variant = stopsTurn ? 'destructive' : 'default';
+  const variant = 'filled' as const;
   const steers = state === 'responding' && canSteer;
   const label = stopsTurn ? t('input.stop') : steers ? t('sendMenu.steer.label') : t('input.send');
   const action = state === 'transcribing' ? 'transcribing' : stopsTurn ? 'stop' : steers ? 'steer' : 'send';
@@ -53,6 +53,7 @@ export default function ComposerSendControls({
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant={variant}
+        destructive={stopsTurn}
         className="composer-send-primary min-w-0 w-full px-3 shadow-none"
         onClick={onClick}
         disabled={disabled}

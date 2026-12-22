@@ -23,6 +23,7 @@ import {
 } from '@/modules/chat/composer/PromptInput';
 import { ComposerInputEditor } from '@/modules/chat/composer/editor/ComposerInputEditor';
 import CommandMenu from '@/modules/chat/composer/CommandMenu';
+import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
 import ComposerRunGlow from '@/modules/chat/composer/ComposerRunGlow';
 import ComposerAttachment from '@/modules/chat/composer/ComposerAttachment';
 import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejectionNotice';
@@ -389,7 +390,6 @@ export default function ChatComposer({
       )}
 
       {!hasQuestionPanel && <div className="composer-input-frame relative z-0 mx-auto chat-content-width">
-        <ComposerRunGlow active={isAgentWorking} />
         {showFileDropdown && filteredFiles.length > 0 && (
           <div
             ref={fileDropdownRef}
@@ -437,6 +437,9 @@ export default function ChatComposer({
           status={isLoading ? 'streaming' : 'ready'}
           className={isInputExpanded ? 'chat-input-expanded' : ''}
         >
+          <div className="composer-editor-surface">
+          <ComposerGlassMaterial />
+          <ComposerRunGlow active={isAgentWorking} />
           {(attachmentRejections.length > 0 || attachedFiles.length > 0 || quotedSelection || transcriptComments.length > 0) && (
             <PromptInputHeader className="flex flex-col gap-2">
               {(quotedSelection || transcriptComments.length > 0) && <div className="flex flex-wrap gap-2">
@@ -472,6 +475,7 @@ export default function ChatComposer({
               onKeyDown={onEditorKeyDown} onPaste={onEditorPaste} onExpandedChange={onInputExpandedChange}
               placeholder={`${placeholder} ${submitHint}`} />
         </PromptInputBody>
+        </div>
 
         <PromptInputFooter className="flex-wrap">
           <PromptInputTools className="min-w-0">

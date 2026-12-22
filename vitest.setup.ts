@@ -21,3 +21,23 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
 }
+
+if (typeof window !== 'undefined' && typeof window.ResizeObserver !== 'function') {
+  window.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as typeof ResizeObserver;
+}
+
+if (typeof window !== 'undefined') {
+  window.HTMLCanvasElement.prototype.getContext = (() => ({
+    createLinearGradient: () => ({ addColorStop() {} }),
+    fillRect() {},
+    clearRect() {},
+    drawImage() {},
+    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+    putImageData() {},
+  })) as typeof window.HTMLCanvasElement.prototype.getContext;
+  window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,';
+}

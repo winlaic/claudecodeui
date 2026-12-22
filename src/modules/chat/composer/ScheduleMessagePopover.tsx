@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Clock } from 'lucide-react';
 
-import { Button } from '@/shared/ui';
+import { Button } from 'glisse';
 import { cn } from '@/shared/utils';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import {
@@ -63,7 +63,7 @@ export function ScheduleMessagePopover({ disabled, onSchedule }: ScheduleMessage
 
   return (
     <>
-      <Button variant="ghost" size={null}
+      <Button variant="glass" size="md"
         ref={triggerRef}
         type="button"
         disabled={disabled}

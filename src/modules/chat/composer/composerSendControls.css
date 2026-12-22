@@ -1,31 +1,7 @@
-@property --composer-send-hue {
-  syntax: '<number>';
-  inherits: true;
-  initial-value: 264;
-}
-
-.composer-send-controls[data-action] {
-  --composer-send-hue: 264;
-  /* Constant perceptual lightness/chroma keep the hue change from washing out. */
-  --composer-send-color: oklch(0.55 0.2 var(--composer-send-hue));
-  transition: --composer-send-hue 240ms ease-in-out;
-}
-
-.composer-send-controls[data-action='stop'] {
-  /* 385deg is 25deg red: +121deg takes the shorter route through purple. */
-  --composer-send-hue: 385;
-}
-
-.composer-send-controls[data-action] :is(.composer-send-primary, .composer-send-menu-trigger) {
-  background-color: var(--composer-send-color);
-}
-
 .composer-send-controls .composer-send-primary {
   width: 100%;
-  border-radius: 10px;
-  border-bottom-left-radius: var(--composer-toolbar-bl, 10px);
-  border-bottom-right-radius: var(--composer-toolbar-br, 10px);
-  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 240ms ease;
+  min-width: 0;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .composer-send-controls[data-has-menu='true'] .composer-send-primary {
@@ -35,8 +11,20 @@
 }
 
 .composer-send-controls .composer-send-menu-trigger {
-  border-top-right-radius: 10px;
-  border-bottom-right-radius: var(--composer-toolbar-br, 10px);
+  position: absolute;
+  top: 0;
+  right: 0;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 180ms ease, visibility 0s linear 180ms;
+}
+
+.composer-send-controls .composer-send-menu-trigger[data-available='true'] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
 }
 
 .composer-send-content {
@@ -62,61 +50,8 @@
   transform: none;
 }
 
-/* Availability owns the fade, including while the native button is disabled. */
-.composer-send-controls .composer-send-menu-trigger[data-available] {
-  position: absolute;
-  top: 0;
-  right: 0;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 180ms ease, visibility 0s linear 180ms;
-}
-
-.composer-send-menu-trigger::before {
-  position: absolute;
-  left: 0;
-  top: 6px;
-  height: 20px;
-  width: 1px;
-  content: '';
-  background: hsl(var(--primary-foreground) / 0.2);
-  opacity: 0;
-  transition: opacity 180ms ease;
-}
-
-.composer-send-menu-trigger > svg {
-  transform: translateY(-6px);
-  rotate: 0deg;
-  transition: transform 220ms ease, rotate 180ms ease;
-}
-
-.composer-send-controls .composer-send-menu-trigger[data-available='true'] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transition-delay: 0s;
-}
-
-.composer-send-menu-trigger[data-available='true']::before {
-  opacity: 1;
-}
-
-.composer-send-menu-trigger[data-available='true'] > svg {
-  transform: none;
-}
-
-.composer-send-menu-trigger[aria-expanded='true'] > svg {
-  rotate: 180deg;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .composer-send-controls[data-action],
   .composer-send-controls .composer-send-primary,
   .composer-send-action,
-  .composer-send-controls .composer-send-menu-trigger,
-  .composer-send-menu-trigger::before,
-  .composer-send-menu-trigger > svg {
-    transition: none;
-  }
+  .composer-send-menu-trigger { transition: none; }
 }

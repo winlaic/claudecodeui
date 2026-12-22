@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { ActivityIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@/shared/ui';
+import { Button } from 'glisse';
 
 type TokenUsageSummaryProps = {
   usage: Record<string, unknown> | null;
@@ -50,7 +50,7 @@ function TokenUsageSummary({ usage, onClick }: TokenUsageSummaryProps) {
   const usedTokens = readUsageNumber(usage?.used) || inputTokens + outputTokens;
 
   return (
-    <Button variant="ghost" size={null}
+    <Button variant="glass" size="md"
       type="button"
       onClick={onClick}
       className="composer-toolbar-button inline-flex items-center gap-1.5 px-2.5 tabular-nums"

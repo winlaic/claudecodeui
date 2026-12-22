@@ -1,10 +1,10 @@
 import * as React from 'react';
+import { Button } from 'glisse';
 import { SendHorizonalIcon, SquareIcon } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
-import { Button, Tooltip } from '@/shared/ui';
+import { Tooltip } from '@/shared/ui';
 import { useComposerHeightMotion } from '@/modules/chat/hooks/useComposerHeightMotion';
-import { ComposerGlassMaterial } from '@/modules/chat/composer/ComposerGlassMaterial';
 import { useComposerToolbarCorners } from '@/modules/chat/hooks/useComposerToolbarCorners';
 import '@/modules/chat/composer/composerToolbar.css';
 
@@ -46,13 +46,12 @@ export const PromptInput = React.forwardRef<HTMLFormElement, PromptInputProps>(
           ref={formRef}
           data-slot="prompt-input"
           className={cn(
-            'liquid-input relative overflow-hidden rounded-[var(--composer-input-radius,1.25rem)] border border-border/50 transition-all duration-200',
+            'relative',
             className
           )}
           {...props}
         >
-          <ComposerGlassMaterial />
-          <div ref={contentRef} data-slot="prompt-input-content">{children}</div>
+          <div ref={contentRef} data-slot="prompt-input-content" className="flex flex-col gap-3">{children}</div>
         </form>
       </PromptInputContext.Provider>
     );
@@ -66,14 +65,14 @@ PromptInput.displayName = 'PromptInput';
 export const PromptInputHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
->(({ className, ...props }, ref) => (
-  <div
+>(({ className, ...props }, ref) => {
+  return <div
     ref={ref}
     data-slot="prompt-input-header"
     className={cn('px-3 pt-3', className)}
     {...props}
-  />
-));
+  />;
+});
 PromptInputHeader.displayName = 'PromptInputHeader';
 
 /* ─── PromptInputBody ────────────────────────────────────────────── */
@@ -105,7 +104,7 @@ export const PromptInputFooter = React.forwardRef<
   return <div
     ref={footerRef}
     data-slot="prompt-input-footer"
-    className={cn('composer-toolbar flex items-center justify-between p-2', className)}
+    className={cn('composer-toolbar flex items-center justify-between', className)}
     {...props}
   />;
 });
@@ -146,12 +145,13 @@ export const PromptInputButton = React.forwardRef<HTMLButtonElement, PromptInput
       <Button
         ref={ref}
         type="button"
-        variant="ghost"
-        size="icon"
-        className={cn('composer-toolbar-button h-8 w-8 [&_svg]:size-4', className)}
+        size="md"
+        icon={React.Children.toArray(children).find(child => React.isValidElement(child) && child.type !== 'span')}
+        aria-label={typeof tooltip?.content === 'string' ? tooltip.content : undefined}
+        className={cn('composer-toolbar-button relative shrink-0', className)}
         {...props}
       >
-        {children}
+        {React.Children.toArray(children).filter(child => React.isValidElement(child) && child.type === 'span')}
       </Button>
     );
 
@@ -186,7 +186,7 @@ export type PromptInputSubmitProps = React.ComponentProps<typeof Button>;
 
 /** Send/stop button used by chat's ComposerSendControls. */
 export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInputSubmitProps>(
-  ({ className, children, variant = 'default', ...props }, ref) => {
+  ({ className, children, variant = 'filled', ...props }, ref) => {
     // The status comes from the PromptInput root, which is the only place it is set.
     const { status } = usePromptInput();
     const isActive = status === 'submitted' || status === 'streaming';
@@ -196,8 +196,8 @@ export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInput
         ref={ref}
         type={isActive ? 'button' : 'submit'}
         variant={variant}
-        size="icon"
-        className={cn('h-8 w-8 shrink-0 rounded-lg', className)}
+        size="md"
+        className={cn('shrink-0', className)}
         {...props}
       >
         {children ?? (isActive ? (

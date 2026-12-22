@@ -6,6 +6,21 @@ import type { ComposerMenuAnchor } from '@/shared/types';
 
 import '@/modules/chat/composer/composerMenuSurface.css';
 
+/** Chat's Glisse pickers share a readable option label, current check and pending outline. */
+export function ComposerPickerOption({ label, description, selected, pending }: {
+  label: ReactNode;
+  description?: ReactNode;
+  selected?: boolean;
+  pending?: boolean;
+}) {
+  return <span className="composer-picker-option" data-selected={selected || undefined} data-pending={pending || undefined}>
+    <span className="min-w-0 flex-1"><span className="block">{label}</span>
+      {description && <span className="mt-0.5 block text-xs opacity-60">{description}</span>}
+    </span>
+    {selected && <Check aria-label="✓" />}
+  </span>;
+}
+
 /**
  * Chat's model, permission, conversation mode, send, schedule and background
  * activity menus share this surface. Intrinsic width is independent of its

@@ -1,6 +1,6 @@
-import { memo, useCallback, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { memo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Menu } from 'glisse';
 import {
   AlertTriangle,
   Bot,
@@ -11,15 +11,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { Button } from '@/shared/ui';
 import type { PermissionMode } from '@/shared/types';
-import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { usePermissionNameFit } from '@/modules/chat/hooks/usePermissionNameFit';
-import {
-  ComposerMenuHeading,
-  ComposerMenuItem,
-  ComposerMenuSurface,
-} from '@/modules/chat/composer/ComposerMenuPrimitives';
+import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';
 
 type ModeAppearance = {
   icon: LucideIcon;
@@ -94,9 +88,10 @@ function ComposerPermissionMenu({
   disabled = false,
 }: ComposerPermissionMenuProps) {
   const { t } = useTranslation('chat');
-  const [isOpen, setIsOpen] = useState(false);
-  const close = useCallback(() => setIsOpen(false), []);
-  const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen, close, 22 * 16);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const bindTrigger = useCallback((element: HTMLDivElement | null) => {
+    triggerRef.current = element?.querySelector('button') ?? null;
+  }, []);
   const modeLabel = (mode: PermissionMode) =>
     t(`codex.modes.${mode}`, { defaultValue: getAppearance(mode).label || mode });
   const activeModeLabel = modeLabel(permissionMode);
@@ -121,67 +116,31 @@ function ComposerPermissionMenu({
     defaultValue: 'How should {{provider}} actions be approved?',
   });
 
-  return (
-    <>
-      <Button variant="ghost" size={null}
-        ref={triggerRef}
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          updateAnchor();
-          setIsOpen((current) => !current);
-        }}
-        className={`composer-toolbar-button flex min-w-8 max-w-40 items-center justify-center gap-1.5 sm:max-w-48 ${isNameShown ? 'px-2.5' : 'w-8'}`}
-        data-tone={permissionMode}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        // The mode name leads the accessible name, so what a screen reader
-        // announces starts with what the button shows.
-        aria-label={t('composer.permissionTriggerLabel', {
-          mode: activeModeLabel,
-          heading,
-          defaultValue: '{{mode}}: {{heading}}',
-        })}
-        title={t('input.clickToChangeMode')}
-      >
-        <ActiveIcon className="h-4 w-4 shrink-0" />
-        {/* Named, not just drawn: the mode decides what the next message may change. */}
-        {isNameShown && <span data-slot="permission-mode-label" className="truncate">{activeModeLabel}</span>}
-      </Button>
-
-      {isOpen && anchor && createPortal(
-        <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={heading}>
-          {pendingPermissionMode && pendingPermissionMode !== permissionMode && <p role="status" className="px-2.5 py-2 text-xs leading-5 text-muted-foreground">{t('composer.permissionModeNextTurn')}</p>}
-          {error && <p role="alert" className="px-2.5 py-2 text-xs text-destructive">{error}</p>}
-          <ComposerMenuHeading>{heading}</ComposerMenuHeading>
-          {permissionModes.map((mode) => {
-            const appearance = getAppearance(mode);
-            const ModeIcon = appearance.icon;
-            return (
-              <ComposerMenuItem
-                key={mode}
-                icon={<ModeIcon className="h-4 w-4" />}
-                label={modeLabel(mode)}
-                description={mode === pendingPermissionMode ? t('composer.permissionModePending') : t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined}
-                isSelected={mode === permissionMode}
-                onSelect={() => {
-                  onSelectPermissionMode(mode);
-                  setIsOpen(false);
-                }}
-                disabled={disabled}
-                className={`${appearance.item} ${mode === pendingPermissionMode && mode !== permissionMode ? 'ring-1 ring-inset ring-primary/50' : ''}`}
-              />
-            );
-          })}
-          <ComposerMenuHeading>
-            {t('composer.permissionCycleHint', { defaultValue: 'Press Tab in the message box to switch modes' })}
-          </ComposerMenuHeading>
-        </ComposerMenuSurface>,
-        document.body,
-      )}
-    </>
-  );
+  const hasPending = Boolean(pendingPermissionMode && pendingPermissionMode !== permissionMode);
+  return <Menu ref={bindTrigger} className="composer-picker" inert={disabled || undefined}
+    aria-disabled={disabled || undefined}
+    aria-label={t('composer.permissionTriggerLabel', {
+      mode: activeModeLabel, heading, defaultValue: '{{mode}}: {{heading}}',
+    })} title={t('input.clickToChangeMode')}
+    icon={<><ActiveIcon />{isNameShown && <span data-slot="permission-mode-label" className="composer-picker-name composer-picker-name--permission">{activeModeLabel}</span>}</>}
+    items={[
+      ...(hasPending ? [{ label: <span role="status">{t('composer.permissionModeNextTurn')}</span>, disabled: true }] : []),
+      ...(error ? [{ label: <span role="alert">{error}</span>, disabled: true }] : []),
+      ...permissionModes.map(mode => {
+        const ModeIcon = getAppearance(mode).icon;
+        return {
+          icon: <ModeIcon />,
+          label: <ComposerPickerOption label={modeLabel(mode)} selected={mode === permissionMode}
+            pending={hasPending && mode === pendingPermissionMode}
+            description={hasPending && mode === pendingPermissionMode ? t('composer.permissionModePending')
+              : t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined} />,
+          disabled, onSelect: () => onSelectPermissionMode(mode),
+        };
+      }),
+      'separator',
+      { label: t('composer.permissionCycleHint', { defaultValue: 'Press Tab in the message box to switch modes' }), disabled: true },
+    ]} />;
 }
 
-/** Memoized: the composer re-renders on every keystroke and none of this menu's props change while typing. */
+/** Memoized: the composer re-renders on every keystroke. */
 export default memo(ComposerPermissionMenu);

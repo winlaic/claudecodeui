@@ -1,31 +1,16 @@
-/* Sample the real backdrop once; native text and controls sit above the optical layer. */
-.liquid-workspace .liquid-input:has(> [data-composer-glass]) {
-  background: transparent;
-  border-color: transparent;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+.composer-editor-surface {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--composer-input-radius, 1.75rem);
 }
 
 .composer-glass-material {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
 }
 
-.composer-glass-material * { pointer-events: none; }
-.composer-glass-material > div,
-.composer-glass-material > span,
-.composer-glass-material .glass { transition: none !important; }
-.composer-glass-material .glass { box-shadow: none !important; }
-.composer-glass-material__tint { background: rgb(var(--glass-overlay-surface)); }
-.liquid-input > [data-slot="prompt-input-content"] { position: relative; z-index: 1; }
-
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .composer-glass-material { display: none; }
-  .liquid-workspace .liquid-input:has(> [data-composer-glass]) {
-    background: hsl(var(--background));
-    border-color: hsl(var(--border));
-  }
+.composer-editor-surface > :not(.composer-glass-material, .composer-run-glow) {
+  position: relative;
 }
