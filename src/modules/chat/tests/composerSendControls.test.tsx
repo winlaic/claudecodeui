@@ -57,8 +57,8 @@ it('the primary steering button submits directly while the right half only opens
   expect(primary.querySelector('.lucide-corner-up-right')).not.toBeNull();
   expect(primary.getAttribute('data-variant')).toBeNull();
   expect(primary.className).toContain('lg-glass');
-  expect(primary.getAttribute('data-tint')).not.toBeNull();
-  expect(primary.getAttribute('style')).toContain('--lg-glass');
+  expect(primary.getAttribute('data-tint')).toBeNull();
+  expect(primary.getAttribute('style')).toContain('background-color');
   fireEvent.click(primary);
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('menu')).toBeNull();

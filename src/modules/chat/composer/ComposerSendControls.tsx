@@ -1,5 +1,4 @@
 import type { ComponentProps, MouseEventHandler } from 'react';
-import type { CSSProperties } from 'react';
 import { CornerUpRight, Loader2, SendHorizonal, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -57,8 +56,10 @@ export default function ComposerSendControls({
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant="glass"
-        tint={glassTint}
-        style={{ '--lg-glass': `color-mix(in srgb, ${glassTint} 26%, var(--lg-field-glass))` } as CSSProperties}
+        style={{
+          color: glassTint,
+          backgroundColor: `color-mix(in srgb, var(--lg-field-glass) 72%, ${glassTint} 28%)`,
+        }}
         destructive={stopsTurn}
         className="composer-send-primary"
         onClick={onClick}
