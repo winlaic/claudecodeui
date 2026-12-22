@@ -1,3 +1,7 @@
+.composer-input-frame {
+  container: composer / inline-size;
+}
+
 .composer-toolbar {
   column-gap: 8px;
   row-gap: 8px;
@@ -60,7 +64,21 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 767px) {
+/* Compact labels according to the chat column, including when a sidebar is open. */
+@container composer (width < 900px) {
+  .composer-toolbar-settings > .composer-picker { flex: 0 0 40px; min-width: 0; }
+  .composer-token-summary { width: 40px; padding-inline: 0; }
+  .composer-token-summary > span,
+  .composer-picker-name { display: none; }
+  .composer-picker .lg-button[data-icon='only']:has(.composer-picker-name) {
+    width: 40px !important;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+}
+
+@container composer (width < 640px) {
   .composer-toolbar > [data-slot='prompt-input-tools'] {
     width: 100%;
     gap: 6px;
@@ -77,23 +95,12 @@
     padding-block: 3px;
     margin-block: -3px;
   }
-  .composer-toolbar-settings > .composer-picker { flex: 0 1 auto; min-width: 0; }
   .composer-toolbar-settings > .composer-send-controls { margin-left: auto; }
-  .composer-token-summary { width: 40px; padding-inline: 0; }
-  .composer-picker-name { display: none; }
   .composer-picker .lg-menu-card { width: min(200px, calc(100vw - 9rem)); }
-  .composer-picker .lg-button[data-icon='only']:has(.composer-picker-name) {
-    width: 40px !important;
-    min-width: 40px;
-    padding-inline: 0 !important;
-    justify-content: center;
-  }
 }
 
-/* Tablet widths have enough room for one compact toolbar row, but not for four
-   long picker labels beside the optional tools. Keep the same icon language as
-   phone layout without allowing the footer to wrap into a second row. */
-@media (min-width: 768px) and (max-width: 1100px) {
+/* Only split into two rows when the actual composer cannot fit compact controls. */
+@container composer (min-width: 640px) {
   .composer-toolbar {
     flex-wrap: nowrap !important;
     min-width: 0;
@@ -105,17 +112,5 @@
   }
   .composer-toolbar-settings {
     gap: 6px;
-  }
-  .composer-toolbar-settings > .composer-picker {
-    flex: 0 0 40px;
-  }
-  .composer-toolbar-settings .composer-picker-name {
-    display: none;
-  }
-  .composer-toolbar-settings > .composer-picker > .lg-button {
-    width: 40px !important;
-    min-width: 40px;
-    padding-inline: 0 !important;
-    justify-content: center;
   }
 }
