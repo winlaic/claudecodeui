@@ -87,6 +87,23 @@ it('an empty running composer retains one-tap Stop without the redundant options
   expect(screen.queryByRole('menu')).toBeNull();
 });
 
+it('keeps both action layers mounted for a reversible stop/steer crossfade', () => {
+  const view = controls({ state: 'responding', supportsSteering: true, canSteer: true, hasInput: false });
+  const primary = screen.getByRole('button', { name: 'Stop' });
+  const stop = primary.querySelector('[data-action="stop"]');
+  const steer = primary.querySelector('[data-action="steer"]');
+  expect(stop?.getAttribute('data-active')).toBe('true');
+  expect(steer?.getAttribute('data-active')).toBe('false');
+  view.rerender({ hasInput: true });
+  expect(screen.getByRole('button', { name: 'Steer' })).toBe(primary);
+  expect(primary.querySelector('[data-action="stop"]')).toBe(stop);
+  expect(primary.querySelector('[data-action="steer"]')).toBe(steer);
+  expect(steer?.getAttribute('data-active')).toBe('true');
+  view.rerender({ hasInput: false });
+  expect(stop?.getAttribute('data-active')).toBe('true');
+  expect(steer?.getAttribute('data-active')).toBe('false');
+});
+
 it('a non-interruptible session disables the primary Stop', () => {
   const view = controls({ state: 'responding', hasInput: false, canAbortSession: false });
   const stop = screen.getByRole('button', { name: 'Stop' });

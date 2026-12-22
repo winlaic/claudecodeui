@@ -17,7 +17,7 @@
 }
 
 .composer-send-controls[data-has-menu='true'] .composer-send-primary {
-  width: auto;
+  width: calc(100% - 48px);
 }
 
 .composer-send-controls .composer-send-menu-trigger {
@@ -25,29 +25,50 @@
   right: 0;
 }
 
-.composer-send-menu-trigger[data-available='false'] { display: none; }
-.composer-send-menu-trigger[data-available='true'] { animation: composer-send-options-enter 180ms ease-out; }
-
-@keyframes composer-send-options-enter {
-  from { opacity: 0; transform: translateX(-4px) scale(.92); }
-  to { opacity: 1; transform: none; }
+.composer-send-menu-trigger[data-available] {
+  transition: opacity 180ms var(--lg-ease), transform 240ms var(--lg-ease), visibility 0s, background-color 200ms;
+}
+.composer-send-controls .composer-send-menu-trigger[data-available='false'] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-4px) scale(.92);
+  transition-duration: 100ms, 160ms, 0s, 200ms;
+  transition-delay: 0s, 0s, 160ms, 0s;
+}
+.composer-send-menu-trigger[data-available='true'] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 60ms, 60ms, 0s, 0s;
 }
 
 .composer-send-content {
   display: grid;
+  width: 100%;
   min-width: 0;
   pointer-events: none;
 }
 
 .composer-send-action {
+  grid-area: 1 / 1;
   display: inline-flex;
   min-width: 0;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  opacity: 0;
+  transform: translateY(4px) scale(.96);
+  transition: opacity 180ms var(--lg-ease), transform 240ms var(--lg-ease);
+}
+
+.composer-send-action[data-active='true'] {
+  opacity: 1;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .composer-send-controls .composer-send-primary,
+  .composer-send-action,
   .composer-send-menu-trigger { transition: none; animation: none; }
 }

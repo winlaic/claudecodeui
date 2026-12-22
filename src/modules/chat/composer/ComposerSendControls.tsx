@@ -63,8 +63,8 @@ export default function ComposerSendControls({
         title={label}
       >
         <span className="composer-send-content" aria-hidden="true">
-          {actions.filter(item => item.name === action).map(({ name, label: actionLabel, Icon }) => <span key={name}
-            className="composer-send-action" data-action={name} data-active="true">
+          {actions.map(({ name, label: actionLabel, Icon }) => <span key={name}
+            className="composer-send-action" data-action={name} data-active={action === name}>
             <Icon className={name === 'stop' ? 'h-3.5 w-3.5 fill-current'
               : name === 'transcribing' && action === name ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
             <span className="truncate">{actionLabel}</span>

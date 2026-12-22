@@ -102,16 +102,22 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
     const pickerBounds = await pickerButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
     const [frames] = await Promise.all([
       group.evaluate(async element => {
-        const frames: number[] = [];
+        const frames = [];
         for (let i = 0; i < 40; i++) {
-          frames.push(element.querySelector('.composer-send-primary')!.getBoundingClientRect().width);
+          const primary = element.querySelector(':scope > .composer-send-primary')!;
+          frames.push({ width: primary.getBoundingClientRect().width,
+            stop: Number(getComputedStyle(primary.querySelector('[data-action="stop"]')!).opacity),
+            steer: Number(getComputedStyle(primary.querySelector('[data-action="steer"]')!).opacity),
+            menu: Number(getComputedStyle(element.querySelector('.composer-send-menu-trigger')!).opacity) });
           await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
         }
         return frames;
       }),
-      editor.fill('A follow-up while the turn runs'),
+      editor.fill('A follow-up while the turn runs').then(() => page.screenshot({ path: `tmp/glisse-steer-enter-${width}-${theme}.png` })),
     ]);
-    expect(frames.some(width => width > 80 && width < before.width - 8), JSON.stringify({ width, theme, before, frames })).toBe(true);
+    expect(frames.filter(frame => frame.width > before.width - 47 && frame.width < before.width - 1).length, JSON.stringify({ width, theme, before, frames })).toBeGreaterThanOrEqual(3);
+    expect(frames.some(frame => frame.stop > 0 && frame.stop < 1 && frame.steer > 0 && frame.steer < 1)).toBe(true);
+    expect(frames.some(frame => frame.menu > 0 && frame.menu < 1)).toBe(true);
     const after = (await group.boundingBox())!;
     expect(after.x).toBeCloseTo(before.x, 1);
     expect(after.width).toBeCloseTo(before.width, 1);
@@ -149,8 +155,38 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
       await expect(page.locator('.composer-picker-name').first()).toBeHidden();
     }
     await page.screenshot({ path: `tmp/glisse-composer-${width}-${theme}.png` });
-    await editor.clear();
+    const [reverseFrames] = await Promise.all([
+      group.evaluate(async element => {
+        const frames = [];
+        for (let i = 0; i < 40; i++) {
+          const primary = element.querySelector(':scope > .composer-send-primary')!;
+          frames.push({ width: primary.getBoundingClientRect().width,
+            stop: Number(getComputedStyle(primary.querySelector('[data-action="stop"]')!).opacity),
+            steer: Number(getComputedStyle(primary.querySelector('[data-action="steer"]')!).opacity),
+            menu: Number(getComputedStyle(element.querySelector('.composer-send-menu-trigger')!).opacity) });
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        }
+        return frames;
+      }),
+      editor.clear().then(() => page.screenshot({ path: `tmp/glisse-steer-leave-${width}-${theme}.png` })),
+    ]);
+    expect(reverseFrames.filter(frame => frame.width > before.width - 47 && frame.width < before.width - 1).length, JSON.stringify({ width, theme, before, reverseFrames })).toBeGreaterThanOrEqual(3);
+    expect(reverseFrames.some(frame => frame.stop > 0 && frame.stop < 1 && frame.steer > 0 && frame.steer < 1)).toBe(true);
+    expect(reverseFrames.some(frame => frame.menu > 0 && frame.menu < 1)).toBe(true);
     await expect.poll(async () => (await group.getByRole('button', { name: 'Stop', exact: true }).boundingBox())!.width).toBeCloseTo(before.width, 1);
     expect(await pickerButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()))).toEqual(pickerBounds);
+    if (width === 320 && theme === 'light') {
+      for (let i = 0; i < 3; i++) { await editor.fill('Quick follow-up'); await editor.clear(); }
+      await expect.poll(() => group.locator(':scope > .composer-send-primary').evaluate(element => element.getBoundingClientRect().width)).toBeCloseTo(before.width, 1);
+      await expect(options).toBeHidden();
+      expect(await pickerButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()))).toEqual(pickerBounds);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await editor.fill('Reduced motion');
+      await expect(send.locator('[data-action="steer"]')).toHaveCSS('opacity', '1');
+      await expect(send.locator('[data-action="steer"]')).toHaveCSS('transition-property', 'none');
+      await editor.clear();
+      await expect(group.locator(':scope > .composer-send-menu-trigger')).toHaveCSS('opacity', '0');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
   }
 });
