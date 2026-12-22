@@ -1,8 +1,8 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu } from 'glisse';
 import { ClipboardList, MessageSquare } from 'lucide-react';
 
+import { LiquidGlassMenu as Menu } from '@/shared/ui/LiquidGlass';
 import type { NativeComposerControls, ProviderSessionSettings } from '@/shared/types';
 import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';
 

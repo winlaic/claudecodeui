@@ -8,6 +8,7 @@ import SettingsCard from '@/modules/settings/SettingsCard';
 import SettingsRow from '@/modules/settings/SettingsRow';
 import SettingsSection from '@/modules/settings/SettingsSection';
 import SettingsToggle from '@/modules/settings/SettingsToggle';
+import LiquidGlassSettings from '@/modules/settings/tabs/LiquidGlassSettings';
 
 type AppearanceSettingsTabProps = {
   projectSortOrder: ProjectSortOrder;
@@ -41,6 +42,7 @@ export default function AppearanceSettingsTab({
           <SettingsRow
             label={t('appearanceSettings.theme.label')}
             description={t('appearanceSettings.theme.description')}
+            className="flex-col items-stretch sm:flex-row sm:items-center"
           >
             <select
               value={themeMode}
@@ -61,6 +63,8 @@ export default function AppearanceSettingsTab({
           <LanguageSelector />
         </SettingsCard>
       </SettingsSection>
+
+      <LiquidGlassSettings />
 
       <SettingsSection title={t('appearanceSettings.projectSorting.label')}>
         <SettingsCard>

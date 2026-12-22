@@ -69,6 +69,8 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   // theme had been fetched — writing this device's system default over the
   // theme the user actually chose on another one.
   useEffect(() => {
+    // Glisse follows data-theme; Tailwind's dark class alone does not reach its materials.
+    document.documentElement.dataset.theme = isDarkMode ? 'dark' : 'light';
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
 

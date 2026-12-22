@@ -259,6 +259,52 @@
     }
   },
   "appearanceSettings": {
+    "liquidGlass": {
+      "description": "Applies immediately to glass surfaces and controls, and saves automatically. Automatic preserves Glisse’s component and theme defaults. The running rainbow glow is unchanged.",
+      "preview": "Glass preview · move the sliders to compare",
+      "previewButton": "Preview button",
+      "reset": "Restore defaults",
+      "automatic": "Automatic",
+      "opacity": "Tint opacity",
+      "blur": {
+        "label": "Background blur",
+        "description": "Frost radius. Lower values keep the backdrop clearer."
+      },
+      "bend": {
+        "label": "Refraction strength",
+        "description": "Rim bending; negative values reverse its direction."
+      },
+      "dispersion": {
+        "label": "Color dispersion",
+        "description": "Color separation at the rim. Zero disables it."
+      },
+      "depth": {
+        "label": "Bevel depth",
+        "description": "Bevel width relative to the shorter side. Glass surfaces only; buttons retain their tuned lenses."
+      },
+      "zoom": {
+        "label": "Magnification",
+        "description": "Glass surfaces over a marked image backdrop only. 1 is actual size."
+      },
+      "shine": {
+        "label": "Rim brightness",
+        "description": "Brightness of the light along the glass edge."
+      },
+      "tint": {
+        "label": "Glass tint",
+        "description": "Choose a tint color and its opacity. Automatic follows the theme."
+      },
+      "corners": {
+        "label": "Corner shape",
+        "round": "Round",
+        "squircle": "Squircle"
+      },
+      "stretch": {
+        "label": "Press and drag stretch",
+        "normal": "Enabled",
+        "none": "Disabled"
+      }
+    },
     "composerGlass": {
       "title": "Input glass",
       "blur": "Background blur",

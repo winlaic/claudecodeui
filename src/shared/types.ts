@@ -2,6 +2,21 @@ import type { TFunction } from 'i18next';
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 
+//----------------- LIQUID GLASS APPEARANCE ------------
+
+/** Optional Glisse overrides shared by appearance settings and glass controls; absent values use library defaults. */
+export type LiquidGlassPreferences = {
+  blur?: number;
+  bend?: number;
+  dispersion?: number;
+  depth?: number;
+  zoom?: number;
+  shine?: number;
+  tint?: string;
+  corners?: 'round' | 'squircle';
+  stretch?: 'normal' | 'none';
+};
+
 //----------------- LLM PROVIDER MODEL CATALOG ------------
 
 /** Identifies which coding-agent CLI backs a session, project selection or model list. */

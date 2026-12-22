@@ -1,9 +1,9 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu } from 'glisse';
 import type { MenuEntry } from 'glisse';
 import { BrainCircuit, Settings2 } from 'lucide-react';
 
+import { LiquidGlassMenu as Menu } from '@/shared/ui/LiquidGlass';
 import type { NativeComposerControls, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';

@@ -1,4 +1,4 @@
-import { Glass } from 'glisse';
+import { LiquidGlass as Glass } from '@/shared/ui/LiquidGlass';
 
 import '@/modules/chat/composer/composerGlassMaterial.css';
 

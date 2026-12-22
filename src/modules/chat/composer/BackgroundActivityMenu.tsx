@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, X, RefreshCw } from 'lucide-react';
 
-import { Button } from 'glisse';
+import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
 import type { ComposerBackgroundContext } from '@/shared/types';
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 import { useNativeBackgroundActivities } from '@/modules/chat/hooks/useNativeBackgroundActivities';

@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { Button } from 'glisse';
 import { SendHorizonalIcon, SquareIcon } from 'lucide-react';
 
+import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
 import { cn } from '@/shared/utils';
 import { Tooltip } from '@/shared/ui';
 import { useComposerHeightMotion } from '@/modules/chat/hooks/useComposerHeightMotion';

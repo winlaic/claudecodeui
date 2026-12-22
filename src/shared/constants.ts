@@ -15,6 +15,18 @@ import type { ComponentType } from 'react';
 import type { FileStatusCode, LLMProvider, McpProvider, McpScope, McpTransport, SettingsMainTab } from '@/shared/types';
 import type { UserPreferenceKey } from '@/shared/userSettings';
 
+//----------------- LIQUID GLASS APPEARANCE ------------
+
+/** Public Glisse numeric properties and bounded settings controls; initial values only position untouched sliders. */
+export const LIQUID_GLASS_CONTROLS = {
+  blur: { property: '--lg-blur', min: 0, max: 32, step: 0.5, initial: 3, unit: 'px' },
+  bend: { property: '--lg-glass-bend', min: -3, max: 3, step: 0.05, initial: 2, unit: '' },
+  dispersion: { property: '--lg-glass-dispersion', min: 0, max: 2, step: 0.05, initial: 0.6, unit: '' },
+  depth: { property: '--lg-glass-depth', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
+  zoom: { property: '--lg-glass-zoom', min: 0.5, max: 2, step: 0.05, initial: 1, unit: '' },
+  shine: { property: '--lg-rim-shine', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
+} as const;
+
 /** The four buckets the git changes view sorts working-tree files into. */
 type GitStatusFileGroup = 'modified' | 'added' | 'deleted' | 'untracked';
 

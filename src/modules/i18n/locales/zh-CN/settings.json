@@ -256,6 +256,52 @@
     }
   },
   "appearanceSettings": {
+    "liquidGlass": {
+      "description": "实时应用于玻璃表面和按钮，自动保存。“自动”保留 Glisse 各组件及主题的默认效果，不改变运行时的五彩光晕。",
+      "preview": "玻璃预览 · 拖动滑块对比效果",
+      "previewButton": "预览按钮",
+      "reset": "恢复默认",
+      "automatic": "自动",
+      "opacity": "染色不透明度",
+      "blur": {
+        "label": "背景模糊",
+        "description": "磨砂模糊半径，越低越通透。"
+      },
+      "bend": {
+        "label": "折射强度",
+        "description": "边缘弯折幅度，负值会反转折射方向。"
+      },
+      "dispersion": {
+        "label": "边缘色散",
+        "description": "边缘的颜色分离程度，设为 0 可关闭。"
+      },
+      "depth": {
+        "label": "弧面深度",
+        "description": "弧面宽度占短边的比例。仅用于玻璃表面，按钮保留库内调校的曲面。"
+      },
+      "zoom": {
+        "label": "放大倍率",
+        "description": "仅用于有标记图片背景的玻璃表面，1 为原始大小。"
+      },
+      "shine": {
+        "label": "边缘光亮度",
+        "description": "玻璃轮廓上的高光强度。"
+      },
+      "tint": {
+        "label": "玻璃染色",
+        "description": "设置颜色及其不透明度，自动状态随深浅主题变化。"
+      },
+      "corners": {
+        "label": "圆角形状",
+        "round": "圆形圆角",
+        "squircle": "连续圆角"
+      },
+      "stretch": {
+        "label": "按压拖动形变",
+        "normal": "开启",
+        "none": "关闭"
+      }
+    },
     "composerGlass": {
       "title": "输入框玻璃",
       "blur": "背景模糊半径",

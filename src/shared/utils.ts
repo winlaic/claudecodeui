@@ -3,8 +3,40 @@ import Fuse from 'fuse.js';
 import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
-import { PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { AsyncQuestionMessage, ChatAttachment, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import { LIQUID_GLASS_CONTROLS, PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
+import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+
+//----------------- LIQUID GLASS APPEARANCE ------------
+
+/** Validates persisted glass settings before they become CSS; unknown or invalid values retain Glisse defaults. */
+export function normalizeLiquidGlassPreferences(value: unknown): LiquidGlassPreferences {
+  const result: LiquidGlassPreferences = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+  const saved = value as Record<string, unknown>;
+  for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
+    const number = saved[key];
+    const { min, max } = LIQUID_GLASS_CONTROLS[key];
+    if (typeof number === 'number' && Number.isFinite(number)) result[key] = Math.min(max, Math.max(min, number));
+  }
+  if (typeof saved.tint === 'string' && /^#[\da-f]{8}$/i.test(saved.tint)) result.tint = saved.tint;
+  if (saved.corners === 'round' || saved.corners === 'squircle') result.corners = saved.corners;
+  if (saved.stretch === 'normal' || saved.stretch === 'none') result.stretch = saved.stretch;
+  return result;
+}
+
+/** Applies only explicit overrides directly to Glisse surfaces so component-local defaults cannot shadow them. */
+export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): string {
+  const declarations: string[] = [];
+  for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
+    const value = preferences[key];
+    const { property, unit } = LIQUID_GLASS_CONTROLS[key];
+    if (value !== undefined) declarations.push(`${property}:${value}${unit}`);
+  }
+  if (preferences.tint) declarations.push(`--lg-glass:${preferences.tint}`);
+  if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
+  if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
+  return declarations.length ? `:root .lg-glass{${declarations.join(';')}}` : '';
+}
 
 //----------------- DEPLOYMENT MODE ------------
 

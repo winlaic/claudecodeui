@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { ActivityIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from 'glisse';
+import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
 
 type TokenUsageSummaryProps = {
   usage: Record<string, unknown> | null;

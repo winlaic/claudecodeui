@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronUpIcon } from 'lucide-react';
 
 import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
-import { Button } from 'glisse';
+import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
 import {
   ComposerMenuItem,
   ComposerMenuSeparator,

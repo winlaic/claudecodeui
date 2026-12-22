@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [1280, 320]) test(`liquid glass appearance updates, persists and restores defaults at ${width}px`, async ({ page, context, request }) => {
+  test.setTimeout(120_000);
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  expect(account.success).toBe(true);
+  const headers = { Authorization: `Bearer ${account.token}` };
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers });
+  const preferencesUrl = 'http://127.0.0.1:3088/api/user/preferences';
+  const original = (await (await request.get(preferencesUrl, { headers })).json()).preferences;
+  await request.patch(preferencesUrl, { headers, data: { theme: 'light', uiPreferences: { ...original?.uiPreferences, liquidGlass: {} } } });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+  await page.setViewportSize({ width, height: 1000 });
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  const editor = page.locator('[data-slot="composer-text-input"]');
+  const openAppearance = async () => {
+    const settings = page.getByRole('button', { name: 'Settings', exact: true });
+    if (width < 768 && !await settings.isVisible()) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await settings.click();
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+    await dialog.getByRole('button', { name: 'Appearance', exact: true }).click();
+    return dialog;
+  };
+  try {
+    await page.goto('/session/e2e-main');
+    await expect(editor).toBeVisible();
+    const originalBlur = await page.locator('[data-composer-glass]').evaluate(el => getComputedStyle(el).getPropertyValue('--lg-blur'));
+    const originalLens = await page.locator('[data-composer-glass]').evaluate(el => getComputedStyle(el).getPropertyValue('--lg-filter'));
+    await editor.fill('Keep this draft while changing glass');
+    let dialog = await openAppearance();
+    await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
+    const blur = dialog.getByRole('slider', { name: 'Background blur', exact: true });
+    await blur.fill('2');
+    const dispersion = dialog.getByRole('slider', { name: 'Color dispersion', exact: true });
+    await dispersion.fill('1.2');
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '2px');
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-glass-dispersion', '1.2');
+    await expect(page.locator('[data-composer-glass]')).not.toHaveCSS('--lg-filter', originalLens);
+    await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.uiPreferences.liquidGlass.blur).toBe(2);
+    await dialog.getByTestId('liquid-glass-preview').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `tmp/glisse-settings-${width}-light.png` });
+    const overflow = await dialog.evaluate(el => el.scrollWidth - el.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Escape');
+    await expect(editor).toContainText('Keep this draft');
+    await page.reload();
+    await expect(editor).toBeVisible();
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '2px');
+    dialog = await openAppearance();
+    const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
+    await theme.selectOption('dark');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await dialog.getByTestId('liquid-glass-preview').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `tmp/glisse-settings-${width}-dark.png` });
+    await dialog.getByRole('slider', { name: 'Bevel depth', exact: true }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `tmp/glisse-settings-${width}-controls.png` });
+    await dialog.getByRole('combobox', { name: 'Corner shape', exact: true }).selectOption('squircle');
+    await dialog.getByRole('combobox', { name: 'Press and drag stretch', exact: true }).selectOption('none');
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-corner-shape', 'squircle');
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-press-stretch', 'none');
+    await dialog.getByRole('button', { name: 'Restore defaults' }).click();
+    await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
+    await expect(page.locator('style[data-liquid-glass-settings]')).toHaveText('');
+    await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.uiPreferences.liquidGlass ?? null).toBe(null);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', originalBlur);
+  } finally {
+    await request.patch(preferencesUrl, { headers, data: { theme: original?.theme ?? 'light', uiPreferences: original?.uiPreferences ?? {} } });
+  }
+});

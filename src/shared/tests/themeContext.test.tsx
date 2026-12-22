@@ -91,11 +91,13 @@ test('a stored theme is applied on the first render', () => {
 
   assert.equal(result.current.isDarkMode, true);
   assert.ok(document.documentElement.classList.contains('dark'));
+  assert.equal(document.documentElement.dataset.theme, 'dark', 'Glisse follows the selected app appearance');
 });
 
 test('toggling stores the theme the user picked', () => {
   const { result } = renderHook(() => useTheme(), { wrapper });
   assert.equal(result.current.isDarkMode, false);
+  assert.equal(document.documentElement.dataset.theme, 'light');
 
   act(() => {
     result.current.toggleDarkMode();

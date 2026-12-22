@@ -1,6 +1,5 @@
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Menu } from 'glisse';
 import {
   AlertTriangle,
   Bot,
@@ -11,6 +10,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+import { LiquidGlassMenu as Menu } from '@/shared/ui/LiquidGlass';
 import type { PermissionMode } from '@/shared/types';
 import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';
 

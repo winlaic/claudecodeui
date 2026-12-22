@@ -10,7 +10,7 @@ import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequests
 import { getPermissionPanel } from '@/modules/chat/tools/configs/permissionPanelRegistry';
 import type { AsyncQuestionMessage } from '@/shared/types';
 import { cn, getLatestAsyncQuestion, getPendingAsyncQuestions } from '@/shared/utils';
-import { Button } from 'glisse';
+import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
 import '@/modules/chat/composer/composerTranscriptOverlay.css';
 
 type Props = {
