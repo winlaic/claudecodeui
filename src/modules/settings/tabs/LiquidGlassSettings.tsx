@@ -10,6 +10,7 @@ import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferen
 import { Button } from '@/shared/ui';
 import { LiquidGlass, LiquidGlassButton, LiquidGlassMenu } from '@/shared/ui/LiquidGlass';
 import { snapLiquidGlassValue } from '@/shared/utils';
+import '@/modules/settings/tabs/liquidGlassSettings.css';
 
 const PREVIEW_BACKDROP = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160"><defs><linearGradient id="g"><stop stop-color="#719fba"/><stop offset=".5" stop-color="#dfb892"/><stop offset="1" stop-color="#9b9fc5"/></linearGradient><pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="white" stroke-opacity=".4"/></pattern></defs><path fill="url(#g)" d="M0 0h640v160H0z"/><path fill="url(#p)" d="M0 0h640v160H0z"/></svg>')}`;
 
@@ -24,7 +25,7 @@ export default function LiquidGlassSettings() {
   return <SettingsSection title="Liquid Glass" description={text('description')}>
     <SettingsCard>
       <SettingsRow label={text('preset.label')} description={text('preset.description')} className="flex-wrap">
-        <LiquidGlassMenu aria-label={text('preset.label')} icon={<><Gauge /><span className="composer-picker-name">{text(`preset.${preset}`)}</span></>} align="end"
+        <LiquidGlassMenu className="liquid-glass-preset-menu" aria-label={text('preset.label')} icon={<><Gauge /><span>{text(`preset.${preset}`)}</span></>} align="end"
           items={(['full', 'low', 'custom'] as const).map(value => ({ label: `${preset === value ? '✓ ' : ''}${text(`preset.${value}`)}`, onSelect: () => selectPreset(value) }))} />
       </SettingsRow>
     </SettingsCard>
