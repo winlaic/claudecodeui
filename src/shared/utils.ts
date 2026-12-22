@@ -8,6 +8,14 @@ import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, Norm
 
 //----------------- LIQUID GLASS APPEARANCE ------------
 
+/** Selects the glass profile by device identity, including iPads using a desktop UA; window resizing never changes it. */
+export function getLiquidGlassDeviceGroup(device: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> | undefined = typeof navigator === 'undefined' ? undefined : navigator): 'desktop' | 'mobile' {
+  if (!device) return 'desktop';
+  return /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|PlayBook/i.test(device.userAgent)
+    || /Mac/i.test(`${device.platform} ${device.userAgent}`) && device.maxTouchPoints > 1
+    ? 'mobile' : 'desktop';
+}
+
 /** Validates persisted glass settings before they become CSS; unknown or invalid values retain Glisse defaults. */
 export function normalizeLiquidGlassPreferences(value: unknown): LiquidGlassPreferences {
   const result: LiquidGlassPreferences = {};

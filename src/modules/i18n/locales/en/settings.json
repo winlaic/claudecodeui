@@ -265,6 +265,10 @@
   },
   "appearanceSettings": {
     "liquidGlass": {
+      "device": {
+        "desktop": "Saved for computers on this account. Phones and tablets use a separate profile.",
+        "mobile": "Saved for phones and tablets on this account. Low effects is the default; computer settings are separate."
+      },
       "description": "Applies immediately to glass surfaces and controls, and saves automatically. Automatic preserves Glisse’s component and theme defaults. The running rainbow glow is unchanged.",
       "preview": "Glass preview · move the sliders to compare",
       "previewButton": "Preview button",
@@ -311,7 +315,7 @@
       },
       "preset": {
         "label": "Effects preset",
-        "description": "Low effects keeps blur and theme tint, while stopping refraction, color splitting and animated glow. Any adjustment switches to Custom.",
+        "description": "Low effects keeps blur and theme tint, while disabling refraction, color splitting and press stretching. The running glow is unchanged. Any adjustment switches to Custom.",
         "full": "Full effects",
         "low": "Low effects",
         "custom": "Custom"

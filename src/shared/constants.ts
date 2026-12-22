@@ -27,7 +27,7 @@ export const LIQUID_GLASS_CONTROLS = {
   shine: { property: '--lg-rim-shine', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
 } as const;
 
-/** Low effects keeps theme tint and a soft frost, disabling the expensive optical and continuously animated layers. */
+/** Low effects keeps theme tint and frost while disabling refraction and press stretching; the running glow stays independent. */
 export const LIQUID_GLASS_LOW_EFFECTS = { preset: 'low', blur: 6, bend: 0, dispersion: 0, shine: 0, stretch: 'none' } as const;
 
 /** The four buckets the git changes view sorts working-tree files into. */

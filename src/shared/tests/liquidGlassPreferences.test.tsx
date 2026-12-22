@@ -3,14 +3,16 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
 import { LiquidGlassAppearance } from '@/shared/ui/LiquidGlass';
+import { LIQUID_GLASS_LOW_EFFECTS } from '@/shared/constants';
 import { readUserPreference, resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
-import { isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss, normalizeLiquidGlassPreferences, snapLiquidGlassValue } from '@/shared/utils';
+import { getLiquidGlassDeviceGroup, isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss, normalizeLiquidGlassPreferences, snapLiquidGlassValue } from '@/shared/utils';
 
 vi.mock('@/shared/api', () => ({ api: { user: { savePreferences: vi.fn(async () => new Response('{}')) } } }));
 
 afterEach(() => {
   cleanup();
   resetUserPreferences();
+  vi.unstubAllGlobals();
 });
 
 test('untrusted persisted values are bounded, invalid CSS and unknown properties are ignored', () => {
@@ -28,13 +30,13 @@ test('live overrides persist through the existing store and reset only removes g
   expect(result.current.preferences).toMatchObject({ blur: 2, dispersion: 1.2, tint: '#11223388', preset: 'custom' });
   expect(appearance.container.textContent).toContain('--lg-blur:2px');
   expect(appearance.container.textContent).toContain('--lg-glass-dispersion:1.2');
-  expect(JSON.parse(localStorage.getItem('user-preferences')!).uiPreferences.liquidGlass.blur).toBe(2);
+  expect(JSON.parse(localStorage.getItem('user-preferences')!).liquidGlassDesktop.blur).toBe(2);
   act(() => result.current.updatePreferences({ corners: 'squircle' }));
   expect(result.current.preferences.blur).toBe(2);
-  act(() => writeUserPreference('uiPreferences', { keepProjectsExpanded: false, liquidGlass: { bend: 1 } }));
+  act(() => writeUserPreference('liquidGlassDesktop', { bend: 1 }));
   expect(result.current.preferences).toEqual({ bend: 1 });
   act(() => result.current.updatePreferences(null));
-  expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: false });
+  expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42 });
   expect(appearance.container.textContent).toBe('');
 });
 
@@ -44,7 +46,8 @@ test('automatic enum selection removes that override and reset preserves unrelat
   act(() => result.current.updatePreferences({ corners: undefined }));
   expect(result.current.preferences).toMatchObject({ preset: 'custom' });
   act(() => result.current.updatePreferences(null));
-  expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42 });
+  expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42, liquidGlass: { corners: 'squircle' } });
+  expect(readUserPreference('liquidGlassDesktop', null)).toEqual({});
 });
 
 test('zero snaps expensive glass effects off and low effects keeps frost while disabling optics', () => {
@@ -54,4 +57,46 @@ test('zero snaps expensive glass effects off and low effects keeps frost while d
   expect(snapLiquidGlassValue('zoom', 0.5)).toBe(0.5);
   expect(isLiquidGlassRefractionDisabled({ blur: 6, bend: 0, dispersion: 0, shine: 0 })).toBe(true);
   expect(liquidGlassPreferenceCss({ blur: 6, bend: 0, dispersion: 0, shine: 0 })).toContain('--lg-blur:6px');
+});
+
+test.each([
+  ['Windows laptop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10, 'desktop'],
+  ['Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0, 'desktop'],
+  ['Linux', 'Mozilla/5.0 (X11; Linux x86_64)', 'Linux x86_64', 0, 'desktop'],
+  ['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'iPhone', 5, 'mobile'],
+  ['Android phone', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile', 'Linux armv8l', 5, 'mobile'],
+  ['Android tablet', 'Mozilla/5.0 (Linux; Android 14; SM-X910)', 'Linux armv8l', 10, 'mobile'],
+  ['iPad', 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)', 'iPad', 5, 'mobile'],
+  ['iPad desktop UA', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5, 'mobile'],
+])('%s selects the correct glass profile', (_name, userAgent, platform, maxTouchPoints, expected) => {
+  expect(getLiquidGlassDeviceGroup({ userAgent, platform, maxTouchPoints })).toBe(expected);
+});
+
+test('phones and tablets default to low effects, can opt into full, and reset only their own profile', () => {
+  writeUserPreference('uiPreferences', { liquidGlass: { blur: 2, dispersion: 1.2 } });
+  const desktop = renderHook(() => useLiquidGlassPreferences());
+  expect(desktop.result.current.preferences).toEqual({ blur: 2, dispersion: 1.2 });
+  act(() => desktop.result.current.updatePreferences({ blur: 4 }));
+  desktop.unmount();
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Tablet)', platform: 'Linux armv8l', maxTouchPoints: 10 });
+  const mobile = renderHook(() => useLiquidGlassPreferences());
+  const appearance = render(<LiquidGlassAppearance />);
+  expect(mobile.result.current.deviceGroup).toBe('mobile');
+  expect(mobile.result.current.preset).toBe('low');
+  expect(mobile.result.current.isDefault).toBe(true);
+  expect(document.documentElement.getAttribute('data-glisse-refraction')).toBe('off');
+  expect(appearance.container.textContent).toContain('--lg-blur:6px');
+  act(() => mobile.result.current.selectPreset('full'));
+  expect(mobile.result.current.preferences).toEqual({});
+  expect(mobile.result.current.preset).toBe('full');
+  expect(mobile.result.current.isDefault).toBe(false);
+  expect(document.documentElement.hasAttribute('data-glisse-refraction')).toBe(false);
+  act(() => mobile.result.current.updatePreferences({ blur: 8 }));
+  expect(mobile.result.current.preset).toBe('custom');
+  act(() => mobile.result.current.updatePreferences(null));
+  expect(mobile.result.current.preferences).toEqual(LIQUID_GLASS_LOW_EFFECTS);
+  expect(mobile.result.current.isDefault).toBe(true);
+  expect(readUserPreference('liquidGlassDesktop', {})).toMatchObject({ blur: 4, dispersion: 1.2 });
+  expect(readUserPreference('uiPreferences', {})).toEqual({ liquidGlass: { blur: 2, dispersion: 1.2 } });
+  appearance.unmount();
 });

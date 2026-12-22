@@ -28,6 +28,8 @@ export type UserPreferences = {
   opencodePermissions: unknown;
   codeEditorSettings: unknown;
   uiPreferences: unknown;
+  liquidGlassDesktop: unknown;
+  liquidGlassMobile: unknown;
   selectedProvider: string;
 };
 
@@ -68,6 +70,8 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   // read by readLegacyCodeEditorSettings instead.
   codeEditorSettings: '',
   uiPreferences: 'uiPreferences',
+  liquidGlassDesktop: '',
+  liquidGlassMobile: '',
   selectedProvider: 'selected-provider',
 };
 
@@ -205,6 +209,7 @@ export function subscribeToUserPreferences(listener: () => void): () => void {
  * `claudePermissions` are pulled out of it separately.
  */
 function readLegacyPreference(key: UserPreferenceKey): unknown {
+  if (!LEGACY_STORAGE_KEYS[key]) return undefined;
   let raw: string | null = null;
   try {
     raw = localStorage.getItem(LEGACY_STORAGE_KEYS[key]);

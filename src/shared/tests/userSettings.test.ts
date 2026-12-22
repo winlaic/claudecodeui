@@ -78,6 +78,16 @@ test('a burst of writes collapses into one request carrying every change', async
   assert.deepEqual(saved, [{ theme: 'dark', userLanguage: 'de', tasksEnabled: true }]);
 });
 
+test('glass profile writes patch independent server keys rather than overwriting the other device group', async () => {
+  serverPreferences = { liquidGlassDesktop: { blur: 2 }, liquidGlassMobile: { preset: 'low', blur: 6 } };
+  const store = await loadStore();
+  await store.hydrateUserPreferences();
+  store.writeUserPreference('liquidGlassMobile', {});
+  await vi.advanceTimersByTimeAsync(500);
+  assert.deepEqual(saved, [{ liquidGlassMobile: {} }]);
+  assert.deepEqual(store.readUserPreference('liquidGlassDesktop', null), { blur: 2 });
+});
+
 test('writing the value a preference already has sends nothing and notifies nobody', async () => {
   const store = await loadStore();
   store.writeUserPreference('theme', 'dark');

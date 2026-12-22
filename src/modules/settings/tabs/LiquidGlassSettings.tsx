@@ -17,12 +17,13 @@ const PREVIEW_BACKDROP = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="h
 /** AppearanceSettingsTab exposes the documented Glisse properties without changing untouched component defaults. */
 export default function LiquidGlassSettings() {
   const { t } = useTranslation('settings');
-  const { preferences, preset, updatePreferences, selectPreset } = useLiquidGlassPreferences();
+  const { preferences, preset, isDefault, deviceGroup, updatePreferences, selectPreset } = useLiquidGlassPreferences();
   const text = (key: string) => t(`appearanceSettings.liquidGlass.${key}`);
   const tint = preferences.tint ?? '#ffffff99';
   const alpha = Math.round(parseInt(tint.slice(7, 9), 16) / 255 * 100);
 
   return <SettingsSection title="Liquid Glass" description={text('description')}>
+    <p className="text-xs text-muted-foreground">{text(`device.${deviceGroup}`)}</p>
     <SettingsCard>
       <SettingsRow label={text('preset.label')} description={text('preset.description')} className="flex-wrap">
         <LiquidGlassMenu className="liquid-glass-preset-menu" aria-label={text('preset.label')} icon={<><Gauge /><span>{text(`preset.${preset}`)}</span></>} align="end"
@@ -37,7 +38,7 @@ export default function LiquidGlassSettings() {
       </div>
     </div>
     <div className="flex justify-end">
-      <Button variant="outline" size="sm" disabled={Object.keys(preferences).length === 0} onClick={() => updatePreferences(null)}>
+      <Button variant="outline" size="sm" disabled={isDefault} onClick={() => updatePreferences(null)}>
         <RotateCcw aria-hidden="true" />{text('reset')}
       </Button>
     </div>

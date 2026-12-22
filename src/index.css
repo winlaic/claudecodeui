@@ -589,15 +589,15 @@
     opacity: 1 !important;
   }
 
-  /* Only disable hover states for interactive elements, not containers */
-  button:hover,
-  [role="button"]:hover,
-  .cursor-pointer:hover,
-  a:hover,
-  .hover\:bg-gray-50:hover,
-  .hover\:bg-gray-100:hover,
-  .hover\:text-gray-900:hover,
-  .hover\:opacity-100:hover {
+  /* Glisse handles touch states itself; inheriting opacity makes disabled glass opaque after a tap. */
+  button:not(.lg-glass):hover,
+  [role="button"]:not(.lg-glass):hover,
+  .cursor-pointer:not(.lg-glass):hover,
+  a:not(.lg-glass):hover,
+  .hover\:bg-gray-50:not(.lg-glass):hover,
+  .hover\:bg-gray-100:not(.lg-glass):hover,
+  .hover\:text-gray-900:not(.lg-glass):hover,
+  .hover\:opacity-100:not(.lg-glass):hover {
     background-color: inherit !important;
     color: inherit !important;
     opacity: inherit !important;

@@ -10,7 +10,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
   await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers });
   const preferencesUrl = 'http://127.0.0.1:3088/api/user/preferences';
   const original = (await (await request.get(preferencesUrl, { headers })).json()).preferences;
-  await request.patch(preferencesUrl, { headers, data: { theme: 'light', uiPreferences: { ...original?.uiPreferences, liquidGlass: {} } } });
+  await request.patch(preferencesUrl, { headers, data: { theme: 'light', liquidGlassDesktop: {} } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.setViewportSize({ width, height: 1000 });
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
@@ -51,7 +51,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '2px');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-glass-dispersion', '1.2');
     await expect(page.locator('[data-composer-glass]')).not.toHaveCSS('--lg-filter', originalLens);
-    await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.uiPreferences.liquidGlass.blur).toBe(2);
+    await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.liquidGlassDesktop.blur).toBe(2);
     await dialog.getByTestId('liquid-glass-preview').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `tmp/glisse-settings-${width}-light.png` });
     const overflow = await dialog.evaluate(el => el.scrollWidth - el.clientWidth);
@@ -76,10 +76,10 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await dialog.getByRole('button', { name: 'Restore defaults' }).click();
     await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
     await expect(page.locator('style[data-liquid-glass-settings]')).toHaveText('');
-    await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.uiPreferences.liquidGlass ?? null).toBe(null);
+    await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.liquidGlassDesktop).toEqual({});
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', originalBlur);
   } finally {
-    await request.patch(preferencesUrl, { headers, data: { theme: original?.theme ?? 'light', uiPreferences: original?.uiPreferences ?? {} } });
+    await request.patch(preferencesUrl, { headers, data: { theme: original?.theme ?? 'light', liquidGlassDesktop: original?.liquidGlassDesktop ?? null } });
   }
 });
