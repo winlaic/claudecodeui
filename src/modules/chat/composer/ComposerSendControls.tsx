@@ -1,4 +1,5 @@
 import type { ComponentProps, MouseEventHandler } from 'react';
+import type { CSSProperties } from 'react';
 import { CornerUpRight, Loader2, SendHorizonal, Square } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -39,6 +40,7 @@ export default function ComposerSendControls({
     { name: 'transcribing', label: t('input.send'), Icon: Loader2 },
   ];
   const disabled = state === 'transcribing' || (stopsTurn ? !canAbortSession : state !== 'recording' && !hasInput);
+  const glassTint = stopsTurn ? 'var(--lg-destructive)' : 'var(--lg-fill)';
   const onClick: MouseEventHandler<HTMLButtonElement> | undefined = state === 'responding'
     ? stopsTurn ? onAbortSession : onSubmit
     : state === 'recording'
@@ -55,7 +57,8 @@ export default function ComposerSendControls({
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant="glass"
-        tint={stopsTurn ? 'var(--lg-destructive)' : 'var(--lg-fill)'}
+        tint={glassTint}
+        style={{ '--lg-glass': `color-mix(in srgb, ${glassTint} 26%, var(--lg-field-glass))` } as CSSProperties}
         destructive={stopsTurn}
         className="composer-send-primary"
         onClick={onClick}
