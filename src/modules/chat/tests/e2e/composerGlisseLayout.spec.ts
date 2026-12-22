@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('composer glass surfaces and send options keep their intended shapes', async ({ page, context, request }) => {
+  test.setTimeout(120_000);
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post('/api/auth/login', { data: credentials })).json();
   if (!account.success) account = await (await request.post('/api/auth/register', { data: credentials })).json();
@@ -21,13 +22,17 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
     server.onMessage(message => socket.send(message));
   });
 
-  for (const width of [390, 1280]) for (const theme of ['light', 'dark'] as const) {
+  for (const width of [320, 390, 1280]) for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/session/e2e-main');
     const editor = page.locator('[data-slot="composer-text-input"]');
     const surface = page.locator('.composer-editor-surface');
     await expect(editor).toBeVisible();
+    await editor.clear();
+    const sendWidth = Number.parseFloat(await page.locator('.composer-send-primary').first().evaluate(element => getComputedStyle(element).width));
+    expect(sendWidth).toBeGreaterThan(130);
+    expect(sendWidth).toBeLessThan(145);
     await expect(surface).toBeVisible();
     await expect(surface.locator('[data-composer-glass]')).toHaveClass(/lg-glass/);
     const geometry = await surface.evaluate(element => ({
@@ -36,10 +41,12 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
       background: getComputedStyle(element.querySelector('[data-composer-glass]')!).backgroundColor,
     }));
     expect(Math.abs(geometry.surface.width - geometry.glass.width)).toBeLessThan(1);
-    expect(geometry.surface.height).toBeGreaterThanOrEqual(64);
+    expect(geometry.surface.height).toBeGreaterThanOrEqual(40);
     expect(Math.abs(geometry.surface.height - geometry.glass.height)).toBeLessThan(1);
     expect(Math.abs(geometry.surface.top - geometry.glass.top)).toBeLessThan(1);
     expect(geometry.background).not.toBe('rgba(0, 0, 0, 0)');
+    const emptyEditorHeight = await editor.evaluate(element => element.closest('.composer-editor')!.querySelector('.cm-scroller')!.getBoundingClientRect().height);
+    expect(emptyEditorHeight).toBeLessThanOrEqual(42);
 
     const pickerButtons = page.locator('.composer-picker > button');
     for (let pickerIndex = 0; pickerIndex < await pickerButtons.count(); pickerIndex++) {
@@ -47,13 +54,22 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
       await expect(menu).toBeVisible();
       const box = await menu.boundingBox();
       const radii = await menu.evaluate(element => [getComputedStyle(element).borderTopLeftRadius, getComputedStyle(element).borderTopRightRadius]);
-      expect(box!.width).toBeGreaterThan(40);
+      if (width < 768) expect(box!.width).toBeCloseTo(40, 0);
+      else expect(box!.width).toBeGreaterThan(40);
       expect(radii[0]).toBe(radii[1]);
       await menu.click();
       const menuCard = page.locator('.composer-picker').nth(pickerIndex).locator('.lg-menu-card');
       await expect(menuCard).toBeVisible();
+      await expect(menuCard).toHaveAttribute('data-phase', 'open');
+      await expect(menuCard.locator('.lg-menu-content')).toHaveCSS('opacity', '1');
+      await expect(menuCard).not.toHaveAttribute('data-morphing');
+      await page.screenshot({ path: `tmp/glisse-menu-${pickerIndex}-${width}-${theme}.png` });
       const overflow = await menuCard.evaluate(card => ({
-        card: card.scrollWidth - card.clientWidth,
+        content: card.querySelector('.lg-menu-content')!.scrollWidth - card.querySelector('.lg-menu-content')!.clientWidth,
+        top: card.getBoundingClientRect().top,
+        bottom: card.getBoundingClientRect().bottom,
+        left: card.getBoundingClientRect().left,
+        right: card.getBoundingClientRect().right,
         options: [...card.querySelectorAll('.composer-picker-option')].map(option => {
           const row = option.closest('.lg-menu-item')!;
           const bounds = option.getBoundingClientRect();
@@ -61,12 +77,45 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
           return Math.max(option.scrollWidth - option.clientWidth, rowBounds.left - bounds.left, bounds.right - rowBounds.right);
         }),
       }));
-      expect(overflow.card).toBeLessThanOrEqual(1);
+      expect(overflow.content).toBeLessThanOrEqual(1);
+      expect(overflow.top).toBeGreaterThanOrEqual(0);
+      expect(overflow.bottom).toBeLessThanOrEqual(900);
+      expect(overflow.left).toBeGreaterThanOrEqual(0);
+      expect(overflow.right).toBeLessThanOrEqual(width);
       for (const amount of overflow.options) expect(amount).toBeLessThanOrEqual(1);
+      await expect(menuCard.locator('.composer-picker-option[title]').first()).toBeVisible();
+      expect(await menuCard.locator('.composer-picker-option[title]').count()).toBeGreaterThan(0);
+      const alignment = await menuCard.locator('.lg-menu-item').evaluateAll(rows => rows.flatMap(row => {
+        const icon = row.querySelector('.lg-menu-icon');
+        const option = row.querySelector('.composer-picker-option');
+        if (option && icon?.hasChildNodes()) return [Math.abs(icon.getBoundingClientRect().top - option.querySelector(':scope > span')!.getBoundingClientRect().top)];
+        if (option) return [Math.abs(option.getBoundingClientRect().left - row.getBoundingClientRect().left - parseFloat(getComputedStyle(row).paddingLeft))];
+        return [];
+      }));
+      for (const amount of alignment) expect(amount).toBeLessThanOrEqual(2);
       await page.keyboard.press('Escape');
       await expect(menu).toHaveAttribute('aria-expanded', 'false');
+      await expect(menuCard).toHaveCount(0);
     }
-    await editor.fill('A follow-up while the turn runs');
+    const group = page.locator('.composer-send-controls');
+    const before = (await group.boundingBox())!;
+    const pickerBounds = await pickerButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+    const [frames] = await Promise.all([
+      group.evaluate(async element => {
+        const frames: number[] = [];
+        for (let i = 0; i < 40; i++) {
+          frames.push(element.querySelector('.composer-send-primary')!.getBoundingClientRect().width);
+          await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+        }
+        return frames;
+      }),
+      editor.fill('A follow-up while the turn runs'),
+    ]);
+    expect(frames.some(width => width > 80 && width < before.width - 8), JSON.stringify({ width, theme, before, frames })).toBe(true);
+    const after = (await group.boundingBox())!;
+    expect(after.x).toBeCloseTo(before.x, 1);
+    expect(after.width).toBeCloseTo(before.width, 1);
+    expect(await pickerButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()))).toEqual(pickerBounds);
     const send = page.getByRole('button', { name: /^(Send|Steer)$/, exact: true });
     const options = page.getByRole('button', { name: 'Send options', exact: true });
     await expect(options).toBeVisible();
@@ -76,13 +125,15 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
       return optionBox.x - sendBox.x - sendBox.width;
     }).toBeGreaterThanOrEqual(7);
     const optionBox = (await options.boundingBox())!;
+    const sendBox = (await send.boundingBox())!;
+    expect(Math.abs(after.width - sendBox.width - optionBox.width - 8)).toBeLessThanOrEqual(1);
     expect(optionBox.width).toBeCloseTo(optionBox.height, 0);
     expect(optionBox.height).toBeGreaterThanOrEqual(39);
     expect(optionBox.height).toBeLessThanOrEqual(41);
     await expect(options).toHaveAttribute('data-icon', 'only');
     await expect(options).toHaveClass(/lg-glass/);
     const footer = page.locator('[data-slot="prompt-input-footer"]');
-    const controlBounds = await footer.locator(':scope button').evaluateAll(buttons => buttons
+    const controlBounds = await footer.locator('button.lg-button').evaluateAll(buttons => buttons
       .filter(button => button.getAttribute('aria-hidden') !== 'true')
       .map(button => { const r = button.getBoundingClientRect(); return { left: r.left, right: r.right, height: r.height }; }));
     for (const control of controlBounds) {
@@ -91,6 +142,15 @@ test('composer glass surfaces and send options keep their intended shapes', asyn
       expect(control.height).toBeGreaterThanOrEqual(39);
       expect(control.height).toBeLessThanOrEqual(41);
     }
+    if (width < 768) {
+      const rows = await footer.locator('button.lg-button:not([aria-hidden="true"])').evaluateAll(buttons =>
+        new Set(buttons.map(button => Math.round(button.getBoundingClientRect().top))).size);
+      expect(rows).toBe(2);
+      await expect(page.locator('.composer-picker-name').first()).toBeHidden();
+    }
     await page.screenshot({ path: `tmp/glisse-composer-${width}-${theme}.png` });
+    await editor.clear();
+    await expect.poll(async () => (await group.getByRole('button', { name: 'Stop', exact: true }).boundingBox())!.width).toBeCloseTo(before.width, 1);
+    expect(await pickerButtons.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()))).toEqual(pickerBounds);
   }
 });

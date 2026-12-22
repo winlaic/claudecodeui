@@ -38,16 +38,47 @@
   white-space: nowrap;
 }
 .composer-picker-name--permission { max-width: 11rem; }
+.composer-picker .lg-menu-content {
+  max-height: min(36rem, calc(100dvh - 8rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+}
+.composer-picker .lg-menu-item { flex-shrink: 0; }
+.composer-picker .lg-menu-icon:empty { display: none; }
+.composer-picker .lg-menu-item:has(.composer-picker-option) { align-items: flex-start; }
 .composer-picker-option {
   display: flex;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  align-items: flex-start;
+  align-items: center;
   gap: .65rem;
 }
-.composer-picker-option > span:first-child { overflow-wrap: anywhere; }
 .composer-picker-option[data-pending='true'] {
   outline: 1px solid color-mix(in srgb, var(--lg-fill), transparent 45%);
   outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .composer-toolbar > [data-slot='prompt-input-tools'] {
+    width: 100%;
+    gap: 4px;
+    justify-content: space-between;
+  }
+  .composer-toolbar-settings {
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+  .composer-toolbar-settings > .composer-send-controls { margin-left: auto; }
+  .composer-token-summary { width: 40px; padding-inline: 0; }
+  .composer-picker-name { display: none; }
+  .composer-picker .lg-menu-card { width: min(200px, calc(100vw - 9rem)); }
+  .composer-picker .lg-button[data-icon='only']:has(.composer-picker-name) {
+    width: 40px !important;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
 }

@@ -519,13 +519,13 @@ export default function ChatComposer({
               onClick={nativeControls.onCompact}
             ><Minimize2 /></PromptInputButton>}
             {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
-          </PromptInputTools>
-
-          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
             <ScheduleMessagePopover
               disabled={!input.trim() && !quotedSelection.trim() && transcriptComments.length === 0}
               onSchedule={onScheduleMessage}
             />
+          </PromptInputTools>
+
+          <div className="composer-toolbar-settings ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
 
             <ComposerModelMenu
               effort={effort}

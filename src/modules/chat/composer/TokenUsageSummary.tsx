@@ -50,16 +50,15 @@ function TokenUsageSummary({ usage, onClick }: TokenUsageSummaryProps) {
   const usedTokens = readUsageNumber(usage?.used) || inputTokens + outputTokens;
 
   return (
-    <Button variant="glass" size="lg"
+    <Button variant="glass" size="lg" icon={<ActivityIcon />}
       type="button"
       onClick={onClick}
-      className="composer-toolbar-button inline-flex items-center gap-1.5 px-2.5 tabular-nums"
+      className="composer-toolbar-button composer-token-summary inline-flex items-center gap-1.5 px-2.5 tabular-nums"
       title={t('chat:misc.tokensUsed', { count: usedTokens })}
       aria-label={t('chat:misc.showTokenUsage')}
     >
-      <ActivityIcon className="hidden h-4 w-4 sm:block" />
-      <span>{formatTokenCount(usedTokens)}</span>
-      <span className="hidden text-muted-foreground/70 sm:inline">
+      <span className="hidden md:inline">{formatTokenCount(usedTokens)}</span>
+      <span className="hidden text-muted-foreground/70 md:inline">
         {t('chat:misc.tokensLabel', { count: usedTokens })}
       </span>
     </Button>

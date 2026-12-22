@@ -15,7 +15,7 @@ for (const width of [1440, 390]) test(`composer height grows and shrinks continu
   await expect(input).toBeVisible();
   await input.fill('');
   await expect.poll(() => form.evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
-  await expect.poll(() => form.evaluate(node => Math.abs(node.getBoundingClientRect().height - node.querySelector('[data-slot="prompt-input-content"]')!.getBoundingClientRect().height - 2))).toBeLessThan(0.5);
+  await expect.poll(() => form.evaluate(node => Math.abs(node.getBoundingClientRect().height - node.querySelector('[data-slot="prompt-input-content"]')!.getBoundingClientRect().height))).toBeLessThan(0.5);
   const initial = await form.evaluate(node => node.getBoundingClientRect().height);
   // Control only this form's native height timeline so sampling does not depend on a busy host's frame rate.
   await form.evaluate(node => {
@@ -24,7 +24,7 @@ for (const width of [1440, 390]) test(`composer height grows and shrinks continu
   });
   const measureChange = async (text: string) => {
     await input.fill(text);
-    await expect.poll(() => form.locator('[data-slot="prompt-input-content"]').evaluate(node => node.getBoundingClientRect().height + 2)).toBe(text ? initial + 144 : initial);
+    await expect.poll(() => form.locator('[data-slot="prompt-input-content"]').evaluate(node => node.getBoundingClientRect().height)).toBe(text ? initial + 168 : initial);
     await expect.poll(() => form.evaluate(node => node.getAnimations().length)).toBe(1);
     return form.evaluate(node => {
       const animation = node.getAnimations()[0];
@@ -46,7 +46,7 @@ for (const width of [1440, 390]) test(`composer height grows and shrinks continu
   await form.evaluate(node => { node.getAnimations()[0].currentTime = 60; });
   const interruptedHeight = await form.evaluate(node => node.getBoundingClientRect().height);
   await input.fill('Short text');
-  await expect.poll(() => form.locator('[data-slot="prompt-input-content"]').evaluate(node => node.getBoundingClientRect().height + 2)).toBe(initial);
+  await expect.poll(() => form.locator('[data-slot="prompt-input-content"]').evaluate(node => node.getBoundingClientRect().height)).toBe(initial);
   await expect.poll(() => form.evaluate(node => (node.getAnimations()[0]?.effect as KeyframeEffect | null)?.getKeyframes().at(-1)?.height)).toBe(`${initial}px`);
   const retargetedHeight = await form.evaluate(node => node.getBoundingClientRect().height);
   expect(Math.abs(retargetedHeight - interruptedHeight)).toBeLessThanOrEqual(1);

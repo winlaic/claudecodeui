@@ -149,7 +149,8 @@ export default function ComposerSendMenu({ state, variant = 'glass', isAvailable
             description={lastDescription}
             trailing={lastShortcut ? <ShortcutHint>{lastShortcut}</ShortcutHint> : undefined}
             onSelect={() => select(lastChoice)}
-              />
+            destructive={state === 'responding'}
+          />
         </ComposerMenuSurface>,
         document.body,
       )}

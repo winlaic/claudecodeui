@@ -1,7 +1,7 @@
 .composer-editor-surface {
   position: relative;
   isolation: isolate;
-  min-height: 64px;
+  min-height: 40px;
   border-radius: var(--composer-input-radius, 1.75rem);
 }
 

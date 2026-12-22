@@ -21,7 +21,7 @@ function ComposerConversationModeMenu({ mode, status, error, onSelectMode, disab
     : mode ? t(`composer.conversationModes.${mode}`)
     : t('composer.conversationModeUnavailable', { defaultValue: 'Unknown' });
   const heading = t('composer.conversationMode');
-  return <Menu className="composer-picker" inert={disabled || undefined} aria-disabled={disabled || undefined}
+  return <Menu className="composer-picker" align="start" inert={disabled || undefined} aria-disabled={disabled || undefined}
     aria-label={`${heading}: ${label}`} aria-busy={status === 'loading'} title={error ?? heading}
     icon={<><Icon /><span className="composer-picker-name">{label}</span></>}
     items={(['default', 'plan'] as const).map(value => ({

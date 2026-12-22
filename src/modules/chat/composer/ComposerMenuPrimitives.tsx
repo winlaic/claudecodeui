@@ -13,10 +13,9 @@ export function ComposerPickerOption({ label, description, selected, pending }: 
   selected?: boolean;
   pending?: boolean;
 }) {
-  return <span className="composer-picker-option" data-selected={selected || undefined} data-pending={pending || undefined}>
-    <span className="min-w-0 flex-1"><span className="block">{label}</span>
-      {description && <span className="mt-0.5 block text-xs opacity-60">{description}</span>}
-    </span>
+  return <span className="composer-picker-option" title={typeof description === 'string' ? description : undefined}
+    data-selected={selected || undefined} data-pending={pending || undefined}>
+    <span className="min-w-0 flex-1">{label}</span>
     {selected && <Check aria-label="✓" />}
   </span>;
 }

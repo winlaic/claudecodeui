@@ -46,9 +46,12 @@ export default function ComposerSendControls({
       : undefined;
 
   return (
-    // The options button has its own surface and never shares the primary action's corners.
+    // Reserve the exact action-plus-menu footprint so the Glisse morph never moves neighbouring controls.
     <div role="group" aria-label={t('input.send')} data-has-menu={hasMenu} data-action={action}
-      className="composer-send-controls relative inline-flex shrink-0 items-center gap-2">
+      className="composer-send-controls relative inline-grid shrink-0 items-center">
+      <span className="composer-send-size-reservation" aria-hidden="true">
+        <CornerUpRight className="h-4 w-4" /><span>{t('sendMenu.steer.label')}</span>
+      </span>
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant="filled"
@@ -59,10 +62,9 @@ export default function ComposerSendControls({
         aria-label={label}
         title={label}
       >
-        {/* Keep outgoing and incoming content mounted for a crossfade. The button's label remains authoritative. */}
         <span className="composer-send-content" aria-hidden="true">
-          {actions.map(({ name, label: actionLabel, Icon }) => <span key={name}
-            className="composer-send-action" data-action={name} data-active={action === name}>
+          {actions.filter(item => item.name === action).map(({ name, label: actionLabel, Icon }) => <span key={name}
+            className="composer-send-action" data-action={name} data-active="true">
             <Icon className={name === 'stop' ? 'h-3.5 w-3.5 fill-current'
               : name === 'transcribing' && action === name ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} />
             <span className="truncate">{actionLabel}</span>

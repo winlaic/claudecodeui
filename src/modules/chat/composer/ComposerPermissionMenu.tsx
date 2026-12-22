@@ -102,7 +102,7 @@ function ComposerPermissionMenu({
   });
 
   const hasPending = Boolean(pendingPermissionMode && pendingPermissionMode !== permissionMode);
-  return <Menu className="composer-picker" inert={disabled || undefined}
+  return <Menu className="composer-picker" align="start" inert={disabled || undefined}
     aria-disabled={disabled || undefined}
     aria-label={t('composer.permissionTriggerLabel', {
       mode: activeModeLabel, heading, defaultValue: '{{mode}}: {{heading}}',

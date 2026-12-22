@@ -1,9 +1,9 @@
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Menu } from 'glisse';
+import type { MenuEntry } from 'glisse';
 import { BrainCircuit, Settings2 } from 'lucide-react';
 
-import type { MenuEntry } from 'glisse';
 import type { NativeComposerControls, ProviderModelOption } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';
@@ -57,7 +57,7 @@ function ComposerModelMenu({
       items.push({ label: <ComposerPickerOption label={t(`composer.approvalPolicies.${policy}`)}
         description={t(`composer.approvalPolicyDescriptions.${policy}`)}
         selected={(nativeControls.activeApprovalPolicy ?? nativeControls.settings.approvalPolicy) === policy}
-        pending />,
+        pending={pending} />,
       disabled: nativeControls.settingsDisabled,
       onSelect: () => nativeControls.onSelectApprovalPolicy(policy) });
     }
@@ -92,7 +92,7 @@ function ComposerModelMenu({
 
   const menuKey = [model, effort, nativeControls?.activeApprovalPolicy, nativeControls?.settings.approvalPolicy,
     nativeControls?.settings.serviceTier].join('|');
-  return <Menu key={menuKey} className="composer-picker" aria-label={ariaLabel}
+  return <Menu key={menuKey} className="composer-picker" align="start" aria-label={ariaLabel}
     icon={<><BrainCircuit /><span className="composer-picker-name">{triggerLabel}</span></>}
     items={items} />;
 }
