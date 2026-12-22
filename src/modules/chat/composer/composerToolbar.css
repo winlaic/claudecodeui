@@ -89,3 +89,33 @@
     justify-content: center;
   }
 }
+
+/* Tablet widths have enough room for one compact toolbar row, but not for four
+   long picker labels beside the optional tools. Keep the same icon language as
+   phone layout without allowing the footer to wrap into a second row. */
+@media (min-width: 768px) and (max-width: 1100px) {
+  .composer-toolbar {
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+  .composer-toolbar > [data-slot='prompt-input-tools'],
+  .composer-toolbar-settings {
+    min-width: 0;
+    flex-wrap: nowrap !important;
+  }
+  .composer-toolbar-settings {
+    gap: 6px;
+  }
+  .composer-toolbar-settings > .composer-picker {
+    flex: 0 0 40px;
+  }
+  .composer-toolbar-settings .composer-picker-name {
+    display: none;
+  }
+  .composer-toolbar-settings > .composer-picker > .lg-button {
+    width: 40px !important;
+    min-width: 40px;
+    padding-inline: 0 !important;
+    justify-content: center;
+  }
+}
