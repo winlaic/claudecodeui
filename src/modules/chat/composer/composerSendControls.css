@@ -26,14 +26,6 @@
   min-width: 0;
 }
 
-/* Disabled Send keeps a reduced tint and frosted base; pressing it cannot switch to an opaque active fill. */
-.composer-send-controls[data-action='send'] .composer-send-primary:disabled {
-  opacity: 0.68;
-}
-.composer-send-controls[data-action='send'] .composer-send-primary:disabled:is(:active, [data-pressed]) {
-  background-color: var(--lg-glass);
-}
-
 .composer-send-controls[data-has-menu='true'] .composer-send-primary {
   width: calc(100% - 48px);
 }

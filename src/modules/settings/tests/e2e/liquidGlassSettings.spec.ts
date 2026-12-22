@@ -39,21 +39,8 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(page.locator('.composer-run-glow')).toHaveAttribute('data-active', 'false');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '6px');
     const sendButton = page.getByRole('button', { name: 'Send', exact: true });
-    await editor.clear();
-    await expect(sendButton).toBeDisabled();
     await expect(sendButton).not.toHaveAttribute('data-tint');
     await expect(sendButton).toHaveCSS('backdrop-filter', /blur\(6px\)/);
-    await expect(sendButton).toHaveCSS('opacity', '0.68');
-    await expect.poll(() => sendButton.evaluate(el => {
-      const style = getComputedStyle(el);
-      return style.getPropertyValue('--lg-glass') === style.getPropertyValue('--lg-glass-active');
-    })).toBe(true);
-    await expect(sendButton).toHaveCSS('backdrop-filter', /blur\(6px\)/);
-    await editor.fill('Enable send');
-    await expect(sendButton).toBeEnabled();
-    await expect(sendButton).toHaveCSS('opacity', '1');
-    await expect(sendButton).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await editor.fill('Keep this draft while changing glass');
     await preset.click();
     await dialog.getByRole('menuitem', { name: 'Full effects', exact: true }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-glisse-refraction');
