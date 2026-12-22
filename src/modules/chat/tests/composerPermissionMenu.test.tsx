@@ -168,64 +168,14 @@ afterEach(() => {
   resizeObservers.clear();
 });
 
-test('the mode is named where the composer has room, and only the icon is left where it does not', () => {
-  // 678px is the composer at 1024px with the sidebar open.
+test('the permission name stays visible when the composer narrows', () => {
   layOutComposer(678);
   const { getByRole } = renderInFooter('default');
   const trigger = getByRole('button', { name: /^Default Mode: / });
-  assert.equal(trigger.textContent, 'Default Mode');
-
-  // The code editor docked beside the chat at 1280px leaves 330px. Even on its
-  // own row the named trigger would push the send button out of the composer.
-  resizeComposer({ room: 330 });
-  assert.equal(trigger.textContent, '');
-  assert.ok(getByRole('button', { name: /^Default Mode: / }), 'the accessible name still says which mode');
-
-  // Docked at 1440px everything fits on one row, with 7px to spare: the name
-  // would move the controls onto a second row, so it stays hidden.
-  resizeComposer({ room: 490 });
-  assert.equal(trigger.textContent, '');
-
-  resizeComposer({ room: 678 });
-  assert.equal(trigger.textContent, 'Default Mode');
-});
-
-test('plan mode keeps its name wherever it fits inside the composer', () => {
-  // Docked at 1366px (416px): the controls already need a row of their own,
-  // and with the name they still fit inside it. Default mode stays an icon.
-  layOutComposer(416);
-  const plan = renderInFooter('plan');
-  assert.equal(plan.getByRole('button').textContent, 'Plan Mode');
-  plan.unmount();
-
-  const other = renderInFooter('default');
-  assert.equal(other.getByRole('button').textContent, '');
-  other.unmount();
-
-  // Docked at 1280px (330px) even Plan Mode's name would push the send button
-  // out, so plan mode falls back to the icon too.
-  layOutComposer(330);
-  const narrow = renderInFooter('plan');
-  assert.equal(narrow.getByRole('button').textContent, '');
-  assert.ok(narrow.getByRole('button', { name: /^Plan Mode: / }));
-});
-
-test('typing the first character neither takes the name away nor brings it in', () => {
-  // The clear button joins the left-hand tools (174px -> 210px) once something
-  // is typed. A name is only shown with that much room to spare, and once shown
-  // it stays as long as it fits.
-  layOutComposer(580, 174);
-  const roomy = renderInFooter('default');
-  assert.equal(roomy.getByRole('button').textContent, 'Default Mode');
-  resizeComposer({ tools: 210 });
-  assert.equal(roomy.getByRole('button').textContent, 'Default Mode');
-  roomy.unmount();
-
-  layOutComposer(540, 174);
-  const tight = renderInFooter('default');
-  assert.equal(tight.getByRole('button').textContent, '');
-  resizeComposer({ tools: 210 });
-  assert.equal(tight.getByRole('button').textContent, '');
+  for (const room of [678, 330, 490]) {
+    resizeComposer({ room });
+    assert.equal(trigger.textContent, 'Default Mode');
+  }
 });
 
 test('the trigger and the menu speak the user\'s language', async () => {

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
@@ -23,7 +24,7 @@ const allMenus = [
   ['schedule', <ScheduleMessagePopover key="schedule" disabled={false} onSchedule={() => {}} />],
   ['background', <BackgroundActivityMenu key="background" context={{ sessionId: 'test', available: true, onRefresh: async () => {} }} />],
 ];
-const menus = allMenus.filter(([name]) => ['send', 'schedule', 'background'].includes(name));
+const menus = allMenus.filter(([name]) => ['send', 'schedule', 'background'].includes(String(name))) as [string, ReactElement][];
 
 it.each(menus)('%s menu toggles closed after a second pointer click and dismisses outside', async (_name, menu) => {
   const view = render(menu);

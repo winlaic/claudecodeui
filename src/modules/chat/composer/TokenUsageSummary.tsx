@@ -50,7 +50,7 @@ function TokenUsageSummary({ usage, onClick }: TokenUsageSummaryProps) {
   const usedTokens = readUsageNumber(usage?.used) || inputTokens + outputTokens;
 
   return (
-    <Button variant="glass" size="md"
+    <Button variant="glass" size="lg"
       type="button"
       onClick={onClick}
       className="composer-toolbar-button inline-flex items-center gap-1.5 px-2.5 tabular-nums"

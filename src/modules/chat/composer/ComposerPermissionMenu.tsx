@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef } from 'react';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Menu } from 'glisse';
 import {
@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 
 import type { PermissionMode } from '@/shared/types';
-import { usePermissionNameFit } from '@/modules/chat/hooks/usePermissionNameFit';
 import { ComposerPickerOption } from '@/modules/chat/composer/ComposerMenuPrimitives';
 
 type ModeAppearance = {
@@ -88,23 +87,9 @@ function ComposerPermissionMenu({
   disabled = false,
 }: ComposerPermissionMenuProps) {
   const { t } = useTranslation('chat');
-  const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const bindTrigger = useCallback((element: HTMLDivElement | null) => {
-    triggerRef.current = element?.querySelector('button') ?? null;
-  }, []);
   const modeLabel = (mode: PermissionMode) =>
     t(`codex.modes.${mode}`, { defaultValue: getAppearance(mode).label || mode });
   const activeModeLabel = modeLabel(permissionMode);
-  // The name is shown only where the composer has room for it, so it never
-  // pushes the model menu and the send button onto a second row. Plan mode,
-  // the one that changes nothing, keeps its name wherever it fits inside the
-  // composer, even when that gives the controls a row of their own.
-  const isNameShown = usePermissionNameFit(
-    triggerRef,
-    permissionModes.length > 0 ? activeModeLabel : null,
-    permissionMode === 'plan',
-  );
-
   if (permissionModes.length === 0) {
     return null;
   }
@@ -117,12 +102,12 @@ function ComposerPermissionMenu({
   });
 
   const hasPending = Boolean(pendingPermissionMode && pendingPermissionMode !== permissionMode);
-  return <Menu ref={bindTrigger} className="composer-picker" inert={disabled || undefined}
+  return <Menu className="composer-picker" inert={disabled || undefined}
     aria-disabled={disabled || undefined}
     aria-label={t('composer.permissionTriggerLabel', {
       mode: activeModeLabel, heading, defaultValue: '{{mode}}: {{heading}}',
     })} title={t('input.clickToChangeMode')}
-    icon={<><ActiveIcon />{isNameShown && <span data-slot="permission-mode-label" className="composer-picker-name composer-picker-name--permission">{activeModeLabel}</span>}</>}
+    icon={<><ActiveIcon /><span data-slot="permission-mode-label" className="composer-picker-name composer-picker-name--permission">{activeModeLabel}</span></>}
     items={[
       ...(hasPending ? [{ label: <span role="status">{t('composer.permissionModeNextTurn')}</span>, disabled: true }] : []),
       ...(error ? [{ label: <span role="alert">{error}</span>, disabled: true }] : []),

@@ -20,12 +20,16 @@
 .dark .composer-toolbar-button[data-tone='bypassPermissions'] { color: #e3b187; }
 
 .composer-picker > .lg-button {
+  width: max-content !important;
   max-width: 14rem;
   min-width: 2rem;
 }
 .composer-picker > .lg-button[data-icon='only']:has(.composer-picker-name) {
-  width: auto;
-  padding-inline: 14px;
+  width: max-content !important;
+  min-width: 40px;
+  max-width: 14rem;
+  padding-inline: 14px !important;
+  justify-content: flex-start;
 }
 .composer-picker-name {
   min-width: 0;
@@ -36,10 +40,13 @@
 .composer-picker-name--permission { max-width: 11rem; }
 .composer-picker-option {
   display: flex;
-  min-width: 12rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   align-items: flex-start;
   gap: .65rem;
 }
+.composer-picker-option > span:first-child { overflow-wrap: anywhere; }
 .composer-picker-option[data-pending='true'] {
   outline: 1px solid color-mix(in srgb, var(--lg-fill), transparent 45%);
   outline-offset: 2px;

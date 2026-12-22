@@ -1,16 +1,20 @@
 .composer-editor-surface {
   position: relative;
   isolation: isolate;
+  min-height: 64px;
   border-radius: var(--composer-input-radius, 1.75rem);
 }
 
-.composer-glass-material {
+.composer-editor-surface > .composer-glass-material.lg-glass {
   position: absolute;
   inset: 0;
+  z-index: 0;
   border-radius: inherit;
   pointer-events: none;
 }
 
-.composer-editor-surface > :not(.composer-glass-material, .composer-run-glow) {
+.composer-editor-surface > [data-slot="prompt-input-header"],
+.composer-editor-surface > [data-slot="prompt-input-body"] {
   position: relative;
+  z-index: 1;
 }

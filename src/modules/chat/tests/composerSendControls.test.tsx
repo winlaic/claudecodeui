@@ -60,7 +60,9 @@ it('the primary steering button submits directly while the right half only opens
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('menu')).toBeNull();
   const options = screen.getByRole('button', { name: 'Send options' });
-  expect(options.getAttribute('data-variant')).toBe('filled');
+  expect(options.className).toContain('lg-glass');
+  expect(options.getAttribute('data-icon')).toBe('only');
+  expect(options.hasAttribute('data-destructive')).toBe(false);
   fireEvent.click(options);
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('menuitem', { name: /^Queue/ }));

@@ -57,7 +57,7 @@ function ShortcutHint({ children }: { children: string }) {
 }
 
 /** ComposerSendControls uses this menu for explicit delivery choices. Stop remains the last destructive action during a response. */
-export default function ComposerSendMenu({ state, variant = 'filled', isAvailable = true, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
+export default function ComposerSendMenu({ state, variant = 'glass', isAvailable = true, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
   const close = useCallback(() => setIsOpen(false), []);
@@ -94,8 +94,8 @@ export default function ComposerSendMenu({ state, variant = 'filled', isAvailabl
         ref={triggerRef}
         type="button"
         variant={variant}
-        size="md"
-        destructive={state === 'responding'}
+        size="lg"
+        icon={<ChevronUpIcon />}
         onClick={() => {
           updateAnchor();
           setIsOpen((current) => !current);
@@ -108,10 +108,8 @@ export default function ComposerSendMenu({ state, variant = 'filled', isAvailabl
         aria-hidden={!isAvailable || undefined}
         disabled={!isAvailable}
         tabIndex={isAvailable ? undefined : -1}
-        className="composer-send-menu-trigger h-8 w-8 shrink-0 rounded-l-none rounded-r-lg shadow-none"
-      >
-        <ChevronUpIcon className="h-4 w-4" />
-      </Button>
+        className="composer-send-menu-trigger shrink-0"
+      />
 
       {isOpen && isAvailable && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={triggerLabel}>
@@ -151,8 +149,7 @@ export default function ComposerSendMenu({ state, variant = 'filled', isAvailabl
             description={lastDescription}
             trailing={lastShortcut ? <ShortcutHint>{lastShortcut}</ShortcutHint> : undefined}
             onSelect={() => select(lastChoice)}
-            destructive={state === 'responding'}
-          />
+              />
         </ComposerMenuSurface>,
         document.body,
       )}

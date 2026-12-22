@@ -5,7 +5,6 @@ import { SendHorizonalIcon, SquareIcon } from 'lucide-react';
 import { cn } from '@/shared/utils';
 import { Tooltip } from '@/shared/ui';
 import { useComposerHeightMotion } from '@/modules/chat/hooks/useComposerHeightMotion';
-import { useComposerToolbarCorners } from '@/modules/chat/hooks/useComposerToolbarCorners';
 import '@/modules/chat/composer/composerToolbar.css';
 
 /* ─── Context ────────────────────────────────────────────────────── */
@@ -98,11 +97,8 @@ export const PromptInputFooter = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => {
-  const footerRef = React.useRef<HTMLDivElement>(null);
-  React.useImperativeHandle(ref, () => footerRef.current!, []);
-  useComposerToolbarCorners(footerRef);
   return <div
-    ref={footerRef}
+    ref={ref}
     data-slot="prompt-input-footer"
     className={cn('composer-toolbar flex items-center justify-between', className)}
     {...props}
@@ -145,14 +141,12 @@ export const PromptInputButton = React.forwardRef<HTMLButtonElement, PromptInput
       <Button
         ref={ref}
         type="button"
-        size="md"
-        icon={React.Children.toArray(children).find(child => React.isValidElement(child) && child.type !== 'span')}
+        size="lg"
+        icon={children}
         aria-label={typeof tooltip?.content === 'string' ? tooltip.content : undefined}
         className={cn('composer-toolbar-button relative shrink-0', className)}
         {...props}
-      >
-        {React.Children.toArray(children).filter(child => React.isValidElement(child) && child.type === 'span')}
-      </Button>
+      />
     );
 
     if (tooltip) {
@@ -196,7 +190,7 @@ export const PromptInputSubmit = React.forwardRef<HTMLButtonElement, PromptInput
         ref={ref}
         type={isActive ? 'button' : 'submit'}
         variant={variant}
-        size="md"
+        size="lg"
         className={cn('shrink-0', className)}
         {...props}
       >

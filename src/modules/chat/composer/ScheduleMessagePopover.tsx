@@ -63,7 +63,7 @@ export function ScheduleMessagePopover({ disabled, onSchedule }: ScheduleMessage
 
   return (
     <>
-      <Button variant="glass" size="md"
+      <Button variant="glass" size="lg" icon={<Clock />}
         ref={triggerRef}
         type="button"
         disabled={disabled}
@@ -76,12 +76,10 @@ export function ScheduleMessagePopover({ disabled, onSchedule }: ScheduleMessage
         aria-label={ariaLabel}
         title={ariaLabel}
         className={cn(
-          'composer-toolbar-button flex w-8 items-center justify-center',
+          'composer-toolbar-button flex items-center justify-center',
           disabled && 'cursor-not-allowed',
         )}
-      >
-        <Clock className="h-4 w-4" />
-      </Button>
+      />
 
       {isOpen && anchor && createPortal(
         <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={ariaLabel}>
