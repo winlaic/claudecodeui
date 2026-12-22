@@ -58,7 +58,7 @@ export default function ComposerSendControls({
         variant="glass"
         style={{
           color: glassTint,
-          backgroundColor: `color-mix(in srgb, var(--lg-field-glass) 72%, ${glassTint} 28%)`,
+          backgroundImage: `linear-gradient(color-mix(in srgb, ${glassTint} 14%, transparent), color-mix(in srgb, ${glassTint} 14%, transparent)), var(--lg-rim, none)`,
         }}
         destructive={stopsTurn}
         className="composer-send-primary"
