@@ -55,6 +55,7 @@ export default function ComposerSendControls({
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant="glass"
+        tint={stopsTurn ? 'var(--lg-destructive)' : 'var(--lg-fill)'}
         destructive={stopsTurn}
         className="composer-send-primary"
         onClick={onClick}
