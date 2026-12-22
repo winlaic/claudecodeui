@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 
 import type { LiquidGlassPreferences } from '@/shared/types';
+import { LIQUID_GLASS_LOW_EFFECTS } from '@/shared/constants';
 import { readUserPreference, subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
 import { normalizeLiquidGlassPreferences } from '@/shared/utils';
 
@@ -16,7 +17,15 @@ function readSnapshot(): string {
 function updatePreferences(patch: Partial<LiquidGlassPreferences> | null): void {
   const ui = { ...readUiPreferences() };
   if (patch === null) delete ui.liquidGlass;
-  else ui.liquidGlass = normalizeLiquidGlassPreferences({ ...normalizeLiquidGlassPreferences(ui.liquidGlass), ...patch });
+  else ui.liquidGlass = normalizeLiquidGlassPreferences({ ...normalizeLiquidGlassPreferences(ui.liquidGlass), ...patch, preset: 'custom' });
+  writeUserPreference('uiPreferences', ui);
+}
+
+function selectPreset(preset: 'full' | 'low' | 'custom'): void {
+  if (preset === 'custom') { updatePreferences({}); return; }
+  const ui = { ...readUiPreferences() };
+  if (preset === 'full') delete ui.liquidGlass;
+  else ui.liquidGlass = { ...LIQUID_GLASS_LOW_EFFECTS };
   writeUserPreference('uiPreferences', ui);
 }
 
@@ -24,5 +33,6 @@ function updatePreferences(patch: Partial<LiquidGlassPreferences> | null): void 
 export function useLiquidGlassPreferences() {
   const snapshot = useSyncExternalStore(subscribeToUserPreferences, readSnapshot);
   const preferences = useMemo(() => normalizeLiquidGlassPreferences(JSON.parse(snapshot)), [snapshot]);
-  return { preferences, updatePreferences };
+  const preset = preferences.preset ?? (Object.keys(preferences).length ? 'custom' : 'full');
+  return { preferences, preset, updatePreferences, selectPreset };
 }

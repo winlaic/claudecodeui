@@ -55,7 +55,8 @@ it('the primary steering button submits directly while the right half only opens
   const view = controls({ state: 'responding', supportsSteering: true, canSteer: true });
   const primary = screen.getByRole('button', { name: 'Steer' });
   expect(primary.querySelector('.lucide-corner-up-right')).not.toBeNull();
-  expect(primary.getAttribute('data-variant')).toBe('filled');
+  expect(primary.getAttribute('data-variant')).toBeNull();
+  expect(primary.className).toContain('lg-glass');
   fireEvent.click(primary);
   expect(view.onSubmit).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('menu')).toBeNull();

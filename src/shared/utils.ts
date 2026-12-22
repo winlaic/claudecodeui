@@ -21,7 +21,19 @@ export function normalizeLiquidGlassPreferences(value: unknown): LiquidGlassPref
   if (typeof saved.tint === 'string' && /^#[\da-f]{8}$/i.test(saved.tint)) result.tint = saved.tint;
   if (saved.corners === 'round' || saved.corners === 'squircle') result.corners = saved.corners;
   if (saved.stretch === 'normal' || saved.stretch === 'none') result.stretch = saved.stretch;
+  if (saved.preset === 'low' || saved.preset === 'custom') result.preset = saved.preset;
   return result;
+}
+
+/** Gives expensive sliders a sticky off position while leaving negative refraction values available. */
+export function snapLiquidGlassValue(key: keyof typeof LIQUID_GLASS_CONTROLS, value: number): number {
+  const { step } = LIQUID_GLASS_CONTROLS[key];
+  return key !== 'zoom' && Math.abs(value) <= step * 2 ? 0 : value;
+}
+
+/** Whether the official Glisse refraction switch can tear down its optical lens for these settings. */
+export function isLiquidGlassRefractionDisabled(preferences: LiquidGlassPreferences): boolean {
+  return preferences.bend === 0;
 }
 
 /** Applies only explicit overrides directly to Glisse surfaces so component-local defaults cannot shadow them. */
@@ -35,7 +47,11 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   if (preferences.tint) declarations.push(`--lg-glass:${preferences.tint}`);
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
-  return declarations.length ? `:root .lg-glass{${declarations.join(';')}}` : '';
+  let css = declarations.length ? `:root .lg-glass{${declarations.join(';')}}` : '';
+  // Removing blur() avoids scheduling even a zero-radius backdrop blur.
+  if (preferences.blur === 0) css += ':root .lg-glass{backdrop-filter:var(--lg-filter,var(--lg-finish,none));-webkit-backdrop-filter:var(--lg-filter,var(--lg-finish,none))}';
+  if (preferences.blur === 0 && preferences.bend === 0) css += ':root .lg-glass{backdrop-filter:none;-webkit-backdrop-filter:none}';
+  return css;
 }
 
 //----------------- DEPLOYMENT MODE ------------

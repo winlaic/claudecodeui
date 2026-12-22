@@ -325,7 +325,7 @@ export default function ChatComposer({
       ? t('input.hintText.ctrlEnter')
       : t('input.hintText.enter');
   return (
-    <div className="chat-composer-shell relative flex-shrink-0 px-2 pb-2 pt-0 sm:px-4 sm:pb-4 md:px-4 md:pb-6">
+    <div className="chat-composer-shell relative flex-shrink-0 px-4 pb-3 pt-0 sm:pb-4 md:pb-6">
       {interactiveRequests.length > 0 && (
         <div className="mx-auto mb-3 chat-content-width">
           <PermissionRequestsBanner

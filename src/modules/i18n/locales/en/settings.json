@@ -230,7 +230,12 @@
       "inAppDescription": "Show a card for action required, completed or stopped runs, and failures.",
       "duration": "Display duration",
       "durationDescription": "The timer pauses while the pointer is over a card.",
-      "durationOptions": { "5": "5 seconds", "10": "10 seconds", "30": "30 seconds", "0": "Until dismissed" },
+      "durationOptions": {
+        "5": "5 seconds",
+        "10": "10 seconds",
+        "30": "30 seconds",
+        "0": "Until dismissed"
+      },
       "system": "System notifications",
       "systemDescription": "Show browser system notifications; clicking opens the corresponding conversation.",
       "unsupported": "System notifications are unavailable in this browser or connection.",
@@ -272,7 +277,7 @@
       },
       "bend": {
         "label": "Refraction strength",
-        "description": "Rim bending; negative values reverse its direction."
+        "description": "Rim bending; negative values reverse it. Snap to zero to stop optical rendering."
       },
       "dispersion": {
         "label": "Color dispersion",
@@ -288,7 +293,7 @@
       },
       "shine": {
         "label": "Rim brightness",
-        "description": "Brightness of the light along the glass edge."
+        "description": "Rim lighting strength. Zero skips rendering the highlight map."
       },
       "tint": {
         "label": "Glass tint",
@@ -303,7 +308,19 @@
         "label": "Press and drag stretch",
         "normal": "Enabled",
         "none": "Disabled"
-      }
+      },
+      "preset": {
+        "label": "Effects preset",
+        "description": "Low effects keeps blur and theme tint, while stopping refraction, color splitting and animated glow. Any adjustment switches to Custom.",
+        "full": "Full effects",
+        "low": "Low effects",
+        "custom": "Custom"
+      },
+      "glow": {
+        "label": "Running glow",
+        "description": "Animated rainbow light around the input. Snap to zero to remove the animation and its blurred layers."
+      },
+      "off": "Off"
     },
     "composerGlass": {
       "title": "Input glass",

@@ -754,15 +754,6 @@
     -webkit-backface-visibility: hidden;
   }
   
-  /* Enhanced box shadow when textarea expands */
-  .chat-input-expanded {
-    box-shadow: 0 -5px 15px -3px rgba(0, 0, 0, 0.1), 0 -4px 6px -2px rgba(0, 0, 0, 0.05);
-  }
-  
-  .dark .chat-input-expanded {
-    box-shadow: 0 -5px 15px -3px rgba(0, 0, 0, 0.3), 0 -4px 6px -2px rgba(0, 0, 0, 0.2);
-  }
-  
   /* Fix focus ring offset color in dark mode */
   .dark [class*="ring-offset"] {
     --tw-ring-offset-color: rgb(20 20 20);

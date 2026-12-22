@@ -31,6 +31,15 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await editor.fill('Keep this draft while changing glass');
     let dialog = await openAppearance();
     await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
+    const preset = dialog.getByRole('button', { name: /Effects preset/ });
+    await preset.click();
+    await dialog.getByRole('menuitem', { name: 'Low effects', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-glisse-refraction', 'off');
+    await expect(page.locator('.composer-run-glow')).toHaveCount(0);
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '6px');
+    await preset.click();
+    await dialog.getByRole('menuitem', { name: 'Full effects', exact: true }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-glisse-refraction');
     const blur = dialog.getByRole('slider', { name: 'Background blur', exact: true });
     await blur.fill('2');
     const dispersion = dialog.getByRole('slider', { name: 'Color dispersion', exact: true });

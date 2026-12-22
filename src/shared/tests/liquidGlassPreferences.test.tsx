@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
 import { LiquidGlassAppearance } from '@/shared/ui/LiquidGlass';
 import { readUserPreference, resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
-import { liquidGlassPreferenceCss, normalizeLiquidGlassPreferences } from '@/shared/utils';
+import { isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss, normalizeLiquidGlassPreferences, snapLiquidGlassValue } from '@/shared/utils';
 
 vi.mock('@/shared/api', () => ({ api: { user: { savePreferences: vi.fn(async () => new Response('{}')) } } }));
 
@@ -25,7 +25,7 @@ test('live overrides persist through the existing store and reset only removes g
   const { result } = renderHook(() => useLiquidGlassPreferences());
   const appearance = render(<LiquidGlassAppearance />);
   act(() => result.current.updatePreferences({ blur: 2, dispersion: 1.2, tint: '#11223388' }));
-  expect(result.current.preferences).toEqual({ blur: 2, dispersion: 1.2, tint: '#11223388' });
+  expect(result.current.preferences).toMatchObject({ blur: 2, dispersion: 1.2, tint: '#11223388', preset: 'custom' });
   expect(appearance.container.textContent).toContain('--lg-blur:2px');
   expect(appearance.container.textContent).toContain('--lg-glass-dispersion:1.2');
   expect(JSON.parse(localStorage.getItem('user-preferences')!).uiPreferences.liquidGlass.blur).toBe(2);
@@ -42,7 +42,16 @@ test('automatic enum selection removes that override and reset preserves unrelat
   writeUserPreference('uiPreferences', { keepProjectsExpanded: true, futureSetting: 42, liquidGlass: { corners: 'squircle' } });
   const { result } = renderHook(() => useLiquidGlassPreferences());
   act(() => result.current.updatePreferences({ corners: undefined }));
-  expect(result.current.preferences).toEqual({});
+  expect(result.current.preferences).toMatchObject({ preset: 'custom' });
   act(() => result.current.updatePreferences(null));
   expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42 });
+});
+
+test('zero snaps expensive effects off and low effects keeps frost while disabling optics', () => {
+  expect(snapLiquidGlassValue('bend', 0.05)).toBe(0);
+  expect(snapLiquidGlassValue('dispersion', 0.05)).toBe(0);
+  expect(snapLiquidGlassValue('shine', 0.01)).toBe(0);
+  expect(snapLiquidGlassValue('zoom', 0.5)).toBe(0.5);
+  expect(isLiquidGlassRefractionDisabled({ blur: 6, bend: 0, dispersion: 0, shine: 0 })).toBe(true);
+  expect(liquidGlassPreferenceCss({ blur: 6, bend: 0, dispersion: 0, shine: 0 })).toContain('--lg-blur:6px');
 });

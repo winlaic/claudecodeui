@@ -1,5 +1,5 @@
 import { Select, Slider } from 'glisse';
-import { RotateCcw } from 'lucide-react';
+import { Gauge, RotateCcw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import SettingsCard from '@/modules/settings/SettingsCard';
@@ -8,19 +8,26 @@ import SettingsSection from '@/modules/settings/SettingsSection';
 import { LIQUID_GLASS_CONTROLS } from '@/shared/constants';
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
 import { Button } from '@/shared/ui';
-import { LiquidGlass, LiquidGlassButton } from '@/shared/ui/LiquidGlass';
+import { LiquidGlass, LiquidGlassButton, LiquidGlassMenu } from '@/shared/ui/LiquidGlass';
+import { snapLiquidGlassValue } from '@/shared/utils';
 
 const PREVIEW_BACKDROP = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="160"><defs><linearGradient id="g"><stop stop-color="#719fba"/><stop offset=".5" stop-color="#dfb892"/><stop offset="1" stop-color="#9b9fc5"/></linearGradient><pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="white" stroke-opacity=".4"/></pattern></defs><path fill="url(#g)" d="M0 0h640v160H0z"/><path fill="url(#p)" d="M0 0h640v160H0z"/></svg>')}`;
 
 /** AppearanceSettingsTab exposes the documented Glisse properties without changing untouched component defaults. */
 export default function LiquidGlassSettings() {
   const { t } = useTranslation('settings');
-  const { preferences, updatePreferences } = useLiquidGlassPreferences();
+  const { preferences, preset, updatePreferences, selectPreset } = useLiquidGlassPreferences();
   const text = (key: string) => t(`appearanceSettings.liquidGlass.${key}`);
   const tint = preferences.tint ?? '#ffffff99';
   const alpha = Math.round(parseInt(tint.slice(7, 9), 16) / 255 * 100);
 
   return <SettingsSection title="Liquid Glass" description={text('description')}>
+    <SettingsCard>
+      <SettingsRow label={text('preset.label')} description={text('preset.description')} className="flex-wrap">
+        <LiquidGlassMenu aria-label={text('preset.label')} icon={<><Gauge /><span className="composer-picker-name">{text(`preset.${preset}`)}</span></>} align="end"
+          items={(['full', 'low', 'custom'] as const).map(value => ({ label: `${preset === value ? '✓ ' : ''}${text(`preset.${value}`)}`, onSelect: () => selectPreset(value) }))} />
+      </SettingsRow>
+    </SettingsCard>
     <div className="relative isolate overflow-hidden rounded-2xl" data-testid="liquid-glass-preview">
       <img data-glisse-backdrop="" src={PREVIEW_BACKDROP} alt="" className="absolute inset-0 h-full w-full object-cover" />
       <div className="relative flex flex-col gap-3 p-5 sm:p-6">
@@ -40,9 +47,9 @@ export default function LiquidGlassSettings() {
           className="flex-col items-stretch gap-2 [&>div:last-child]:w-full">
           <div className="flex items-center gap-3">
             <Slider aria-label={text(`${key}.label`)} className="min-w-0 flex-1" min={control.min} max={control.max} step={control.step}
-              value={preferences[key] ?? control.initial} onValueChange={value => updatePreferences({ [key]: value })} />
+              value={preferences[key] ?? control.initial} onValueChange={value => updatePreferences({ [key]: snapLiquidGlassValue(key, value) })} />
             <output className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-              {preferences[key] === undefined ? text('automatic') : `${preferences[key]}${control.unit}`}
+              {preferences[key] === undefined ? text('automatic') : preferences[key] === 0 ? text('off') : `${preferences[key]}${control.unit}`}
             </output>
           </div>
         </SettingsRow>;

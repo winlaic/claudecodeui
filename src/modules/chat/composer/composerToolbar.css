@@ -63,14 +63,21 @@
 @media (max-width: 767px) {
   .composer-toolbar > [data-slot='prompt-input-tools'] {
     width: 100%;
-    gap: 4px;
-    justify-content: space-between;
+    gap: 6px;
+    justify-content: flex-start;
   }
+  /* A rare overflow of optional tools scrolls within this row rather than making a third row. */
+  .composer-toolbar > [data-slot='prompt-input-tools'] { overflow-x: auto; padding-block: 4px; margin-block: -4px; }
+  .composer-toolbar { row-gap: 10px; }
   .composer-toolbar-settings {
     width: 100%;
     flex-wrap: nowrap;
     justify-content: flex-start;
+    gap: 6px;
+    padding-block: 3px;
+    margin-block: -3px;
   }
+  .composer-toolbar-settings > .composer-picker { flex: 0 1 auto; min-width: 0; }
   .composer-toolbar-settings > .composer-send-controls { margin-left: auto; }
   .composer-token-summary { width: 40px; padding-inline: 0; }
   .composer-picker-name { display: none; }

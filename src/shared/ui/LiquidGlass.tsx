@@ -1,13 +1,21 @@
 import { Button, Glass, Menu } from 'glisse';
-import { forwardRef } from 'react';
+import { forwardRef, useLayoutEffect } from 'react';
 import type { ComponentProps } from 'react';
 
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
-import { liquidGlassPreferenceCss } from '@/shared/utils';
+import { isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss } from '@/shared/utils';
 
 /** App mounts the optional appearance rules; empty rules restore each component's original Glisse defaults. */
 export function LiquidGlassAppearance() {
   const { preferences } = useLiquidGlassPreferences();
+  const refractionDisabled = isLiquidGlassRefractionDisabled(preferences);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    // The official off switch tears down lenses and their background-following work.
+    if (refractionDisabled) root.setAttribute('data-glisse-refraction', 'off');
+    else root.removeAttribute('data-glisse-refraction');
+    return () => root.removeAttribute('data-glisse-refraction');
+  }, [refractionDisabled]);
   return <style data-liquid-glass-settings>{liquidGlassPreferenceCss(preferences)}</style>;
 }
 
