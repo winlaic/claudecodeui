@@ -1,3 +1,13 @@
+.composer-send-controls {
+  --composer-send-glass-tint: #075fc2;
+  --composer-stop-glass-tint: #b42332;
+}
+
+[data-theme='dark'] .composer-send-controls {
+  --composer-send-glass-tint: #0a70c8;
+  --composer-stop-glass-tint: #cf3040;
+}
+
 .composer-send-controls { grid-template-columns: max-content 40px; column-gap: 8px; }
 .composer-send-size-reservation {
   display: inline-flex;
