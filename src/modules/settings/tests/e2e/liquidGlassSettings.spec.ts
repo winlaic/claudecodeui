@@ -38,6 +38,9 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(page.locator('.composer-run-glow')).toHaveCount(1);
     await expect(page.locator('.composer-run-glow')).toHaveAttribute('data-active', 'false');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '6px');
+    const sendButton = page.getByRole('button', { name: 'Send', exact: true });
+    await expect(sendButton).not.toHaveAttribute('data-tint');
+    await expect(sendButton).toHaveCSS('backdrop-filter', /blur\(6px\)/);
     await preset.click();
     await dialog.getByRole('menuitem', { name: 'Full effects', exact: true }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-glisse-refraction');

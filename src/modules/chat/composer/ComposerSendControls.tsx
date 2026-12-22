@@ -56,7 +56,6 @@ export default function ComposerSendControls({
       <PromptInputSubmit
         type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
         variant="glass"
-        tint={glassTint}
         style={{
           color: '#fff',
           '--lg-glass': `color-mix(in srgb, ${glassTint} 86%, transparent)`,
