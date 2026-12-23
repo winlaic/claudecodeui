@@ -267,8 +267,7 @@
     "workspaceViews": {
       "title": "Workspace views",
       "description": "Choose pages shown in the header and mobile menu. Chat is always available. Hidden pages are not disabled.",
-      "builtinTerminal": "Terminal (built-in)",
-      "plugin": "{{name}} (plugin)"
+      "builtinTerminal": "Terminal (built-in)"
     },
     "liquidGlass": {
       "device": {

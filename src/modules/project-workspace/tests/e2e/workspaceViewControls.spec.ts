@@ -16,7 +16,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       localStorage.setItem('activeTab', 'chat');
     }, account.token);
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
-    await page.route('**/api/plugins', route => route.fulfill({ json: { plugins: [{ name: 'terminal-test', displayName: 'Terminal (plugin)', enabled: true, icon: 'icon.svg' }] } }));
+    await page.route('**/api/plugins', route => route.fulfill({ json: { plugins: [{ name: 'terminal-test', displayName: 'Terminal', enabled: true, icon: 'icon.svg' }] } }));
     await page.route('**/api/plugins/terminal-test/assets/icon.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m5 5 7 7-7 7" fill="none" stroke="currentColor"/></svg>' }));
     const messages = [{ id: 'view-test', sessionId: 'e2e-main', provider: 'codex', role: 'assistant', kind: 'text', content: 'Workspace view test', timestamp: '2026-12-20T00:00:00Z' }];
     await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: { success: true, data: { messages, total: 1, hasMore: false } } }));
@@ -27,7 +27,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       const header = page.locator('header.liquid-header');
       const control = header.getByRole('radiogroup', { name: 'Workspace views' });
       await expect(control).toHaveClass(/lg-segmented/);
-      await expect(control.getByRole('radio', { name: 'Terminal (plugin)' })).toBeVisible();
+      await expect(control.getByRole('radio', { name: 'Terminal' })).toBeVisible();
       await expect(control.getByRole('radio', { name: 'Shell', exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 820, height: 950 });
       await expect(control).toHaveAttribute('data-compact', '');
@@ -91,7 +91,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await dialog.getByRole('button', { name: 'Appearance', exact: true }).click();
       await expect(dialog.getByRole('switch', { name: 'Chat', exact: true })).toBeDisabled();
       const shell = dialog.getByRole('switch', { name: 'Terminal (built-in)', exact: true });
-      const plugin = dialog.getByRole('switch', { name: 'Terminal (plugin) (plugin)', exact: true });
+      const plugin = dialog.getByRole('switch', { name: 'Terminal', exact: true });
       await expect(shell).toHaveAttribute('aria-checked', 'false');
       await expect(plugin).toHaveAttribute('aria-checked', 'true');
       await shell.click();
@@ -100,14 +100,14 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.uiPreferences.hiddenWorkspaceViews).toEqual(['plugin:terminal-test']);
       await page.keyboard.press('Escape');
       await expect(control.getByRole('radio', { name: 'Shell', exact: true })).toBeVisible();
-      await expect(control.getByRole('radio', { name: 'Terminal (plugin)' })).toHaveCount(0);
+      await expect(control.getByRole('radio', { name: 'Terminal' })).toHaveCount(0);
       await page.reload();
       await expect(header.getByRole('radio', { name: 'Shell', exact: true })).toBeVisible();
-      await expect(header.getByRole('radio', { name: 'Terminal (plugin)' })).toHaveCount(0);
+      await expect(header.getByRole('radio', { name: 'Terminal' })).toHaveCount(0);
       await page.setViewportSize({ width: 390, height: 844 });
       await header.getByRole('button', { name: 'Workspace views: Chat' }).click();
       await expect(page.getByRole('menuitem', { name: 'Shell', exact: true })).toBeVisible();
-      await expect(page.getByRole('menuitem', { name: 'Terminal (plugin)' })).toHaveCount(0);
+      await expect(page.getByRole('menuitem', { name: 'Terminal' })).toHaveCount(0);
     } finally {
       await request.patch(preferencesUrl, { headers, data: { uiPreferences: original?.uiPreferences ?? {} } });
     }

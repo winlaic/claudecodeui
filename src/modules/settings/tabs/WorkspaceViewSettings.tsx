@@ -19,7 +19,7 @@ export default function WorkspaceViewSettings() {
     ...WORKSPACE_VIEWS.map(view => ({ id: view.id as AppTab, label: view.id === 'shell'
       ? t('appearanceSettings.workspaceViews.builtinTerminal') : t(view.labelKey, { ns: 'common' }) })),
     ...plugins.filter(plugin => plugin.enabled).map(plugin => ({ id: `plugin:${plugin.name}` as AppTab,
-      label: t('appearanceSettings.workspaceViews.plugin', { name: getLocalizedPluginText(plugin, i18n).name }) })),
+      label: getLocalizedPluginText(plugin, i18n).name })),
   ];
   return <SettingsSection title={t('appearanceSettings.workspaceViews.title')}
     description={t('appearanceSettings.workspaceViews.description')}>

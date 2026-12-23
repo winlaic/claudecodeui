@@ -264,8 +264,7 @@
     "workspaceViews": {
       "title": "工作区页面",
       "description": "选择标题栏和手机菜单中显示的页面。聊天始终显示，隐藏页面不会停用其功能。",
-      "builtinTerminal": "终端（内置）",
-      "plugin": "{{name}}（插件）"
+      "builtinTerminal": "终端（内置）"
     },
     "liquidGlass": {
       "device": {
