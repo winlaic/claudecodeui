@@ -454,7 +454,7 @@ export default function ChatComposer({
                 className="relative"
               >
                 <SquareSlash />
-                {slashCommandsCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{slashCommandsCount}</span>}
+                {slashCommandsCount > 0 && <span data-glass-halo="off" className="composer-count-badge">{slashCommandsCount}</span>}
               </PromptInputButton>
               {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
               <ScheduleMessagePopover

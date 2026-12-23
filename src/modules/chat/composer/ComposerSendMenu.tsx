@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowDownToLine, MessageCircleQuestion, Square } from 'lucide-react';
 import { ContextMenu } from 'glisse';
 import type { MenuEntry } from 'glisse';
+import { listenForOutsideMenuPress } from '@/shared/utils';
 
 const isApplePlatform = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const SIDE_QUESTION_SHORTCUT = isApplePlatform ? '⌥↵' : 'Alt+↵';
@@ -28,6 +30,13 @@ export default function ComposerSendMenu({
   supportsSideQuestions = false, onSelect,
 }: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
+  const label = t('sendMenu.trigger', { defaultValue: 'Send options' });
+  useLayoutEffect(() => {
+    const card = () => [...document.querySelectorAll<HTMLElement>('.lg-context-menu-card[data-phase="open"]')]
+      .find(node => node.getAttribute('aria-label') === label);
+    return listenForOutsideMenuPress(() => card() ? [card()!] : null,
+      () => card()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })));
+  }, [label]);
   const items: MenuEntry[] = [{
     label: <span>{t('sendMenu.queue.label', { defaultValue: 'Queue' })}</span>, icon: <ArrowDownToLine />,
     disabled: !hasInput, onSelect: () => onSelect('queue'),
@@ -41,6 +50,6 @@ export default function ComposerSendMenu({
     disabled: !canAbortSession, onSelect: () => onSelect('stop'),
   });
 
-  return <ContextMenu aria-label={t('sendMenu.trigger', { defaultValue: 'Send options' })}
+  return <ContextMenu aria-label={label}
     disabled={!isAvailable} items={items} data-available={isAvailable ? 'true' : 'false'} className="composer-send-context">{children}</ContextMenu>;
 }

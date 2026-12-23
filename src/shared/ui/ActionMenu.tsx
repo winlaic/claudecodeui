@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Loader2, type LucideIcon } from 'lucide-react';
 
-import { cn } from '@/shared/utils';
+import { cn, listenForOutsideMenuPress } from '@/shared/utils';
 import { Button } from '@/shared/ui/Button';
 
 type ButtonVariant = 'default' | 'destructive' | 'outline' | 'secondary' | 'ghost' | 'link';
@@ -87,16 +87,7 @@ export function ActionMenu({
       return;
     }
 
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        rootRef.current
-        && !rootRef.current.contains(target)
-        && !menuRef.current?.contains(target)
-      ) {
-        setMenuOpen(false);
-      }
-    };
+    const dismiss = listenForOutsideMenuPress(() => [rootRef.current, menuRef.current], () => setMenuOpen(false));
 
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -105,10 +96,9 @@ export function ActionMenu({
       }
     };
 
-    document.addEventListener('mousedown', closeOnOutsideClick);
     document.addEventListener('keydown', closeOnEscape);
     return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick);
+      dismiss();
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [isOpen, setMenuOpen]);

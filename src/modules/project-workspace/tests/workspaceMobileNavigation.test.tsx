@@ -59,7 +59,7 @@ it('replaces the mobile tab row with one icon menu and updates it after selectio
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.queryByRole('menu')).toBeNull();
   fireEvent.click(files);
-  fireEvent.mouseDown(document.body);
+  fireEvent.pointerDown(document.body); fireEvent.pointerUp(document.body); fireEvent.click(document.body);
   expect(screen.queryByRole('menu')).toBeNull();
 });
 

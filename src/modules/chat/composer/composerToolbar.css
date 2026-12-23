@@ -29,6 +29,24 @@
   color: hsl(var(--muted-foreground));
 }
 .composer-token-summary { padding-inline: 14px; }
+.composer-count-badge {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  min-width: 16px;
+  padding-inline: 3px;
+  border-radius: 999px;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 2px hsl(var(--background));
+}
 .composer-toolbar-button:hover,
 .composer-toolbar-button[aria-expanded='true'] { color: hsl(var(--foreground)); }
 .composer-toolbar-button[data-tone='auto'] { color: #305da8; }

@@ -22,8 +22,8 @@ export function BackgroundActivityMenu({ context }: { context: ComposerBackgroun
   const title = t('backgroundActivities.title');
 
   return <>
-    <Button variant="glass" size="lg" icon={<><Activity />{count > 0 && <span aria-label={t('backgroundActivities.runningCount', { count })}
-      className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-500 px-0.5 text-[10px] font-semibold tabular-nums text-white ring-2 ring-background">{count}</span>}</>} ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
+    <Button variant="glass" size="lg" icon={<><Activity />{count > 0 && <span data-glass-halo="off" aria-label={t('backgroundActivities.runningCount', { count })}
+      className="composer-count-badge">{count}</span>}</>} ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
       disabled={!context.sessionId} onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
       className="composer-toolbar-button relative flex items-center justify-center" />
     {isOpen && anchor && createPortal(

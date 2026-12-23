@@ -60,7 +60,8 @@ test('the slash command trigger still closes on a second physical click', () => 
     fireEvent.pointerDown(trigger); fireEvent.mouseDown(trigger); fireEvent.click(trigger);
     assert.equal(trigger.getAttribute('aria-expanded'), expanded);
   }
-  fireEvent.mouseDown(document.body);
+  fireEvent.pointerDown(document.body);
+  fireEvent.pointerUp(document.body); fireEvent.click(document.body);
   assert.equal(trigger.getAttribute('aria-expanded'), 'false');
 });
 

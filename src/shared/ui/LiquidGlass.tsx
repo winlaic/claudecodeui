@@ -3,7 +3,7 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { ComponentProps } from 'react';
 
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
-import { isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss } from '@/shared/utils';
+import { isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss, listenForOutsideMenuPress } from '@/shared/utils';
 
 /** App mounts the optional appearance rules; empty rules restore each component's original Glisse defaults. */
 export function LiquidGlassAppearance() {
@@ -73,6 +73,10 @@ export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof 
     root.addEventListener('keydown', fit, true);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
     const trigger = root.querySelector('button')!;
+    const dismiss = listenForOutsideMenuPress(
+      () => trigger.getAttribute('aria-expanded') === 'true' ? [root] : null,
+      () => trigger.click(),
+    );
     let wasOpen = false;
     const syncOpen = () => {
       const open = trigger.getAttribute('aria-expanded') === 'true';
@@ -90,6 +94,7 @@ export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof 
     const changes = new MutationObserver(syncOpen);
     changes.observe(trigger, { attributes: true, attributeFilter: ['aria-expanded'] });
     return () => {
+      dismiss();
       root.removeEventListener('pointerdown', fit, true);
       root.removeEventListener('keydown', fit, true);
       observer?.disconnect();

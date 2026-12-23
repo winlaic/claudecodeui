@@ -6,6 +6,37 @@ import { twMerge } from 'tailwind-merge';
 import { LIQUID_GLASS_CONTROLS, PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
 import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
 
+//----------------- MENU DISMISSAL ------------
+
+/** Glass menus and composer popovers consume an outside press through its trailing click, including after unmount. */
+export function listenForOutsideMenuPress(getInside: () => readonly (Node | null)[] | null, dismiss: () => void): () => void {
+  const stop = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+  const outside = (event: Event) => {
+    const inside = getInside();
+    if (!inside || !(event.target instanceof Node) || inside.some(node => node?.contains(event.target as Node))) return;
+    stop(event);
+    if (event.type === 'pointerdown') {
+      // The menu can unmount on pointerdown; keep its dismissal gesture from clicking through afterwards.
+      const trailing = ['pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'contextmenu'];
+      const release = (next?: Event) => {
+        if (next?.type === 'blur' && next.target !== window) return;
+        for (const type of trailing) window.removeEventListener(type, swallow, true);
+        for (const type of ['pointerdown', 'pointercancel', 'blur']) window.removeEventListener(type, release, true);
+      };
+      const swallow = (next: Event) => { stop(next); if (next.type === 'click' || next.type === 'contextmenu') release(); };
+      for (const type of trailing) window.addEventListener(type, swallow, { capture: true, passive: false });
+      for (const type of ['pointerdown', 'pointercancel', 'blur']) window.addEventListener(type, release, true);
+    }
+    dismiss();
+  };
+  window.addEventListener('pointerdown', outside, { capture: true, passive: false });
+  window.addEventListener('click', outside, true);
+  return () => {
+    window.removeEventListener('pointerdown', outside, true);
+    window.removeEventListener('click', outside, true);
+  };
+}
+
 //----------------- LIQUID GLASS APPEARANCE ------------
 
 /** Selects the glass profile by device identity, including iPads using a desktop UA; window resizing never changes it. */

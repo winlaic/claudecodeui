@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { ComposerMenuAnchor } from '@/shared/types';
+import { listenForOutsideMenuPress } from '@/shared/utils';
 
 const VIEWPORT_MARGIN = 8;
 const MENU_GAP = 8;
@@ -70,12 +71,11 @@ export function useComposerMenuAnchor(
       return;
     }
 
-    const handlePointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!(getTrigger?.() ?? triggerRef.current)?.contains(target) && !menuRef.current?.contains(target)) {
-        onClose();
-      }
-    };
+    const dismiss = listenForOutsideMenuPress(() => [getTrigger?.() ?? triggerRef.current, menuRef.current], () => {
+      onClose();
+      if (restoreFocus) restoreFocus();
+      else (getTrigger?.() ?? triggerRef.current)?.focus({ preventScroll: true });
+    });
 
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key !== 'Escape') {
@@ -88,7 +88,6 @@ export function useComposerMenuAnchor(
       else (getTrigger?.() ?? triggerRef.current)?.focus();
     };
 
-    document.addEventListener('pointerdown', handlePointerDown);
     window.addEventListener('resize', updateAnchor);
     window.addEventListener('scroll', updateAnchor, true);
     window.addEventListener('keydown', handleKeyDown, { capture: true });
@@ -98,7 +97,7 @@ export function useComposerMenuAnchor(
     updateAnchor();
 
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
+      dismiss();
       window.removeEventListener('resize', updateAnchor);
       window.removeEventListener('scroll', updateAnchor, true);
       window.removeEventListener('keydown', handleKeyDown, { capture: true });

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import '@/modules/chat/composer/composerMenuSurface.css';
+import { listenForOutsideMenuPress } from '@/shared/utils';
 
 type CommandMenuCommand = {
   name: string;
@@ -163,17 +164,7 @@ export default function CommandMenu({
     if (!isOpen) {
       return;
     }
-    const handleClickOutside = (event: MouseEvent) => {
-      if (!menuRef.current || !(event.target instanceof Node)) {
-        return;
-      }
-      // Leave trigger clicks to the toggle; closing on mousedown would reopen it on click.
-      if (!menuRef.current.contains(event.target) && !triggerRef?.current?.contains(event.target)) {
-        onClose();
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return listenForOutsideMenuPress(() => [menuRef.current, triggerRef?.current ?? null], onClose);
   }, [isOpen, onClose, triggerRef]);
 
   useEffect(() => {
