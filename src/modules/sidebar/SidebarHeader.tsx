@@ -1,5 +1,6 @@
 import { Button, SearchField, SidebarHeader as GlisseSidebarHeader, SidebarTrigger, useSidebar } from 'glisse';
 import { FolderPlus, RefreshCw, Search, Settings, X } from 'lucide-react';
+import { memo } from 'react';
 import type { TFunction } from 'i18next';
 
 import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
@@ -48,7 +49,7 @@ function LogoBlock({ t }: { t: TFunction }) {
 }
 
 /** SidebarContent uses one responsive header for settings, search, creation and list filters. */
-export default function SidebarHeader({
+function SidebarHeader({
   isPWA, isMobile, isLoading, projectsCount, runningSessionsCount, archivedSessionsCount, isArchivedSessionsLoading,
   searchFilter, onSearchFilterChange, onClearSearchFilter, searchMode, onSearchModeChange, onRefresh, isRefreshing,
   onCreateProject, onShowSettings, onCollapseSidebar, t,
@@ -116,3 +117,5 @@ export default function SidebarHeader({
     </GlisseSidebarHeader>
   );
 }
+
+export default memo(SidebarHeader);

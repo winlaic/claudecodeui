@@ -578,15 +578,15 @@
     opacity: 1 !important;
   }
 
-  /* Glisse owns touch states; inheriting the background paints a sidebar row's highlight twice. */
-  button:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  [role="button"]:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  .cursor-pointer:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  a:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  .hover\:bg-gray-50:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  .hover\:bg-gray-100:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  .hover\:text-gray-900:not(.lg-glass, [data-lg-sidebar-row]):hover,
-  .hover\:opacity-100:not(.lg-glass, [data-lg-sidebar-row]):hover {
+  /* Glisse owns touch states; inheriting backgrounds or transforms duplicates row highlights and moves action targets. */
+  button:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  [role="button"]:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  .cursor-pointer:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  a:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  .hover\:bg-gray-50:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  .hover\:bg-gray-100:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  .hover\:text-gray-900:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  .hover\:opacity-100:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover {
     background-color: inherit !important;
     color: inherit !important;
     opacity: inherit !important;

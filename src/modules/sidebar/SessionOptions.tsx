@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Archive, Check, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
+import { Archive, Check, Edit2, GitBranch, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { Spinner } from 'glisse';
 import type { MenuEntry } from 'glisse';
@@ -161,7 +161,6 @@ export default function SessionOptions({
         <SessionPinButton sessionId={sessionId} sessionName={sessionName} t={t} />
         <LiquidGlassMenu
           aria-label={`Session options for ${sessionName}`}
-          icon={<MoreHorizontal />}
           className="sidebar-action-menu"
           onOpenChange={setOptionsOpen}
           items={items}

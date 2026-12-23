@@ -7,7 +7,7 @@ import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPrefere
 import { useSidebarController } from '@/modules/sidebar/hooks/useSidebarController';
 import { useTaskMaster, useTasksSettings } from '@/modules/task-master';
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
-import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps } from '@/shared/types';
+import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { Toast } from '@/shared/ui';
 import { useToast } from '@/shared/hooks/useToast';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
@@ -78,6 +78,7 @@ function Sidebar({
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
   const { sidebarVisible } = preferences;
+  const setSidebarVisible = useCallback((visible: boolean) => setPreference('sidebarVisible', visible), [setPreference]);
   const { setCurrentProject, mcpServerStatus } = useTaskMaster() as TaskMasterSidebarContext;
   const { tasksEnabled } = useTasksSettings();
   // Only membership is rendered here, so subscribing to the full activity map
@@ -171,7 +172,7 @@ function Sidebar({
     onLoadMoreSessions,
     onProjectDelete,
     setCurrentProject,
-    setSidebarVisible: (visible) => setPreference('sidebarVisible', visible),
+    setSidebarVisible,
     sidebarVisible,
     keepProjectsExpanded: preferences.keepProjectsExpanded,
   });
@@ -202,6 +203,15 @@ function Sidebar({
     },
     [updateSessionSummary],
   );
+
+  // Disclosure changes only the list; keep the header's glass measurements idle.
+  const clearSearchFilter = useCallback(() => setSearchFilter(''), [setSearchFilter]);
+  const changeSearchMode = useCallback((mode: SidebarSearchMode) => {
+    setSearchMode(mode);
+    if (mode === 'projects') clearConversationResults();
+  }, [setSearchMode, clearConversationResults]);
+  const refreshSidebar = useCallback(() => { void refreshProjects(); }, [refreshProjects]);
+  const openNewProject = useCallback(() => setShowNewProject(true), [setShowNewProject]);
 
   const projectListProps: SidebarProjectListProps = {
     projects,
@@ -294,12 +304,9 @@ function Sidebar({
             recentConversationsError={recentConversationsError}
             searchFilter={searchFilter}
             onSearchFilterChange={setSearchFilter}
-            onClearSearchFilter={() => setSearchFilter('')}
+            onClearSearchFilter={clearSearchFilter}
             searchMode={searchMode}
-            onSearchModeChange={(mode) => {
-              setSearchMode(mode);
-              if (mode === 'projects') clearConversationResults();
-            }}
+            onSearchModeChange={changeSearchMode}
             conversationResults={conversationResults}
             isSearching={isSearching}
             searchProgress={searchProgress}
@@ -338,11 +345,9 @@ function Sidebar({
                 handleSessionClick(sessionObj, projectId ?? '');
               }
             }}
-            onRefresh={() => {
-              void refreshProjects();
-            }}
+            onRefresh={refreshSidebar}
             isRefreshing={isRefreshing}
-            onCreateProject={() => setShowNewProject(true)}
+            onCreateProject={openNewProject}
             onCollapseSidebar={handleCollapseSidebar}
             onShowSettings={onShowSettings}
             projectListProps={projectListProps}

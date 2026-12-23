@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, Edit3, Folder, FolderOpen, MoreHorizontal, Plus, Star, Trash2, X } from 'lucide-react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, ChevronRight, Edit3, Folder, FolderOpen, Plus, Star, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { SidebarGroup, SidebarGroupContent, SidebarMenuButton, SidebarMenuItem, SidebarMenuAction } from 'glisse';
 
@@ -77,6 +77,19 @@ function SidebarProjectItem({
   // Reuse visited rows; remounting their glass menus stalls the next disclosure animation.
   const [retainSessions, setRetainSessions] = useState(isExpanded);
   if (isExpanded && !retainSessions) setRetainSessions(true);
+  // Opening the group changes its folder icon, not the menu's glass geometry.
+  const projectMenu = useMemo(() => (
+    <LiquidGlassMenu aria-label={t('projects.options', 'Project options')}
+      className="sidebar-action-menu"
+      items={[
+        { label: isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites'),
+          icon: <Star />, onSelect: () => onToggleStarProject(project.projectId) },
+        { label: t('actions.rename'), icon: <Edit3 />, onSelect: () => onStartEditingProject(project) },
+        'separator',
+        { label: t('projects.deleteProject'), icon: <Trash2 />, destructive: true,
+          onSelect: () => onDeleteProject(project) },
+      ]} />
+  ), [t, isStarred, project, onToggleStarProject, onStartEditingProject, onDeleteProject]);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -124,16 +137,7 @@ function SidebarProjectItem({
                 <span className="sidebar-project-title truncate">{project.displayName}</span>
               </SidebarMenuButton>
               <div className="sidebar-project-actions absolute right-6 flex items-center gap-0.5">
-              <LiquidGlassMenu aria-label={t('projects.options', 'Project options')} icon={<MoreHorizontal />}
-                className="sidebar-action-menu"
-                items={[
-                  { label: isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites'),
-                    icon: <Star />, onSelect: () => onToggleStarProject(project.projectId) },
-                  { label: t('actions.rename'), icon: <Edit3 />, onSelect: () => onStartEditingProject(project) },
-                  'separator',
-                  { label: t('projects.deleteProject'), icon: <Trash2 />, destructive: true,
-                    onSelect: () => onDeleteProject(project) },
-                ]} />
+              {projectMenu}
               <SidebarMenuAction className="sidebar-project-action" style={{ position: 'static' }} title={t('sessions.newSession')}
                 aria-label={t('sessions.newSession')} onClick={() => { if (!isSelected) onProjectSelect(project); onNewSession(project); }}>
                 <Plus />

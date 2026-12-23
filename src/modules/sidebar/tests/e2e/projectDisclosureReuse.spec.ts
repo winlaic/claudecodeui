@@ -24,6 +24,9 @@ test('phone project disclosure reuses rows and keeps its animation and menus', a
   const trigger = heading.locator('.sidebar-project-name');
   const group = heading.locator('xpath=../..');
   const content = group.locator('.sidebar-project-sessions');
+  const collapse = content.locator('..');
+  await expect(collapse).toHaveCSS('display', 'block');
+  await expect(collapse).toHaveCSS('transition-property', 'height, opacity, visibility');
   await trigger.tap();
   await expect(content.locator('[data-session-id]')).toHaveCount(20);
   const row = content.locator('[data-session-id="perf-0"]');
@@ -33,6 +36,7 @@ test('phone project disclosure reuses rows and keeps its animation and menus', a
   await trigger.tap();
   await expect(content).toHaveAttribute('inert', '');
   await expect.poll(() => content.evaluate(node => node.parentElement!.getAnimations().length)).toBe(0);
+  await expect(collapse).toHaveCSS('height', '0px');
   expect(await handle.evaluate(node => node.isConnected)).toBe(true);
   await expect(row).toBeHidden();
   await trigger.tap();
@@ -50,4 +54,10 @@ test('phone project disclosure reuses rows and keeps its animation and menus', a
   await page.screenshot({ path: 'tmp/sidebar-reused-session-menu.png' });
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
+  // Reverse a disclosure in flight; the retained rows and menu must remain usable.
+  await trigger.tap();
+  await trigger.tap();
+  await expect.poll(() => collapse.evaluate(node => node.getAnimations().length)).toBe(0);
+  await expect(row).toBeVisible();
+  await expect(content).not.toHaveAttribute('inert');
 });
