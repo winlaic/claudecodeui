@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, Edit3, Folder, MoreHorizontal, Plus, Star, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Edit3, Folder, FolderOpen, MoreHorizontal, Plus, Star, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { SidebarGroup, SidebarGroupContent, SidebarMenuButton, SidebarMenuItem, SidebarMenuAction } from 'glisse';
 
@@ -70,6 +70,7 @@ function SidebarProjectItem({
   onCancelSessionSelection, onDeleteSelectedSessions, t,
 }: SidebarProjectItemProps) {
   const isSelected = selectedProject?.projectId === project.projectId;
+  const FolderIcon = isExpanded ? FolderOpen : Folder;
   const renameInputRef = useRef<HTMLInputElement>(null);
   const saveProjectName = () => onSaveProjectName(project.projectId, renameDraft);
   const toggleProject = () => onToggleProject(project.projectId);
@@ -124,7 +125,7 @@ function SidebarProjectItem({
             <>
               <SidebarMenuButton className="sidebar-project-name min-w-0 flex-1" aria-expanded={isExpanded}
                 title={project.fullPath} onClick={toggleProject}>
-                <Folder aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" strokeWidth={1.6} />
+                <FolderIcon aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" strokeWidth={1.6} />
                 <span className="sidebar-project-title truncate">{project.displayName}</span>
               </SidebarMenuButton>
               <div className="sidebar-project-actions absolute right-6 flex items-center gap-0.5">
