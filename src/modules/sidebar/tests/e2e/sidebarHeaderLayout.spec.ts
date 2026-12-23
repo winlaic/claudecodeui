@@ -37,12 +37,11 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
       expect(box?.height).toBe(40);
       expect(await button.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
     }
-    const collapse = sidebar.getByRole('button', { name: 'Hide sidebar', exact: true });
+    const collapse = page.getByRole('button', { name: 'Hide sidebar', exact: true });
     if (await collapse.isVisible()) {
       const box = await collapse.boundingBox();
-      expect(box?.width).toBe(40);
-      expect(box?.height).toBe(40);
-      expect(await collapse.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
+      expect(box?.width).toBe(36);
+      expect(box?.height).toBe(36);
     }
     const modeSegments = sidebar.locator('.sidebar-mode-switch [role="radio"]');
     await expect(modeSegments).toHaveCount(4);
@@ -76,7 +75,7 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
     }
     await page.screenshot({ path: test.info().outputPath(`sidebar-header-${width}-${theme}.png`) });
     const rows = sidebar.getByTestId('recent-conversation-row'); await expect(rows).toHaveCount(80);
-    const viewport = sidebar.locator('.overflow-auto'); await viewport.evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const viewport = sidebar.locator('.lg-sidebar-content'); await viewport.evaluate(node => { node.scrollTop = node.scrollHeight; });
     const listBox = (await viewport.boundingBox())!; const last = (await rows.last().boundingBox())!;
     expect(last.y + last.height).toBeLessThanOrEqual(listBox.y + listBox.height + 1);
     const bottomPadding = await sidebar.evaluate(node => Number.parseFloat(getComputedStyle(node).paddingBottom));
@@ -103,6 +102,10 @@ test('an empty project list keeps creation beside the search input', async ({ pa
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(`${prefix}/`);
   const sidebar = page.locator('.sidebar-material'); const create = sidebar.getByRole('button', { name: 'Create new project', exact: true });
   await expect(create).toBeVisible(); await expect(sidebar.locator('.lg-input input')).toBeVisible();
+  await page.getByRole('button', { name: 'Hide sidebar', exact: true }).click();
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button', { name: 'Show sidebar', exact: true }).click();
+  await expect(sidebar).toBeVisible();
   await create.click(); await expect(page.getByRole('dialog', { name: 'Create New Project', exact: true })).toBeVisible();
 });
 

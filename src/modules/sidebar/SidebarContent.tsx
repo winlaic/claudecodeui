@@ -1,8 +1,9 @@
 import { type ReactNode, useId, useState } from 'react';
 import { Activity, Archive, ChevronDown, ChevronRight, Folder, MessageSquare, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { SidebarContent as GlisseSidebarContent } from 'glisse';
 
-import { LLMProviderLogo, ScrollArea } from '@/shared/ui';
+import { LLMProviderLogo } from '@/shared/ui';
 import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
@@ -220,7 +221,7 @@ export default function SidebarContent({
 
   return (
     <div
-      className="liquid-sidebar sidebar-material flex h-full min-h-0 flex-col md:w-full md:select-none"
+      className="sidebar-material flex h-full min-h-0 flex-col md:w-full md:select-none"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <SidebarHeader
@@ -244,8 +245,7 @@ export default function SidebarContent({
         t={t}
       />
 
-      <ScrollArea ref={projectViewport} className="sidebar-list-material min-h-0 flex-1 overscroll-contain" viewportClassName="scroll-overlay-scrollbar">
-      <div className="md:px-1.5 md:pt-2">
+      <GlisseSidebarContent ref={projectViewport} className="sidebar-list-material scroll-overlay-scrollbar" style={{ padding: '6px 8px', touchAction: 'pan-y' }}>
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions
             showSessions={showPinsAboveLists && searchMode === 'conversations'}
@@ -754,8 +754,7 @@ export default function SidebarContent({
         ) : (
           <SidebarProjectList {...projectListProps} includeOffPagePins />
         )}
-      </div>
-      </ScrollArea>
+      </GlisseSidebarContent>
     </div>
   );
 }

@@ -251,7 +251,7 @@ export default function SidebarProjectSessions({
         </div>
       ) : (
         <>
-          <div data-testid="project-session-tree" className={isCompact ? 'pl-3' : undefined}>
+          <div data-testid="project-session-tree" className="pl-3">
             {/* Put spacing inside each row so the fork rails reach the next row. */}
             {visibleRows.map(({ session, parentId, depth, hasChildren, isLastSibling, continuationDepths }) => (
               <div

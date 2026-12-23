@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SidebarGroup, SidebarGroupContent, SidebarMenu } from 'glisse';
 
 import type { SidebarProjectListProps } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
@@ -72,10 +73,10 @@ export default function SidebarProjectList({
   const showProjects = !isLoading && projects.length > 0 && filteredProjects.length > 0;
 
   return (
-      <div className="pb-safe-area-inset-bottom md:space-y-1">
+      <SidebarGroup><SidebarGroupContent>
         {!showProjects
           ? state
-          : filteredProjects.map((project) => {
+          : <SidebarMenu>{filteredProjects.map((project) => {
               // Both renames are resolved here rather than inside the row, so
               // every other row is handed the same scalars on each keystroke and
               // its memo boundary holds.
@@ -144,7 +145,7 @@ export default function SidebarProjectList({
                 t={t}
               />
             );
-          })}
-    </div>
+          })}</SidebarMenu>}
+      </SidebarGroupContent></SidebarGroup>
   );
 }

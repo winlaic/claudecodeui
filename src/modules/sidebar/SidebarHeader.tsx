@@ -1,5 +1,5 @@
-import { Button, SearchField } from 'glisse';
-import { FolderPlus, RefreshCw, Search, Settings, X, PanelLeftClose } from 'lucide-react';
+import { Button, SearchField, SidebarHeader as GlisseSidebarHeader, SidebarTrigger, useSidebar } from 'glisse';
+import { FolderPlus, RefreshCw, Search, Settings, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
@@ -53,6 +53,7 @@ export default function SidebarHeader({
   searchFilter, onSearchFilterChange, onClearSearchFilter, searchMode, onSearchModeChange, onRefresh, isRefreshing,
   onCreateProject, onShowSettings, onCollapseSidebar, t,
 }: SidebarHeaderProps) {
+  const { open } = useSidebar();
   const showSearchTools = (projectsCount > 0 || runningSessionsCount > 0 || archivedSessionsCount > 0 || isArchivedSessionsLoading) && !isLoading;
   const searchPlaceholder = searchMode === 'conversations'
     ? t('search.conversationsPlaceholder')
@@ -63,7 +64,7 @@ export default function SidebarHeader({
         : t('projects.searchPlaceholder');
 
   return (
-    <div className="flex-shrink-0">
+    <GlisseSidebarHeader style={{ padding: 0, gap: 0 }}>
       <div className={cn('px-3 pb-2', isPWA && isMobile ? 'pt-4 md:pt-3' : 'pt-3')}>
         <div className="flex items-center justify-between gap-2">
           {IS_PLATFORM ? (
@@ -80,10 +81,10 @@ export default function SidebarHeader({
               style={{ borderRadius: '50%' }} onClick={onShowSettings}
               title={t('actions.settings')} aria-label={t('actions.settings')}>
             </Button>
-            <Button type="button" size="lg" icon={<PanelLeftClose />} className={cn(HEADER_ACTION_CLASS, 'hidden md:inline-flex')}
-              style={{ borderRadius: '50%' }} onClick={onCollapseSidebar}
-              title={t('tooltips.hideSidebar')} aria-label={t('tooltips.hideSidebar')}>
-            </Button>
+            {!isMobile && <SidebarTrigger size="lg" className={HEADER_ACTION_CLASS}
+              onClick={() => { if (open) onCollapseSidebar(); }}
+              title={t(open ? 'tooltips.hideSidebar' : 'common:versionUpdate.ariaLabels.showSidebar')}
+              aria-label={t(open ? 'tooltips.hideSidebar' : 'common:versionUpdate.ariaLabels.showSidebar')} />}
           </div>
         </div>
         <div className="mt-2.5 space-y-2">
@@ -112,7 +113,6 @@ export default function SidebarHeader({
           </div>
         </div>
       </div>
-      <div className="nav-divider" />
-    </div>
+    </GlisseSidebarHeader>
   );
 }

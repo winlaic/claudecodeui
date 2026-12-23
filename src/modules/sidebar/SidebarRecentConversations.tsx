@@ -1,6 +1,7 @@
 import { Loader2, MessageSquare } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
+import { SidebarMenu } from 'glisse';
 
 import { Button } from '@/shared/ui';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
@@ -168,11 +169,11 @@ export default function SidebarRecentConversations({
         </div>
       )}
 
-      <div className="space-y-0.5">
+      <SidebarMenu>
         {visibleConversations.map(conversation => <SidebarConversationItem key={conversation.sessionId}
           conversation={conversation} selectedSession={selectedSession} currentTime={currentTime}
           sessionActions={sessionActions} onConversationSelect={onConversationSelect} t={t} />)}
-      </div>
+      </SidebarMenu>
 
       {hasMore && (
         // Kept as a button: a fallback where scrolling cannot trigger the load

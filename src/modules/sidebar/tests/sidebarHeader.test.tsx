@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import type { TFunction } from 'i18next';
 import { afterEach, expect, test, vi } from 'vitest';
+import { SidebarProvider } from 'glisse';
 
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 
@@ -17,9 +18,10 @@ const props = (extra: Partial<ComponentProps<typeof SidebarHeader>> = {}): Compo
   onCreateProject: vi.fn(), onShowSettings: vi.fn(), onCollapseSidebar: vi.fn(), t, ...extra,
 });
 afterEach(cleanup);
+const renderHeader = (element: ReactElement) => render(element, { wrapper: ({ children }) => <SidebarProvider>{children}</SidebarProvider> });
 
 test('the top actions are refresh, settings and collapse, with creation next to search', () => {
-  const callbacks = props(); render(<SidebarHeader {...callbacks} />);
+  const callbacks = props(); renderHeader(<SidebarHeader {...callbacks} />);
   const buttons = screen.getAllByRole('button');
   expect(buttons.slice(0, 3).map(button => button.getAttribute('aria-label'))).toEqual(['Refresh', 'Settings', 'Collapse']);
   fireEvent.click(screen.getByRole('button', { name: 'Settings' })); expect(callbacks.onShowSettings).toHaveBeenCalledTimes(1);
@@ -30,7 +32,7 @@ test('the top actions are refresh, settings and collapse, with creation next to 
 });
 
 test('the first project can be created with an empty or loading project list', () => {
-  const callbacks = props({ projectsCount: 0 }); const view = render(<SidebarHeader {...callbacks} />);
+  const callbacks = props({ projectsCount: 0 }); const view = renderHeader(<SidebarHeader {...callbacks} />);
   fireEvent.click(screen.getByRole('button', { name: 'Create project' })); expect(callbacks.onCreateProject).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole('button', { name: 'Projects' })).toBeNull();
   view.rerender(<SidebarHeader {...callbacks} isLoading />);
@@ -39,7 +41,7 @@ test('the first project can be created with an empty or loading project list', (
 });
 
 test('the search row keeps typing and clearing wired to the existing search state', () => {
-  const callbacks = props({ searchFilter: 'needle' }); render(<SidebarHeader {...callbacks} />);
+  const callbacks = props({ searchFilter: 'needle' }); renderHeader(<SidebarHeader {...callbacks} />);
   fireEvent.change(screen.getByPlaceholderText('Search projects'), { target: { value: 'updated' } });
   expect(callbacks.onSearchFilterChange).toHaveBeenCalledWith('updated');
   fireEvent.click(screen.getByRole('button', { name: 'Clear search' })); expect(callbacks.onClearSearchFilter).toHaveBeenCalledTimes(1);

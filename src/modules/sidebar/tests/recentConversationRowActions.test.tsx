@@ -131,7 +131,8 @@ test('a running session breathes its halo and retains its processing guard', () 
   assert.equal(recordedOptionsProps[1].isProcessing, false);
   assert.equal(container.querySelectorAll('.animate-spin').length, 0);
   assert.ok(container.querySelector('[data-session-working="true"]'));
-  assert.equal(container.querySelectorAll('time').length, 2);
+  assert.equal(container.querySelectorAll('time').length, 1);
+  assert.equal(container.querySelectorAll('.sidebar-session-spinner').length, 1);
 });
 
 test('background-only work shows a terminal label without enabling foreground guards', () => {

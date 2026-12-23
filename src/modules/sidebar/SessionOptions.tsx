@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Archive, Check, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { SidebarMenuAction } from 'glisse';
 
 import { ActionMenu } from '@/shared/ui';
 import { cn } from '@/shared/utils';
@@ -156,6 +157,7 @@ export default function SessionOptions({
           variant="ghost"
           size="icon"
           onOpenChange={setOptionsOpen}
+          renderTrigger={props => <SidebarMenuAction {...props} style={{ position: 'static', width: 28, height: 28 }}><MoreHorizontal /></SidebarMenuAction>}
           triggerClassName="h-7 w-7 text-muted-foreground opacity-70 hover:bg-muted hover:opacity-100"
           menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
           header={(

@@ -74,11 +74,11 @@ it('retains rows only through collapse, hides them from interaction, and reopens
     expect(view.container.querySelector('a')).not.toBeNull();
     act(() => vi.advanceTimersByTime(100));
     view.rerender(<SidebarProjectItem {...callbacks} isExpanded />);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(350));
     expect(view.container.querySelector('a')).not.toBeNull();
     expect(view.container.querySelector('.sidebar-project-sessions')?.hasAttribute('inert')).toBe(false);
     view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => vi.advanceTimersByTime(350));
     expect(view.container.querySelector('a')).toBeNull();
     expect(arrow?.classList.contains('rotate-90')).toBe(false);
   } finally { vi.useRealTimers(); }

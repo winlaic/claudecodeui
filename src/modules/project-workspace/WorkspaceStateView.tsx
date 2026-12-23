@@ -17,11 +17,9 @@ export default function WorkspaceStateView({ mode, isMobile, onMenuClick }: Work
 
   return (
     <div className="flex h-full flex-col">
-      {isMobile && (
-        <div className="pwa-header-safe flex-shrink-0 border-b border-border/50 bg-background/80 p-2 backdrop-blur-sm sm:p-3">
-          <MobileMenuButton onMenuClick={onMenuClick} compact />
-        </div>
-      )}
+      <div className="workspace-header pwa-header-safe flex h-14 shrink-0 items-center border-b border-border/50 px-3">
+        {isMobile && <MobileMenuButton onMenuClick={onMenuClick} compact />}
+      </div>
 
       {isLoading ? (
         <div className="flex flex-1 items-center justify-center">

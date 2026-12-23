@@ -26,7 +26,7 @@ for (const scenario of [
     await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
     if (scenario.width < 768) await page.getByRole('button', { name: chinese ? '打开菜单' : 'Open menu', exact: true }).click();
     const sidebar = page.locator('.sidebar-material');
-    await sidebar.getByRole('button', { name: chinese ? '项目' : 'Projects', exact: true }).click();
+    await sidebar.getByRole('radio', { name: chinese ? '项目' : 'Project', exact: true }).click();
     const heading = sidebar.locator('.sidebar-project-surface').first();
     await expect(heading.getByRole('button')).toHaveCount(4);
     await expect(sidebar.getByRole('button', { name: chinese ? '选择' : 'Select', exact: true })).toHaveCount(0);
@@ -46,9 +46,9 @@ for (const scenario of [
     const expand = heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand chats', exact: true });
     if (await expand.count() > 0) await expand.click();
     const disclosure = heading.locator('xpath=../..').locator('.sidebar-project-sessions');
-    await expect.poll(() => disclosure.evaluate(element => element.getAnimations().length)).toBe(0);
+    await expect.poll(() => disclosure.evaluate(element => element.parentElement!.getAnimations().length)).toBe(0);
     const closing = await heading.evaluate(async element => {
-      const body = element.closest('[data-state]')!.querySelector('.sidebar-project-sessions')!;
+      const body = element.closest('[data-state]')!.querySelector('.sidebar-project-sessions')!.parentElement!;
       const fullHeight = body.getBoundingClientRect().height;
       (element.querySelector('button[aria-expanded]:not([aria-haspopup])') as HTMLButtonElement).click();
       await new Promise(requestAnimationFrame);
@@ -64,7 +64,7 @@ for (const scenario of [
     expect(closing.middleHeight).toBeLessThan(closing.fullHeight);
     await expect(disclosure).toHaveAttribute('inert', '');
     await heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand chats', exact: true }).click();
-    await expect.poll(() => disclosure.evaluate(element => element.getAnimations().length)).toBe(0);
+    await expect.poll(() => disclosure.evaluate(element => element.parentElement!.getAnimations().length)).toBe(0);
     const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await row.scrollIntoViewIfNeeded();
     const beforeUrl = page.url();

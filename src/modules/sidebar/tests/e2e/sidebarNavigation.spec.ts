@@ -1,0 +1,75 @@
+import { expect, test } from '@playwright/test';
+
+for (const width of [820, 1440]) for (const theme of ['light', 'dark'] as const) {
+  test(`sidebar collapses completely and keeps its moving trigger at ${width}px in ${theme}`, async ({ page, context, request }) => {
+    const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+    let account = await (await request.post('/api/auth/login', { data: credentials })).json();
+    if (!account.success) account = await (await request.post('/api/auth/register', { data: credentials })).json();
+    await request.post('/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+    await context.addInitScript(token => {
+      localStorage.setItem('auth-token', token);
+      localStorage.setItem('sidebar-width', '288');
+    }, account.token);
+    let visible = true;
+    await page.route('**/api/user/preferences', async route => {
+      if (route.request().method() === 'PATCH') visible = route.request().postDataJSON().uiPreferences?.sidebarVisible ?? visible;
+      await route.fulfill({ json: { preferences: { theme, userLanguage: 'en', uiPreferences: { sidebarVisible: visible } } } });
+    });
+    await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/session/e2e-main');
+    const panel = page.locator('.workspace-sidebar-layout > .lg-sidebar > .lg-sidebar-panel');
+    const header = page.locator('header.liquid-header');
+    await expect.poll(async () => (await header.boundingBox())!.x).toBe(288);
+    const row = page.locator('[data-session-id="e2e-main"] .sidebar-session-row');
+    const indicator = row.locator('.sidebar-session-indicator');
+    const options = row.getByRole('button', { name: 'Session options for Browser fixture', exact: true });
+    await page.mouse.move(width - 30, 600);
+    await expect(indicator).toHaveCSS('opacity', '1');
+    await expect(row.locator('.sidebar-session-options')).toHaveCSS('opacity', '0');
+    await row.hover();
+    await expect(indicator).toHaveCSS('opacity', '0');
+    await expect(row.locator('.sidebar-session-options')).toHaveCSS('opacity', '1');
+    await options.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.mouse.move(width - 30, 600);
+    await expect(row.locator('.sidebar-session-options')).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+    await page.getByRole('button', { name: 'Hide sidebar', exact: true }).click();
+    const reopen = page.getByRole('button', { name: 'Show sidebar', exact: true });
+    await expect(reopen).toBeVisible();
+    await expect(panel).toBeHidden();
+    await expect.poll(async () => (await header.boundingBox())!.x).toBe(0);
+    await expect.poll(async () => (await reopen.boundingBox())!.x).toBeLessThan(24);
+    const trigger = (await reopen.boundingBox())!;
+    const title = (await page.locator('header.liquid-header h2').boundingBox())!;
+    expect(trigger.x).toBeLessThan(24);
+    expect(title.x).toBeGreaterThanOrEqual(trigger.x + trigger.width + 8);
+    await page.screenshot({ path: `tmp/sidebar-collapsed-${width}-${theme}.png` });
+    await expect.poll(() => visible).toBe(false);
+    await page.reload();
+    await expect.poll(() => page.locator('.workspace-sidebar-layout > .lg-sidebar').getAttribute('data-state')).toBe('collapsed');
+    await expect(reopen).toBeVisible();
+    await expect(panel).toBeHidden();
+    await expect.poll(async () => (await header.boundingBox())!.x).toBe(0);
+    await reopen.click();
+    await expect(page.getByRole('button', { name: 'Hide sidebar', exact: true })).toBeVisible();
+    await expect(page.locator('.sidebar-material')).toBeVisible();
+    await expect.poll(async () => (await header.boundingBox())!.x).toBe(288);
+    await expect.poll(() => panel.evaluate(element => element.getAnimations().length)).toBe(0);
+    await page.screenshot({ path: `tmp/sidebar-expanded-${width}-${theme}.png` });
+    await page.getByRole('button', { name: 'Hide sidebar', exact: true }).click();
+    await expect.poll(async () => (await reopen.boundingBox())!.x).toBeLessThan(24);
+    await reopen.click();
+    await expect.poll(async () => (await header.boundingBox())!.x).toBe(288);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await expect(page.locator('.sidebar-material')).toBeVisible();
+    await expect.poll(async () => (await page.locator('.sidebar-material').boundingBox())!.x).toBe(0);
+    await page.getByRole('button', { name: 'Close sidebar', exact: true }).click({ position: { x: 380, y: 200 } });
+    await expect(page.locator('.sidebar-material')).not.toBeVisible();
+    await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await expect(page.locator('.sidebar-material')).toBeVisible();
+  });
+}

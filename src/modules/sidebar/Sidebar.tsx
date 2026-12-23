@@ -1,7 +1,5 @@
 import { memo, useCallback, useEffect } from 'react';
-import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Sidebar as GlisseSidebar, SidebarProvider } from 'glisse';
 
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useVersionCheck } from '@/shared/hooks/useVersionCheck';
@@ -12,7 +10,6 @@ import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context
 import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps } from '@/shared/types';
 import { Toast } from '@/shared/ui';
 import { useToast } from '@/shared/hooks/useToast';
-import SidebarCollapsed from '@/modules/sidebar/SidebarCollapsed';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 import SidebarModals from '@/modules/sidebar/SidebarModals';
 import { SessionPinsProvider } from '@/modules/sidebar/SessionPinsProvider';
@@ -74,7 +71,7 @@ function Sidebar({
   const { t } = useTranslation(['sidebar', 'common']);
   const { toast, showToast } = useToast();
   const { isPWA } = useDeviceSettings({ trackMobile: false });
-  const { updateAvailable, restartRequired, latestVersion, currentVersion, releaseInfo, installMode } = useVersionCheck(
+  const { latestVersion, currentVersion, releaseInfo, installMode } = useVersionCheck(
     'siteboon',
     'claudecodeui',
   );
@@ -89,7 +86,6 @@ function Sidebar({
   const backgroundSessionIds = useBackgroundSessionIdSet();
 
   const {
-    isSidebarCollapsed,
     isProjectExpanded,
     activeRename,
     showNewProject,
@@ -154,7 +150,6 @@ function Sidebar({
     updateSessionSummary,
     forkSession,
     collapseSidebar: handleCollapseSidebar,
-    expandSidebar: handleExpandSidebar,
     setShowNewProject,
     setSearchFilter,
     setPendingDeletion,
@@ -255,9 +250,6 @@ function Sidebar({
   };
 
   return (
-    <SidebarProvider defaultOpen breakpoint={0} className="h-full min-h-0 min-w-0">
-    <GlisseSidebar collapsible="none" className="h-full min-h-0 min-w-0 w-full border-0 p-0"
-      style={{ '--lg-sidebar-width': '100%', '--lg-sidebar-inset': '0px', '--lg-sidebar-radius': '0px' } as CSSProperties}>
     <SessionPinsProvider projects={projects}>
         <Toast toast={toast} />
         <SidebarModals
@@ -282,17 +274,6 @@ function Sidebar({
         t={t}
       />
 
-      {isSidebarCollapsed ? (
-        <SidebarCollapsed
-          onExpand={handleExpandSidebar}
-          onShowSettings={onShowSettings}
-          updateAvailable={updateAvailable}
-          restartRequired={restartRequired}
-          onShowVersionModal={() => setShowVersionModal(true)}
-          t={t}
-        />
-      ) : (
-        <>
         <SidebarContent
           createdProjectId={createdProjectId}
           presentationRevision={presentationRevision}
@@ -367,12 +348,8 @@ function Sidebar({
             projectListProps={projectListProps}
             t={t}
           />
-        </>
-      )}
 
     </SessionPinsProvider>
-    </GlisseSidebar>
-    </SidebarProvider>
   );
 }
 

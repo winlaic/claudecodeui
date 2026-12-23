@@ -4,8 +4,10 @@ import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
   TouchEvent as ReactTouchEvent,
+  CSSProperties,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Sidebar as GlisseSidebar } from 'glisse';
 
 import { useProjectSidebarState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import { Sidebar } from '@/modules/sidebar';
@@ -14,19 +16,19 @@ import {
   SIDEBAR_WIDTH_KEYBOARD_STEP,
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
-  useSidebarWidth,
 } from '@/shared/hooks/useSidebarWidth';
 import type { ProjectWorkspaceShellProps } from '@/shared/types';
 
 /** Rendered by ProjectWorkspaceShell to host the sidebar module, docked on desktop and as a drawer on mobile. */
 function ProjectSidebarRegion({
-  isMobile,
-}: Pick<ProjectWorkspaceShellProps, 'isMobile'>) {
+  isMobile, width: sidebarWidth, setWidth: setSidebarWidth, resetWidth: resetSidebarWidth,
+}: Pick<ProjectWorkspaceShellProps, 'isMobile'> & {
+  width: number;
+  setWidth: (value: number, persist?: boolean) => void;
+  resetWidth: () => void;
+}) {
   const { t } = useTranslation('common');
   const { sidebarOpen, setSidebarOpen, sidebarSharedProps } = useProjectSidebarState();
-  const { width: sidebarWidth, setWidth: setSidebarWidth, resetWidth: resetSidebarWidth } = useSidebarWidth();
-  // Hide sidebar leaves a 48px icon rail behind, which sizes itself — the stored
-  // width and the drag handle only apply while the full sidebar is on screen.
   const { sidebarVisible } = useUiPreferences();
   const isSidebarResizable = !isMobile && sidebarVisible;
   // Drag origin; null while no resize is in progress.
@@ -117,10 +119,7 @@ function ProjectSidebarRegion({
 
   if (!isMobile) {
     return (
-      <div
-        className="liquid-sidebar-frame relative h-full flex-shrink-0 border-r border-border/50"
-        style={isSidebarResizable ? { width: sidebarWidth } : undefined}
-      >
+      <GlisseSidebar collapsible="offcanvas" className="h-full min-h-0">
         <Sidebar {...sidebarSharedProps} />
         {isSidebarResizable && (
           <div
@@ -140,7 +139,7 @@ function ProjectSidebarRegion({
             onKeyDown={handleResizeKeyDown}
           />
         )}
-      </div>
+      </GlisseSidebar>
     );
   }
 
@@ -164,7 +163,9 @@ function ProjectSidebarRegion({
         onClick={(event) => event.stopPropagation()}
         onTouchStart={(event) => event.stopPropagation()}
       >
-        <Sidebar {...sidebarSharedProps} />
+        <GlisseSidebar collapsible="none" className="h-full min-h-0" style={{ '--lg-sidebar-width': '100%' } as CSSProperties}>
+          <Sidebar {...sidebarSharedProps} />
+        </GlisseSidebar>
       </div>
     </div>
   );

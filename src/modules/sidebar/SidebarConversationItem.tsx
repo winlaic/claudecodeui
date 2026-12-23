@@ -1,12 +1,13 @@
 import type { MouseEvent } from 'react';
 import { RotateCw } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { SidebarMenuButton, SidebarMenuItem } from 'glisse';
 
-import { appPath, cn } from '@/shared/utils';
+import { appPath } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
 import { formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { LLMProviderLogo } from '@/shared/ui';
-import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
+import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
 import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 
@@ -21,7 +22,6 @@ type Props = {
 
 /** Recent and pinned sidebar lists render the same status material and selection contour as project sessions. */
 export default function SidebarConversationItem({ conversation, selectedSession, currentTime, sessionActions, onConversationSelect, t }: Props) {
-  const pins = useSessionPins();
   const isSelected = String(selectedSession?.id ?? '') === conversation.sessionId;
   const age = formatCompactAge(conversation.lastActivity, currentTime);
   const background = sessionActions.backgroundSessionIds.has(conversation.sessionId);
@@ -35,19 +35,19 @@ export default function SidebarConversationItem({ conversation, selectedSession,
     event.preventDefault();
     onConversationSelect(conversation.projectId, conversation.sessionId, conversation.provider);
   };
-  return <div className="group relative">
+  return <SidebarMenuItem className="sidebar-session-row group relative" data-session-editing={sessionRename !== null}>
     <span id={status.statusId} role="status" className="sr-only">{status.statusLabel}</span>
-    <a href={appPath(`/session/${conversation.sessionId}`)} onClick={handleClick} aria-describedby={status.statusId}
+    <SidebarMenuButton render={<a href={appPath(`/session/${conversation.sessionId}`)} onClick={handleClick} />} isActive={isSelected} aria-describedby={status.statusId}
       data-testid="recent-conversation-row" data-session-status={status.status} data-session-working={busy || background}
       data-session-selected={isSelected} aria-current={isSelected ? 'page' : undefined}
-      className={cn('sidebar-session-surface flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 pl-5 text-left text-foreground transition-colors',
-        pins ? 'pr-[4.5rem]' : 'pr-11')}>
-      <LLMProviderLogo provider={conversation.provider} className="h-3.5 w-3.5 shrink-0 opacity-75" />
+      className="sidebar-session-surface sidebar-session-navigation">
+      <span aria-hidden className="sidebar-provider-icon"><LLMProviderLogo provider={conversation.provider} /></span>
       <span className="sidebar-session-title min-w-0 flex-1 truncate text-[13px]">{conversation.sessionTitle}</span>
-      {isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : age && (
-        <time className="ml-auto shrink-0 tabular-nums text-[11px] text-muted-foreground" dateTime={conversation.lastActivity ?? undefined}>{age}</time>
-      )}
-    </a>
+      <span className="sidebar-session-indicator">{isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : age && (
+        <time className="text-[11px] tabular-nums text-muted-foreground" dateTime={conversation.lastActivity ?? undefined}>{age}</time>
+      )}</span>
+      <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={conversation.provider} background={background} t={t} /><span>{conversation.projectDisplayName}</span></span>
+    </SidebarMenuButton>
     <SessionOptions className="sidebar-session-options absolute inset-y-0 right-2" sessionId={conversation.sessionId} sessionName={conversation.sessionTitle}
       provider={conversation.provider} projectId={conversation.projectId} isProcessing={isProcessing} isEditing={sessionRename !== null}
       renameDraft={sessionRename?.draft ?? ''} onRenameDraftChange={sessionActions.onRenameDraftChange}
@@ -56,5 +56,5 @@ export default function SidebarConversationItem({ conversation, selectedSession,
       onDeleteSession={sessionActions.onDeleteSession}
       onFork={sessionActions.onForkSession ? () => sessionActions.onForkSession?.({ id: conversation.sessionId,
         summary: conversation.sessionTitle, __provider: conversation.provider, __projectId: conversation.projectId ?? undefined }) : undefined} t={t} />
-  </div>;
+  </SidebarMenuItem>;
 }

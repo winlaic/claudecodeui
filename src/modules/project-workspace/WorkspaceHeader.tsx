@@ -33,7 +33,7 @@ export default function WorkspaceHeader({
   onRenameSession,
 }: WorkspaceHeaderProps) {
   return (
-    <header className="liquid-header pwa-header-safe flex-shrink-0 border-b border-border/60 px-3 py-1.5 sm:px-4 sm:py-2">
+    <header className="liquid-header pwa-header-safe workspace-header flex-shrink-0 border-b border-border/60 px-3 py-1.5 sm:px-4 sm:py-2">
       <div className="flex min-w-0 items-center gap-3">
         <div className={cn('flex min-w-0 flex-1 items-center gap-2', !isMobile && 'sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]')}>
           {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}

@@ -67,10 +67,6 @@
 
   .sidebar-session-meta { flex-wrap: wrap; row-gap: 4px; }
 
-  .sidebar-session-surface[data-session-selected='true'] .sidebar-session-title {
-    font-weight: 500;
-  }
-
   .sidebar-project-heading { margin-block: 8px 2px; }
 
   .sidebar-project-name:focus-visible {
@@ -105,7 +101,6 @@
   @media (pointer: coarse) {
     .sidebar-project-action { min-height: 40px; width: 32px; }
     .sidebar-project-rename { font-size: 16px; }
-    .sidebar-session-options, .sidebar-session-actions { opacity: 1; pointer-events: auto; }
   }
 
   .sidebar-material .sidebar-project-surface {
@@ -129,22 +124,6 @@
     background-color: hsl(var(--muted) / 0.35);
   }
 
-  .sidebar-project-sessions { margin-left: 0; padding-left: 0; }
-  .sidebar-project-sessions > [data-testid="project-session-tree"] { margin-left: 0; }
-  .sidebar-session-surface { min-height: 36px; }
-  .sidebar-session-surface[data-session-status]::before { left: 5px; width: 6px; height: 6px; }
-  .sidebar-session-surface[data-session-status] { padding-left: 1.25rem; }
-  .sidebar-session-surface .sidebar-session-title { font-weight: 400; }
-  .sidebar-session-surface[data-session-selected='true'] .sidebar-session-title { font-weight: 600; }
-  .sidebar-session-options { opacity: 0; pointer-events: none; }
-  .group:hover > .sidebar-session-options,
-  .group:focus-within > .sidebar-session-options,
-  .group:active > .sidebar-session-options { opacity: 1; pointer-events: auto; }
-  .sidebar-session-actions { opacity: 0; }
-  .group:hover .sidebar-session-actions,
-  .group:focus-within .sidebar-session-actions,
-  .group:active .sidebar-session-actions { opacity: 1; }
-
   .sidebar-project-title { color: rgb(var(--project-card-title)); font-weight: 600; }
   .sidebar-project-sessions[data-state='closed'] { opacity: 0; }
 
@@ -159,4 +138,28 @@
 .sidebar-mode-switch.lg-segmented {
   container-type: inline-size;
   --lg-tab-width: 25cqw;
+}
+
+/* Keep the title clear of Glisse's travelling trigger while its native sidebar animation runs. */
+.workspace-sidebar-layout.lg-sidebar-wrapper { min-height: 0; }
+.workspace-sidebar-layout .workspace-header { padding-inline-start: calc(16px + var(--lg-sidebar-trigger-room, 0px)); }
+.workspace-sidebar-layout > .lg-sidebar > .lg-sidebar-panel { min-height: 0; }
+.liquid-sidebar-frame > .lg-sidebar { width: 100%; height: 100%; margin: 0; padding: 0; }
+
+.sidebar-project-name.lg-sidebar-menu-button { min-width: 0; padding-inline: 8px 2px; }
+.sidebar-provider-icon { display: inline-flex; flex: none; width: 14px; height: 14px; opacity: .75; }
+.sidebar-provider-icon > svg { width: 100%; height: 100%; }
+.sidebar-session-row .sidebar-session-navigation { min-height: 36px; padding: 8px 68px 8px 20px; font-weight: 400; }
+.sidebar-session-navigation.lg-sidebar-menu-button .sidebar-session-title { flex: 1; min-width: 0; }
+.sidebar-session-row .sidebar-session-indicator { position: absolute; inset-inline-end: 8px; top: 50%; display: flex; align-items: center; justify-content: flex-end; width: 56px; transform: translateY(-50%); }
+.sidebar-session-row .sidebar-session-options { opacity: 0; pointer-events: none; }
+.sidebar-session-row .sidebar-session-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; }
+.sidebar-session-row:is(:hover, :focus-within, :has([aria-expanded='true']), [data-session-editing='true']) :is(.sidebar-session-actions, .sidebar-session-options) { opacity: 1; pointer-events: auto; }
+.sidebar-session-row:is(:hover, :focus-within, :has([aria-expanded='true']), [data-session-editing='true']):not([data-session-selecting='true']) .sidebar-session-indicator { opacity: 0; }
+.sidebar-session-row[data-session-editing='true'] .sidebar-session-options { inset-inline-start: 8px; }
+.sidebar-session-row[data-session-editing='true'] .sidebar-session-options input { min-width: 0; width: 100%; }
+.sidebar-session-surface[data-session-selected='true'] .sidebar-session-title { font-weight: 500; }
+@media (hover: none) {
+  .sidebar-session-row :is(.sidebar-session-options, .sidebar-session-actions) { opacity: 1; pointer-events: auto; }
+  .sidebar-session-row:not([data-session-selecting='true']) .sidebar-session-indicator { opacity: 0; }
 }

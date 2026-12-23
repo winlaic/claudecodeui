@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, RotateCw, Square, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { SidebarMenuButton } from 'glisse';
 
 import { Dialog, DialogContent, DialogTitle, LLMProviderLogo } from '@/shared/ui';
 import { appPath, cn } from '@/shared/utils';
@@ -13,7 +14,6 @@ import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSes
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
 import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
-import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
 
 type SidebarSessionItemProps = {
@@ -79,7 +79,6 @@ function SidebarSessionItem({
   t,
 }: SidebarSessionItemProps) {
   const isCompact = useCompactSidebar();
-  const pins = useSessionPins();
   const sessionView = createSessionViewModel(session, t);
   const isSelected = selectedSession?.id === session.id;
   const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
@@ -95,7 +94,7 @@ function SidebarSessionItem({
   useEffect(() => () => clearTimeout(hold.current.timer), []);
   const startHold = (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || event.isPrimary === false || isSelecting || isEditing || !onStartSelection) return;
-    if ((event.target as Element).closest('button, input, [role="menuitem"]')) return;
+    if ((event.target as Element).closest('button:not([data-lg-sidebar-row]), input, [role="menuitem"]')) return;
     cancelHold();
     hold.current = { x: event.clientX, y: event.clientY, triggered: false, timer: undefined };
     hold.current.timer = setTimeout(() => {
@@ -204,7 +203,7 @@ function SidebarSessionItem({
   };
 
   return (
-    <div className="group relative">
+    <div className="sidebar-session-row group relative" data-session-editing={isEditing} data-session-selecting={isSelecting}>
       <span id={status.statusId} role="status" className="sr-only">{status.statusLabel}</span>
 
       {isCompact && (
@@ -221,17 +220,17 @@ function SidebarSessionItem({
           data-session-checked={isChecked}
           aria-current={isSelected ? 'page' : undefined}
           tabIndex={0}
-          className="sidebar-session-surface relative rounded-md px-2 py-2 pl-5 transition-colors duration-150"
+          className="sidebar-session-surface sidebar-session-navigation relative rounded-md px-2 py-2 pl-5 transition-colors duration-150"
           onClick={isSelecting ? (isSelectable ? toggleSelected : undefined) : selectMobileSession}
           onKeyDown={handleSelectionKeyDown}
         >
           <div className="flex items-center gap-2">
             {selectionIcon}
-            <LLMProviderLogo provider={session.__provider} className="h-3.5 w-3.5 shrink-0 opacity-75" />
+            <span aria-hidden className="sidebar-provider-icon"><LLMProviderLogo provider={session.__provider} /></span>
             <div className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground" title={sessionView.sessionName}>{sessionView.sessionName}</div>
-            {isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
+            <span className="sidebar-session-indicator">{isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
               <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">{compactSessionAge}</span>
-            )}
+            )}</span>
             <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} /></span>
 
             {!isSelecting && (
@@ -423,9 +422,8 @@ function SidebarSessionItem({
 
       {!isCompact && (
       <div>
-        <a
+        <SidebarMenuButton render={<a href={appPath(`/session/${session.id}`)} />} isActive={isSelected}
           {...holdHandlers}
-          href={appPath(`/session/${session.id}`)}
           role={isSelecting ? 'checkbox' : undefined}
           aria-checked={isSelecting ? isChecked : undefined}
           aria-disabled={isSelecting && !isSelectable ? true : undefined}
@@ -435,10 +433,7 @@ function SidebarSessionItem({
           aria-current={isSelected ? 'page' : undefined}
           data-session-status={status.status}
           data-session-working={isProcessing || hasBackgroundWork}
-          className={cn(
-            'sidebar-session-surface block h-auto w-full justify-start rounded-md px-2 py-1.5 pl-5 text-left font-normal transition-colors duration-150',
-            isSelecting ? 'pr-2' : pins ? 'pr-[4.5rem]' : 'pr-11',
-          )}
+          className="sidebar-session-surface sidebar-session-navigation"
           // Left-click keeps in-app navigation; Ctrl/Cmd/middle-click and the
           // native right-click menu use the href to open a new tab/window.
           // While selecting, every click ticks the row instead.
@@ -459,7 +454,7 @@ function SidebarSessionItem({
         >
           <div className="flex w-full min-w-0 items-center gap-2">
             {selectionIcon}
-            <LLMProviderLogo provider={session.__provider} className="h-3.5 w-3.5 shrink-0 opacity-75" />
+            <span aria-hidden className="sidebar-provider-icon"><LLMProviderLogo provider={session.__provider} /></span>
             <div className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground" title={sessionView.sessionName}
               onDoubleClick={(event) => {
                 if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -468,19 +463,14 @@ function SidebarSessionItem({
               }}>
               {sessionView.sessionName}
             </div>
-                {isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
-                  <span
-                    className={cn(
-                      'ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground transition-opacity duration-200',
-                      isEditing ? 'opacity-0' : !isSelecting && 'group-hover:opacity-0',
-                    )}
-                  >
+            <span className="sidebar-session-indicator">{isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
+                  <span className="text-[11px] tabular-nums text-muted-foreground">
                     {compactSessionAge}
                   </span>
-                )}
+                )}</span>
             <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} /></span>
           </div>
-        </a>
+        </SidebarMenuButton>
 
         {!isSelecting && (
           <SessionOptions

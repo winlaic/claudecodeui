@@ -33,7 +33,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
       const reference = projects.find((project: { sessions?: Array<{ id: string }> }) =>
         project.sessions?.some(session => session.id === 'e2e-main'));
       expect(reference).toBeDefined();
-      // Place the reference before the filler projects so its header can reach the sticky edge.
+      // Place the reference before the filler projects to check the shared scrolling surface.
       await route.fulfill({ json: [
         { ...reference, displayName: 'Glass reference project' },
         ...Array.from({ length: 60 }, (_, index) => ({ ...reference, projectId: `glass-extra-${index}`,
@@ -59,7 +59,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.shadow).toBe('none');
     expect(projectMaterial.gradient).toBe('none');
     expect(projectMaterial.blur).toBe('none');
-    expect(projectMaterial.border).toBe('solid');
+    expect(projectMaterial.border).toBe('none');
     expect(projectMaterial.background).toBe('rgba(0, 0, 0, 0)');
     expect(await project.locator('.sidebar-project-title').evaluate(element => getComputedStyle(element).fontWeight)).toBe('600');
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
@@ -69,7 +69,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     if (await expand.count() > 0) await expand.click();
     const session = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(session).toBeVisible();
-    const scroller = sidebar.locator('.overflow-auto').first();
+    const scroller = sidebar.locator('.lg-sidebar-content');
     await scroller.evaluate(element => { element.scrollTop = 30; });
     const stickyTitle = (await project.boundingBox())!;
     const coveredAction = (await newSession.boundingBox())!;
@@ -80,7 +80,8 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     const sessionMaterial = await readMaterial(session);
     expect(sessionMaterial.shadow).toBe('none');
     expect(sessionMaterial.blur).toBe('none');
-    expect(projectMaterial.background).not.toBe(sessionMaterial.background);
+    // The current chat keeps its selection fill; project headings share the unselected surface.
+    expect(sessionMaterial.background).not.toBe(projectMaterial.background);
     await sidebar.screenshot({ path: test.info().outputPath('project-hierarchy.png') });
     await sidebar.getByRole('radio', { name: 'Chat', exact: true }).click();
     const rows = sidebar.getByTestId('recent-conversation-row');

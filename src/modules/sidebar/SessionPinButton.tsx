@@ -1,5 +1,6 @@
 import { Loader2, Pin } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { SidebarMenuAction } from 'glisse';
 
 import { cn } from '@/shared/utils';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
@@ -16,7 +17,8 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
   const label = isPinned ? t('pinned.unpin', 'Unpin session') : t('pinned.pin', 'Pin session');
   const isPending = pins.pendingSessionId === sessionId;
   return (
-    <button
+    <SidebarMenuAction
+      style={{ position: 'static', width: 28, height: 28 }}
       type="button"
       className={cn(
         'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40',
@@ -35,6 +37,6 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
       {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : (
         <Pin className={cn('h-3.5 w-3.5', isPinned && 'fill-primary/15')} />
       )}
-    </button>
+    </SidebarMenuAction>
   );
 }
