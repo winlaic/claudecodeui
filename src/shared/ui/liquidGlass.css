@@ -16,8 +16,8 @@
 }
 :is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) {
   text-shadow:
-    0 0 1px rgb(var(--glass-text-halo-color) / 0.65),
-    0 0 4px rgb(var(--glass-text-halo-color) / 0.35);
+    0 0 1.5px rgb(var(--glass-text-halo-color) / 0.8),
+    0 0 5px rgb(var(--glass-text-halo-color) / 0.5);
 }
 :is(.lg-glass, .lg-menu-content, .lg-combobox-list, .composer-input-layout) :is(button, input, textarea, select),
 .lg-input input::placeholder {

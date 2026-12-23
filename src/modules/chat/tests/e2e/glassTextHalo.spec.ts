@@ -13,7 +13,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await page.goto('/session/e2e-main');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const color = theme === 'dark' ? '23, 31, 48' : '255, 255, 255';
-    const halo = `rgba(${color}, 0.65) 0px 0px 1px, rgba(${color}, 0.35) 0px 0px 4px`;
+    const halo = `rgba(${color}, 0.8) 0px 0px 1.5px, rgba(${color}, 0.5) 0px 0px 5px`;
     const editor = page.locator('[data-slot="composer-text-input"]');
     await editor.clear();
     await expect(page.locator('[data-slot="prompt-input-placeholder"]')).toHaveCSS('text-shadow', halo);
