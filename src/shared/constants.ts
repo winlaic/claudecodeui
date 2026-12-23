@@ -25,11 +25,14 @@ export const LIQUID_GLASS_CONTROLS = {
   depth: { property: '--lg-glass-depth', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
   zoom: { property: '--lg-glass-zoom', min: 0.5, max: 2, step: 0.05, initial: 1, unit: '' },
   shine: { property: '--lg-rim-shine', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
-  tintOpacity: { property: '--lg-glass-tint-opacity', min: 0, max: 100, step: 1, initial: 74, unit: '%' },
+  tintOpacity: { property: '--lg-glass-tint-opacity', min: 0, max: 100, step: 1, initial: 100, unit: '%' },
 } as const;
 
-/** Low effects keeps theme tint and frost while disabling refraction and press stretching; the running glow stays independent. */
-export const LIQUID_GLASS_LOW_EFFECTS = { preset: 'low', blur: 6, bend: 0, dispersion: 0, shine: 0, stretch: 'none' } as const;
+/** Full effects keeps optics on with the same clear tint and blur defaults used by the low preset. */
+export const LIQUID_GLASS_FULL_EFFECTS = { preset: 'full', blur: 1.5, tintOpacity: 100 } as const;
+
+/** Low effects keeps the theme color available to tune, but starts untinted with a soft frost. */
+export const LIQUID_GLASS_LOW_EFFECTS = { ...LIQUID_GLASS_FULL_EFFECTS, preset: 'low', bend: 0, dispersion: 0, shine: 0, stretch: 'none' } as const;
 
 /** The four buckets the git changes view sorts working-tree files into. */
 type GitStatusFileGroup = 'modified' | 'added' | 'deleted' | 'untracked';

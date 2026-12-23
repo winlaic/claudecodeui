@@ -28,7 +28,7 @@ export function normalizeLiquidGlassPreferences(value: unknown): LiquidGlassPref
   }
   if (saved.corners === 'round' || saved.corners === 'squircle') result.corners = saved.corners;
   if (saved.stretch === 'normal' || saved.stretch === 'none') result.stretch = saved.stretch;
-  if (saved.preset === 'low' || saved.preset === 'custom') result.preset = saved.preset;
+  if (saved.preset === 'full' || saved.preset === 'low' || saved.preset === 'custom') result.preset = saved.preset;
   return result;
 }
 
@@ -46,8 +46,8 @@ export function isLiquidGlassRefractionDisabled(preferences: LiquidGlassPreferen
 /** Applies theme-selected glass tint plus user-set optical overrides to Glisse surfaces. */
 export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): string {
   const opacity = preferences.tintOpacity;
-  const alpha = (fallback: number) => Math.round((opacity ?? fallback) * 255 / 100).toString(16).padStart(2, '0');
-  const declarations: string[] = [`--lg-glass:#ffffff${alpha(72)}`];
+  const alpha = () => Math.round((100 - (opacity ?? 100)) * 255 / 100).toString(16).padStart(2, '0');
+  const declarations: string[] = [`--lg-glass:#ffffff${alpha()}`];
   for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
     const value = preferences[key];
     const { property, unit } = LIQUID_GLASS_CONTROLS[key];
@@ -55,7 +55,7 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   }
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
-  let css = `:root .lg-glass{${declarations.join(';')}}:root[data-theme='dark'] .lg-glass{--lg-glass:#26384f${alpha(76)}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']) .lg-glass{--lg-glass:#26384f${alpha(76)}}}`;
+  let css = `:root .lg-glass{${declarations.join(';')}}:root[data-theme='dark'] .lg-glass{--lg-glass:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']) .lg-glass{--lg-glass:#26384f${alpha()}}}`;
   // Removing blur() avoids scheduling even a zero-radius backdrop blur.
   if (preferences.blur === 0) css += ':root .lg-glass{backdrop-filter:var(--lg-filter,var(--lg-finish,none));-webkit-backdrop-filter:var(--lg-filter,var(--lg-finish,none))}';
   if (preferences.blur === 0 && preferences.bend === 0) css += ':root .lg-glass{backdrop-filter:none;-webkit-backdrop-filter:none}';

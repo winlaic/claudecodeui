@@ -299,8 +299,8 @@
         "description": "Rim lighting strength. Zero skips rendering the highlight map."
       },
       "tintOpacity": {
-        "label": "Glass transparency",
-        "description": "The theme chooses the tint color; adjust how transparent the glass appears."
+        "label": "Tint transparency",
+        "description": "The theme chooses the tint color. 100% means no tint; lower values make it stronger."
       },
       "corners": {
         "label": "Corner shape",
@@ -314,7 +314,7 @@
       },
       "preset": {
         "label": "Effects preset",
-        "description": "Low effects keeps blur and theme tint, while disabling refraction, color splitting and press stretching. The running glow is unchanged. Any adjustment switches to Custom.",
+        "description": "Both presets start with 1.5px blur and 100% tint transparency. Low effects disables refraction, color splitting and press stretching. The running glow is unchanged. Any adjustment switches to Custom.",
         "full": "Full effects",
         "low": "Low effects",
         "custom": "Custom"

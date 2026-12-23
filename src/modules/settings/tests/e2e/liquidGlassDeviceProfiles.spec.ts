@@ -42,13 +42,13 @@ test('one account stores independent desktop and mobile glass profiles, with low
     await expect(desktop.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '2px');
     await tablet.goto('/session/e2e-main');
     await expect(tablet.locator('html')).toHaveAttribute('data-glisse-refraction', 'off');
-    await expect(tablet.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '6px');
+    await expect(tablet.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '1.5px');
     let dialog = await openAppearance(tablet);
     await expect(dialog.getByText('Saved for phones and tablets on this account.', { exact: false })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
     await dialog.getByRole('button', { name: /Effects preset/ }).click();
     await dialog.getByRole('menuitem', { name: 'Full effects', exact: true }).click();
-    await expect.poll(async () => (await (await request.get(url, { headers })).json()).preferences.liquidGlassMobile).toEqual({});
+    await expect.poll(async () => (await (await request.get(url, { headers })).json()).preferences.liquidGlassMobile?.preset).toBe('full');
     dialog = await openAppearance(desktop);
     await dialog.getByRole('button', { name: /Effects preset/ }).click();
     await dialog.getByRole('menuitem', { name: 'Low effects', exact: true }).click();
