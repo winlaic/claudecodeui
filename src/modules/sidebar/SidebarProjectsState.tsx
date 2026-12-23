@@ -1,5 +1,6 @@
 import { Folder, Search } from 'lucide-react';
 import type { TFunction } from 'i18next';
+import { Spinner } from 'glisse';
 
 import type { LoadingProgress } from '@/shared/types';
 
@@ -23,7 +24,7 @@ export default function SidebarProjectsState({
     return (
       <div className="px-4 py-12 text-center md:py-8">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-muted md:mb-3">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+          <Spinner size="md" aria-label={t('projects.loadingProjects')} />
         </div>
         <h3 className="mb-2 text-base font-medium text-foreground md:mb-1">{t('projects.loadingProjects')}</h3>
         {loadingProgress && loadingProgress.total > 0 ? (

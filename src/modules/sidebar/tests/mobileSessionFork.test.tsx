@@ -84,17 +84,17 @@ const openOptions = async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Session options for Session one' }));
   });
-  return within(screen.getByRole('dialog'));
+  return within(screen.getByRole('menu'));
 };
 
 test.each<LLMProvider>(['claude', 'codex'])('mobile offers a fork for a supported %s session', async (provider) => {
   render(<SidebarSessionItem {...rowProps({ session: { ...SESSION, __provider: provider } })} />);
   const sheet = await openOptions();
 
-  assert.ok(sheet.getByRole('button', { name: /Fork session/ }));
-  assert.ok(sheet.getByRole('button', { name: 'Rename session' }));
-  assert.ok(sheet.getByRole('button', { name: 'Archive session' }));
-  assert.ok(sheet.getByRole('button', { name: 'Delete session' }));
+  assert.ok(sheet.getByRole('menuitem', { name: /Fork session/ }));
+  assert.ok(sheet.getByRole('menuitem', { name: 'Rename session' }));
+  assert.ok(sheet.getByRole('menuitem', { name: 'Archive session' }));
+  assert.ok(sheet.getByRole('menuitem', { name: 'Delete session' }));
 });
 
 test('mobile archive and delete are separate actions with their own handlers', async () => {
@@ -103,15 +103,15 @@ test('mobile archive and delete are separate actions with their own handlers', a
   const { unmount } = render(<SidebarSessionItem {...rowProps({ onArchiveSession, onDeleteSession })} />);
   let sheet = await openOptions();
 
-  fireEvent.click(sheet.getByRole('button', { name: 'Archive session' }));
+  fireEvent.click(sheet.getByRole('menuitem', { name: 'Archive session' }));
   assert.deepEqual(onArchiveSession.mock.calls, [[SESSION.id]]);
   assert.equal(onDeleteSession.mock.calls.length, 0);
-  assert.equal(screen.queryByRole('dialog'), null);
+  assert.equal(screen.getByRole('button', { name: 'Session options for Session one' }).getAttribute('aria-expanded'), 'false');
   unmount();
 
   render(<SidebarSessionItem {...rowProps({ onArchiveSession, onDeleteSession })} />);
   sheet = await openOptions();
-  fireEvent.click(sheet.getByRole('button', { name: 'Delete session' }));
+  fireEvent.click(sheet.getByRole('menuitem', { name: 'Delete session' }));
   assert.deepEqual(onDeleteSession.mock.calls, [[SESSION.id, 'Session one']]);
   assert.equal(onArchiveSession.mock.calls.length, 1);
 });
@@ -120,8 +120,8 @@ test('mobile withholds archive and delete while the session is running', async (
   render(<SidebarSessionItem {...rowProps({ isProcessing: true })} />);
   const sheet = await openOptions();
 
-  assert.equal(sheet.queryByRole('button', { name: 'Archive session' }), null);
-  assert.equal(sheet.queryByRole('button', { name: 'Delete session' }), null);
+  assert.equal(sheet.queryByRole('menuitem', { name: 'Archive session' }), null);
+  assert.equal(sheet.queryByRole('menuitem', { name: 'Delete session' }), null);
 });
 
 test('forking from the mobile sheet passes the owning session once and dismisses the sheet', async () => {
@@ -131,12 +131,12 @@ test('forking from the mobile sheet passes the owning session once and dismisses
   render(<SidebarSessionItem {...rowProps({ onForkSession, onProjectSelect, onSessionSelect })} />);
   const sheet = await openOptions();
 
-  fireEvent.click(sheet.getByRole('button', { name: /Fork session/ }));
+  fireEvent.click(sheet.getByRole('menuitem', { name: /Fork session/ }));
 
   assert.deepEqual(onForkSession.mock.calls, [[SESSION]]);
   assert.equal(onProjectSelect.mock.calls.length, 0);
   assert.equal(onSessionSelect.mock.calls.length, 0);
-  assert.equal(screen.queryByRole('dialog'), null);
+  assert.equal(screen.getByRole('button', { name: 'Session options for Session one' }).getAttribute('aria-expanded'), 'false');
   assert.equal(screen.getByRole('button', { name: 'Session options for Session one' }).getAttribute('aria-expanded'), 'false');
 });
 
@@ -144,34 +144,34 @@ test.each<LLMProvider>(['cursor', 'opencode'])('mobile withholds a fork when %s 
   render(<SidebarSessionItem {...rowProps({ session: { ...SESSION, __provider: provider } })} />);
   const sheet = await openOptions();
 
-  assert.equal(sheet.queryByRole('button', { name: /Fork session/ }), null);
+  assert.equal(sheet.queryByRole('menuitem', { name: /Fork session/ }), null);
 });
 
 test('mobile withholds a fork when its caller provides no fork handler', async () => {
   render(<SidebarSessionItem {...rowProps({ onForkSession: undefined })} />);
   const sheet = await openOptions();
 
-  assert.equal(sheet.queryByRole('button', { name: /Fork session/ }), null);
+  assert.equal(sheet.queryByRole('menuitem', { name: /Fork session/ }), null);
 });
 
 test('mobile withholds a fork while the session is running, including when it starts with the sheet open', async () => {
   const props = rowProps({ isProcessing: true });
   const { rerender } = render(<SidebarSessionItem {...props} />);
   const sheet = await openOptions();
-  assert.equal(sheet.queryByRole('button', { name: /Fork session/ }), null);
+  assert.equal(sheet.queryByRole('menuitem', { name: /Fork session/ }), null);
 
   rerender(<SidebarSessionItem {...props} isProcessing={false} />);
-  assert.ok(sheet.getByRole('button', { name: /Fork session/ }));
+  assert.ok(sheet.getByRole('menuitem', { name: /Fork session/ }));
 
   rerender(<SidebarSessionItem {...props} />);
-  assert.equal(sheet.queryByRole('button', { name: /Fork session/ }), null);
+  assert.equal(sheet.queryByRole('menuitem', { name: /Fork session/ }), null);
 });
 
 test('background work alone keeps the mobile fork available, matching the desktop rule', async () => {
   render(<SidebarSessionItem {...rowProps({ hasBackgroundWork: true })} />);
   const sheet = await openOptions();
 
-  assert.ok(sheet.getByRole('button', { name: /Fork session/ }));
+  assert.ok(sheet.getByRole('menuitem', { name: /Fork session/ }));
 });
 
 test('bulk selection withholds the mobile options trigger', () => {

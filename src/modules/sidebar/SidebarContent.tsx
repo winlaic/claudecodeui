@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useState } from 'react';
 import { Activity, Archive, ChevronDown, ChevronRight, Folder, MessageSquare, RotateCcw, Search, Trash2 } from 'lucide-react';
 import type { TFunction } from 'i18next';
-import { SidebarContent as GlisseSidebarContent } from 'glisse';
+import { SidebarContent as GlisseSidebarContent, Spinner } from 'glisse';
 
 import { LLMProviderLogo } from '@/shared/ui';
 import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
@@ -260,7 +260,7 @@ export default function SidebarContent({
           isSearching && !conversationResults ? (
             <div className="px-4 py-12 text-center md:py-8">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-muted md:mb-3">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                <Spinner size="md" aria-label={t('search.searching')} />
               </div>
               <p className="text-sm text-muted-foreground">{t('search.searching')}</p>
               {searchProgress && (
@@ -354,7 +354,7 @@ export default function SidebarContent({
                   {isSearching && searchProgress && (
                     <div className="space-y-1.5 px-1">
                       <div className="flex items-center justify-end gap-1.5">
-                        <div className="h-3 w-3 animate-spin rounded-full border-[1.5px] border-muted-foreground/40 border-t-primary" />
+                        <Spinner size="sm" aria-label={t('search.searching')} />
                         <p className="text-[10px] text-muted-foreground/60">
                           {searchProgress.scannedProjects}/{searchProgress.totalProjects}
                         </p>
@@ -490,7 +490,7 @@ export default function SidebarContent({
             <div className="space-y-2 px-2 py-1" aria-live="polite" aria-busy="true">
               <div className="flex items-center gap-2 px-1 py-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/70">
-                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-muted-foreground/40 border-t-muted-foreground" />
+                  <Spinner size="sm" aria-label={t('archived.loadingTitle', 'Loading archive...')} />
                 </div>
                 <div>
                   <h3 className="text-xs font-medium text-foreground">

@@ -1,6 +1,6 @@
-import { Loader2, Pin } from 'lucide-react';
+import { Pin } from 'lucide-react';
 import type { TFunction } from 'i18next';
-import { SidebarMenuAction } from 'glisse';
+import { SidebarMenuAction, Spinner } from 'glisse';
 
 import { cn } from '@/shared/utils';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
@@ -34,7 +34,7 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
         void pins.setPinned(sessionId, !isPinned);
       }}
     >
-      {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : (
+      {isPending ? <Spinner size="sm" /> : (
         <Pin className={cn('h-3.5 w-3.5', isPinned && 'fill-primary/15')} />
       )}
     </SidebarMenuAction>

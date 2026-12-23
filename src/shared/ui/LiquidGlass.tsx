@@ -1,5 +1,5 @@
 import { Button, Glass, Menu } from 'glisse';
-import { forwardRef, useLayoutEffect } from 'react';
+import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import type { ComponentProps } from 'react';
 
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
@@ -26,10 +26,74 @@ export const LiquidGlassButton = forwardRef<HTMLButtonElement, ComponentProps<ty
 });
 LiquidGlassButton.displayName = 'LiquidGlassButton';
 
-/** Chat pickers subscribe without losing open-menu state when appearance settings change. */
-export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof Menu>>((props, ref) => {
+/** Chat and sidebar menus share Glisse's animation and stay within their visible scroll area. */
+export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof Menu> & { onOpenChange?: (open: boolean) => void }>(({ onOpenChange, ...props }, ref) => {
   useLiquidGlassPreferences();
-  return <Menu {...props} ref={ref} />;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const onOpenChangeRef = useRef(onOpenChange);
+  useLayoutEffect(() => { onOpenChangeRef.current = onOpenChange; });
+  useImperativeHandle(ref, () => rootRef.current!, []);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const fit = () => {
+      const trigger = root.querySelector('button');
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const viewport = window.visualViewport;
+      let top = viewport?.offsetTop ?? 0;
+      let bottom = top + (viewport?.height ?? window.innerHeight);
+      let left = viewport?.offsetLeft ?? 0;
+      let right = left + (viewport?.width ?? window.innerWidth);
+      for (let parent = root.parentElement; parent; parent = parent.parentElement) {
+        // An expanded Glisse group only clips its rows for the disclosure animation.
+        if (parent.matches('.lg-sidebar-collapse:not([data-lg-collapsed]) > *')) continue;
+        const style = getComputedStyle(parent);
+        if (style.overflowY === 'visible' && style.overflowX === 'visible') continue;
+        const bounds = parent.getBoundingClientRect();
+        if (style.overflowY !== 'visible') { top = Math.max(top, bounds.top); bottom = Math.min(bottom, bounds.bottom); }
+        if (style.overflowX !== 'visible') { left = Math.max(left, bounds.left); right = Math.min(right, bounds.right); }
+      }
+      const header = root.closest('.liquid-main')?.querySelector('.workspace-header');
+      if (header) top = Math.max(top, header.getBoundingClientRect().bottom);
+      root.style.setProperty('--app-menu-max-height', `${Math.max(0, rect.bottom - top - 8, bottom - rect.top - 8)}px`);
+      const start = (root.dataset.menuAlign === 'start') !== (getComputedStyle(root).direction === 'rtl');
+      root.style.setProperty('--app-menu-max-width', `${Math.max(0, start ? right - rect.left - 8 : rect.right - left - 8)}px`);
+    };
+    // Constrain the content before Glisse measures its opening animation, including keyboard activation.
+    fit();
+    root.addEventListener('pointerdown', fit, true);
+    root.addEventListener('keydown', fit, true);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    const trigger = root.querySelector('button')!;
+    let wasOpen = false;
+    const syncOpen = () => {
+      const open = trigger.getAttribute('aria-expanded') === 'true';
+      if (open === wasOpen) return;
+      wasOpen = open;
+      onOpenChangeRef.current?.(open);
+      if (open) { fit(); observer?.observe(root); }
+      else observer?.disconnect();
+      const listen = open ? 'addEventListener' : 'removeEventListener';
+      window[listen]('resize', fit);
+      window[listen]('scroll', fit, true);
+      window.visualViewport?.[listen]('resize', fit);
+      window.visualViewport?.[listen]('scroll', fit);
+    };
+    const changes = new MutationObserver(syncOpen);
+    changes.observe(trigger, { attributes: true, attributeFilter: ['aria-expanded'] });
+    return () => {
+      root.removeEventListener('pointerdown', fit, true);
+      root.removeEventListener('keydown', fit, true);
+      observer?.disconnect();
+      changes.disconnect();
+      window.removeEventListener('resize', fit);
+      window.removeEventListener('scroll', fit, true);
+      window.visualViewport?.removeEventListener('resize', fit);
+      window.visualViewport?.removeEventListener('scroll', fit);
+    };
+  }, []);
+  return <Menu {...props} data-menu-align={props.align ?? 'end'} className={`app-glass-menu ${props.className ?? ''}`} ref={rootRef} />;
 });
 LiquidGlassMenu.displayName = 'LiquidGlassMenu';
 

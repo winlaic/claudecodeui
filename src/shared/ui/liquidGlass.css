@@ -1,3 +1,12 @@
+/* Keep Glisse's native morphing menu, scrolling its rows inside the visible content bounds. */
+.app-glass-menu .lg-menu-card { max-width: var(--app-menu-max-width, calc(100vw - 16px)); }
+.app-glass-menu .lg-menu-content {
+  max-height: var(--app-menu-max-height, calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+}
+
 @layer base {
   :root {
     --glass-surface: 255 255 255 / 0.76;

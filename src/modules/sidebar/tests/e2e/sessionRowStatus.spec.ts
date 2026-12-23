@@ -26,7 +26,7 @@ function material(element: Element) {
   const spinner = element.querySelector('.sidebar-session-spinner');
   return { background: row.backgroundColor, shadow: row.boxShadow, gradient: row.backgroundImage,
     dot: dot.backgroundColor, dotSize: dot.width, dotShadow: dot.boxShadow, dotAnimation: dot.animationName,
-    spinnerAnimation: spinner ? getComputedStyle(spinner).animationName : null,
+    spinnerAnimation: spinner ? getComputedStyle(spinner.firstElementChild!).animationName : null,
     weight: getComputedStyle(element.querySelector('.sidebar-session-title')!).fontWeight };
 }
 
@@ -53,7 +53,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     const sidebar = page.locator('.sidebar-material');
     await sidebar.getByRole('radio', { name: 'Project', exact: true }).click();
     const title = sidebar.locator('.sidebar-project-surface').first();
-    const expand = title.getByRole('button', { name: 'Expand chats', exact: true });
+    const expand = title.locator('.sidebar-project-name[aria-expanded="false"]');
     if (await expand.count() > 0) await expand.click();
     const project = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(project).toBeVisible();
@@ -66,7 +66,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     expect(initial.background).toBe('rgba(0, 0, 0, 0)');
     expect(initial.shadow).toBe('none'); expect(initial.gradient).toBe('none');
     expect(initial.dotShadow).toBe('none'); expect(initial.dotAnimation).toBe('none');
-    expect(initial.spinnerAnimation).toBe(scenario.working && !backgroundOnly ? 'sidebar-session-spin' : null);
+    expect(initial.spinnerAnimation).toBe(scenario.working && !backgroundOnly ? 'lg-spinner' : null);
     await expect(project.locator('.sidebar-session-background')).toHaveCount(backgroundOnly ? 1 : 0);
     await expect(project.locator('.sidebar-session-meta')).toContainText('Codex');
     expect(await project.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -91,6 +91,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     expect(selected.weight).toBe('500');
     await expect.poll(async () => (await row.evaluate(material)).background).not.toBe('rgba(0, 0, 0, 0)');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    if (scenario.working && !backgroundOnly) await expect.poll(async () => (await row.evaluate(material)).spinnerAnimation).toBe('none');
+    // Glisse's progress indicator fades its spokes instead of rotating the glyph.
+    if (scenario.working && !backgroundOnly) await expect(row.locator('.sidebar-session-spinner')).toHaveCSS('transform', 'none');
   });
 }

@@ -3,7 +3,7 @@ import { Check, ChevronRight, Edit3, Folder, MoreHorizontal, Plus, Star, Trash2,
 import type { TFunction } from 'i18next';
 import { SidebarGroup, SidebarGroupContent, SidebarMenuButton, SidebarMenuItem, SidebarMenuAction } from 'glisse';
 
-import { ActionMenu } from '@/shared/ui';
+import { LiquidGlassMenu } from '@/shared/ui/LiquidGlass';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, MCPServerStatus, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
@@ -103,7 +103,7 @@ function SidebarProjectItem({
   return (
     <SidebarMenuItem><SidebarGroup collapsible open={isExpanded} onOpenChange={toggleProject} className={cn(isDeleting && 'pointer-events-none opacity-50')}>
       <div className="sidebar-project-heading">
-        <div className="sidebar-project-surface flex min-w-0 items-center gap-0.5 rounded-lg px-1 py-1"
+        <div className="sidebar-project-surface relative flex min-w-0 items-center gap-0.5 rounded-lg px-1 py-1"
           data-project-selected={isSelected}>
           {isEditing ? (
             <form className="flex min-w-0 flex-1 items-center gap-1 pl-2" onSubmit={event => { event.preventDefault(); saveProjectName(); }}>
@@ -122,34 +122,28 @@ function SidebarProjectItem({
             </form>
           ) : (
             <>
-              <SidebarMenuButton className="sidebar-project-name min-w-0 flex-1"
-                title={project.fullPath} onClick={() => {
-                  if (!isSelected) onProjectSelect(project);
-                  toggleProject();
-                }}>
+              <SidebarMenuButton className="sidebar-project-name min-w-0 flex-1" aria-expanded={isExpanded}
+                title={project.fullPath} onClick={toggleProject}>
                 <Folder aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" strokeWidth={1.6} />
                 <span className="sidebar-project-title truncate">{project.displayName}</span>
               </SidebarMenuButton>
-              <ActionMenu label={t('projects.options', 'Project options')} ariaLabel={t('projects.options', 'Project options')}
-                icon={MoreHorizontal} iconOnly portal variant="ghost" size="icon"
-                renderTrigger={props => <SidebarMenuAction {...props} className="sidebar-project-action" style={{ position: 'static' }}><MoreHorizontal /></SidebarMenuAction>}
-                triggerClassName="sidebar-project-action h-8 w-8 p-0 hover:bg-muted/60" menuClassName="sidebar-project-menu w-[260px] max-w-[calc(100vw-1rem)] rounded-xl bg-[rgb(var(--glass-surface))]"
+              <div className="sidebar-project-actions absolute right-6 flex items-center gap-0.5">
+              <LiquidGlassMenu aria-label={t('projects.options', 'Project options')} icon={<MoreHorizontal />}
+                className="sidebar-action-menu"
                 items={[
-                  { key: 'favorite', label: isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites'),
-                    icon: Star, onSelect: () => onToggleStarProject(project.projectId) },
-                  { key: 'rename', label: t('actions.rename'), icon: Edit3, onSelect: () => onStartEditingProject(project) },
-                  { key: 'remove', label: t('projects.deleteProject'), icon: Trash2, showDividerBefore: true,
+                  { label: isStarred ? t('tooltips.removeFromFavorites') : t('tooltips.addToFavorites'),
+                    icon: <Star />, onSelect: () => onToggleStarProject(project.projectId) },
+                  { label: t('actions.rename'), icon: <Edit3 />, onSelect: () => onStartEditingProject(project) },
+                  'separator',
+                  { label: t('projects.deleteProject'), icon: <Trash2 />, destructive: true,
                     onSelect: () => onDeleteProject(project) },
                 ]} />
               <SidebarMenuAction className="sidebar-project-action" style={{ position: 'static' }} title={t('sessions.newSession')}
                 aria-label={t('sessions.newSession')} onClick={() => { if (!isSelected) onProjectSelect(project); onNewSession(project); }}>
-                <Plus aria-hidden className="h-3.5 w-3.5" />
+                <Plus />
               </SidebarMenuAction>
-              <SidebarMenuAction className="sidebar-project-action" style={{ position: 'static' }} onClick={toggleProject} aria-expanded={isExpanded}
-                aria-label={t(isExpanded ? 'projects.collapseSessions' : 'projects.expandSessions')}
-                title={t(isExpanded ? 'projects.collapseSessions' : 'projects.expandSessions')}>
-                <ChevronRight aria-hidden className={cn('h-3.5 w-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none', isExpanded && 'rotate-90')} />
-              </SidebarMenuAction>
+              </div>
+              <ChevronRight aria-hidden className={cn('sidebar-project-chevron pointer-events-none absolute right-2 h-3.5 w-3.5 text-muted-foreground/75 transition-transform duration-200 ease-out motion-reduce:transition-none', isExpanded && 'rotate-90')} />
             </>
           )}
         </div>

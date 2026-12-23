@@ -58,13 +58,16 @@
 }
 .composer-controls-menu-trigger > .lg-button,
 .composer-input-layout .composer-attachment-trigger {
-  --lg-glass: transparent;
-  --lg-glass-active: hsl(var(--muted) / 0.62);
+  --lg-field-glass: transparent;
+  --lg-field-glass-active: hsl(var(--muted) / 0.62);
   --lg-rim-shine: 0;
   --lg-field-outline: transparent;
   --lg-field-shade: transparent;
   --lg-field-inner: transparent;
   --lg-drop: transparent;
+  --lg-rim: none;
+  --lg-blur: 0px;
+  --lg-filter: none;
 }
 .composer-controls-menu-trigger > .lg-button {
   width: max-content !important;
@@ -75,8 +78,12 @@
   font-size: 13px;
   font-weight: 500;
 }
+.composer-controls-menu-trigger > .lg-button.lg-glass,
+.composer-input-layout .composer-attachment-trigger.lg-glass { background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .composer-controls-menu-trigger > .lg-button.lg-glass[data-rim],
 .composer-input-layout .composer-attachment-trigger.lg-glass[data-rim] { box-shadow: none; }
+.composer-controls-menu-trigger > .lg-button.lg-glass:is(:hover, :active, [data-pressed]),
+.composer-input-layout .composer-attachment-trigger.lg-glass:is(:hover, :active, [data-pressed]) { background: hsl(var(--muted) / 0.45); }
 .composer-controls-menu-trigger .lg-menu-icon:empty { display: none; }
 .composer-controls-menu-option { display: flex; box-sizing: border-box; width: 100%; min-width: 0; align-items: center; padding: 4px 6px; border-radius: 8px; }
 .lg-menu-item:has(.composer-controls-menu-option[data-selected='true']),
@@ -103,7 +110,7 @@
 }
 .composer-picker-name--permission { max-width: 11rem; }
 .composer-picker .lg-menu-content {
-  max-height: min(36rem, calc(100dvh - 8rem));
+  max-height: min(36rem, var(--app-menu-max-height, calc(100dvh - 8rem)));
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: inherit;

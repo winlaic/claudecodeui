@@ -1,7 +1,7 @@
-import { Loader2, MessageSquare } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
-import { SidebarMenu } from 'glisse';
+import { SidebarMenu, Spinner } from 'glisse';
 
 import { Button } from '@/shared/ui';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
@@ -188,7 +188,7 @@ export default function SidebarRecentConversations({
           >
             {isLoadingMore ? (
               <>
-                <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+                <Spinner size="sm" className="mr-1.5" />
                 {t('recent.loadingMore', 'Loading more...')}
               </>
             ) : t('recent.loadMore', 'Load older chats')}

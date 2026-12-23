@@ -1,7 +1,6 @@
 import type { MouseEvent } from 'react';
-import { RotateCw } from 'lucide-react';
 import type { TFunction } from 'i18next';
-import { SidebarMenuButton, SidebarMenuItem } from 'glisse';
+import { SidebarMenuButton, SidebarMenuItem, Spinner } from 'glisse';
 
 import { appPath } from '@/shared/utils';
 import type { ProjectSession, RecentConversationListItem, SessionRowActions, SidebarConversationSelect } from '@/shared/types';
@@ -43,7 +42,7 @@ export default function SidebarConversationItem({ conversation, selectedSession,
       className="sidebar-session-surface sidebar-session-navigation">
       <span aria-hidden className="sidebar-provider-icon"><LLMProviderLogo provider={conversation.provider} /></span>
       <span className="sidebar-session-title min-w-0 flex-1 truncate text-[13px]">{conversation.sessionTitle}</span>
-      <span className="sidebar-session-indicator">{isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : age && (
+      <span className="sidebar-session-indicator">{isProcessing ? <Spinner size="sm" className="sidebar-session-spinner" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : age && (
         <time className="text-[11px] tabular-nums text-muted-foreground" dateTime={conversation.lastActivity ?? undefined}>{age}</time>
       )}</span>
       <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={conversation.provider} background={background} t={t} /><span>{conversation.projectDisplayName}</span></span>

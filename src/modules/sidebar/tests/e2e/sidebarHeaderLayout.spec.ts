@@ -40,8 +40,16 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
     const collapse = page.getByRole('button', { name: 'Hide sidebar', exact: true });
     if (await collapse.isVisible()) {
       const box = await collapse.boundingBox();
-      expect(box?.width).toBe(36);
-      expect(box?.height).toBe(36);
+      expect(box?.width).toBe(40);
+      expect(box?.height).toBe(40);
+    }
+    const refreshBox = (await sidebar.getByRole('button', { name: 'Refresh projects and sessions (Ctrl+R)', exact: true }).boundingBox())!;
+    const settingsBox = (await settings.boundingBox())!;
+    expect(settingsBox.x - refreshBox.x - refreshBox.width).toBe(8);
+    if (await collapse.isVisible()) {
+      const collapseBox = (await collapse.boundingBox())!;
+      expect(collapseBox.x - settingsBox.x - settingsBox.width).toBe(8);
+      expect(collapseBox.y).toBe(settingsBox.y);
     }
     const modeSegments = sidebar.locator('.sidebar-mode-switch [role="radio"]');
     await expect(modeSegments).toHaveCount(4);

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { Archive, Check, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
-import { SidebarMenuAction } from 'glisse';
+import { Spinner } from 'glisse';
+import type { MenuEntry } from 'glisse';
 
-import { ActionMenu } from '@/shared/ui';
+import { LiquidGlassMenu } from '@/shared/ui/LiquidGlass';
 import { cn } from '@/shared/utils';
 import type { LLMProvider } from '@/shared/types';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
@@ -103,6 +104,16 @@ export default function SessionOptions({
     }
     onSaveEditingSession(projectId, sessionId, renameDraft, provider);
   };
+  const items: MenuEntry[] = [];
+  if (projectId !== null) items.push({ label: 'Rename session', icon: <Edit2 />,
+    onSelect: () => onStartEditingSession(projectId, sessionId, sessionName) });
+  items.push({ label: <span title={copyState === 'error' ? 'Open the menu to try again.' : undefined}>{copyLabel}</span>,
+    icon: isCopyPending ? <Spinner size="sm" /> : <CopyStateIcon />, disabled: isCopyPending, onSelect: handleCopyAction });
+  if (canFork && onFork) items.push({ label: <span title="Continue from a copy, leaving this one untouched.">Fork session</span>,
+    icon: <GitBranch />, onSelect: onFork });
+  if (canDelete && !isProcessing) items.push('separator',
+    { label: 'Archive session', icon: <Archive />, onSelect: () => onArchiveSession(sessionId) },
+    { label: 'Delete session', icon: <Trash2 />, destructive: true, onSelect: () => onDeleteSession(sessionId, sessionName) });
 
   return (
     <div ref={containerRef} className={cn('flex items-center gap-1', className)}>
@@ -148,65 +159,12 @@ export default function SessionOptions({
       ) : (
         <>
         <SessionPinButton sessionId={sessionId} sessionName={sessionName} t={t} />
-        <ActionMenu
-          label="Session options"
-          ariaLabel={`Session options for ${sessionName}`}
-          icon={MoreHorizontal}
-          iconOnly
-          portal
-          variant="ghost"
-          size="icon"
+        <LiquidGlassMenu
+          aria-label={`Session options for ${sessionName}`}
+          icon={<MoreHorizontal />}
+          className="sidebar-action-menu"
           onOpenChange={setOptionsOpen}
-          renderTrigger={props => <SidebarMenuAction {...props} style={{ position: 'static', width: 28, height: 28 }}><MoreHorizontal /></SidebarMenuAction>}
-          triggerClassName="h-7 w-7 text-muted-foreground opacity-70 hover:bg-muted hover:opacity-100"
-          menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
-          header={(
-            <div className="mb-1 border-b border-border px-3 py-2">
-              <p className="truncate text-xs font-medium text-foreground" title={sessionName}>
-                {sessionName}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">{providerLabel} session</p>
-            </div>
-          )}
-          items={[
-            ...(projectId !== null ? [{
-              key: 'rename',
-              label: 'Rename session',
-              icon: Edit2,
-              onSelect: () => {
-                onStartEditingSession(projectId, sessionId, sessionName);
-              },
-            }] : []),
-            {
-              key: 'copy',
-              label: copyLabel,
-              description: copyState === 'error' ? 'Click to try again.' : undefined,
-              icon: CopyStateIcon,
-              loading: isCopyPending,
-              closeOnSelect: false,
-              onSelect: handleCopyAction,
-            },
-            ...(canFork && onFork ? [{
-              key: 'fork',
-              label: 'Fork session',
-              description: 'Continue from a copy, leaving this one untouched.',
-              icon: GitBranch,
-              onSelect: onFork,
-            }] : []),
-            ...(canDelete && !isProcessing ? [{
-              key: 'archive',
-              label: 'Archive session',
-              icon: Archive,
-              showDividerBefore: true,
-              onSelect: () => onArchiveSession(sessionId),
-            }, {
-              key: 'delete',
-              label: 'Delete session',
-              icon: Trash2,
-              isDanger: true,
-              onSelect: () => onDeleteSession(sessionId, sessionName),
-            }] : []),
-          ]}
+          items={items}
         />
         </>
       )}

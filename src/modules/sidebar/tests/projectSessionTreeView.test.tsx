@@ -3,16 +3,24 @@ import assert from 'node:assert/strict';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import type { TFunction } from 'i18next';
-import { test, vi } from 'vitest';
+import { beforeEach, test, vi } from 'vitest';
 
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
+import type SessionOptionsComponent from '@/modules/sidebar/SessionOptions';
 import type { SessionWithProvider } from '@/shared/types';
 
 const compact = vi.hoisted(() => ({ value: false }));
+const options = vi.hoisted(() => ({ real: false }));
+beforeEach(() => { options.real = false; });
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => compact.value }));
 vi.mock('@/shared/hooks/useProviderCapabilities', () => ({ useSessionForkingProviders: () => new Set(['claude', 'codex']) }));
-vi.mock('@/modules/sidebar/SessionOptions', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/SessionOptions', async importOriginal => {
+  const { default: SessionOptions } = await importOriginal<{ default: typeof SessionOptionsComponent }>();
+  return { default: (props: ComponentProps<typeof SessionOptions>) => options.real ? <SessionOptions {...props} /> : null };
+});
+vi.mock('@/shared/api', () => ({ api: { providerSessionId: async () => ({ ok: true,
+  json: async () => ({ data: { sessionId: 'native-session' } }) }) } }));
 
 const t = ((key: string, options?: { session?: string }) => options?.session ? `${key} ${options.session}` : key) as TFunction;
 const noop = () => {};
@@ -85,6 +93,7 @@ test.each([false, true])('adding and removing forks preserves session cards in c
 
 test.each([root, leaf])('the mobile fork tree archives $id without selecting or deleting it', async (session) => {
   compact.value = true;
+  options.real = true;
   const onArchiveSession = vi.fn();
   const onDeleteSession = vi.fn();
   const onSessionSelect = vi.fn();
@@ -96,12 +105,12 @@ test.each([root, leaf])('the mobile fork tree archives $id without selecting or 
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: `Session options for ${session.summary}` }));
   });
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive session' }));
+  fireEvent.click(within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Archive session' }));
 
   assert.deepEqual(onArchiveSession.mock.calls, [[session.id]]);
   assert.equal(onDeleteSession.mock.calls.length, 0);
   assert.equal(onSessionSelect.mock.calls.length, 0);
-  assert.equal(screen.queryByRole('dialog'), null);
+  assert.equal(screen.getByRole('button', { name: `Session options for ${session.summary}` }).getAttribute('aria-expanded'), 'false');
 });
 
 test.each([false, true])('fork connectors identify siblings and terminate the family in compact=%s', (isCompact) => {

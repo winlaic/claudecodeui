@@ -65,7 +65,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const newSession = project.getByRole('button', { name: 'New Session', exact: true });
     await expect(newSession).toBeVisible();
-    const expand = project.getByRole('button', { name: 'Expand chats', exact: true });
+    const expand = project.locator('.sidebar-project-name[aria-expanded="false"]');
     if (await expand.count() > 0) await expand.click();
     const session = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(session).toBeVisible();

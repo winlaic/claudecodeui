@@ -58,8 +58,8 @@ test('the desktop menu offers archive and delete as separate items', async () =>
   const remove = screen.getByRole('menuitem', { name: /Delete session/ });
   assert.equal(screen.queryByRole('menuitem', { name: /Archive or delete/ }), null);
   // Only delete is styled as destructive.
-  assert.ok(!/red/.test(archive.className));
-  assert.ok(/red/.test(remove.className));
+  assert.equal(archive.hasAttribute('data-destructive'), false);
+  assert.equal(remove.hasAttribute('data-destructive'), true);
 });
 
 test('archive archives directly and delete asks for the permanent delete', async () => {

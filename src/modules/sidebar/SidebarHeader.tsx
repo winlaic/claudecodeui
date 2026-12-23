@@ -65,16 +65,16 @@ export default function SidebarHeader({
 
   return (
     <GlisseSidebarHeader style={{ padding: 0, gap: 0 }}>
-      <div className={cn('px-3 pb-2', isPWA && isMobile ? 'pt-4 md:pt-3' : 'pt-3')}>
+      <div className={cn('sidebar-header-layout px-3 pb-2', isPWA && isMobile ? 'pt-4 md:pt-3' : 'pt-3')}>
         <div className="flex items-center justify-between gap-2">
           {IS_PLATFORM ? (
             <a href="https://cloudcli.ai/dashboard" className="flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-80 active:opacity-70" title={t('tooltips.viewEnvironments')}>
               <LogoBlock t={t} />
             </a>
           ) : <LogoBlock t={t} />}
-          <div className="flex flex-shrink-0 items-center gap-1">
-            <Button type="button" size="lg" icon={<RefreshCw className={isRefreshing ? 'animate-spin' : undefined} />}
-              className={HEADER_ACTION_CLASS} style={{ borderRadius: '50%' }} onClick={onRefresh} disabled={isRefreshing}
+          <div className="sidebar-header-actions flex flex-shrink-0 items-center gap-2">
+            <Button type="button" size="lg" icon={<RefreshCw />} loading={isRefreshing}
+              className={HEADER_ACTION_CLASS} style={{ borderRadius: '50%' }} onClick={onRefresh}
               title={t('tooltips.refresh')} aria-label={t('tooltips.refresh')}>
             </Button>
             <Button type="button" size="lg" icon={<Settings />} className={HEADER_ACTION_CLASS}

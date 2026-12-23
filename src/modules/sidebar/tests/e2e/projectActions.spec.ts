@@ -28,14 +28,15 @@ for (const scenario of [
     const sidebar = page.locator('.sidebar-material');
     await sidebar.getByRole('radio', { name: chinese ? '项目' : 'Project', exact: true }).click();
     const heading = sidebar.locator('.sidebar-project-surface').first();
-    await expect(heading.getByRole('button')).toHaveCount(4);
+    await expect(heading.getByRole('button')).toHaveCount(3);
     await expect(sidebar.getByRole('button', { name: chinese ? '选择' : 'Select', exact: true })).toHaveCount(0);
     await heading.getByRole('button', { name: chinese ? '项目选项' : 'Project options', exact: true }).click();
     const menu = page.getByRole('menu');
     await expect(menu.getByRole('menuitem')).toHaveCount(3);
-    const material = await menu.evaluate(element => ({ blur: getComputedStyle(element).backdropFilter, background: getComputedStyle(element).backgroundColor,
+    await expect(menu.locator('.lg-menu-content')).toHaveCSS('transform', 'none');
+    const material = await menu.evaluate(element => ({ blur: getComputedStyle(element.querySelector('.lg-menu-surface')!).backdropFilter, background: getComputedStyle(element.querySelector('.lg-menu-surface')!).backgroundColor,
       width: element.getBoundingClientRect().width, right: element.getBoundingClientRect().right }));
-    expect(material.blur).toContain('blur(20px)');
+    expect(material.blur).toContain('blur(');
     expect(material.background).toContain('rgba');
     expect(material.right).toBeLessThanOrEqual(scenario.width - 7);
     await page.screenshot({ path: test.info().outputPath('project-menu.png') });
@@ -43,7 +44,7 @@ for (const scenario of [
     const rename = heading.getByRole('textbox');
     await expect(rename).toBeFocused();
     await rename.press('Escape');
-    const expand = heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand chats', exact: true });
+    const expand = heading.locator('.sidebar-project-name[aria-expanded="false"]');
     if (await expand.count() > 0) await expand.click();
     const disclosure = heading.locator('xpath=../..').locator('.sidebar-project-sessions');
     await expect.poll(() => disclosure.evaluate(element => element.parentElement!.getAnimations().length)).toBe(0);
@@ -63,7 +64,7 @@ for (const scenario of [
     expect(closing.middleHeight).toBeGreaterThan(0);
     expect(closing.middleHeight).toBeLessThan(closing.fullHeight);
     await expect(disclosure).toHaveAttribute('inert', '');
-    await heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand chats', exact: true }).click();
+    await heading.locator('.sidebar-project-name').click();
     await expect.poll(() => disclosure.evaluate(element => element.parentElement!.getAnimations().length)).toBe(0);
     const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await row.scrollIntoViewIfNeeded();

@@ -22,16 +22,21 @@ const props = (): ComponentProps<typeof SidebarProjectItem> => ({
   t: i18n.getFixedT('en', 'sidebar'),
 });
 
-it('keeps one text heading and three independent actions without a session count', () => {
+it('only toggles from the heading and keeps menu and creation independent', () => {
   const callbacks = props();
   const { container } = render(<SidebarProjectItem {...callbacks} />);
-  expect(within(container).getAllByRole('button')).toHaveLength(4);
+  expect(within(container).getAllByRole('button')).toHaveLength(3);
   expect(screen.queryByText('0')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'New Session' }));
   expect(callbacks.onNewSession).toHaveBeenCalledWith(project);
   expect(callbacks.onToggleProject).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Expand chats' }));
+  vi.mocked(callbacks.onProjectSelect).mockClear();
+  const heading = screen.getByRole('button', { name: 'My project' });
+  expect(heading.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(heading);
   expect(callbacks.onToggleProject).toHaveBeenCalledWith('project');
+  expect(callbacks.onProjectSelect).not.toHaveBeenCalled();
+  expect(callbacks.onNewSession).toHaveBeenCalledTimes(1);
 });
 
 it('moves favorite, rename and remove into a menu that does not toggle the project', () => {
@@ -67,7 +72,7 @@ it('retains rows only through collapse, hides them from interaction, and reopens
   try {
     const callbacks = props();
     const view = render(<SidebarProjectItem {...callbacks} isExpanded />);
-    const arrow = screen.getByRole('button', { name: 'Collapse chats' }).querySelector('svg');
+    const arrow = view.container.querySelector('.sidebar-project-chevron');
     expect(arrow?.classList.contains('rotate-90')).toBe(true);
     view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
     expect(view.container.querySelector('.sidebar-project-sessions')?.hasAttribute('inert')).toBe(true);
