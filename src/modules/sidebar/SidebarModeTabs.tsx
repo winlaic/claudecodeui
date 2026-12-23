@@ -1,6 +1,6 @@
-import { SegmentedControl } from 'glisse';
 import type { TFunction } from 'i18next';
 
+import { LiquidGlassSegmentedControl as SegmentedControl } from '@/shared/ui/LiquidGlass';
 import type { SidebarSearchMode } from '@/shared/types';
 
 type SidebarModeTabsProps = {

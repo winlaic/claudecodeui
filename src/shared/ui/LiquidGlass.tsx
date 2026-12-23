@@ -1,4 +1,4 @@
-import { Button, Glass, Menu } from 'glisse';
+import { Button, Glass, Menu, SegmentedControl } from 'glisse';
 import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react';
 import type { ComponentProps } from 'react';
 
@@ -25,6 +25,13 @@ export const LiquidGlassButton = forwardRef<HTMLButtonElement, ComponentProps<ty
   return <Button {...props} ref={ref} />;
 });
 LiquidGlassButton.displayName = 'LiquidGlassButton';
+
+/** Workspace and sidebar selectors refit their native lenses when the shared appearance changes. */
+export const LiquidGlassSegmentedControl = forwardRef<HTMLDivElement, ComponentProps<typeof SegmentedControl>>((props, ref) => {
+  useLiquidGlassPreferences();
+  return <SegmentedControl {...props} ref={ref} />;
+});
+LiquidGlassSegmentedControl.displayName = 'LiquidGlassSegmentedControl';
 
 /** Chat and sidebar menus share Glisse's animation and stay within their visible scroll area. */
 export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof Menu> & { onOpenChange?: (open: boolean) => void }>(({ onOpenChange, ...props }, ref) => {

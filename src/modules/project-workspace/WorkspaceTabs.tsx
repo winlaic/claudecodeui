@@ -1,10 +1,10 @@
 import { Check, Puzzle, type LucideIcon } from 'lucide-react';
-import { SegmentedControl } from 'glisse';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ActionMenu } from '@/shared/ui';
+import { LiquidGlassSegmentedControl as SegmentedControl } from '@/shared/ui/LiquidGlass';
 import { WORKSPACE_VIEWS } from '@/shared/constants';
 import { useWorkspaceViewPreferences } from '@/shared/hooks/useWorkspaceViewPreferences';
 import '@/modules/project-workspace/workspaceTabs.css';
