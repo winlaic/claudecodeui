@@ -7,6 +7,28 @@
   border-radius: inherit;
 }
 
+/* Text-only contrast support; a shadow does not add another backdrop/filter layer. */
+:root, [data-theme="light"] {
+  --glass-text-halo-color: 255 255 255;
+}
+.dark, [data-theme="dark"] {
+  --glass-text-halo-color: 23 31 48;
+}
+:is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) {
+  text-shadow:
+    0 0 1px rgb(var(--glass-text-halo-color) / 0.65),
+    0 0 4px rgb(var(--glass-text-halo-color) / 0.35);
+}
+:is(.lg-glass, .lg-menu-content, .lg-combobox-list, .composer-input-layout) :is(button, input, textarea, select),
+.lg-input input::placeholder {
+  text-shadow: inherit;
+}
+/* Glisse hides one label copy with transparent text; its shadow must disappear too. */
+.lg-tab-bar:not([data-away]) .lg-tab[data-selected] > .lg-tab-face .lg-tab-text,
+:is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) svg {
+  text-shadow: none;
+}
+
 @layer base {
   :root {
     --glass-surface: 255 255 255 / 0.76;
