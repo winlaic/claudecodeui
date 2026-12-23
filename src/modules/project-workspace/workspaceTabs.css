@@ -1,3 +1,5 @@
+/* Composite labels use their full line box rather than Glisse's text-only cap trim. */
+.workspace-view-switch .lg-tab-text { display: flex; align-items: center; text-box: normal; }
 .workspace-view-label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
 .workspace-view-label > svg,
 .workspace-view-icon { display: inline-flex; flex: none; width: 16px; height: 16px; }

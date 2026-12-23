@@ -38,17 +38,26 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       const metrics = await control.getByRole('radio').evaluateAll(elements => elements.map(element => {
         const box = element.getBoundingClientRect();
         const label = element.querySelector('.workspace-view-label')!.getBoundingClientRect();
-        return { width: box.width, height: box.height, labelWidth: label.width, offset: (box.left + box.right - label.left - label.right) / 2, icons: element.querySelectorAll('svg').length };
+        return { width: box.width, height: box.height, labelWidth: label.width, offset: (box.left + box.right - label.left - label.right) / 2, verticalOffset: (box.top + box.bottom - label.top - label.bottom) / 2, icons: element.querySelectorAll('svg').length };
       }));
       for (const metric of metrics) {
         expect(metric.height).toBe(40);
         expect(metric.width).toBeGreaterThanOrEqual(metric.labelWidth + (compact ? 24 : 28));
         expect(Math.abs(metric.offset)).toBeLessThanOrEqual(1);
+        expect(Math.abs(metric.verticalOffset)).toBeLessThanOrEqual(1);
         expect(metric.icons).toBe(1);
       }
       const controlBox = (await control.boundingBox())!;
       expect(controlBox.x).toBeGreaterThanOrEqual(0);
       expect(controlBox.x + controlBox.width).toBeLessThanOrEqual(width);
+      await expect(header.getByRole('button', { name: /Scroll tabs/ })).toHaveCount(0);
+      const positions = await control.getByRole('radio').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().x));
+      await control.hover();
+      await page.mouse.wheel(240, 0);
+      await page.mouse.wheel(0, 240);
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      expect(await control.getByRole('radio').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().x))).toEqual(positions);
+      await expect(control.getByRole('radio', { name: 'Chat', exact: true })).toHaveAttribute('aria-checked', 'true');
       const exportButton = page.getByRole('button', { name: 'Export conversation', exact: true });
       await expect(exportButton).toHaveClass(/lg-glass/);
       await expect(exportButton).toHaveCSS('border-radius', '50%');
@@ -56,6 +65,25 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await exportButton.click();
       await expect(page.getByText('Export as', { exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
+      const selected = control.getByRole('radio', { name: 'Chat', exact: true });
+      await selected.hover();
+      await page.mouse.down();
+      await page.waitForTimeout(800);
+      const lens = control.locator('.lg-tab-lens');
+      await expect(control).toHaveAttribute('data-lifted', '');
+      expect(await lens.evaluate(element => {
+        const lens = element.getBoundingClientRect();
+        for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+          const css = getComputedStyle(parent);
+          const box = parent.getBoundingClientRect();
+          if (css.overflowX !== 'visible' && (lens.left < box.left - 1 || lens.right > box.right + 1)) return false;
+          if (css.overflowY !== 'visible' && (lens.top < box.top - 1 || lens.bottom > box.bottom + 1)) return false;
+        }
+        return true;
+      })).toBe(true);
+      await page.screenshot({ path: `tmp/workspace-pressed-${width}-${theme}.png` });
+      await page.mouse.up();
+      await expect(control).not.toHaveAttribute('data-lifted');
       await page.screenshot({ path: `tmp/workspace-views-${width}-${theme}.png` });
 
       await page.getByRole('button', { name: 'Settings', exact: true }).click();
