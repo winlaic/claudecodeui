@@ -54,6 +54,17 @@ export default function LiquidGlassSettings() {
           </div>
         </SettingsRow>;
       })}
+      <SettingsRow label={text('tintOpacity.label')} description={text('tintOpacity.description')}
+        className="flex-col items-stretch gap-2 [&>div:last-child]:w-full">
+        <div className="flex items-center gap-3">
+          <Slider aria-label={text('tintOpacity.label')} className="min-w-0 flex-1" min={0} max={100} step={1}
+            value={preferences.tintOpacity ?? LIQUID_GLASS_CONTROLS.tintOpacity.initial}
+            onValueChange={value => updatePreferences({ tintOpacity: value })} />
+          <output className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+            {preferences.tintOpacity === undefined ? text('automatic') : `${preferences.tintOpacity}%`}
+          </output>
+        </div>
+      </SettingsRow>
       <SettingsRow label={text('corners.label')} className="flex-wrap">
         <Select aria-label={text('corners.label')} size="sm" value={preferences.corners ?? 'auto'}
           onValueChange={value => updatePreferences({ corners: value === 'auto' ? undefined : value as 'round' | 'squircle' })}

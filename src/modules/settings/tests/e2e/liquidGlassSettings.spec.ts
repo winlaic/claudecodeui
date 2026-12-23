@@ -50,8 +50,11 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await blur.fill('2');
     const dispersion = dialog.getByRole('slider', { name: 'Color dispersion', exact: true });
     await dispersion.fill('1.2');
+    const tintOpacity = dialog.getByRole('slider', { name: 'Glass transparency', exact: true }).first();
+    await tintOpacity.fill('42');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '2px');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-glass-dispersion', '1.2');
+    await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-glass', '#edf4ff6b');
     await expect(page.locator('[data-composer-glass]')).not.toHaveCSS('--lg-filter', originalLens);
     await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.liquidGlassDesktop.blur).toBe(2);
     await dialog.getByTestId('liquid-glass-preview').scrollIntoViewIfNeeded();
@@ -67,7 +70,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
     await theme.selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect.poll(() => page.locator('[data-composer-glass]').evaluate(el => getComputedStyle(el).getPropertyValue('--lg-glass'))).toBe('#26384fc2');
+    await expect.poll(() => page.locator('[data-composer-glass]').evaluate(el => getComputedStyle(el).getPropertyValue('--lg-glass'))).toBe('#26384f6b');
     await editor.clear();
     const placeholder = page.locator('[data-slot="prompt-input-placeholder"]');
     await expect(placeholder).toBeVisible();

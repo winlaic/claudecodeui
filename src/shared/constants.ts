@@ -25,6 +25,7 @@ export const LIQUID_GLASS_CONTROLS = {
   depth: { property: '--lg-glass-depth', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
   zoom: { property: '--lg-glass-zoom', min: 0.5, max: 2, step: 0.05, initial: 1, unit: '' },
   shine: { property: '--lg-rim-shine', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
+  tintOpacity: { property: '--lg-glass-tint-opacity', min: 0, max: 100, step: 1, initial: 74, unit: '%' },
 } as const;
 
 /** Low effects keeps theme tint and frost while disabling refraction and press stretching; the running glow stays independent. */

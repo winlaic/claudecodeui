@@ -295,6 +295,10 @@
         "label": "边缘光亮度",
         "description": "玻璃边缘的高光强度，设为 0 后跳过高光贴图绘制。"
       },
+      "tintOpacity": {
+        "label": "玻璃透明度",
+        "description": "染色由当前主题决定，调整玻璃底色的透明程度。"
+      },
       "corners": {
         "label": "圆角形状",
         "round": "圆形圆角",

@@ -298,6 +298,10 @@
         "label": "Rim brightness",
         "description": "Rim lighting strength. Zero skips rendering the highlight map."
       },
+      "tintOpacity": {
+        "label": "Glass transparency",
+        "description": "The theme chooses the tint color; adjust how transparent the glass appears."
+      },
       "corners": {
         "label": "Corner shape",
         "round": "Round",

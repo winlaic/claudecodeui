@@ -13,6 +13,7 @@ export type LiquidGlassPreferences = {
   depth?: number;
   zoom?: number;
   shine?: number;
+  tintOpacity?: number;
   corners?: 'round' | 'squircle';
   stretch?: 'normal' | 'none';
 };

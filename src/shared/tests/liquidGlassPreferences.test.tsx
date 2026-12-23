@@ -21,6 +21,9 @@ test('untrusted persisted values are bounded, invalid CSS and unknown properties
   for (const value of [null, [], false, 'bad']) expect(normalizeLiquidGlassPreferences(value)).toEqual({});
   expect(liquidGlassPreferenceCss({})).toContain('--lg-glass:#edf4ffb8');
   expect(liquidGlassPreferenceCss({})).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384fc2}");
+  expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain('--lg-glass:#edf4ff6b');
+  expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384f6b}");
+  expect(normalizeLiquidGlassPreferences({ tintOpacity: 140 }).tintOpacity).toBe(100);
 });
 
 test('live overrides persist through the existing store and reset only removes glass customizations', () => {
