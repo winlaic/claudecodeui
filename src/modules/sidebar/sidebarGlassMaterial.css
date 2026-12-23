@@ -126,6 +126,26 @@
 .workspace-sidebar-layout > .lg-sidebar > .lg-sidebar-panel { min-height: 0; }
 .liquid-sidebar-frame > .lg-sidebar { width: 100%; height: 100%; margin: 0; padding: 0; }
 
+/* Frost the panel behind its content, so child menus can sample the rows without a nested backdrop root. */
+.workspace-sidebar-layout .lg-sidebar-panel.lg-glass {
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.workspace-sidebar-layout .lg-sidebar-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--lg-sidebar-glass);
+  background-image: var(--lg-rim, none);
+  background-size: 100% 100%;
+  backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
+  -webkit-backdrop-filter: blur(var(--lg-blur, 3px)) var(--lg-filter, var(--lg-finish));
+  pointer-events: none;
+}
+
 /* Keep Glisse's travelling trigger and the adjacent header actions on the same 40px grid. */
 .workspace-sidebar-layout .lg-sidebar-bar {
   inset-block: 12px;

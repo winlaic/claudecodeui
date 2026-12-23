@@ -56,9 +56,11 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
   let css = `:root .lg-glass{${declarations.join(';')}}:root[data-theme='dark'] .lg-glass{--lg-glass:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']) .lg-glass{--lg-glass:#26384f${alpha()}}}`;
+  // Menus need Glisse's native frost to separate two layers of text; an explicit zero still disables blur.
+  if (preferences.blur !== undefined) css += `:root .lg-menu-surface{--lg-blur:${preferences.blur === 0 ? 0 : Math.max(12, preferences.blur)}px}`;
   // Removing blur() avoids scheduling even a zero-radius backdrop blur.
-  if (preferences.blur === 0) css += ':root .lg-glass{backdrop-filter:var(--lg-filter,var(--lg-finish,none));-webkit-backdrop-filter:var(--lg-filter,var(--lg-finish,none))}';
-  if (preferences.blur === 0 && preferences.bend === 0) css += ':root .lg-glass{backdrop-filter:none;-webkit-backdrop-filter:none}';
+  if (preferences.blur === 0) css += ':root .lg-glass,:root .lg-sidebar-panel::before{backdrop-filter:var(--lg-filter,var(--lg-finish,none));-webkit-backdrop-filter:var(--lg-filter,var(--lg-finish,none))}';
+  if (preferences.blur === 0 && preferences.bend === 0) css += ':root .lg-glass,:root .lg-sidebar-panel::before{backdrop-filter:none;-webkit-backdrop-filter:none}';
   return css;
 }
 

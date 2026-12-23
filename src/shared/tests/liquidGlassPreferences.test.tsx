@@ -63,6 +63,9 @@ test('zero snaps expensive glass effects off and low effects keeps frost while d
   expect(snapLiquidGlassValue('zoom', 0.5)).toBe(0.5);
   expect(isLiquidGlassRefractionDisabled({ blur: 6, bend: 0, dispersion: 0, shine: 0 })).toBe(true);
   expect(liquidGlassPreferenceCss({ blur: 6, bend: 0, dispersion: 0, shine: 0 })).toContain('--lg-blur:6px');
+  expect(liquidGlassPreferenceCss({ blur: 1.5 })).toContain('.lg-menu-surface{--lg-blur:12px}');
+  expect(liquidGlassPreferenceCss({ blur: 24 })).toContain('.lg-menu-surface{--lg-blur:24px}');
+  expect(liquidGlassPreferenceCss({ blur: 0 })).toContain('.lg-menu-surface{--lg-blur:0px}');
 });
 
 test.each([
