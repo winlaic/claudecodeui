@@ -38,10 +38,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 820, height: 1180 
       if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
       const sidebar = page.locator('.sidebar-material');
       await expect(sidebar).toBeVisible();
-      await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
+      await sidebar.getByRole('radio', { name: 'Project', exact: true }).click();
       for (const owner of owners) {
         const row = sidebar.locator(`[data-session-id="${owner.sessionId}"]`);
-        if (!await row.isVisible()) await sidebar.locator('.sidebar-project-surface').filter({ hasText: owner.name }).getByRole('button', { name: 'Expand conversations', exact: true }).click();
+        if (!await row.isVisible()) await sidebar.locator('.sidebar-project-surface').filter({ hasText: owner.name }).getByRole('button', { name: 'Expand chats', exact: true }).click();
         await expect(row).toBeVisible();
       }
       await expect.poll(() => Boolean(socket)).toBe(true);

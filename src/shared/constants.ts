@@ -76,7 +76,7 @@ type SettingsMainTabMeta = {
  */
 export const SETTINGS_MAIN_TABS: SettingsMainTabMeta[] = [
   { id: 'agents', label: 'Agents', keywords: 'agents subagents claude code', icon: Bot },
-  { id: 'sessions', label: 'Conversations', keywords: 'conversations sessions codex titles 会话 标题', icon: MessageSquare },
+  { id: 'sessions', label: 'Chat', keywords: 'chat conversations sessions codex titles 会话 对话 标题', icon: MessageSquare },
   { id: 'appearance', label: 'Appearance', keywords: 'appearance theme dark light language', icon: Palette },
   { id: 'git', label: 'Git', keywords: 'git github commits', icon: GitBranch },
   { id: 'api', label: 'API Tokens', keywords: 'api tokens auth keys', icon: KeyRound },

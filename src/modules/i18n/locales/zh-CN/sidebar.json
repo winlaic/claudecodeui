@@ -152,6 +152,7 @@
     "restartRequired": "已安装更新 — 请重启服务器以生效"
   },
   "search": {
+    "view": "侧栏视图",
     "modeProjects": "项目",
     "modeConversations": "对话",
     "modeMore": "更多",
@@ -165,8 +166,8 @@
     "matches_other": "{{count}} 个匹配",
     "projectsScanned_one": "{{count}} 个项目已扫描",
     "projectsScanned_other": "{{count}} 个项目已扫描",
-    "runningTooltip": "正在运行的会话",
-    "archiveOnlyTooltip": "仅查看归档",
+    "runningTooltip": "运行中",
+    "archiveOnlyTooltip": "归档",
     "archivedPlaceholder": "搜索已归档的会话...",
     "runningPlaceholder": "搜索正在运行的会话..."
   },

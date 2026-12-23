@@ -138,7 +138,7 @@ for (const sidebarWidth of [220, 288]) {
     await context.addInitScript((width) => localStorage.setItem('sidebar-width', String(width)), sidebarWidth);
     await page.goto('/session/e2e-reverted');
     await expect(page.getByText('Replacement answer after revert', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Projects', exact: true }).click();
+    await page.getByRole('radio', { name: 'Project', exact: true }).click();
     const newSession = page.getByRole('button', { name: 'New Session', exact: true }).first();
     const select = page.getByRole('button', { name: 'Select', exact: true }).first();
     await expect(newSession).toBeVisible();

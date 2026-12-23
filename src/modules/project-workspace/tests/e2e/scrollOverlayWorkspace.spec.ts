@@ -32,7 +32,7 @@ test.describe('native sidebar scrollbar bounds', () => {
       await page.goto(`${prefix}/session/e2e-main`);
       await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
       if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-      await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+      await page.getByRole('radio', { name: 'Chat', exact: true }).click();
       const rows = page.getByTestId('recent-conversation-row');
       await expect(rows).toHaveCount(80);
       const scroller = page.locator('.liquid-sidebar .overflow-auto');
@@ -148,7 +148,7 @@ for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 
     expect(edgeHit.reachesViewport).toBe(true);
 
     if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-    await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await page.getByRole('radio', { name: 'Chat', exact: true }).click();
     const sidebarScroller = page.locator('.liquid-sidebar .overflow-auto');
     const sidebar = page.locator('.liquid-sidebar');
     await expect(sidebar.locator('.liquid-sidebar-footer')).toHaveCount(0);

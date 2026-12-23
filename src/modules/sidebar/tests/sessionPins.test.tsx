@@ -338,7 +338,7 @@ test('pins outside the loaded recent page still render; loading older conversati
   render(<SessionPinsProvider projects={EMPTY_PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>);
   await waitFor(() => assert.ok(screen.queryByTestId('pinned-sessions-section')));
   assert.ok(screen.getByText('Title a'));
-  fireEvent.click(screen.getByRole('button', { name: 'Load older conversations' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Load older chats' }));
   assert.equal(more.mock.calls.length, 1);
 });
 

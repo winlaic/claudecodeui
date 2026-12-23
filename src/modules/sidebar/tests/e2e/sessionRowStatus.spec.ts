@@ -51,9 +51,9 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     } } }));
     await page.goto(`${prefix}/session/e2e-search-typed`, { waitUntil: 'domcontentloaded' });
     const sidebar = page.locator('.sidebar-material');
-    await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
+    await sidebar.getByRole('radio', { name: 'Project', exact: true }).click();
     const title = sidebar.locator('.sidebar-project-surface').first();
-    const expand = title.getByRole('button', { name: 'Expand conversations', exact: true });
+    const expand = title.getByRole('button', { name: 'Expand chats', exact: true });
     if (await expand.count() > 0) await expand.click();
     const project = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(project).toBeVisible();
@@ -74,7 +74,7 @@ for (const theme of ['light', 'dark'] as const) for (const scenario of scenarios
     expect(initial.dot).toBe(dotColors[scenario.status]);
     await project.hover();
     await expect.poll(async () => (await project.evaluate(material)).background).not.toBe(initial.background);
-    await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await sidebar.getByRole('radio', { name: 'Chat', exact: true }).click();
     const row = sidebar.getByTestId('recent-conversation-row').filter({ hasText: 'Browser fixture' }).first();
     await expect(row).toBeVisible();
     await expect(row).toHaveAttribute('data-session-status', scenario.status);

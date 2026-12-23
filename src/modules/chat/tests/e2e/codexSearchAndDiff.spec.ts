@@ -16,7 +16,7 @@ async function signIn(request: APIRequestContext, context: BrowserContext) {
 test('web conversation search excludes internal content and finds inherited and canonical prompts', async ({ page, context, request }) => {
   await signIn(request, context);
   await page.goto('/session/e2e-main');
-  await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+  await page.getByRole('radio', { name: 'Chat', exact: true }).click();
   const search = page.getByPlaceholder('Search in conversations...').filter({ visible: true });
   for (const query of ['Internal compaction summary', 'hidden input needle']) {
     await search.fill(query);

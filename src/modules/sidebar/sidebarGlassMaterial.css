@@ -143,5 +143,5 @@
 /* Glisse's unlayered 84px default wins over layered overrides; size each sidebar segment from its track. */
 .sidebar-mode-switch.lg-segmented {
   container-type: inline-size;
-  --lg-tab-width: 50cqw;
+  --lg-tab-width: 25cqw;
 }

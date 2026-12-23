@@ -24,7 +24,7 @@ for (const width of [1280, 390]) test(`conversation settings preserve automatic 
     };
     await openSettings();
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
-    await dialog.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Chat', exact: true }).click();
     const automaticTitles = dialog.getByRole('switch', { name: 'Generate Codex conversation titles', exact: true });
     await expect(automaticTitles).toHaveAttribute('aria-checked', 'false');
     await automaticTitles.click();
@@ -33,7 +33,7 @@ for (const width of [1280, 390]) test(`conversation settings preserve automatic 
     await expect(dialog).toHaveCount(0);
 
     await openSettings();
-    await dialog.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Chat', exact: true }).click();
     await expect(automaticTitles).toHaveAttribute('aria-checked', 'true');
     await dialog.getByRole('button', { name: 'Agents', exact: true }).click();
     await dialog.getByRole('button', { name: /Codex/ }).first().click();

@@ -30,7 +30,7 @@ it('keeps one text heading and three independent actions without a session count
   fireEvent.click(screen.getByRole('button', { name: 'New Session' }));
   expect(callbacks.onNewSession).toHaveBeenCalledWith(project);
   expect(callbacks.onToggleProject).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Expand conversations' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Expand chats' }));
   expect(callbacks.onToggleProject).toHaveBeenCalledWith('project');
 });
 
@@ -67,7 +67,7 @@ it('retains rows only through collapse, hides them from interaction, and reopens
   try {
     const callbacks = props();
     const view = render(<SidebarProjectItem {...callbacks} isExpanded />);
-    const arrow = screen.getByRole('button', { name: 'Collapse conversations' }).querySelector('svg');
+    const arrow = screen.getByRole('button', { name: 'Collapse chats' }).querySelector('svg');
     expect(arrow?.classList.contains('rotate-90')).toBe(true);
     view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
     expect(view.container.querySelector('.sidebar-project-sessions')?.hasAttribute('inert')).toBe(true);

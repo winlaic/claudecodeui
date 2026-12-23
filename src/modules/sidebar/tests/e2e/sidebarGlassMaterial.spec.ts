@@ -52,7 +52,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     if (viewport.width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     const sidebar = page.locator('.sidebar-material');
     await expect(sidebar).toBeVisible();
-    await sidebar.getByRole('button', { name: 'Projects', exact: true }).click();
+    await sidebar.getByRole('radio', { name: 'Project', exact: true }).click();
     const project = sidebar.locator('.sidebar-project-surface').filter({ hasText: 'Glass reference project' }).first();
     await expect(project).toBeVisible();
     const projectMaterial = await readMaterial(project);
@@ -65,7 +65,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(projectMaterial.foreground).toBe(theme === 'dark' ? 'rgb(238, 241, 245)' : 'rgb(32, 37, 44)');
     const newSession = project.getByRole('button', { name: 'New Session', exact: true });
     await expect(newSession).toBeVisible();
-    const expand = project.getByRole('button', { name: 'Expand conversations', exact: true });
+    const expand = project.getByRole('button', { name: 'Expand chats', exact: true });
     if (await expand.count() > 0) await expand.click();
     const session = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await expect(session).toBeVisible();
@@ -82,7 +82,7 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     expect(sessionMaterial.blur).toBe('none');
     expect(projectMaterial.background).not.toBe(sessionMaterial.background);
     await sidebar.screenshot({ path: test.info().outputPath('project-hierarchy.png') });
-    await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await sidebar.getByRole('radio', { name: 'Chat', exact: true }).click();
     const rows = sidebar.getByTestId('recent-conversation-row');
     await expect(rows).toHaveCount(100);
     const materials = await rows.evaluateAll(elements => elements.map(element => {
@@ -101,22 +101,14 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 820, height: 1180 
     await expect(rows.first()).toBeInViewport();
     const conversationMaterial = await readMaterial(rows.first());
     const switchGroup = sidebar.locator('.sidebar-mode-switch:visible');
-    await expect(switchGroup.getByRole('button')).toHaveCount(2);
-    const primaryMaterials = await Promise.all((await switchGroup.getByRole('button').all()).map(readMaterial));
+    await expect(switchGroup.getByRole('radio')).toHaveCount(4);
+    const primaryMaterials = await Promise.all((await switchGroup.getByRole('radio').all()).map(readMaterial));
     expect(primaryMaterials.every(material => material.gradient === 'none' && material.blur === 'none')).toBe(true);
-    const filters = sidebar.locator('.sidebar-mode-filters:visible');
-    const filterButtons = filters.getByRole('button');
-    await expect(filterButtons).toHaveCount(2);
-    const filterMaterials = await Promise.all((await filterButtons.all()).map(readMaterial));
-    expect(filterMaterials.every(material => material.width === 32 && material.height === 32 && material.blur.includes('blur(12px)'))).toBe(true);
-    const filterBoxes = await Promise.all((await filterButtons.all()).map(button => button.boundingBox()));
-    expect(filterBoxes[1]!.x - filterBoxes[0]!.x - filterBoxes[0]!.width).toBe(6);
     const switchBox = (await switchGroup.boundingBox())!;
-    expect(filterBoxes[0]!.x - switchBox.x - switchBox.width).toBe(8);
     const sidebarBox = (await sidebar.boundingBox())!;
-    expect(filterBoxes[1]!.x + filterBoxes[1]!.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
+    expect(switchBox.x + switchBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
     await expect(sidebar.getByRole('button', { name: 'Settings', exact: true })).toBeVisible();
-    console.log(JSON.stringify({ event: 'sidebar-control-layout', viewport, theme, primaryMaterials, filterMaterials, filterBoxes, switchBox, stickyTitle, coveredAction }));
+    console.log(JSON.stringify({ event: 'sidebar-control-layout', viewport, theme, primaryMaterials, switchBox, stickyTitle, coveredAction }));
     await rows.first().click();
     await expect(page).toHaveURL(/\/session\/e2e-main$/);
     console.log(JSON.stringify({ event: 'static-sidebar-material', viewport, theme, projectMaterial, sessionMaterial,

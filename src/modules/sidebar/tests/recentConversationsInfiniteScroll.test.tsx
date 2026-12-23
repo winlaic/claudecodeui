@@ -162,7 +162,7 @@ test('a page that adds nothing stops the automatic loading', () => {
   assert.equal(onLoadMore.mock.calls.length, 1);
 
   // The button still loads by hand.
-  fireEvent.click(screen.getByText('Load older conversations'));
+  fireEvent.click(screen.getByText('Load older chats'));
   assert.equal(onLoadMore.mock.calls.length, 2);
 });
 
@@ -214,6 +214,6 @@ test('without IntersectionObserver the list keeps the load button', () => {
   renderList({ items: conversations(40) }, onLoadMore);
   assert.equal(onLoadMore.mock.calls.length, 0);
 
-  fireEvent.click(screen.getByText('Load older conversations'));
+  fireEvent.click(screen.getByText('Load older chats'));
   assert.equal(onLoadMore.mock.calls.length, 1);
 });

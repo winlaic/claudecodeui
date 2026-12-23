@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
-for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
+for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
   test(`sidebar header owns settings and creation at ${width}px in ${theme}`, async ({ page, request, context }) => {
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
     let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
@@ -44,24 +44,23 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
       expect(box?.height).toBe(40);
       expect(await collapse.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
     }
-    const filters = sidebar.locator('.sidebar-mode-filters button');
-    await expect(filters).toHaveCount(2);
-    for (const filter of await filters.all()) {
-      const box = await filter.boundingBox();
-      expect(box?.width).toBe(40);
-      expect(box?.height).toBe(40);
-      expect(await filter.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
-    }
     const modeSegments = sidebar.locator('.sidebar-mode-switch [role="radio"]');
+    await expect(modeSegments).toHaveCount(4);
+    await expect(sidebar.locator('.sidebar-mode-filters')).toHaveCount(0);
+    await expect(modeSegments).toHaveText(['Project', 'Chat', /Running/, 'Archive']);
     const segmentMetrics = await modeSegments.evaluateAll(nodes => nodes.map(node => {
       const segment = node.getBoundingClientRect();
       const label = node.querySelector('.lg-tab-text')!.getBoundingClientRect();
-      return { width: segment.width, center: (segment.left + segment.right) / 2, labelCenter: (label.left + label.right) / 2 };
+      return { width: segment.width, labelWidth: label.width, center: (segment.left + segment.right) / 2, labelCenter: (label.left + label.right) / 2 };
     }));
     expect(Math.abs(segmentMetrics[0].width - segmentMetrics[1].width)).toBeLessThanOrEqual(0.5);
     const switchWidth = (await sidebar.locator('.sidebar-mode-switch').first().boundingBox())!.width;
     expect(Math.abs(switchWidth - segmentMetrics.reduce((sum, segment) => sum + segment.width, 0))).toBeLessThanOrEqual(1);
-    for (const segment of segmentMetrics) expect(Math.abs(segment.center - segment.labelCenter)).toBeLessThanOrEqual(1);
+    for (const segment of segmentMetrics) {
+      expect(Math.abs(segment.center - segment.labelCenter)).toBeLessThanOrEqual(1);
+      expect(segment.labelWidth).toBeLessThanOrEqual(segment.width);
+      expect(Math.abs(segment.width - segmentMetrics[0].width)).toBeLessThanOrEqual(0.5);
+    }
     await expect(search).toBeVisible(); await expect(create).toBeVisible();
     const { inputBox, buttonBox } = await sidebar.evaluate(node => ({
       inputBox: node.querySelector('.lg-input')!.getBoundingClientRect().toJSON(),
@@ -70,10 +69,11 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     expect(inputBox.height).toBe(40); expect(buttonBox.height).toBe(inputBox.height);
     expect(buttonBox.y).toBe(inputBox.y); expect(buttonBox.x - inputBox.x - inputBox.width).toBe(8);
     const sidebarBox = (await sidebar.boundingBox())!; expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
-    await sidebar.getByRole('radio', { name: 'Conversations', exact: true }).click();
-    await sidebar.getByRole('button', { name: 'Running sessions', exact: true }).click();
-    await expect(sidebar.getByRole('radio', { name: 'Conversations', exact: true })).toHaveAttribute('aria-checked', 'false');
-    await sidebar.getByRole('radio', { name: 'Conversations', exact: true }).click();
+    for (const name of ['Chat', 'Running', 'Archive', 'Project', 'Chat']) {
+      await sidebar.getByRole('radio', { name, exact: true }).click();
+      await expect(sidebar.getByRole('radio', { name, exact: true })).toHaveAttribute('aria-checked', 'true');
+      await expect(sidebar.locator('.sidebar-mode-switch [aria-checked="true"]')).toHaveCount(1);
+    }
     await page.screenshot({ path: test.info().outputPath(`sidebar-header-${width}-${theme}.png`) });
     const rows = sidebar.getByTestId('recent-conversation-row'); await expect(rows).toHaveCount(80);
     const viewport = sidebar.locator('.overflow-auto'); await viewport.evaluate(node => { node.scrollTop = node.scrollHeight; });
@@ -85,6 +85,7 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await create.click(); const dialog = page.getByRole('dialog', { name: 'Create New Project', exact: true }); await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Close', exact: true }).click(); await expect(dialog).toHaveCount(0);
     await settings.click(); await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('button', { name: 'Chat', exact: true })).toBeVisible();
     expect(starRequests).toBe(0);
     console.log(JSON.stringify({ event: 'sidebar-header-layout', width, theme, inputBox, buttonBox, actionOrder, listBox, last, starRequests }));
   });
@@ -103,4 +104,35 @@ test('an empty project list keeps creation beside the search input', async ({ pa
   const sidebar = page.locator('.sidebar-material'); const create = sidebar.getByRole('button', { name: 'Create new project', exact: true });
   await expect(create).toBeVisible(); await expect(sidebar.locator('.lg-input input')).toBeVisible();
   await create.click(); await expect(page.getByRole('dialog', { name: 'Create New Project', exact: true })).toBeVisible();
+});
+
+for (const width of [320, 820]) test(`Chinese sidebar views stay centered at ${width}px`, async ({ page, request, context }) => {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
+  if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
+  await context.addInitScript(token => {
+    localStorage.setItem('auth-token', token);
+    localStorage.setItem('user-preferences', JSON.stringify({ userLanguage: 'zh-CN' }));
+  }, account.token);
+  await page.route('**/api/user/preferences', async route => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ json: { ...data, preferences: { ...data.preferences, userLanguage: 'zh-CN' } } });
+  });
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto(`${prefix}/session/e2e-main`);
+  if (width < 768) await page.getByRole('button', { name: '打开菜单', exact: true }).click();
+  const segments = page.locator('.sidebar-mode-switch [role="radio"]');
+  await expect(segments).toHaveText(['项目', '对话', /运行中/, '归档']);
+  const metrics = await segments.evaluateAll(elements => elements.map(element => {
+    const box = element.getBoundingClientRect();
+    const label = element.querySelector('.lg-tab-text')!.getBoundingClientRect();
+    return { width: box.width, labelWidth: label.width, offset: (box.left + box.right - label.left - label.right) / 2 };
+  }));
+  for (const metric of metrics) {
+    expect(Math.abs(metric.offset)).toBeLessThanOrEqual(1);
+    expect(metric.labelWidth).toBeLessThanOrEqual(metric.width);
+  }
+  await page.screenshot({ path: test.info().outputPath(`sidebar-header-${width}-zh.png`) });
 });

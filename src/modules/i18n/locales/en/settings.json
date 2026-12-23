@@ -8,7 +8,7 @@
     "appearance": "Appearance"
   },
   "sessionSettings": {
-    "title": "Conversation settings",
+    "title": "Chat settings",
     "description": "Manage conversation behavior, including title generation.",
     "autoTitles": "Generate Codex conversation titles",
     "autoTitlesDescription": "Uses an independent background model request; failures retain the first-message title."
@@ -131,7 +131,7 @@
     "paste": "Paste"
   },
   "mainTabs": {
-    "sessions": "Conversations",
+    "sessions": "Chat",
     "label": "Settings",
     "agents": "Agents",
     "appearance": "Appearance",

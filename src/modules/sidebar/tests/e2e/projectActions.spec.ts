@@ -43,7 +43,7 @@ for (const scenario of [
     const rename = heading.getByRole('textbox');
     await expect(rename).toBeFocused();
     await rename.press('Escape');
-    const expand = heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand conversations', exact: true });
+    const expand = heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand chats', exact: true });
     if (await expand.count() > 0) await expand.click();
     const disclosure = heading.locator('xpath=../..').locator('.sidebar-project-sessions');
     await expect.poll(() => disclosure.evaluate(element => element.getAnimations().length)).toBe(0);
@@ -63,7 +63,7 @@ for (const scenario of [
     expect(closing.middleHeight).toBeGreaterThan(0);
     expect(closing.middleHeight).toBeLessThan(closing.fullHeight);
     await expect(disclosure).toHaveAttribute('inert', '');
-    await heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand conversations', exact: true }).click();
+    await heading.getByRole('button', { name: chinese ? '展开会话' : 'Expand chats', exact: true }).click();
     await expect.poll(() => disclosure.evaluate(element => element.getAnimations().length)).toBe(0);
     const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-surface');
     await row.scrollIntoViewIfNeeded();

@@ -34,7 +34,7 @@ test('sending into an older conversation moves its existing sidebar row first wi
     } catch { /* Other frames do not contain sidebar metadata. */ }
   }));
   await page.goto('/session/e2e-main');
-  await page.getByRole('button', { name: 'Conversations', exact: true }).click();
+  await page.getByRole('radio', { name: 'Chat', exact: true }).click();
   const rows = page.getByTestId('recent-conversation-row');
   await expect(rows).toHaveCount(2);
   await expect(rows.first()).toHaveAttribute('href', '/session/e2e-reverted');
