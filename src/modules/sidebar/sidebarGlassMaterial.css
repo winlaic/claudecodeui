@@ -71,9 +71,7 @@
     font-weight: 500;
   }
 
-  /* The group label stays opaque while sessions scroll underneath. */
-  .sidebar-project-heading { margin-block: 10px 4px; padding-block: 2px; background: #f8fbff; }
-  .dark .sidebar-project-heading { background: #171f30; }
+  .sidebar-project-heading { margin-block: 8px 2px; }
 
   .sidebar-project-name:focus-visible {
     @apply rounded-md outline-none ring-2 ring-ring/50;
@@ -107,6 +105,7 @@
   @media (pointer: coarse) {
     .sidebar-project-action { min-height: 40px; width: 32px; }
     .sidebar-project-rename { font-size: 16px; }
+    .sidebar-session-options, .sidebar-session-actions { opacity: 1; pointer-events: auto; }
   }
 
   .sidebar-material .sidebar-project-surface {
@@ -114,7 +113,7 @@
     background-color: transparent;
     background-image: none;
     border: 0;
-    border-bottom: 1px solid hsl(var(--border) / 0.65);
+    border-bottom: 0;
     border-radius: 0;
     color: rgb(var(--project-card-title));
     box-shadow: none;
@@ -129,6 +128,22 @@
   .sidebar-material .sidebar-project-surface:hover {
     background-color: hsl(var(--muted) / 0.35);
   }
+
+  .sidebar-project-sessions { margin-left: 0; padding-left: 0; }
+  .sidebar-project-sessions > [data-testid="project-session-tree"] { margin-left: 0; }
+  .sidebar-session-surface { min-height: 36px; }
+  .sidebar-session-surface[data-session-status]::before { left: 5px; width: 6px; height: 6px; }
+  .sidebar-session-surface[data-session-status] { padding-left: 1.25rem; }
+  .sidebar-session-surface .sidebar-session-title { font-weight: 400; }
+  .sidebar-session-surface[data-session-selected='true'] .sidebar-session-title { font-weight: 600; }
+  .sidebar-session-options { opacity: 0; pointer-events: none; }
+  .group:hover > .sidebar-session-options,
+  .group:focus-within > .sidebar-session-options,
+  .group:active > .sidebar-session-options { opacity: 1; pointer-events: auto; }
+  .sidebar-session-actions { opacity: 0; }
+  .group:hover .sidebar-session-actions,
+  .group:focus-within .sidebar-session-actions,
+  .group:active .sidebar-session-actions { opacity: 1; }
 
   .sidebar-project-title { color: rgb(var(--project-card-title)); font-weight: 600; }
   .sidebar-project-sessions[data-state='closed'] { opacity: 0; }

@@ -204,7 +204,7 @@ export default function SidebarProjectSessions({
       : t('sessions.selectAll');
 
   return (
-    <div className="ml-1.5 space-y-1 border-l border-border/70 pl-1.5">
+    <div className="space-y-1">
       {isSelecting && (
         <div className="sidebar-selection-toolbar" role="group" aria-label={t('sessions.select')}>
             <button type="button"

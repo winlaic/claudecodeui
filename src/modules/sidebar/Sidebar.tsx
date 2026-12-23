@@ -1,5 +1,7 @@
 import { memo, useCallback, useEffect } from 'react';
+import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Sidebar as GlisseSidebar, SidebarProvider } from 'glisse';
 
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useVersionCheck } from '@/shared/hooks/useVersionCheck';
@@ -253,6 +255,9 @@ function Sidebar({
   };
 
   return (
+    <SidebarProvider defaultOpen breakpoint={0} className="h-full min-h-0 min-w-0">
+    <GlisseSidebar collapsible="none" className="h-full min-h-0 min-w-0 w-full border-0 p-0"
+      style={{ '--lg-sidebar-width': '100%', '--lg-sidebar-inset': '0px', '--lg-sidebar-radius': '0px' } as CSSProperties}>
     <SessionPinsProvider projects={projects}>
         <Toast toast={toast} />
         <SidebarModals
@@ -366,6 +371,8 @@ function Sidebar({
       )}
 
     </SessionPinsProvider>
+    </GlisseSidebar>
+    </SidebarProvider>
   );
 }
 

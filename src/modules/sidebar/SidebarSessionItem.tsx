@@ -3,7 +3,7 @@ import type { KeyboardEvent, MouseEvent, PointerEvent } from 'react';
 import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, RotateCw, Square, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo } from '@/shared/ui';
+import { Dialog, DialogContent, DialogTitle, LLMProviderLogo } from '@/shared/ui';
 import { appPath, cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider } from '@/shared/types';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
@@ -12,9 +12,9 @@ import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
+import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import { useSessionRowStatus } from '@/modules/sidebar/hooks/useSessionRowStatus';
-import { SidebarSessionAgent } from '@/modules/sidebar/SidebarSessionAgent';
 
 type SidebarSessionItemProps = {
   project: Project;
@@ -227,31 +227,16 @@ function SidebarSessionItem({
         >
           <div className="flex items-center gap-2">
             {selectionIcon}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <div
-                  className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground"
-                  title={sessionView.sessionName}
-                >
-                  {sessionView.sessionName}
-                </div>
-                {isProcessing && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} />}
-                {compactSessionAge && (
-                  <span className="ml-auto flex-shrink-0 text-[11px] text-muted-foreground">{compactSessionAge}</span>
-                )}
-              </div>
-              <div className="sidebar-session-meta mt-1 flex items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
-                <SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} />
-                {sessionView.messageCount > 0 && (
-                  <Badge variant="secondary" className="px-1 py-0 text-xs">
-                    {sessionView.messageCount}
-                  </Badge>
-                )}
-              </div>
-            </div>
+            <LLMProviderLogo provider={session.__provider} className="h-3.5 w-3.5 shrink-0 opacity-75" />
+            <div className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground" title={sessionView.sessionName}>{sessionView.sessionName}</div>
+            {isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
+              <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">{compactSessionAge}</span>
+            )}
+            <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} /></span>
 
             {!isSelecting && (
               <>
+              <div className="sidebar-session-actions flex shrink-0 items-center gap-0.5">
               <SessionPinButton sessionId={session.id} sessionName={sessionView.sessionName} t={t} />
               <button
                 type="button"
@@ -266,6 +251,7 @@ function SidebarSessionItem({
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>
+              </div>
               </>
             )}
           </div>
@@ -473,43 +459,32 @@ function SidebarSessionItem({
         >
           <div className="flex w-full min-w-0 items-center gap-2">
             {selectionIcon}
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <div
-                  className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground"
-                  title={sessionView.sessionName}
-                  onDoubleClick={(event) => {
-                    if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    onStartEditingSession(project.projectId, session.id, sessionView.sessionName);
-                  }}
-                >
-                  {sessionView.sessionName}
-                </div>
-                {isProcessing && <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 flex-shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} />}
-                {compactSessionAge && (
+            <LLMProviderLogo provider={session.__provider} className="h-3.5 w-3.5 shrink-0 opacity-75" />
+            <div className="sidebar-session-title min-w-0 flex-1 truncate text-sm text-foreground" title={sessionView.sessionName}
+              onDoubleClick={(event) => {
+                if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault(); event.stopPropagation();
+                onStartEditingSession(project.projectId, session.id, sessionView.sessionName);
+              }}>
+              {sessionView.sessionName}
+            </div>
+                {isProcessing ? <RotateCw className="sidebar-session-spinner h-3.5 w-3.5 shrink-0" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
                   <span
                     className={cn(
-                      'ml-auto flex-shrink-0 text-[11px] text-muted-foreground transition-opacity duration-200',
+                      'ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground transition-opacity duration-200',
                       isEditing ? 'opacity-0' : !isSelecting && 'group-hover:opacity-0',
                     )}
                   >
                     {compactSessionAge}
                   </span>
                 )}
-              </div>
-              <div className="sidebar-session-meta mt-1 flex items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
-                <SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} />
-                {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-xs">{sessionView.messageCount}</Badge>}
-              </div>
-            </div>
+            <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} /></span>
           </div>
         </a>
 
         {!isSelecting && (
           <SessionOptions
-            className="absolute right-2 top-1/2 -translate-y-1/2 transform transition-all duration-200"
+            className="sidebar-session-options absolute right-2 top-1/2 -translate-y-1/2 transform transition-all duration-200"
             sessionId={session.id}
             sessionName={sessionView.sessionName}
             provider={session.__provider}
