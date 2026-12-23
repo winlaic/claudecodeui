@@ -31,27 +31,27 @@ const renderTabs = (searchMode: SidebarSearchMode, runningSessionsCount = 0) => 
 
 test('the primary switch keeps both modes together and the session filters outside it', () => {
   renderTabs('projects');
-  const project = screen.getByRole('button', { name: 'Projects' });
-  const conversation = screen.getByRole('button', { name: 'Conversations' });
+  const project = screen.getByRole('radio', { name: 'Projects' });
+  const conversation = screen.getByRole('radio', { name: 'Conversations' });
   const running = screen.getByRole('button', { name: 'Running sessions' });
   const archive = screen.getByRole('button', { name: 'Archive only' });
 
   assert.equal(project.parentElement, conversation.parentElement);
   assert.ok(!project.parentElement?.contains(running));
   assert.ok(!project.parentElement?.contains(archive));
-  assert.equal(screen.getAllByRole('button').length, 4);
-  assert.equal(project.getAttribute('aria-pressed'), 'true');
-  assert.equal(conversation.getAttribute('aria-pressed'), 'false');
+  assert.equal(screen.getAllByRole('button').length, 2);
+  assert.equal(project.getAttribute('aria-checked'), 'true');
+  assert.equal(conversation.getAttribute('aria-checked'), 'false');
 });
 
 test('all four visible controls select their mode directly', () => {
   const changes = renderTabs('archived');
   for (const name of ['Projects', 'Conversations', 'Running sessions', 'Archive only']) {
-    fireEvent.click(screen.getByRole('button', { name }));
+    fireEvent.click(screen.getByRole(name === 'Projects' || name === 'Conversations' ? 'radio' : 'button', { name }));
   }
   assert.deepEqual(changes, ['projects', 'conversations', 'running', 'archived']);
   assert.equal(screen.getByRole('button', { name: 'Archive only' }).getAttribute('aria-pressed'), 'true');
-  assert.equal(screen.getByRole('button', { name: 'Projects' }).getAttribute('aria-pressed'), 'false');
+  assert.equal(screen.getByRole('radio', { name: 'Projects' }).getAttribute('aria-checked'), 'false');
 });
 
 test('the running filter keeps its accessible name and caps its count badge', () => {

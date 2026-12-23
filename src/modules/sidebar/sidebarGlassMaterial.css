@@ -51,13 +51,13 @@
   }
 
   /* Header actions opt in; navigation rows stay quiet and text-first. */
-  .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item) {
+  .sidebar-material :is(.sidebar-glass-action, .sidebar-glass-item):not(.lg-button) {
     background-image: var(--glass-control-highlight);
     box-shadow: var(--glass-control-shadow);
   }
 
   /* Semantic button variants keep their own colors. */
-  :where(.sidebar-material) :where(.sidebar-glass-action) {
+  :where(.sidebar-material) :where(.sidebar-glass-action):not(.lg-button) {
     background-color: hsl(var(--muted) / 0.4);
   }
 

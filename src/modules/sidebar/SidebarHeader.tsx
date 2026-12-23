@@ -1,14 +1,14 @@
+import { Button, SearchField } from 'glisse';
 import { FolderPlus, RefreshCw, Search, Settings, X, PanelLeftClose } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Button, Input } from '@/shared/ui';
 import { CLOUDCLI_WORDMARK_FONT_FAMILY } from '@/shared/constants';
 import { cn, IS_PLATFORM } from '@/shared/utils';
 import type { SidebarSearchMode } from '@/shared/types';
 import SidebarModeTabs from '@/modules/sidebar/SidebarModeTabs';
 
 const modKey = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
-const HEADER_ACTION_CLASS = 'sidebar-glass-action h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-accent/80 hover:text-foreground md:h-7 md:w-7';
+const HEADER_ACTION_CLASS = 'sidebar-glass-action shrink-0';
 
 type SidebarHeaderProps = {
   isPWA: boolean;
@@ -72,17 +72,17 @@ export default function SidebarHeader({
             </a>
           ) : <LogoBlock t={t} />}
           <div className="flex flex-shrink-0 items-center gap-1">
-            <Button type="button" variant="ghost" size="icon" className={HEADER_ACTION_CLASS} onClick={onRefresh} disabled={isRefreshing}
+            <Button type="button" size="md" icon={<RefreshCw className={isRefreshing ? 'animate-spin' : undefined} />}
+              className={HEADER_ACTION_CLASS} style={{ borderRadius: 10 }} onClick={onRefresh} disabled={isRefreshing}
               title={t('tooltips.refresh')} aria-label={t('tooltips.refresh')}>
-              <RefreshCw className={cn('size-4 md:size-3.5', isRefreshing && 'animate-spin')} />
             </Button>
-            <Button type="button" variant="ghost" size="icon" className={HEADER_ACTION_CLASS} onClick={onShowSettings}
+            <Button type="button" size="md" icon={<Settings />} className={HEADER_ACTION_CLASS}
+              style={{ borderRadius: 10 }} onClick={onShowSettings}
               title={t('actions.settings')} aria-label={t('actions.settings')}>
-              <Settings className="size-4 md:size-3.5" />
             </Button>
-            <Button type="button" variant="ghost" size="icon" className={cn(HEADER_ACTION_CLASS, 'hidden md:inline-flex')} onClick={onCollapseSidebar}
+            <Button type="button" size="md" icon={<PanelLeftClose />} className={cn(HEADER_ACTION_CLASS, 'hidden md:inline-flex')}
+              style={{ borderRadius: 10 }} onClick={onCollapseSidebar}
               title={t('tooltips.hideSidebar')} aria-label={t('tooltips.hideSidebar')}>
-              <PanelLeftClose className="size-3.5" />
             </Button>
           </div>
         </div>
@@ -92,25 +92,22 @@ export default function SidebarHeader({
           {/* Keep creation reachable before the first project exists; only filters depend on list availability. */}
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground/50 md:size-3.5" />
-              <Input type="text" placeholder={searchPlaceholder} value={searchFilter} disabled={isLoading}
-                onChange={event => onSearchFilterChange(event.target.value)}
-                className="nav-search-input h-10 rounded-xl border-0 pl-10 pr-9 text-sm transition-all duration-200 placeholder:text-muted-foreground/40 focus-visible:ring-0 focus-visible:ring-offset-0 md:h-9 md:pl-9 md:pr-14" />
-              {searchFilter ? (
-                <button type="button" onClick={onClearSearchFilter} aria-label={t('tooltips.clearSearch')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-accent md:p-0.5">
-                  <X className="size-3.5 md:size-3" />
-                </button>
-              ) : (
-                <kbd aria-hidden title={t('tooltips.openCommandPalette')}
-                  className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 rounded border border-border/60 bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground md:inline-flex">
-                  {modKey}<span>K</span>
-                </kbd>
-              )}
+              <SearchField aria-label={searchPlaceholder} placeholder={searchPlaceholder} value={searchFilter} disabled={isLoading}
+                clearable={false} icon={<Search />}
+                onValueChange={value => value ? onSearchFilterChange(value) : onClearSearchFilter()}
+                trailing={searchFilter ? (
+                  <Button type="button" size="sm" icon={<X />} aria-label={t('tooltips.clearSearch')}
+                    onClick={onClearSearchFilter} />
+                ) : (
+                  <kbd aria-hidden title={t('tooltips.openCommandPalette')} className="font-mono text-[10px] text-muted-foreground">
+                    {modKey} K
+                  </kbd>
+                )}
+                className="min-w-0 flex-1" />
             </div>
-            <Button type="button" size="icon" onClick={onCreateProject} title={t('tooltips.createProject')} aria-label={t('tooltips.createProject')}
-              className="sidebar-glass-action h-10 w-10 flex-shrink-0 rounded-xl p-0 shadow-sm md:h-9 md:w-9">
-              <FolderPlus className="size-4" />
+            <Button type="button" size="lg" variant="filled" icon={<FolderPlus />} onClick={onCreateProject}
+              title={t('tooltips.createProject')} aria-label={t('tooltips.createProject')}
+              className="sidebar-glass-action shrink-0" style={{ borderRadius: 12 }}>
             </Button>
           </div>
         </div>

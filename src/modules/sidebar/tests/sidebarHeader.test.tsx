@@ -25,7 +25,7 @@ test('the top actions are refresh, settings and collapse, with creation next to 
   fireEvent.click(screen.getByRole('button', { name: 'Settings' })); expect(callbacks.onShowSettings).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Create project' })); expect(callbacks.onCreateProject).toHaveBeenCalledTimes(1);
   const input = screen.getByPlaceholderText('Search projects');
-  expect(screen.getByRole('button', { name: 'Create project' }).parentElement).toBe(input.parentElement?.parentElement);
+  expect(screen.getByRole('button', { name: 'Create project' }).parentElement).toBe(input.closest('.lg-input')?.parentElement?.parentElement);
   expect(screen.getAllByPlaceholderText('Search projects')).toHaveLength(1);
 });
 

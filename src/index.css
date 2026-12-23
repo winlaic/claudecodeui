@@ -282,17 +282,6 @@
     background: linear-gradient(90deg, transparent, hsl(var(--nav-divider-color)) 20%, hsl(var(--nav-divider-color)) 80%, transparent);
   }
 
-  /* Nav search input surface — uses theme tokens */
-  .nav-search-input {
-    background: hsl(var(--nav-input-bg));
-    border: none;
-  }
-
-  .nav-search-input:focus-within {
-    background: hsl(var(--background));
-    box-shadow: 0 0 0 2px hsl(var(--nav-input-focus-ring));
-  }
-  
   /* Modal and dropdown transitions */
   .modal-transition {
     transition: opacity 200ms ease-in-out,

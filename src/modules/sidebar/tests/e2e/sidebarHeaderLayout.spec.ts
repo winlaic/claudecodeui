@@ -25,20 +25,24 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await expect.poll(() => sidebar.evaluate(node => node.getBoundingClientRect().left)).toBe(0);
     await expect(sidebar.locator('.liquid-sidebar-footer, .scroll-overlay-footer, .scroll-overlay-reserve')).toHaveCount(0);
     await expect(sidebar.locator('[class*="group/star"]')).toHaveCount(0);
-    const search = sidebar.locator('input.nav-search-input');
+    const search = sidebar.locator('.lg-input input');
     const create = sidebar.getByRole('button', { name: 'Create new project', exact: true });
     const settings = sidebar.getByRole('button', { name: 'Settings', exact: true });
     const actionOrder = await settings.locator('..').getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
     expect(actionOrder[1]).toBe('Settings');
     await expect(search).toBeVisible(); await expect(create).toBeVisible();
     const { inputBox, buttonBox } = await sidebar.evaluate(node => ({
-      inputBox: node.querySelector('input.nav-search-input')!.getBoundingClientRect().toJSON(),
+      inputBox: node.querySelector('.lg-input')!.getBoundingClientRect().toJSON(),
       buttonBox: node.querySelector('button[aria-label="Create new project"]')!.getBoundingClientRect().toJSON(),
     }));
-    expect(inputBox.height).toBe(width < 768 ? 40 : 36); expect(buttonBox.height).toBe(inputBox.height);
+    expect(inputBox.height).toBe(40); expect(buttonBox.height).toBe(inputBox.height);
     expect(buttonBox.y).toBe(inputBox.y); expect(buttonBox.x - inputBox.x - inputBox.width).toBe(8);
     const sidebarBox = (await sidebar.boundingBox())!; expect(buttonBox.x + buttonBox.width).toBeLessThanOrEqual(sidebarBox.x + sidebarBox.width);
-    await sidebar.getByRole('button', { name: 'Conversations', exact: true }).click();
+    await sidebar.getByRole('radio', { name: 'Conversations', exact: true }).click();
+    await sidebar.getByRole('button', { name: 'Running sessions', exact: true }).click();
+    await expect(sidebar.getByRole('radio', { name: 'Conversations', exact: true })).toHaveAttribute('aria-checked', 'false');
+    await sidebar.getByRole('radio', { name: 'Conversations', exact: true }).click();
+    await page.screenshot({ path: test.info().outputPath(`sidebar-header-${width}-${theme}.png`) });
     const rows = sidebar.getByTestId('recent-conversation-row'); await expect(rows).toHaveCount(80);
     const viewport = sidebar.locator('.overflow-auto'); await viewport.evaluate(node => { node.scrollTop = node.scrollHeight; });
     const listBox = (await viewport.boundingBox())!; const last = (await rows.last().boundingBox())!;
@@ -65,6 +69,6 @@ test('an empty project list keeps creation beside the search input', async ({ pa
   await page.route('**/api/projects', route => route.fulfill({ json: [] }));
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(`${prefix}/`);
   const sidebar = page.locator('.sidebar-material'); const create = sidebar.getByRole('button', { name: 'Create new project', exact: true });
-  await expect(create).toBeVisible(); await expect(sidebar.locator('input.nav-search-input')).toBeVisible();
+  await expect(create).toBeVisible(); await expect(sidebar.locator('.lg-input input')).toBeVisible();
   await create.click(); await expect(page.getByRole('dialog', { name: 'Create New Project', exact: true })).toBeVisible();
 });
