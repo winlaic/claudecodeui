@@ -212,5 +212,9 @@ test('the menu ends by saying Tab in the message box switches modes', () => {
   const { getByRole } = renderMenu('default');
   fireEvent.click(getByRole('button'));
 
-    assert.match(getByRole('menu').textContent ?? '', /Press Tab in the message box to switch modes$/);
+  const menu = getByRole('menu');
+  const selected = menu.querySelector('[data-selected="true"]');
+  assert.ok(selected);
+  assert.equal(selected.querySelector('svg'), null);
+  assert.match(menu.textContent ?? '', /Press Tab in the message box to switch modes$/);
 });

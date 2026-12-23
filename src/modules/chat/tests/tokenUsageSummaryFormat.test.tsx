@@ -25,4 +25,12 @@ describe('TokenUsageSummary count', () => {
     assert.equal(shownCount(999_600), '1.0M');
     assert.equal(shownCount(9_960_000), '10M');
   });
+
+  it('shows the count without a duplicate icon and keeps the localized token suffix available', () => {
+    const { getByRole } = render(<TokenUsageSummary usage={{ used: 693_000_000 }} />);
+    const button = getByRole('button');
+    assert.equal(button.querySelector('svg'), null);
+    assert.equal(button.firstElementChild?.textContent, '693M');
+    assert.equal(button.lastElementChild?.textContent, 'chat:misc.tokensLabel');
+  });
 });

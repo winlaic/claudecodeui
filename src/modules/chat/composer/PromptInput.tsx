@@ -50,7 +50,7 @@ export const PromptInput = React.forwardRef<HTMLFormElement, PromptInputProps>(
           )}
           {...props}
         >
-          <div ref={contentRef} data-slot="prompt-input-content" className="flex flex-col gap-3">{children}</div>
+          <div ref={contentRef} data-slot="prompt-input-content" className="flex flex-col gap-2">{children}</div>
         </form>
       </PromptInputContext.Provider>
     );
@@ -60,7 +60,7 @@ PromptInput.displayName = 'PromptInput';
 
 /* ─── PromptInputHeader ──────────────────────────────────────────── */
 
-/** Attachment/queue row above the composer textarea, used by ChatComposer. */
+/** Attachment and queued-input row within the composer surface, used by ChatComposer. */
 export const PromptInputHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -92,7 +92,7 @@ PromptInputBody.displayName = 'PromptInputBody';
 
 /* ─── PromptInputFooter ──────────────────────────────────────────── */
 
-/** Row below the composer textarea, used by ChatComposer. */
+/** Utility row above the input, used by ChatComposer. */
 export const PromptInputFooter = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -108,7 +108,7 @@ PromptInputFooter.displayName = 'PromptInputFooter';
 
 /* ─── PromptInputTools ───────────────────────────────────────────── */
 
-/** Left-hand tool cluster in the composer footer, used by ChatComposer. */
+/** Left-hand utility cluster in the composer header row, used by ChatComposer. */
 export const PromptInputTools = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>

@@ -1,159 +1,46 @@
-import { useCallback, useEffect, useState } from 'react';
-import type { ComponentProps } from 'react';
-import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronUpIcon } from 'lucide-react';
-
-import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
-import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
-import {
-  ComposerMenuItem,
-  ComposerMenuSeparator,
-  ComposerMenuSurface,
-} from '@/modules/chat/composer/ComposerMenuPrimitives';
+import { ArrowDownToLine, MessageCircleQuestion, Square } from 'lucide-react';
+import { ContextMenu } from 'glisse';
+import type { MenuEntry } from 'glisse';
 
 const isApplePlatform = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
-
-// Same symbol the OS shows on its own menus; no textual word to translate, so
-// this stays out of i18n (unlike the row's label and description).
 const SIDE_QUESTION_SHORTCUT = isApplePlatform ? '⌥↵' : 'Alt+↵';
 
 export type ComposerSendMenuState = 'responding' | 'background';
 export type ComposerSendMenuChoice = 'queue' | 'steer' | 'sideQuestion' | 'stop' | 'send';
 
 type ComposerSendMenuProps = {
-  /** Keep the trigger mounted during its exit animation while removing it from interaction. */
+  /** The direct send/stop button remains the only visible trigger. */
+  children?: ReactNode;
   isAvailable?: boolean;
-  /** Matches the direct-submit half's native button appearance. */
-  variant?: ComponentProps<typeof Button>['variant'];
-  /** Whether a turn is still being written, or only background work runs. */
   state: ComposerSendMenuState;
-  /** Queue and Send need text or an attachment; Stop never does. */
   hasInput: boolean;
-  /** Side question cannot carry attachments, so it needs non-whitespace text on its own; defaults to `hasInput` so existing callers and tests, which never had attachment-only input, keep working. */
   hasText?: boolean;
-  /** Gates Stop during a foreground response. Background Send depends on input availability; the backend owns its effects on running work. */
   canAbortSession?: boolean;
-  /** False until the capability matrix has loaded, or for a provider it does not list; the side-question row is left out rather than offered and then refused. */
   supportsSideQuestions?: boolean;
-  /** Same gate for the Steer row: whether the provider can take a message into the turn being written. Only `responding` has a turn to steer, so the row never shows for background work. */
-  supportsSteering?: boolean;
-  /** Mirrors the composer's configured submit key so the default follow-up row carries the correct hint. */
-  sendByCtrlEnter?: boolean;
   onSelect: (choice: ComposerSendMenuChoice) => void;
 };
 
-/**
- * One `<kbd>` styling, shared by every row's hint instead of repeated three
- * times: hidden unless the pointer is fine and can hover, same as the
- * side-question hint had before the other rows got one.
- */
-function ShortcutHint({ children }: { children: string }) {
-  return (
-    <kbd className="hidden rounded border border-border/60 px-1 text-[10px] text-muted-foreground/70 [@media(hover:hover)_and_(pointer:fine)]:inline-block">
-      {children}
-    </kbd>
-  );
-}
-
-/** ComposerSendControls uses this menu for explicit delivery choices. Stop remains the last destructive action during a response. */
-export default function ComposerSendMenu({ state, variant = 'glass', isAvailable = true, hasInput, hasText = hasInput, supportsSideQuestions = false, supportsSteering = false, canAbortSession = true, sendByCtrlEnter = false, onSelect }: ComposerSendMenuProps) {
+/** ChatComposer adds right-click and touch-hold delivery options to its one primary send button. */
+export default function ComposerSendMenu({
+  children, isAvailable = true, state, hasInput, hasText = hasInput, canAbortSession = true,
+  supportsSideQuestions = false, onSelect,
+}: ComposerSendMenuProps) {
   const { t } = useTranslation('chat');
-  const [isOpen, setIsOpen] = useState(false);
-  const close = useCallback(() => setIsOpen(false), []);
-  const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen && isAvailable, close);
-  useEffect(() => {
-    if (!isAvailable) setIsOpen(false);
-  }, [isAvailable]);
+  const items: MenuEntry[] = [{
+    label: <span>{t('sendMenu.queue.label', { defaultValue: 'Queue' })}</span>, icon: <ArrowDownToLine />,
+    disabled: !hasInput, onSelect: () => onSelect('queue'),
+  }];
+  if (supportsSideQuestions) items.push({
+    label: <span>{t('sendMenu.sideQuestion.label', { defaultValue: 'Side question' })}<kbd className="ml-2 text-[10px] text-muted-foreground">{SIDE_QUESTION_SHORTCUT}</kbd></span>,
+    icon: <MessageCircleQuestion />, disabled: !hasText, onSelect: () => onSelect('sideQuestion'),
+  });
+  if (state === 'responding') items.push('separator', {
+    label: t('sendMenu.stop.label', { defaultValue: 'Stop' }), icon: <Square />, destructive: true,
+    disabled: !canAbortSession, onSelect: () => onSelect('stop'),
+  });
 
-  const triggerLabel = t('sendMenu.trigger', { defaultValue: 'Send options' });
-  const select = (choice: ComposerSendMenuChoice) => {
-    setIsOpen(false);
-    onSelect(choice);
-  };
-
-  const lastLabel = state === 'responding'
-    ? t('sendMenu.stop.label', { defaultValue: 'Stop' })
-    : t('input.send');
-  const lastDescription = state === 'responding'
-    ? t('sendMenu.stop.description', { defaultValue: 'End the response being written' })
-    : t(sendByCtrlEnter ? 'input.hintText.ctrlEnter' : 'input.hintText.enter');
-  const lastChoice: ComposerSendMenuChoice = state === 'responding' ? 'stop' : 'send';
-  const queueDescription = state === 'responding'
-    ? t('sendMenu.queue.descriptionResponding', { defaultValue: 'Send when this turn ends' })
-    : t('sendMenu.queue.descriptionBackground', { defaultValue: 'Send when the background work ends' });
-  const defaultsToSteer = state === 'responding' && supportsSteering;
-  const sendShortcut = sendByCtrlEnter ? (isApplePlatform ? '⌘↵' : 'Ctrl+↵') : '↵';
-  const submitShortcut = state === 'responding' ? sendShortcut : null;
-  const queueShortcut = defaultsToSteer ? null : submitShortcut;
-  const lastShortcut = state === 'responding' ? 'esc' : sendShortcut;
-
-  return (
-    <>
-      <Button
-        ref={triggerRef}
-        type="button"
-        variant={variant}
-        size="lg"
-        icon={<ChevronUpIcon />}
-        onClick={() => {
-          updateAnchor();
-          setIsOpen((current) => !current);
-        }}
-        aria-haspopup="menu"
-        aria-expanded={isAvailable && isOpen}
-        aria-label={triggerLabel}
-        title={triggerLabel}
-        data-available={isAvailable}
-        aria-hidden={!isAvailable || undefined}
-        disabled={!isAvailable}
-        tabIndex={isAvailable ? undefined : -1}
-        className="composer-send-menu-trigger shrink-0"
-      />
-
-      {isOpen && isAvailable && anchor && createPortal(
-        <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={triggerLabel}>
-          {defaultsToSteer && <ComposerMenuItem disabled={!hasInput} isSelected={false} role="menuitem"
-            label={t('sendMenu.steer.label', { defaultValue: 'Steer' })}
-            description={t('sendMenu.steer.description', { defaultValue: 'Send into this turn; read at the next tool call' })}
-            trailing={submitShortcut ? <ShortcutHint>{submitShortcut}</ShortcutHint> : undefined}
-            onSelect={() => select('steer')} />}
-          <ComposerMenuItem
-            disabled={!hasInput}
-            isSelected={false}
-            role="menuitem"
-            label={t('sendMenu.queue.label', { defaultValue: 'Queue' })}
-            description={queueDescription}
-            trailing={queueShortcut ? <ShortcutHint>{queueShortcut}</ShortcutHint> : undefined}
-            onSelect={() => select('queue')}
-          />
-          {supportsSideQuestions && (
-            <ComposerMenuItem
-              disabled={!hasText}
-              isSelected={false}
-              role="menuitem"
-              label={t('sendMenu.sideQuestion.label', { defaultValue: 'Side question' })}
-              description={t('sendMenu.sideQuestion.description', { defaultValue: 'Ask on the side now; the session never sees it' })}
-              trailing={<ShortcutHint>{SIDE_QUESTION_SHORTCUT}</ShortcutHint>}
-              onSelect={() => select('sideQuestion')}
-            />
-          )}
-          <ComposerMenuSeparator />
-          <ComposerMenuItem
-            // Background "Send" depends on input; it does not interrupt a turn.
-            // Stop shares the primary button's interruption capability.
-            disabled={state === 'background' ? !hasInput : !canAbortSession}
-            isSelected={false}
-            role="menuitem"
-            label={lastLabel}
-            description={lastDescription}
-            trailing={lastShortcut ? <ShortcutHint>{lastShortcut}</ShortcutHint> : undefined}
-            onSelect={() => select(lastChoice)}
-            destructive={state === 'responding'}
-          />
-        </ComposerMenuSurface>,
-        document.body,
-      )}
-    </>
-  );
+  return <ContextMenu aria-label={t('sendMenu.trigger', { defaultValue: 'Send options' })}
+    disabled={!isAvailable} items={items} data-available={isAvailable ? 'true' : 'false'} className="composer-send-context">{children}</ContextMenu>;
 }

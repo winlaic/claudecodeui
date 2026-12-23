@@ -1,7 +1,7 @@
 .composer-editor-surface {
   position: relative;
   isolation: isolate;
-  min-height: 40px;
+  min-height: 56px;
   border-radius: var(--composer-input-radius, 1.75rem);
 }
 
@@ -14,7 +14,56 @@
 }
 
 .composer-editor-surface > [data-slot="prompt-input-header"],
-.composer-editor-surface > [data-slot="prompt-input-body"] {
+.composer-editor-surface > [data-slot="prompt-input-body"],
+.composer-editor-surface > .composer-input-layout {
   position: relative;
   z-index: 1;
+}
+
+.composer-input-layout {
+  container: composer-input / inline-size;
+  display: flex;
+  min-height: 56px;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+
+.composer-input-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.composer-input-trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.composer-input-layout[data-expanded='true'] {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-rows: auto 40px;
+  gap: 4px 8px;
+  padding-top: 12px;
+}
+
+.composer-input-layout[data-expanded='true'] > .composer-input-body {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  align-self: stretch;
+  margin-inline: 8px;
+}
+
+.composer-input-layout[data-expanded='true'] > [data-slot='composer-attachment-trigger'] {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.composer-input-layout[data-expanded='true'] > .composer-input-trailing {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
 }

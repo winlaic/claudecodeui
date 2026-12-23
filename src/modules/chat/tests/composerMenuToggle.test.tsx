@@ -6,7 +6,6 @@ import '@/modules/i18n';
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import ComposerPermissionMenu from '@/modules/chat/composer/ComposerPermissionMenu';
 import ComposerConversationModeMenu from '@/modules/chat/composer/ComposerConversationModeMenu';
-import ComposerSendMenu from '@/modules/chat/composer/ComposerSendMenu';
 import { ScheduleMessagePopover } from '@/modules/chat/composer/ScheduleMessagePopover';
 import { BackgroundActivityMenu } from '@/modules/chat/composer/BackgroundActivityMenu';
 
@@ -20,7 +19,6 @@ const allMenus = [
   ['permission', <ComposerPermissionMenu key="permission" permissionMode="default" permissionModes={['default', 'plan']}
     providerLabel="Codex" onSelectPermissionMode={() => {}} />],
   ['conversation', <ComposerConversationModeMenu key="conversation" mode="default" onSelectMode={() => {}} disabled={false} />],
-  ['send', <ComposerSendMenu key="send" state="responding" hasInput onSelect={() => {}} />],
   ['schedule', <ScheduleMessagePopover key="schedule" disabled={false} onSchedule={() => {}} />],
   ['background', <BackgroundActivityMenu key="background" context={{ sessionId: 'test', available: true, onRefresh: async () => {} }} />],
 ];

@@ -420,9 +420,9 @@
   "composer": {
     "permissionModeNextTurn": "模式切换将在下一轮对话生效",
     "permissionModePending": "下一轮使用",
+    "permissionModeLabel": "权限模式",
     "permissionModeSaveFailed": "权限设置保存失败，已恢复上次保存的选项。",
     "permissionHeading": "如何批准 {{provider}} 的操作？",
-    "permissionCycleHint": "在输入框中按 Tab 切换模式",
     "permissionTriggerLabel": "{{mode}}：{{heading}}",
     "editing": {
       "title": "正在替换先前的消息",

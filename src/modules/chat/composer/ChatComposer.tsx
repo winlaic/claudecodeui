@@ -37,8 +37,6 @@ import PendingInputCard from '@/modules/chat/composer/PendingInputCard';
 import { ScheduleMessagePopover } from '@/modules/chat/composer/ScheduleMessagePopover';
 import { ScheduledMessageList } from '@/modules/chat/composer/ScheduledMessageList';
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
-import ComposerPermissionMenu from '@/modules/chat/composer/ComposerPermissionMenu';
-import ComposerConversationModeMenu from '@/modules/chat/composer/ComposerConversationModeMenu';
 import { BackgroundActivityMenu } from '@/modules/chat/composer/BackgroundActivityMenu';
 import ComposerSendControls from '@/modules/chat/composer/ComposerSendControls';
 
@@ -437,6 +435,34 @@ export default function ChatComposer({
           status={isLoading ? 'streaming' : 'ready'}
           className={isInputExpanded ? 'chat-input-expanded' : ''}
         >
+          <PromptInputFooter className="composer-top-toolbar">
+            <PromptInputTools className="composer-top-toolbar-tools min-w-0">
+              <TokenUsageSummary usage={tokenBudget} onClick={onShowTokenUsage} />
+              {nativeControls && <PromptInputButton
+                tooltip={{ content: t('nativeCommands.compact') }}
+                aria-label={t('nativeCommands.compact')}
+                disabled={isLoading || !nativeControls.canCompact}
+                onClick={nativeControls.onCompact}
+              ><Minimize2 /></PromptInputButton>}
+              <PromptInputButton
+                tooltip={{ content: t('input.showAllCommands') }}
+                ref={commandTriggerRef}
+                aria-label={t('input.showAllCommands')}
+                aria-haspopup="listbox"
+                aria-expanded={isCommandMenuOpen}
+                onClick={onToggleCommandMenu}
+                className="relative"
+              >
+                <SquareSlash />
+                {slashCommandsCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{slashCommandsCount}</span>}
+              </PromptInputButton>
+              {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
+              <ScheduleMessagePopover
+                disabled={!input.trim() && !quotedSelection.trim() && transcriptComments.length === 0}
+                onSchedule={onScheduleMessage}
+              />
+            </PromptInputTools>
+          </PromptInputFooter>
           <div className="composer-editor-surface">
           <ComposerGlassMaterial />
           <ComposerRunGlow active={isAgentWorking} />
@@ -467,116 +493,59 @@ export default function ChatComposer({
           )}
 
           <input {...getInputProps()} />
-
-          <PromptInputBody>
-            <ComposerInputEditor key={editorScope} ref={editorRef} value={input} scope={editorScope} elementRef={inputElementRef}
-              autoFocus={isEditingSentMessage}
-              mentionPaths={mentionPaths} onChange={onEditorChange} onCursorChange={onEditorCursorChange}
-              onKeyDown={onEditorKeyDown} onPaste={onEditorPaste} onExpandedChange={onInputExpandedChange}
-              placeholder={`${placeholder} ${submitHint}`} />
-        </PromptInputBody>
-        </div>
-
-        <PromptInputFooter className="flex-wrap">
-          <PromptInputTools className="min-w-0">
+          <div className="composer-input-layout" data-expanded={isInputExpanded}>
             <PromptInputButton
-              tooltip={{ content: t('input.attachFiles') }}
+              data-slot="composer-attachment-trigger"
               onClick={openAttachmentPicker}
               aria-label={t('input.attachFiles')}
-            >
-              <PaperclipIcon />
-            </PromptInputButton>
-
-            {onVoiceTranscript && voiceAvailable && (
-              <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />
-            )}
-
-            <TokenUsageSummary usage={tokenBudget} onClick={onShowTokenUsage} />
-
-            <PromptInputButton
-              tooltip={{ content: t('input.showAllCommands') }}
-              ref={commandTriggerRef}
-              aria-label={t('input.showAllCommands')}
-              aria-haspopup="listbox"
-              aria-expanded={isCommandMenuOpen}
-              onClick={onToggleCommandMenu}
-              className="relative"
-            >
-              <SquareSlash />
-              {slashCommandsCount > 0 && (
-                <span
-                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground"
-                >
-                  {slashCommandsCount}
-                </span>
-              )}
-            </PromptInputButton>
-
-            {nativeControls && <PromptInputButton
-              tooltip={{ content: t('nativeCommands.compact') }}
-              aria-label={t('nativeCommands.compact')}
-              disabled={isLoading || !nativeControls.canCompact}
-              onClick={nativeControls.onCompact}
-            ><Minimize2 /></PromptInputButton>}
-            {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
-            <ScheduleMessagePopover
-              disabled={!input.trim() && !quotedSelection.trim() && transcriptComments.length === 0}
-              onSchedule={onScheduleMessage}
-            />
-          </PromptInputTools>
-
-          <div className="composer-toolbar-settings ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
-
-            <ComposerModelMenu
-              effort={effort}
-              effortOptions={availableEffortOptions}
-              onSelectEffort={onSelectEffort}
-              model={model}
-              modelOptions={availableModelOptions}
-              onSelectModel={onSelectModel}
-              modelsLoading={modelsLoading}
-              onManageModels={onManageModels}
-              nativeControls={nativeControls}
-            />
-
-            {nativeControls && <ComposerConversationModeMenu
-              mode={nativeControls.settings.mode}
-              status={nativeControls.settingsStatus}
-              error={nativeControls.settingsReadError}
-              onSelectMode={nativeControls.onSelectMode}
-              disabled={nativeControls.settingsDisabled}
-            />}
-
-            <ComposerPermissionMenu
-              permissionMode={permissionMode}
-              pendingPermissionMode={pendingPermissionMode}
-              error={permissionModeError}
-              permissionModes={availablePermissionModes}
-              disabled={permissionControlsDisabled}
-              onSelectPermissionMode={onSelectPermissionMode}
-              providerLabel={providerLabel}
-            />
-
-            <ComposerSendControls
-              state={isTranscribing ? 'transcribing' : isRecording ? 'recording' : isLoading ? 'responding' : activity?.background ? 'background' : 'idle'}
-              hasInput={hasAnyInput}
-              hasText={Boolean(input.trim() || transcriptComments.length > 0)}
-              canSteer={canSteerDraft}
-              canAbortSession={canAbortSession}
-              supportsSideQuestions={supportsSideQuestions}
-              supportsSteering={supportsSteering}
-              sendByCtrlEnter={sendByCtrlEnter}
-              onSubmit={onSubmit}
-              onAbortSession={onAbortSession}
-              onStopRecording={() => voiceStop({ send: true })}
-              onSelect={(choice) => {
-                if (choice === 'stop') { onAbortSession(); return; }
-                onSendMenuChoice?.(choice);
-              }}
-            />
+              title={t('input.attachFiles')}
+              className="composer-attachment-trigger"
+            ><PaperclipIcon /></PromptInputButton>
+            <PromptInputBody className="composer-input-body">
+              <ComposerInputEditor key={editorScope} ref={editorRef} value={input} scope={editorScope} elementRef={inputElementRef}
+                autoFocus={isEditingSentMessage} layoutExpanded={isInputExpanded}
+                mentionPaths={mentionPaths} onChange={onEditorChange} onCursorChange={onEditorCursorChange}
+                onKeyDown={onEditorKeyDown} onPaste={onEditorPaste} onExpandedChange={onInputExpandedChange}
+                placeholder={`${placeholder} ${submitHint}`} />
+            </PromptInputBody>
+            <div data-slot="composer-input-trailing" className="composer-input-trailing">
+              <ComposerModelMenu
+                effort={effort}
+                effortOptions={availableEffortOptions}
+                onSelectEffort={onSelectEffort}
+                model={model}
+                modelOptions={availableModelOptions}
+                onSelectModel={onSelectModel}
+                modelsLoading={modelsLoading}
+                onManageModels={onManageModels}
+                permissionMode={permissionMode}
+                pendingPermissionMode={pendingPermissionMode}
+                permissionModeError={permissionModeError}
+                availablePermissionModes={availablePermissionModes}
+                onSelectPermissionMode={onSelectPermissionMode}
+                permissionControlsDisabled={permissionControlsDisabled}
+                providerLabel={providerLabel}
+                nativeControls={nativeControls}
+              />
+              {onVoiceTranscript && voiceAvailable && <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />}
+              <ComposerSendControls
+                state={isTranscribing ? 'transcribing' : isRecording ? 'recording' : isLoading ? 'responding' : activity?.background ? 'background' : 'idle'}
+                hasInput={hasAnyInput}
+                hasText={Boolean(input.trim() || transcriptComments.length > 0)}
+                canSteer={canSteerDraft}
+                canAbortSession={canAbortSession}
+                supportsSideQuestions={supportsSideQuestions}
+                onSubmit={onSubmit}
+                onAbortSession={onAbortSession}
+                onStopRecording={() => voiceStop({ send: true })}
+                onSelect={(choice) => {
+                  if (choice === 'stop') { onAbortSession(); return; }
+                  onSendMenuChoice?.(choice);
+                }}
+              />
+            </div>
           </div>
-
-        </PromptInputFooter>
+        </div>
       </PromptInput>
       </div>}
     </div>

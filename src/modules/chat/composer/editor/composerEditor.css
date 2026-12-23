@@ -1,14 +1,14 @@
 .composer-editor{position:relative;color:hsl(var(--foreground));}
-.composer-editor .cm-editor,.composer-editor .cm-scroller{font-family:inherit;font-size:14px;line-height:24px;}
-.composer-editor .cm-editor{font-family:inherit;font-size:14px;line-height:24px;}
+.composer-editor .cm-editor,.composer-editor .cm-scroller{font-family:inherit;font-size:16px;line-height:26px;}
+.composer-editor .cm-editor{font-family:inherit;font-size:16px;line-height:26px;}
 .composer-editor .cm-focused{outline:none;}
-.composer-editor .cm-content{padding:8px 0;line-height:24px;}
-.composer-editor .cm-line{padding:0 16px;line-height:24px;}
-.composer-editor .cm-scroller{min-height:40px;max-height:40vh;overflow:auto;font-family:inherit;line-height:24px;}
+.composer-editor .cm-content{padding:8px 0;line-height:26px;}
+.composer-editor .cm-line{padding:0 4px;line-height:26px;}
+.composer-editor .cm-scroller{min-height:42px;max-height:40vh;overflow:auto;font-family:inherit;line-height:26px;}
 .composer-editor .cm-cursor{border-left-color:hsl(var(--foreground));}
 /* These editors use the native caret; .cm-cursor only styles drawn selections. */
 .composer-editor .cm-editor .cm-content,.composer-paste-popover__editor .cm-editor .cm-content{caret-color:hsl(var(--foreground));}
-.composer-editor__placeholder{pointer-events:none;position:absolute;top:8px;left:16px;right:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:14px;line-height:24px;color:#9ca3af;}
+.composer-editor__placeholder{pointer-events:none;position:absolute;top:8px;left:4px;right:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;line-height:26px;color:#9ca3af;}
 .dark .composer-editor__placeholder{color:hsl(var(--muted-foreground));}
 .composer-file-mention{border-radius:4px;background:hsl(var(--primary)/.16);}
 .composer-paste-tag{display:inline-flex;align-items:center;gap:5px;vertical-align:top;height:24px;margin:0 2px;padding:0 7px;border:1px solid hsl(var(--primary)/.2);border-radius:7px;color:hsl(var(--foreground));background:hsl(var(--primary)/.08);font-family:inherit;font-size:12px;font-weight:500;line-height:20px;white-space:nowrap;cursor:pointer;}

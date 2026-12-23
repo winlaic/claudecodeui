@@ -20,6 +20,7 @@ type Props = {
   scope: string;
   placeholder: string;
   autoFocus: boolean;
+  layoutExpanded: boolean;
   mentionPaths: readonly string[];
   elementRef: RefObject<HTMLElement | null>;
   onChange(value: string, cursor: number): void;
@@ -87,7 +88,33 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
     viewRef.current = view;
     inputElement.current = view.contentDOM;
     if (latest.current.autoFocus) view.focus();
-    const resize = () => latest.current.onExpandedChange(view.state.doc.length > 0 && view.dom.getBoundingClientRect().height > 48);
+    const resize = () => {
+      if (view.state.doc.length === 0) {
+        latest.current.onExpandedChange(false);
+        return;
+      }
+      if (view.state.doc.lines > 1) {
+        latest.current.onExpandedChange(true);
+        return;
+      }
+      const needsExtraLine = view.dom.getBoundingClientRect().height > 48;
+      if (!latest.current.layoutExpanded || needsExtraLine) {
+        latest.current.onExpandedChange(needsExtraLine);
+        return;
+      }
+      // After the layout opens up, keep it open until the text fits back into the controls' one-line lane.
+      const layout = view.dom.closest<HTMLElement>('.composer-input-layout');
+      const attachment = layout?.querySelector<HTMLElement>('[data-slot="composer-attachment-trigger"]');
+      const trailing = layout?.querySelector<HTMLElement>('[data-slot="composer-input-trailing"]');
+      const line = view.dom.querySelector('.cm-line');
+      if (!layout || !attachment || !trailing || !line) return;
+      const range = document.createRange();
+      range.selectNodeContents(line);
+      const style = getComputedStyle(layout);
+      const inlineWidth = layout.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
+        - attachment.offsetWidth - trailing.offsetWidth - Number.parseFloat(style.columnGap) * 2;
+      latest.current.onExpandedChange(range.getBoundingClientRect().width > inlineWidth);
+    };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     observer?.observe(view.dom);
     resize();

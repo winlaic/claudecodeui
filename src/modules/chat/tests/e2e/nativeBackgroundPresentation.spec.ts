@@ -31,7 +31,7 @@ test('a persistent preview task does not block ordinary message submission', asy
     server.onMessage(message => socket.send(message));
   });
   await page.goto('/session/e2e-main');
-  await expect(page.getByRole('button', { name: 'Send options', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
   const composer = page.locator('[data-slot="composer-text-input"]');
   await composer.fill('Continue working while the preview is running');
   await composer.press('Enter');
@@ -81,7 +81,7 @@ test('native background tasks use only the composer icon before and after metada
   });
   try {
     await page.goto('/session/e2e-main', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: 'Send options', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
     console.log(JSON.stringify({ event: 'background-presentation-before-metadata',
       foregroundTabs: await page.locator('.chat-activity-tab').allTextContents(),
       legacyStrips: await page.getByRole('status', { name: 'Background tasks', exact: true }).allTextContents() }));

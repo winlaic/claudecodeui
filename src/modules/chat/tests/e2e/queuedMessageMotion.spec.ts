@@ -42,7 +42,7 @@ for (const scenario of [{ width: 390, reduced: false }, { width: 1440, reduced: 
     await editor.fill(steer); await editor.press('Enter');
     await settled(steer, 2);
     await editor.fill(queued);
-    await page.getByRole('button', { name: 'Send options', exact: true }).click();
+    await page.locator('.composer-send-primary').click({ button: 'right' });
     await page.getByRole('menuitem', { name: /^Queue/ }).click();
     await expect(page.locator('.composer-pending-card').filter({ hasText: queued })).toBeVisible();
     await settled(queued, 3);

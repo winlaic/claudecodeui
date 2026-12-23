@@ -29,7 +29,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   const { root: firstRoot } = JSON.parse(fs.readFileSync(path.resolve('tmp/codex-e2e/current.json'), 'utf8'));
   const originalTurnId = JSON.parse(fs.readFileSync(path.join(firstRoot, 'thread.json'), 'utf8')).turns.at(-1).id;
   await composer.fill('supplement during the original task');
-  await expect(page.getByRole('button', { name: 'Send options', exact: true })).toHaveAttribute('title', 'Send options');
+  await expect(page.getByRole('button', { name: 'Steer', exact: true })).toBeVisible();
   await composer.press('Enter');
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/steer').length).toBe(1);
   const firstTurn = rpcCalls().find((call) => call.method === 'turn/start')!;
@@ -101,7 +101,7 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => rpcCalls().filter((call) => call.method === 'turn/start').length).toBe(3);
   await composer.fill('approval fixture queued after the running task');
-  await page.getByRole('button', { name: /Send options/i }).click();
+  await page.locator('.composer-send-primary').click({ button: 'right' });
   await page.getByRole('menuitem', { name: /^Queue/ }).click();
   expect(rpcCalls().filter((call) => call.method === 'turn/start')).toHaveLength(3);
   await expect(page.getByRole('button', { name: 'Deny', exact: true })).toBeVisible({ timeout: 20_000 });

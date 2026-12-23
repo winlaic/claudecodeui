@@ -224,10 +224,10 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   await composer.fill('A follow-up draft');
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await checkToolbarGeometry(page.getByRole('button', { name: 'Send options', exact: true }), 'steering menu', width);
     const primary = page.getByRole('button', { name: 'Steer', exact: true });
     await expect(primary).toBeVisible();
-    expect((await primary.boundingBox())!.width).toBeGreaterThanOrEqual(80);
+    await checkToolbarGeometry(primary, 'steering action', width);
+    expect((await primary.boundingBox())!.width).toBe(40);
   }
   const steerColors = (await sampleActionColors(page.getByRole('button', { name: 'Steer', exact: true })))[0];
   assertLightForeground(steerColors.textColor);
@@ -267,14 +267,9 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   const stopBackground = (await sampleActionColors(stoppedAfterSteer))[0].background.match(/[\d.]+/g)!.slice(0, 3).map(Number);
   expect(stopBackground[0]).toBeGreaterThan(stopBackground[1]);
   expect(stopBackground[0]).toBeGreaterThan(stopBackground[2]);
-  const optionsColors = await page.getByRole('button', { name: 'Send options', exact: true }).evaluate(element => ({
-    background: getComputedStyle(element).backgroundColor,
-    iconColor: getComputedStyle(element.querySelector('svg')!).color,
-  }));
-  const optionsBackground = optionsColors.background.match(/[\d.]+/g)!.slice(0, 3).map(Number);
-  expect(optionsBackground[0]).toBeGreaterThan(optionsBackground[1]);
-  expect(optionsBackground[0]).toBeGreaterThan(optionsBackground[2]);
-  assertLightForeground(optionsColors.iconColor);
+  await page.getByRole('button', { name: 'Steer', exact: true }).click({ button: 'right' });
+  await expect(page.getByRole('menu', { name: 'Send options', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await composer.clear();
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -282,7 +277,7 @@ for (const theme of ['light', 'dark'] as const) test(`wide send, split steering 
   }
   await stoppedAfterSteer.click();
   await expect.poll(() => sent.filter(frame => frame.type === 'chat.abort').length).toBe(1);
-  await expect(page.getByRole('button', { name: 'Send options', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Send', exact: true })).toHaveAttribute('data-action', 'stop');
 });
 
 test.describe('phone composer layout', () => {

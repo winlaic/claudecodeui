@@ -1,12 +1,11 @@
 import type { ReactNode, Ref } from 'react';
-import { Check } from 'lucide-react';
 
 import { cn } from '@/shared/utils';
 import type { ComposerMenuAnchor } from '@/shared/types';
 
 import '@/modules/chat/composer/composerMenuSurface.css';
 
-/** Chat's Glisse pickers share a readable option label, current check and pending outline. */
+/** Chat's Glisse pickers share a readable option label and pending outline. */
 export function ComposerPickerOption({ label, description, selected, pending }: {
   label: ReactNode;
   description?: ReactNode;
@@ -16,7 +15,6 @@ export function ComposerPickerOption({ label, description, selected, pending }: 
   return <span className="composer-picker-option" title={typeof description === 'string' ? description : undefined}
     data-selected={selected || undefined} data-pending={pending || undefined}>
     <span className="min-w-0 flex-1">{label}</span>
-    {selected && <Check aria-label="✓" />}
   </span>;
 }
 
@@ -71,7 +69,7 @@ export function ComposerMenuSeparator() {
 
 /**
  * Used by chat's ComposerModelMenu and ComposerPermissionMenu to render one
- * selectable row with its checked state, and by ComposerSendMenu for rows
+ * selectable row with its selected state, and by ComposerSendMenu for rows
  * that can be disabled or need the destructive (Stop / Send anyway) styling.
  */
 export function ComposerMenuItem({
@@ -85,6 +83,7 @@ export function ComposerMenuItem({
   className,
   disabled = false,
   destructive = false,
+  pending = false,
 }: {
   label: ReactNode;
   description?: ReactNode;
@@ -98,6 +97,8 @@ export function ComposerMenuItem({
   disabled?: boolean;
   /** Destructive styling (red text) for rows like Stop or Send anyway. Defaults off for the model/permission/schedule menus. */
   destructive?: boolean;
+  /** Outlines a choice that is saved for the next turn while another stays effective. */
+  pending?: boolean;
 }) {
   return (
     <button
@@ -106,26 +107,25 @@ export function ComposerMenuItem({
       aria-checked={role === 'menuitemradio' ? isSelected : undefined}
       disabled={disabled}
       aria-disabled={disabled || undefined}
+      data-pending={pending || undefined}
+      title={typeof description === 'string' ? description : undefined}
       onClick={disabled ? undefined : onSelect}
       className={cn(
         'flex w-full items-start gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors',
         disabled
           ? 'cursor-not-allowed opacity-50'
           : 'hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
+        isSelected && 'bg-[var(--lg-selection)]',
         destructive ? 'text-destructive' : isSelected ? 'text-foreground' : 'text-foreground/90',
+        pending && 'outline outline-1 outline-primary/45 outline-offset-[-1px]',
         className,
       )}
     >
       {icon && <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block truncate leading-5">{label}</span>
-        {description && (
-          <span className="mt-0.5 block text-xs leading-4 text-muted-foreground">{description}</span>
-        )}
       </span>
-      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
-        {trailing ?? (isSelected ? <Check className="h-3.5 w-3.5 text-foreground" /> : null)}
-      </span>
+      {trailing && <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">{trailing}</span>}
     </button>
   );
 }

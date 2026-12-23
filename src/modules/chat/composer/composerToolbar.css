@@ -2,10 +2,25 @@
   container: composer / inline-size;
 }
 
+.composer-input-frame > [data-slot='prompt-input'] { width: 100%; }
+
 .composer-toolbar {
   column-gap: 8px;
   row-gap: 8px;
   align-items: center;
+}
+
+.composer-top-toolbar {
+  justify-content: flex-start;
+  margin-bottom: 4px;
+}
+
+.composer-top-toolbar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
 }
 
 /* Glisse owns the material; this only provides the composer layout and edge alignment. */
@@ -13,6 +28,7 @@
   flex-shrink: 0;
   color: hsl(var(--muted-foreground));
 }
+.composer-token-summary { padding-inline: 14px; }
 .composer-toolbar-button:hover,
 .composer-toolbar-button[aria-expanded='true'] { color: hsl(var(--foreground)); }
 .composer-toolbar-button[data-tone='auto'] { color: #305da8; }
@@ -35,6 +51,50 @@
   padding-inline: 14px !important;
   justify-content: flex-start;
 }
+.composer-picker > .lg-button[data-icon='only'] {
+  width: max-content !important;
+  max-width: min(14rem, 42vw);
+  justify-content: flex-start;
+}
+.composer-controls-menu-trigger > .lg-button,
+.composer-input-layout .composer-attachment-trigger {
+  --lg-glass: transparent;
+  --lg-glass-active: hsl(var(--muted) / 0.62);
+  --lg-rim-shine: 0;
+  --lg-field-outline: transparent;
+  --lg-field-shade: transparent;
+  --lg-field-inner: transparent;
+  --lg-drop: transparent;
+}
+.composer-controls-menu-trigger > .lg-button {
+  width: max-content !important;
+  max-width: min(14rem, 42vw, max(40px, calc(100cqw - 128px)));
+  min-width: 0;
+  padding-inline: 8px !important;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.composer-controls-menu-trigger > .lg-button.lg-glass[data-rim],
+.composer-input-layout .composer-attachment-trigger.lg-glass[data-rim] { box-shadow: none; }
+.composer-controls-menu-trigger .lg-menu-icon:empty { display: none; }
+.composer-controls-menu-option { display: flex; box-sizing: border-box; width: 100%; min-width: 0; align-items: center; padding: 4px 6px; border-radius: 8px; }
+.lg-menu-item:has(.composer-controls-menu-option[data-selected='true']),
+.lg-menu-item:has(.composer-picker-option[data-selected='true']) {
+  background: var(--lg-selection);
+  color: var(--lg-foreground);
+}
+.lg-menu-card[data-scrubbing] .lg-menu-item:has(.composer-controls-menu-option[data-selected='true']),
+.lg-menu-card[data-scrubbing] .lg-menu-item:has(.composer-picker-option[data-selected='true']) {
+  background: var(--lg-selection);
+}
+.composer-controls-menu-option[data-selected='true'] { color: var(--lg-foreground); }
+.composer-controls-label { display: flex; min-width: 0; align-items: baseline; gap: 6px; white-space: nowrap; }
+.composer-controls-label > .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.composer-controls-effort { flex: none; color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 400; }
+.composer-controls-model-entry { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 16px; }
+.composer-controls-model-entry > .truncate { color: hsl(var(--muted-foreground)); }
+@container composer-input (max-width: 250px) { .composer-controls-effort { display: none; } }
 .composer-picker-name {
   min-width: 0;
   overflow: hidden;
@@ -66,51 +126,9 @@
 
 /* Compact labels according to the chat column, including when a sidebar is open. */
 @container composer (width < 900px) {
-  .composer-toolbar-settings > .composer-picker { flex: 0 0 40px; min-width: 0; }
-  .composer-token-summary { width: 40px; padding-inline: 0; }
-  .composer-token-summary > span,
-  .composer-picker-name { display: none; }
-  .composer-picker .lg-button[data-icon='only']:has(.composer-picker-name) {
-    width: 40px !important;
-    min-width: 40px;
-    padding-inline: 0 !important;
-    justify-content: center;
-  }
+  .composer-token-summary { min-width: 40px; padding-inline: 12px; }
 }
 
 @container composer (width < 640px) {
-  .composer-toolbar > [data-slot='prompt-input-tools'] {
-    width: 100%;
-    gap: 6px;
-    justify-content: flex-start;
-  }
-  /* A rare overflow of optional tools scrolls within this row rather than making a third row. */
-  .composer-toolbar > [data-slot='prompt-input-tools'] { overflow-x: auto; padding-block: 4px; margin-block: -4px; }
-  .composer-toolbar { row-gap: 10px; }
-  .composer-toolbar-settings {
-    width: 100%;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 6px;
-    padding-block: 3px;
-    margin-block: -3px;
-  }
-  .composer-toolbar-settings > .composer-send-controls { margin-left: auto; }
   .composer-picker .lg-menu-card { width: min(200px, calc(100vw - 9rem)); }
-}
-
-/* Only split into two rows when the actual composer cannot fit compact controls. */
-@container composer (min-width: 640px) {
-  .composer-toolbar {
-    flex-wrap: nowrap !important;
-    min-width: 0;
-  }
-  .composer-toolbar > [data-slot='prompt-input-tools'],
-  .composer-toolbar-settings {
-    min-width: 0;
-    flex-wrap: nowrap !important;
-  }
-  .composer-toolbar-settings {
-    gap: 6px;
-  }
 }

@@ -1,5 +1,4 @@
 import { memo } from 'react';
-import { ActivityIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
@@ -50,14 +49,14 @@ function TokenUsageSummary({ usage, onClick }: TokenUsageSummaryProps) {
   const usedTokens = readUsageNumber(usage?.used) || inputTokens + outputTokens;
 
   return (
-    <Button variant="glass" size="lg" icon={<ActivityIcon />}
+    <Button variant="glass" size="lg"
       type="button"
       onClick={onClick}
-      className="composer-toolbar-button composer-token-summary inline-flex items-center gap-1.5 px-2.5 tabular-nums"
+      className="composer-toolbar-button composer-token-summary inline-flex items-center gap-1.5 tabular-nums"
       title={t('chat:misc.tokensUsed', { count: usedTokens })}
       aria-label={t('chat:misc.showTokenUsage')}
     >
-      <span className="hidden md:inline">{formatTokenCount(usedTokens)}</span>
+      <span>{formatTokenCount(usedTokens)}</span>
       <span className="hidden text-muted-foreground/70 md:inline">
         {t('chat:misc.tokensLabel', { count: usedTokens })}
       </span>

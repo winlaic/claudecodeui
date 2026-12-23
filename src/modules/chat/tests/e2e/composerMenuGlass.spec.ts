@@ -52,9 +52,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await composer.fill('Keep this draft while inspecting the glass menus');
     const materials = [];
     for (const control of [
-      { name: /^Select model/, role: 'menu' as const, menu: /^Select model/ },
-      { name: /^Conversation mode:/, role: 'menu' as const, menu: 'Conversation mode' },
-      { name: /How should Codex actions be approved/, role: 'menu' as const, menu: /How should Codex actions be approved/ },
+      { name: 'Select model, approval policy and reasoning effort', role: 'menu' as const, menu: 'Select model, approval policy and reasoning effort' },
       { name: 'Schedule this message', role: 'menu' as const, menu: 'Schedule this message' },
       { name: 'Background activity', role: 'dialog' as const, menu: 'Background activity' },
     ]) {
@@ -77,7 +75,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await composer.fill('Keep this running draft');
-    await page.getByRole('button', { name: 'Send options', exact: true }).click();
+    await page.locator('.composer-send-primary').click({ button: 'right' });
     const sendMenu = page.getByRole('menu', { name: 'Send options', exact: true });
     await expect(sendMenu).toBeVisible();
     materials.push({ name: 'Send options', ...await readMaterial(sendMenu) });
@@ -86,7 +84,7 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
     await expect(composer).toHaveText('Keep this running draft');
 
     console.log(JSON.stringify({ event: 'composer-menu-materials', width, theme, materials }));
-    expect(materials).toHaveLength(7);
+    expect(materials).toHaveLength(5);
     for (const material of materials) {
       expect(Number(material.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
       expect(material.blur).toContain('blur(12px)');
@@ -101,8 +99,8 @@ for (const width of [360, 820, 1440]) for (const theme of ['light', 'dark'] as c
       await client.send('Emulation.setEmulatedMedia', { features: [
         { name: 'color-scheme', value: theme }, { name: 'prefers-reduced-transparency', value: 'reduce' },
       ] });
-      await page.getByRole('button', { name: /^Select model/ }).click();
-      const menu = page.getByRole('menu', { name: /^Select model/ });
+      await page.getByRole('button', { name: 'Select model, approval policy and reasoning effort' }).click();
+      const menu = page.getByRole('menu', { name: 'Select model, approval policy and reasoning effort' });
       const reduced = await readMaterial(menu);
       expect(reduced.background).toMatch(/^rgb\(/);
       expect(reduced.blur).toBe('none');
