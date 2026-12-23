@@ -7,7 +7,7 @@
   border-radius: inherit;
 }
 
-/* Text-only contrast support; a shadow does not add another backdrop/filter layer. */
+/* Theme-aware content contrast leaves the glass's backdrop optics untouched. */
 :root, [data-theme="light"] {
   --glass-text-halo-color: 255 255 255;
 }
@@ -21,9 +21,21 @@
 .lg-input input::placeholder {
   text-shadow: inherit;
 }
-/* Glisse hides one label copy with transparent text; its shadow must disappear too. */
-.lg-tab-bar:not([data-away]) .lg-tab[data-selected] > .lg-tab-face .lg-tab-text,
 :is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) svg {
+  text-shadow: none;
+  filter: var(--glass-content-halo, none);
+}
+/* Draw outside the scroll/ellipsis clip after its contents are painted; retain scrolling and layout. */
+:is(.composer-input-layout .cm-scroller, .composer-input-layout .composer-editor__placeholder,
+    .composer-controls-label > .truncate, .composer-picker-name, .lg-input input) {
+  text-shadow: none;
+  filter: var(--glass-content-halo, none);
+}
+.composer-input-layout .cm-scroller * {
+  text-shadow: none;
+}
+/* Glisse hides one label copy with transparent text; its shadow must disappear too. */
+.lg-tab-bar:not([data-away]) .lg-tab[data-selected] > .lg-tab-face .lg-tab-text {
   text-shadow: none;
 }
 

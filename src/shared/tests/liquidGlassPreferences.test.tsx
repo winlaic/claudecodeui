@@ -69,12 +69,13 @@ test('zero snaps expensive glass effects off and low effects keeps frost while d
 });
 
 test('text halo is bounded, disabled at zero and persists independently by device', () => {
-  expect(normalizeLiquidGlassPreferences({ textHalo: 99 })).toEqual({ textHalo: 3 });
+  expect(normalizeLiquidGlassPreferences({ textHalo: 99 })).toEqual({ textHalo: 10 });
   expect(normalizeLiquidGlassPreferences({ textHalo: -1 })).toEqual({ textHalo: 0 });
   expect(normalizeLiquidGlassPreferences({ textHalo: NaN })).toEqual({});
   expect(snapLiquidGlassValue('textHalo', 0.05)).toBe(0);
-  expect(liquidGlassPreferenceCss({ textHalo: 0 })).toContain(':root{--glass-text-halo:none}');
-  expect(liquidGlassPreferenceCss({ textHalo: 3 })).toContain('--glass-text-halo:0 0 4.5px rgb(var(--glass-text-halo-color) / 1),0 0 15px rgb(var(--glass-text-halo-color) / 1)');
+  expect(liquidGlassPreferenceCss({ textHalo: 0 })).toContain(':root{--glass-text-halo:none;--glass-content-halo:none}');
+  expect(liquidGlassPreferenceCss({ textHalo: 10 }).match(/drop-shadow\(/g)).toHaveLength(11);
+  expect(liquidGlassPreferenceCss({ textHalo: 0.5 })).toContain('1.5px rgb(var(--glass-text-halo-color) / 0.4)');
   const desktop = renderHook(() => useLiquidGlassPreferences());
   act(() => desktop.result.current.updatePreferences({ textHalo: 2.5 }));
   expect(desktop.result.current.preset).toBe('custom');

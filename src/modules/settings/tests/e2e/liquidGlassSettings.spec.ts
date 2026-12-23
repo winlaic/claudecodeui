@@ -55,13 +55,16 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await preset.click();
     await dialog.getByRole('menuitem', { name: 'Full effects', exact: true }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-glisse-refraction');
-    const halo = dialog.getByRole('slider', { name: 'Text halo strength', exact: true });
+    const halo = dialog.getByRole('slider', { name: 'Text and icon halo strength', exact: true });
     await expect(halo).toHaveValue('1');
-    await halo.fill('3');
-    await expect(editor.locator('.cm-line').first()).toHaveCSS('text-shadow', 'rgb(255, 255, 255) 0px 0px 4.5px, rgb(255, 255, 255) 0px 0px 15px');
+    await halo.fill('10');
+    await expect(page.locator('.composer-editor .cm-scroller')).toHaveCSS('filter', /drop-shadow/);
+    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', /drop-shadow/);
     await expect(preset).toContainText('Custom');
     await halo.fill('0');
     await expect(editor.locator('.cm-line').first()).toHaveCSS('text-shadow', 'none');
+    await expect(page.locator('.composer-editor .cm-scroller')).toHaveCSS('filter', 'none');
+    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', 'none');
     await halo.fill('2.5');
     await halo.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `tmp/glisse-text-halo-settings-${width}.png` });
@@ -87,7 +90,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(editor).toBeVisible();
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', '2px');
     dialog = await openAppearance();
-    await expect(dialog.getByRole('slider', { name: 'Text halo strength', exact: true })).toHaveValue('2.5');
+    await expect(dialog.getByRole('slider', { name: 'Text and icon halo strength', exact: true })).toHaveValue('2.5');
     const theme = dialog.getByRole('combobox', { name: 'Theme', exact: true });
     await theme.selectOption('dark');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -106,7 +109,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-press-stretch', 'none');
     await dialog.getByRole('button', { name: 'Restore defaults' }).click();
     await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
-    await expect(dialog.getByRole('slider', { name: 'Text halo strength', exact: true })).toHaveValue('1');
+    await expect(dialog.getByRole('slider', { name: 'Text and icon halo strength', exact: true })).toHaveValue('1');
     await expect.poll(() => page.locator('style[data-liquid-glass-settings]').evaluate(el => el.textContent)).toContain('--lg-glass:#ffffff00');
     await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.liquidGlassDesktop).toMatchObject({ preset: 'full', blur: 1.5, tintOpacity: 100 });
     await page.keyboard.press('Escape');
