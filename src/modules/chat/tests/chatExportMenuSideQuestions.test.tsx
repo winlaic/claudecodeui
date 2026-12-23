@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, it, vi } from 'vitest';
+import type * as ReactI18nextModule from 'react-i18next';
 
 import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
 import type { ChatMessage } from '@/shared/types';
-import type * as ReactI18nextModule from 'react-i18next';
 import type * as ChatExportModule from '@/modules/chat/utils/chatExport';
 
 /**
@@ -63,6 +63,9 @@ beforeEach(() => {
 describe('ChatExportMenu side-question option', () => {
   it('offers the option, off by default, and exports without side questions', async () => {
     openMenu();
+    const trigger = screen.getByRole('button', { name: 'export.trigger' });
+    assert.ok(trigger.classList.contains('lg-glass'));
+    assert.equal(trigger.style.borderRadius, '50%');
 
     assert.ok(!isOn(option()), 'the option starts off');
 
@@ -83,5 +86,17 @@ describe('ChatExportMenu side-question option', () => {
     await act(async () => { fireEvent.click(screen.getByText('export.markdown.label')); });
     await waitFor(() => assert.equal(downloadTranscriptExport.mock.calls.length, 1));
     assert.deepEqual(includeFlags(), ['true']);
+  });
+
+  it('keeps the glass trigger enabled during export so cancellation stays available', async () => {
+    let finish!: () => void;
+    downloadTranscriptExport.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
+    openMenu();
+    await act(async () => { fireEvent.click(screen.getByText('export.markdown.label')); });
+    const trigger = screen.getByRole('button', { name: 'export.trigger' }) as HTMLButtonElement;
+    assert.equal(trigger.disabled, false);
+    fireEvent.click(trigger);
+    assert.ok(screen.getByText('export.cancel'));
+    await act(async () => finish());
   });
 });

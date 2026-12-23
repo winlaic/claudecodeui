@@ -52,6 +52,6 @@ test('mobile views occupy one header row and menus toggle without reopening', as
   await page.screenshot({ path: 'tmp/mobile-workspace-navigation.png' });
 
   await page.setViewportSize({ width: 1200, height: 900 });
-  await expect(header.getByRole('tablist')).toBeVisible();
+  await expect(header.getByRole('radiogroup', { name: 'Workspace views' })).toBeVisible();
   await expect(views).toHaveCount(0);
 });

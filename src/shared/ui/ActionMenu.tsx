@@ -37,6 +37,8 @@ type ActionMenuProps = {
   portal?: boolean;
   header?: React.ReactNode;
   onOpenChange?: (open: boolean) => void;
+  /** Chat export supplies its glass trigger while retaining this menu's focus and positioning behavior. */
+  renderTrigger?: (props: React.ButtonHTMLAttributes<HTMLButtonElement> & React.RefAttributes<HTMLButtonElement>) => React.ReactNode;
 };
 
 /** MCP, Sidebar and Chat use action lists; Project Workspace uses the same menu for mobile view navigation. */
@@ -56,6 +58,7 @@ export function ActionMenu({
   portal = false,
   header,
   onOpenChange,
+  renderTrigger,
 }: ActionMenuProps) {
   const [isOpen, setIsOpen] = React.useState(false);
   // Portal coordinates and height keep the menu beside its trigger within the viewport.
@@ -238,23 +241,27 @@ export function ActionMenu({
     </div>
   );
 
+  const triggerProps = {
+    ref: triggerRef,
+    type: 'button' as const,
+    disabled,
+    'aria-label': ariaLabel || label,
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': isOpen,
+    'aria-controls': isOpen ? menuId : undefined,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      focusMenuOnOpenRef.current = event.detail === 0;
+      toggleMenu();
+    },
+  };
   return (
     <div ref={rootRef} className={cn('relative inline-flex', className)}>
-      <Button
-        ref={triggerRef}
-        type="button"
+      {/* oxlint-disable-next-line react/refs -- Pass the ref through to the trigger; its value is only read in event handlers. */}
+      {renderTrigger ? renderTrigger(triggerProps) : <Button
+        {...triggerProps}
         variant={variant}
         size={size}
         className={triggerClassName}
-        disabled={disabled}
-        aria-label={ariaLabel || label}
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? menuId : undefined}
-        onClick={(event) => {
-          focusMenuOnOpenRef.current = event.detail === 0;
-          toggleMenu();
-        }}
       >
         {TriggerIcon && <TriggerIcon className="h-4 w-4" />}
         {!iconOnly && (
@@ -263,7 +270,7 @@ export function ActionMenu({
             <ChevronDown className={cn('h-4 w-4 transition-transform', isOpen && 'rotate-180')} />
           </>
         )}
-      </Button>
+      </Button>}
 
       {portal && typeof document !== 'undefined' ? createPortal(menu, document.body) : menu}
     </div>

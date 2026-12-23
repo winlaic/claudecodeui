@@ -1,6 +1,8 @@
 import {
   Bell,
   Bot,
+  ClipboardCheck,
+  Folder,
   GitBranch,
   Info,
   KeyRound,
@@ -9,11 +11,24 @@ import {
   MonitorPlay,
   Palette,
   Plug,
+  Terminal,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
 
-import type { FileStatusCode, LLMProvider, McpProvider, McpScope, McpTransport, SettingsMainTab } from '@/shared/types';
+import type { AppTab, FileStatusCode, LLMProvider, McpProvider, McpScope, McpTransport, SettingsMainTab } from '@/shared/types';
 import type { UserPreferenceKey } from '@/shared/userSettings';
+
+//----------------- WORKSPACE NAVIGATION ------------
+
+/** Workspace navigation and appearance settings use the same built-in page names and icons. */
+export const WORKSPACE_VIEWS = [
+  { id: 'chat', labelKey: 'tabs.chat', icon: MessageSquare },
+  { id: 'shell', labelKey: 'tabs.shell', icon: Terminal },
+  { id: 'files', labelKey: 'tabs.files', icon: Folder },
+  { id: 'git', labelKey: 'tabs.git', icon: GitBranch },
+  { id: 'browser', labelKey: 'tabs.browser', icon: MonitorPlay },
+  { id: 'tasks', labelKey: 'tabs.tasks', icon: ClipboardCheck },
+] as const satisfies ReadonlyArray<{ id: AppTab; labelKey: string; icon: typeof MessageSquare }>;
 
 //----------------- LIQUID GLASS APPEARANCE ------------
 

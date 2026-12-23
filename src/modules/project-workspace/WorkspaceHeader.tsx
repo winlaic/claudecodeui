@@ -81,7 +81,7 @@ export default function WorkspaceHeader({
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
-      const activeTabElement = scrollRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      const activeTabElement = scrollRef.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]');
       activeTabElement?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
       updateScrollState();
     });
@@ -112,7 +112,7 @@ export default function WorkspaceHeader({
             shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />}
         </div>
 
-        {!isMobile && <div className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
+        {!isMobile && <div data-workspace-navigation className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
           <div className="relative ml-auto w-fit max-w-full">
             {canScrollLeft && (
               <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background via-background/90 to-transparent" />

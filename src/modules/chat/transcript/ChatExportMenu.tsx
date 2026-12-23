@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Braces, Download, FileCode2, FileText, Loader2 } from 'lucide-react';
 
 import { ActionMenu } from '@/shared/ui';
+import { LiquidGlassButton } from '@/shared/ui/LiquidGlass';
 import type { ChatMessage, DiffLine, LLMProvider, Project, TranscriptLoadOptions } from '@/shared/types';
 import {
   downloadTranscriptExport,
@@ -89,7 +90,9 @@ export default function ChatExportMenu({
       iconOnly
       label={t('export.trigger')}
       ariaLabel={t('export.trigger')}
-      triggerClassName="h-8 w-8 rounded-lg border border-border/50 text-muted-foreground hover:bg-accent hover:text-foreground"
+      // Keep the trigger enabled during export so progress and cancellation stay reachable.
+      renderTrigger={props => <LiquidGlassButton {...props} size="lg" aria-busy={Boolean(busyFormat)}
+        icon={busyFormat ? <Loader2 className="animate-spin" /> : <Download />} style={{ borderRadius: '50%' }} />}
       menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
       header={(
         <div className="space-y-1.5 border-b border-border px-3 py-2">

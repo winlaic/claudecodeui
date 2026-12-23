@@ -9,6 +9,7 @@ import SettingsRow from '@/modules/settings/SettingsRow';
 import SettingsSection from '@/modules/settings/SettingsSection';
 import SettingsToggle from '@/modules/settings/SettingsToggle';
 import LiquidGlassSettings from '@/modules/settings/tabs/LiquidGlassSettings';
+import WorkspaceViewSettings from '@/modules/settings/tabs/WorkspaceViewSettings';
 
 type AppearanceSettingsTabProps = {
   projectSortOrder: ProjectSortOrder;
@@ -65,6 +66,7 @@ export default function AppearanceSettingsTab({
       </SettingsSection>
 
       <LiquidGlassSettings />
+      <WorkspaceViewSettings />
 
       <SettingsSection title={t('appearanceSettings.projectSorting.label')}>
         <SettingsCard>

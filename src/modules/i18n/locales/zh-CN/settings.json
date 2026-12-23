@@ -261,6 +261,12 @@
     }
   },
   "appearanceSettings": {
+    "workspaceViews": {
+      "title": "工作区页面",
+      "description": "选择标题栏和手机菜单中显示的页面。聊天始终显示，隐藏页面不会停用其功能。",
+      "builtinTerminal": "终端（内置）",
+      "plugin": "{{name}}（插件）"
+    },
     "liquidGlass": {
       "device": {
         "desktop": "当前配置用于此账号的电脑端，与手机／平板端分别保存。",
