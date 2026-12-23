@@ -1,6 +1,7 @@
 .liquid-glass-preset-menu > .lg-button[data-icon='only'] {
   width: max-content !important;
-  min-width: 8rem;
+  min-width: 0;
+  max-width: 100%;
   padding-inline: 14px !important;
-  justify-content: flex-start;
+  justify-content: center;
 }

@@ -37,6 +37,13 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
     const preset = dialog.getByRole('button', { name: /Effects preset/ });
     await preset.click();
+    await dialog.getByRole('menuitem', { name: 'Custom', exact: true }).click();
+    const customPresetWidth = (await preset.boundingBox())!.width;
+    await preset.click();
+    await dialog.getByRole('menuitem', { name: 'Full effects', exact: true }).click();
+    const fullPresetWidth = (await preset.boundingBox())!.width;
+    expect(customPresetWidth).toBeLessThan(fullPresetWidth);
+    await preset.click();
     await dialog.getByRole('menuitem', { name: 'Low effects', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-glisse-refraction', 'off');
     await expect(page.locator('.composer-run-glow')).toHaveCount(1);

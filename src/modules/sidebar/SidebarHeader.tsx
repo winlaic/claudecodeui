@@ -72,16 +72,16 @@ export default function SidebarHeader({
             </a>
           ) : <LogoBlock t={t} />}
           <div className="flex flex-shrink-0 items-center gap-1">
-            <Button type="button" size="md" icon={<RefreshCw className={isRefreshing ? 'animate-spin' : undefined} />}
-              className={HEADER_ACTION_CLASS} style={{ borderRadius: 10 }} onClick={onRefresh} disabled={isRefreshing}
+            <Button type="button" size="lg" icon={<RefreshCw className={isRefreshing ? 'animate-spin' : undefined} />}
+              className={HEADER_ACTION_CLASS} style={{ borderRadius: '50%' }} onClick={onRefresh} disabled={isRefreshing}
               title={t('tooltips.refresh')} aria-label={t('tooltips.refresh')}>
             </Button>
-            <Button type="button" size="md" icon={<Settings />} className={HEADER_ACTION_CLASS}
-              style={{ borderRadius: 10 }} onClick={onShowSettings}
+            <Button type="button" size="lg" icon={<Settings />} className={HEADER_ACTION_CLASS}
+              style={{ borderRadius: '50%' }} onClick={onShowSettings}
               title={t('actions.settings')} aria-label={t('actions.settings')}>
             </Button>
-            <Button type="button" size="md" icon={<PanelLeftClose />} className={cn(HEADER_ACTION_CLASS, 'hidden md:inline-flex')}
-              style={{ borderRadius: 10 }} onClick={onCollapseSidebar}
+            <Button type="button" size="lg" icon={<PanelLeftClose />} className={cn(HEADER_ACTION_CLASS, 'hidden md:inline-flex')}
+              style={{ borderRadius: '50%' }} onClick={onCollapseSidebar}
               title={t('tooltips.hideSidebar')} aria-label={t('tooltips.hideSidebar')}>
             </Button>
           </div>
@@ -107,7 +107,7 @@ export default function SidebarHeader({
             </div>
             <Button type="button" size="lg" variant="filled" icon={<FolderPlus />} onClick={onCreateProject}
               title={t('tooltips.createProject')} aria-label={t('tooltips.createProject')}
-              className="sidebar-glass-action shrink-0" style={{ borderRadius: 12 }}>
+              className="sidebar-glass-action shrink-0" style={{ borderRadius: '50%' }}>
             </Button>
           </div>
         </div>

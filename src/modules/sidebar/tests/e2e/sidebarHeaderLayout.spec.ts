@@ -30,6 +30,38 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     const settings = sidebar.getByRole('button', { name: 'Settings', exact: true });
     const actionOrder = await settings.locator('..').getByRole('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('aria-label')));
     expect(actionOrder[1]).toBe('Settings');
+    for (const name of ['Refresh projects and sessions (Ctrl+R)', 'Settings', 'Create new project']) {
+      const button = sidebar.getByRole('button', { name, exact: true });
+      const box = await button.boundingBox();
+      expect(box?.width).toBe(40);
+      expect(box?.height).toBe(40);
+      expect(await button.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
+    }
+    const collapse = sidebar.getByRole('button', { name: 'Hide sidebar', exact: true });
+    if (await collapse.isVisible()) {
+      const box = await collapse.boundingBox();
+      expect(box?.width).toBe(40);
+      expect(box?.height).toBe(40);
+      expect(await collapse.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
+    }
+    const filters = sidebar.locator('.sidebar-mode-filters button');
+    await expect(filters).toHaveCount(2);
+    for (const filter of await filters.all()) {
+      const box = await filter.boundingBox();
+      expect(box?.width).toBe(40);
+      expect(box?.height).toBe(40);
+      expect(await filter.evaluate(node => getComputedStyle(node).borderRadius)).toBe('50%');
+    }
+    const modeSegments = sidebar.locator('.sidebar-mode-switch [role="radio"]');
+    const segmentMetrics = await modeSegments.evaluateAll(nodes => nodes.map(node => {
+      const segment = node.getBoundingClientRect();
+      const label = node.querySelector('.lg-tab-text')!.getBoundingClientRect();
+      return { width: segment.width, center: (segment.left + segment.right) / 2, labelCenter: (label.left + label.right) / 2 };
+    }));
+    expect(Math.abs(segmentMetrics[0].width - segmentMetrics[1].width)).toBeLessThanOrEqual(0.5);
+    const switchWidth = (await sidebar.locator('.sidebar-mode-switch').first().boundingBox())!.width;
+    expect(Math.abs(switchWidth - segmentMetrics.reduce((sum, segment) => sum + segment.width, 0))).toBeLessThanOrEqual(1);
+    for (const segment of segmentMetrics) expect(Math.abs(segment.center - segment.labelCenter)).toBeLessThanOrEqual(1);
     await expect(search).toBeVisible(); await expect(create).toBeVisible();
     const { inputBox, buttonBox } = await sidebar.evaluate(node => ({
       inputBox: node.querySelector('.lg-input')!.getBoundingClientRect().toJSON(),

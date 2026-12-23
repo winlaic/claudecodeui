@@ -48,7 +48,7 @@ export default function SessionNotificationSettings({ preferences, onChange, isD
           aria-label={t('notifications.sessionCards.duration')}
           value={preferences.inAppDurationSeconds}
           onChange={event => onChange({ ...preferences, inAppDurationSeconds: Number(event.target.value) as NotificationPreferencesState['inAppDurationSeconds'] })}
-          className="h-9 w-40 appearance-none rounded-md border border-border bg-background pl-3 pr-9 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
+          className="h-9 w-auto appearance-none rounded-md border border-border bg-background pl-3 pr-9 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
         >
           {[5, 10, 30, 0].map(seconds => <option key={seconds} value={seconds}>{t(`notifications.sessionCards.durationOptions.${seconds}`)}</option>)}
         </select>

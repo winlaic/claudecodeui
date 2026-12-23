@@ -45,7 +45,7 @@ export default function SidebarModeTabs({
           <Tooltip key={mode} content={label} position="top">
             <Button
               type="button"
-              size="md"
+              size="lg"
               icon={<span className="relative flex"><Icon />{mode === 'running' && runningSessionsCount > 0 && (
                 <span className="absolute -right-2 -top-2 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-semibold leading-none text-white ring-1 ring-background">
                   {runningBadgeText}
@@ -57,7 +57,7 @@ export default function SidebarModeTabs({
               onClick={() => onSearchModeChange(mode)}
               tint={searchMode === mode ? 'var(--lg-fill)' : undefined}
               className="sidebar-glass-action shrink-0"
-              style={{ borderRadius: 10 }}
+              style={{ borderRadius: '50%' }}
             />
           </Tooltip>
         ))}
