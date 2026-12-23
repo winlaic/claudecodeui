@@ -21,10 +21,17 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await expect(page.locator('[data-slot="prompt-input-placeholder"]')).toHaveCSS('filter', /drop-shadow/);
     await expect(page.locator('.composer-controls-menu-trigger')).toHaveCSS('text-shadow', halo);
     await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('text-shadow', 'none');
-    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', /drop-shadow/);
+    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', 'none');
+    await expect(page.locator('.composer-send-primary')).toHaveCSS('text-shadow', 'none');
+    await expect(page.locator('[data-slot="composer-attachment-trigger"] svg')).toHaveCSS('filter', /drop-shadow/);
     await expect(page.locator('.liquid-main')).toHaveCSS('text-shadow', 'none');
     if (width < 768) await page.getByRole('button', { name: 'Open menu', exact: true }).click();
     const search = page.locator('.sidebar-material .lg-input input');
+    const create = page.locator('.sidebar-material').getByRole('button', { name: 'Create new project', exact: true });
+    await expect(create.locator('svg')).toHaveCSS('filter', 'none');
+    await expect(create).toHaveCSS('text-shadow', 'none');
+    await expect(page.locator('.sidebar-material [data-glass-halo="off"] svg')).toHaveCSS('filter', 'none');
+    await expect(page.locator('.sidebar-material button:has(svg.lucide-refresh-cw) svg').first()).toHaveCSS('filter', /drop-shadow/);
     await expect(search).toHaveCSS('filter', /drop-shadow/);
     expect(await search.evaluate(node => getComputedStyle(node, '::placeholder').textShadow)).toBe('none');
     await expect(page.locator('.sidebar-mode-switch .lg-tab-text').first()).toHaveCSS('text-shadow', halo);
@@ -59,6 +66,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await expect(scroller).toHaveCSS('overflow', 'auto');
     // Locator screenshots wait for the composer's height animation before measuring the pixel strip.
     await surface.screenshot({ path: `tmp/glass-content-halo-${width}-${theme}-10x.png` });
+    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', 'none');
     const rect = (await scroller.boundingBox())!;
     // Pixels outside the scrollport catch an actual clipped halo even if CSS reports a filter.
     const clip = { x: Math.floor(rect.x - 5), y: Math.ceil(rect.y + 10), width: 5, height: 20 };

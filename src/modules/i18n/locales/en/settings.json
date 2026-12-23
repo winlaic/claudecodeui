@@ -305,7 +305,7 @@
       },
       "textHalo": {
         "label": "Text and icon halo strength",
-        "description": "Improve contrast for text, placeholders and icons on glass using the theme color. 1× is the default; up to 10×. Zero disables it completely."
+        "description": "Improve contrast for text, placeholders and icons on glass using the theme color. Tinted buttons are excluded. 1× is the default; up to 10×. Zero disables it completely."
       },
       "tintOpacity": {
         "label": "Tint transparency",

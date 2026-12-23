@@ -38,6 +38,12 @@
 .lg-tab-bar:not([data-away]) .lg-tab[data-selected] > .lg-tab-face .lg-tab-text {
   text-shadow: none;
 }
+/* Filled/tinted controls supply their own contrast; custom-painted controls opt out with the same rule. */
+:is(.lg-button:is([data-variant="filled"], [data-tint], [data-destructive]), [data-glass-halo="off"]) {
+  --glass-text-halo: none;
+  --glass-content-halo: none;
+  text-shadow: none;
+}
 
 @layer base {
   :root {

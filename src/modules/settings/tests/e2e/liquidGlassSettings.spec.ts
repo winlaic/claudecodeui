@@ -59,7 +59,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await expect(halo).toHaveValue('1');
     await halo.fill('10');
     await expect(page.locator('.composer-editor .cm-scroller')).toHaveCSS('filter', /drop-shadow/);
-    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', /drop-shadow/);
+    await expect(page.locator('.composer-send-primary svg').first()).toHaveCSS('filter', 'none');
     await expect(preset).toContainText('Custom');
     await halo.fill('0');
     await expect(editor.locator('.cm-line').first()).toHaveCSS('text-shadow', 'none');

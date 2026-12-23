@@ -27,6 +27,7 @@ it('uses one icon-only circular primary button for Send', () => {
   const send = screen.getByRole('button', { name: 'Send' });
   expect(send.className).toContain('composer-send-primary');
   expect(send.className).toContain('lg-glass');
+  expect(send.getAttribute('data-glass-halo')).toBe('off');
   expect(send.querySelector('.lucide-send-horizontal, .lucide-send')).not.toBeNull();
   expect(screen.queryByRole('button', { name: 'Send options' })).toBeNull();
   fireEvent.submit(send.closest('form')!);
@@ -44,11 +45,13 @@ it('clicking the running primary action steers while the same control owns conte
 it('keeps stop and steer icon layers mounted for a reversible crossfade', () => {
   const view = controls({ state: 'responding', hasInput: false });
   const primary = screen.getByRole('button', { name: 'Stop' });
+  expect(primary.getAttribute('data-glass-halo')).toBe('off');
   const stop = primary.querySelector('[data-action="stop"]');
   const steer = primary.querySelector('[data-action="steer"]');
   expect(stop?.getAttribute('data-active')).toBe('true');
   view.rerender({ hasInput: true, canSteer: true });
   expect(screen.getByRole('button', { name: 'Steer' })).toBe(primary);
+  expect(primary.getAttribute('data-glass-halo')).toBe('off');
   expect(primary.querySelector('[data-action="stop"]')).toBe(stop);
   expect(steer?.getAttribute('data-active')).toBe('true');
   view.rerender({ hasInput: false });

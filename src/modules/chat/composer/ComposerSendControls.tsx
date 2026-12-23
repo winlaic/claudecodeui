@@ -47,6 +47,7 @@ export default function ComposerSendControls({
       state={state === 'responding' ? 'responding' : 'background'} hasInput={hasInput} hasText={hasText}
       canAbortSession={canAbortSession} supportsSideQuestions={supportsSideQuestions} onSelect={onSelect}>
       <PromptInputSubmit type={state === 'idle' || state === 'background' ? 'submit' : 'button'}
+        data-glass-halo="off"
         variant="glass" destructive={stopsTurn}
         style={{ color: '#fff', '--lg-glass': `color-mix(in srgb, ${glassTint} 86%, transparent)`,
           '--lg-glass-active': `color-mix(in srgb, ${glassTint} 92%, transparent)` } as CSSProperties}
