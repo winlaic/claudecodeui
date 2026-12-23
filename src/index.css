@@ -578,15 +578,15 @@
     opacity: 1 !important;
   }
 
-  /* Glisse handles touch states itself; inheriting opacity makes disabled glass opaque after a tap. */
-  button:not(.lg-glass):hover,
-  [role="button"]:not(.lg-glass):hover,
-  .cursor-pointer:not(.lg-glass):hover,
-  a:not(.lg-glass):hover,
-  .hover\:bg-gray-50:not(.lg-glass):hover,
-  .hover\:bg-gray-100:not(.lg-glass):hover,
-  .hover\:text-gray-900:not(.lg-glass):hover,
-  .hover\:opacity-100:not(.lg-glass):hover {
+  /* Glisse owns touch states; inheriting the background paints a sidebar row's highlight twice. */
+  button:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  [role="button"]:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  .cursor-pointer:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  a:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  .hover\:bg-gray-50:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  .hover\:bg-gray-100:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  .hover\:text-gray-900:not(.lg-glass, [data-lg-sidebar-row]):hover,
+  .hover\:opacity-100:not(.lg-glass, [data-lg-sidebar-row]):hover {
     background-color: inherit !important;
     color: inherit !important;
     opacity: inherit !important;
