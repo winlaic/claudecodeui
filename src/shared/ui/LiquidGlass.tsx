@@ -68,7 +68,6 @@ export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof 
       root.style.setProperty('--app-menu-max-width', `${Math.max(0, start ? right - rect.left - 8 : rect.right - left - 8)}px`);
     };
     // Constrain the content before Glisse measures its opening animation, including keyboard activation.
-    fit();
     root.addEventListener('pointerdown', fit, true);
     root.addEventListener('keydown', fit, true);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);

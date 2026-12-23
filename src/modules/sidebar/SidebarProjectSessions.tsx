@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { CheckSquare, ChevronRight, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
@@ -68,7 +68,7 @@ function SessionListSkeleton() {
 }
 
 /** Rendered by SidebarProjectItem to show an expanded project's sessions, delegating each row to SidebarSessionItem. */
-export default function SidebarProjectSessions({
+function SidebarProjectSessions({
   project,
   isExpanded,
   includeOffPagePins = true,
@@ -359,3 +359,5 @@ export default function SidebarProjectSessions({
     </div>
   );
 }
+
+export default memo(SidebarProjectSessions);

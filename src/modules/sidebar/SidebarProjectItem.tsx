@@ -74,14 +74,9 @@ function SidebarProjectItem({
   const renameInputRef = useRef<HTMLInputElement>(null);
   const saveProjectName = () => onSaveProjectName(project.projectId, renameDraft);
   const toggleProject = () => onToggleProject(project.projectId);
-  // Retain rows through the closing transition, then release their DOM.
+  // Reuse visited rows; remounting their glass menus stalls the next disclosure animation.
   const [retainSessions, setRetainSessions] = useState(isExpanded);
   if (isExpanded && !retainSessions) setRetainSessions(true);
-  useEffect(() => {
-    if (isExpanded || !retainSessions) return;
-    const timer = window.setTimeout(() => setRetainSessions(false), 350);
-    return () => window.clearTimeout(timer);
-  }, [isExpanded, retainSessions]);
 
   useEffect(() => {
     if (!isEditing) return;

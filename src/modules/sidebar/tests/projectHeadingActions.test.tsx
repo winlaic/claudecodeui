@@ -67,11 +67,12 @@ it('preserves inline rename save and cancel after the menu hands over focus', ()
   expect(callbacks.onCancelEditingProject).toHaveBeenCalledOnce();
 });
 
-it('retains rows only through collapse, hides them from interaction, and reopens without a stale timer', () => {
+it('reuses visited rows after collapse while hiding them from interaction', () => {
   vi.useFakeTimers();
   try {
     const callbacks = props();
     const view = render(<SidebarProjectItem {...callbacks} isExpanded />);
+    const session = view.container.querySelector('a');
     const arrow = view.container.querySelector('.sidebar-project-chevron');
     expect(arrow?.classList.contains('rotate-90')).toBe(true);
     view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
@@ -84,7 +85,7 @@ it('retains rows only through collapse, hides them from interaction, and reopens
     expect(view.container.querySelector('.sidebar-project-sessions')?.hasAttribute('inert')).toBe(false);
     view.rerender(<SidebarProjectItem {...callbacks} isExpanded={false} />);
     act(() => vi.advanceTimersByTime(350));
-    expect(view.container.querySelector('a')).toBeNull();
+    expect(view.container.querySelector('a')).toBe(session);
     expect(arrow?.classList.contains('rotate-90')).toBe(false);
   } finally { vi.useRealTimers(); }
 });
