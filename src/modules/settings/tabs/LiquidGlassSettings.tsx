@@ -41,7 +41,7 @@ export default function LiquidGlassSettings() {
       </Button>
     </div>
     <SettingsCard divided>
-      {(Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>).map(key => {
+      {(Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>).filter(key => key !== 'tintOpacity').map(key => {
         const control = LIQUID_GLASS_CONTROLS[key];
         return <SettingsRow key={key} label={text(`${key}.label`)} description={text(`${key}.description`)}
           className="flex-col items-stretch gap-2 [&>div:last-child]:w-full">

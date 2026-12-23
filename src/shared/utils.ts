@@ -47,7 +47,7 @@ export function isLiquidGlassRefractionDisabled(preferences: LiquidGlassPreferen
 export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): string {
   const opacity = preferences.tintOpacity;
   const alpha = (fallback: number) => Math.round((opacity ?? fallback) * 255 / 100).toString(16).padStart(2, '0');
-  const declarations: string[] = [`--lg-glass:#edf4ff${alpha(72)}`];
+  const declarations: string[] = [`--lg-glass:#ffffff${alpha(72)}`];
   for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
     const value = preferences[key];
     const { property, unit } = LIQUID_GLASS_CONTROLS[key];
