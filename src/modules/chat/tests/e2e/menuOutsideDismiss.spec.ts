@@ -51,69 +51,77 @@ for (const touch of [false, true]) test(`outside menu dismissal consumes the fir
   const press = async () => touch ? target.tap() : target.click();
   for (const name of ['Select model, approval policy and reasoning effort', 'Schedule this message', 'Background activity', 'Show all commands', 'Send options']) {
     await test.step(name, async () => {
-    const trigger = name === 'Send options' ? page.locator('.composer-send-primary') : page.getByRole('button', { name, exact: true });
-    const open = async () => {
-      if (name === 'Send options') {
-        if (touch) {
-          const box = (await trigger.boundingBox())!;
-          // Hold a touch pointer past Glisse's long-press threshold without clicking Send.
-          await trigger.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 7,
-            clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 });
-        } else await trigger.click({ button: 'right' });
-      } else await trigger.click();
-    };
-    await open();
-    const menu = name === 'Background activity' ? page.getByRole('dialog', { name })
-      : name === 'Show all commands' ? page.getByRole('listbox', { name: 'Available commands' }) : page.getByRole('menu');
-    await expect(menu).toBeVisible();
-    await expect(menu).not.toHaveAttribute('data-morphing');
-    await target.evaluate(node => { for (const name of ['presses', 'pointerdown', 'mousedown', 'touchstart', 'click']) (node as HTMLElement).dataset[name] = '0'; });
-    await press();
-    await expect(menu).toHaveCount(0);
-    await expect(target).toHaveAttribute('data-presses', '0');
-    await expect(target).toHaveAttribute('data-pointerdown', '0');
-    await expect(target).toHaveAttribute('data-mousedown', '0');
-    await expect(target).toHaveAttribute('data-touchstart', '0');
-    await press();
-    await expect(target).toHaveAttribute('data-presses', '1');
-    await expect(editor).toContainText('Keep this draft');
-    if (name !== 'Send options') {
+      const trigger = name === 'Send options' ? page.locator('.composer-send-primary') : page.getByRole('button', { name, exact: true });
+      const open = async () => {
+        if (name === 'Send options') {
+          if (touch) {
+            const box = (await trigger.boundingBox())!;
+            // Hold a touch pointer past Glisse's long-press threshold without clicking Send.
+            await trigger.dispatchEvent('pointerdown', { pointerType: 'touch', isPrimary: true, pointerId: 7,
+              clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 });
+          } else await trigger.click({ button: 'right' });
+        } else await trigger.click();
+      };
       await open();
+      const menu = name === 'Background activity' ? page.getByRole('dialog', { name })
+        : name === 'Show all commands' ? page.getByRole('listbox', { name: 'Available commands' }) : page.getByRole('menu');
       await expect(menu).toBeVisible();
       await expect(menu).not.toHaveAttribute('data-morphing');
-      await page.keyboard.press('Escape');
+      await target.evaluate(node => { for (const name of ['presses', 'pointerdown', 'mousedown', 'touchstart', 'click']) (node as HTMLElement).dataset[name] = '0'; });
+      await press();
       await expect(menu).toHaveCount(0);
-      await open();
-      await expect(menu).toBeVisible();
-      await expect(menu).not.toHaveAttribute('data-morphing');
-      if (name === 'Select model, approval policy and reasoning effort') {
-        await menu.getByRole('menuitem', { name: /^Model/ }).click({ timeout: 10_000 });
-        await expect(menu.getByRole('menuitem', { name: 'Back to settings', exact: true })).toBeVisible();
-        await press();
+      await expect(target).toHaveAttribute('data-presses', '0');
+      await expect(target).toHaveAttribute('data-pointerdown', '0');
+      await expect(target).toHaveAttribute('data-mousedown', '0');
+      await expect(target).toHaveAttribute('data-touchstart', '0');
+      await press();
+      await expect(target).toHaveAttribute('data-presses', '1');
+      await expect(editor).toContainText('Keep this draft');
+      if (name !== 'Send options') {
+        await open();
+        await expect(menu).toBeVisible();
+        await expect(menu).not.toHaveAttribute('data-morphing');
+        await page.keyboard.press('Escape');
         await expect(menu).toHaveCount(0);
-        await expect(target).toHaveAttribute('data-presses', '1');
-      } else if (name !== 'Show all commands') {
-        // These popovers leave their trigger exposed and must still toggle on a second press.
-        await trigger.click();
-        await expect(menu).toHaveCount(0);
-      } else {
-        // The command list can cover its trigger on a short viewport; outside dismissal remains available.
-        await press();
-        await expect(menu).toHaveCount(0);
-        await expect(target).toHaveAttribute('data-presses', '1');
+        await open();
+        await expect(menu).toBeVisible();
+        await expect(menu).not.toHaveAttribute('data-morphing');
+        if (name === 'Select model, approval policy and reasoning effort') {
+          await menu.getByRole('menuitem', { name: /^Model/ }).click({ timeout: 10_000 });
+          await expect(menu.getByRole('menuitem', { name: 'Back to settings', exact: true })).toBeVisible();
+          await menu.getByRole('menuitem', { name: 'Back to settings', exact: true }).click();
+          await expect(menu.getByRole('menuitem', { name: /^Model/ })).toBeVisible();
+          await press();
+          await expect(menu).toHaveCount(0);
+          await expect(target).toHaveAttribute('data-presses', '1');
+        } else if (name !== 'Show all commands') {
+          // These popovers leave their trigger exposed and must still toggle on a second press.
+          await trigger.click();
+          await expect(menu).toHaveCount(0);
+        } else {
+          // The command list can cover its trigger on a short viewport; outside dismissal remains available.
+          await press();
+          await expect(menu).toHaveCount(0);
+          await expect(target).toHaveAttribute('data-presses', '1');
+        }
       }
-    }
     });
   }
   const commandsBadge = page.getByRole('button', { name: 'Show all commands', exact: true }).locator('.composer-count-badge');
   const activityBadge = page.getByRole('button', { name: 'Background activity', exact: true }).locator('.composer-count-badge');
   await expect(activityBadge).toBeVisible();
-  for (const badge of [commandsBadge, activityBadge]) {
-    await expect(badge).toHaveCSS('text-shadow', 'none');
-    await expect(badge).toHaveCSS('filter', 'none');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(theme => {
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+    }, theme);
+    for (const badge of [commandsBadge, activityBadge]) {
+      await expect(badge).toHaveCSS('text-shadow', 'none');
+      await expect(badge).toHaveCSS('filter', 'none');
+    }
+    expect(await commandsBadge.evaluate(node => getComputedStyle(node).backgroundColor))
+      .toBe(await activityBadge.evaluate(node => getComputedStyle(node).backgroundColor));
   }
-  expect(await commandsBadge.evaluate(node => getComputedStyle(node).backgroundColor))
-    .toBe(await activityBadge.evaluate(node => getComputedStyle(node).backgroundColor));
   await page.screenshot({ path: `tmp/menu-dismiss-${touch ? 'touch' : 'mouse'}.png` });
   await context.close();
 });

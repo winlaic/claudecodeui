@@ -75,7 +75,7 @@ export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof 
     const trigger = root.querySelector('button')!;
     const dismiss = listenForOutsideMenuPress(
       () => trigger.getAttribute('aria-expanded') === 'true' ? [root] : null,
-      () => trigger.click(),
+      () => root.querySelector('.lg-menu-card')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })),
     );
     let wasOpen = false;
     const syncOpen = () => {
