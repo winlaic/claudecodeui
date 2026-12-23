@@ -110,7 +110,7 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await dialog.getByRole('button', { name: 'Restore defaults' }).click();
     await expect(dialog.getByRole('button', { name: 'Restore defaults' })).toBeDisabled();
     await expect(dialog.getByRole('slider', { name: 'Text and icon halo strength', exact: true })).toHaveValue('1');
-    await expect.poll(() => page.locator('style[data-liquid-glass-settings]').evaluate(el => el.textContent)).toContain('--lg-glass:#ffffff00');
+    await expect.poll(() => page.locator('style[data-liquid-glass-settings]').evaluate(el => el.textContent)).toContain('--glass-theme-tint:#ffffff00');
     await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.liquidGlassDesktop).toMatchObject({ preset: 'full', blur: 1.5, tintOpacity: 100 });
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-composer-glass]')).toHaveCSS('--lg-blur', originalBlur);

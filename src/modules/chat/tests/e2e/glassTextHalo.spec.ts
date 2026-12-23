@@ -14,8 +14,15 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/session/e2e-main');
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const color = theme === 'dark' ? '23, 31, 48' : '255, 255, 255';
-    const halo = `rgba(${color}, 0.8) 0px 0px 1.5px, rgba(${color}, 0.5) 0px 0px 5px`;
+    const haloFor = async (tint: string) => page.evaluate(tint => {
+      const probe = document.createElement('span');
+      probe.style.textShadow = `0 0 1.5px rgb(from ${tint} r g b / .8), 0 0 5px rgb(from ${tint} r g b / .5)`;
+      document.body.append(probe);
+      const shadow = getComputedStyle(probe).textShadow;
+      probe.remove();
+      return shadow;
+    }, tint);
+    const halo = await haloFor(theme === 'dark' ? '#26384f' : '#ffffff');
     const editor = page.locator('[data-slot="composer-text-input"]');
     await editor.clear();
     await expect(page.locator('[data-slot="prompt-input-placeholder"]')).toHaveCSS('filter', /drop-shadow/);
@@ -34,7 +41,23 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await expect(page.locator('.sidebar-material button:has(svg.lucide-refresh-cw) svg').first()).toHaveCSS('filter', /drop-shadow/);
     await expect(search).toHaveCSS('filter', /drop-shadow/);
     expect(await search.evaluate(node => getComputedStyle(node, '::placeholder').textShadow)).toBe('none');
-    await expect(page.locator('.sidebar-mode-switch .lg-tab-text').first()).toHaveCSS('text-shadow', halo);
+    const sidebarTint = await page.locator('.lg-sidebar-panel').evaluate(node => getComputedStyle(node).getPropertyValue('--lg-sidebar-glass'));
+    const sidebarHalo = await haloFor(sidebarTint);
+    await expect(page.locator('.sidebar-mode-switch .lg-tab-text').first()).toHaveCSS('text-shadow', sidebarHalo);
+    await expect(page.locator('.sidebar-project-title').first()).toHaveCSS('text-shadow', sidebarHalo);
+    const panel = page.locator('.lg-sidebar-panel');
+    await panel.evaluate(node => (node as HTMLElement).style.setProperty('--lg-sidebar-glass', '#65778799'));
+    await expect(page.locator('.sidebar-project-title').first()).toHaveCSS('text-shadow', await haloFor('#65778799'));
+    await panel.evaluate(node => (node as HTMLElement).style.removeProperty('--lg-sidebar-glass'));
+    const heading = page.locator('.sidebar-project-surface').first();
+    await heading.hover();
+    await heading.getByRole('button', { name: 'Project options', exact: true }).click();
+    const sidebarMenu = page.getByRole('menu');
+    await expect(sidebarMenu).not.toHaveAttribute('data-morphing');
+    await expect(sidebarMenu.locator('.lg-menu-item').first()).toHaveCSS('text-shadow', halo);
+    await page.keyboard.press('Escape');
+    await expect(sidebarMenu).toHaveCount(0);
+    await page.locator('.sidebar-material').screenshot({ path: `tmp/glass-sidebar-halo-${width}-${theme}.png` });
     if (width < 768) {
       await page.getByRole('button', { name: 'Close sidebar', exact: true }).click({ position: { x: width - 10, y: 200 } });
       await expect(page.locator('.sidebar-material')).toBeHidden();

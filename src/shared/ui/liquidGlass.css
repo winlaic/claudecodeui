@@ -7,13 +7,12 @@
   border-radius: inherit;
 }
 
-/* Theme-aware content contrast leaves the glass's backdrop optics untouched. */
-:root, [data-theme="light"] {
-  --glass-text-halo-color: 255 255 255;
+/* Transparent controls inherit their container's tint; floating content starts a new glass surface. */
+:root, .lg-menu-content, .lg-combobox-list, .composer-input-layout {
+  --glass-text-halo-color: var(--glass-theme-tint);
 }
-.dark, [data-theme="dark"] {
-  --glass-text-halo-color: 23 31 48;
-}
+.lg-sidebar-panel { --glass-text-halo-color: var(--lg-sidebar-glass); }
+.lg-glass[data-tint] { --glass-text-halo-color: var(--lg-tint); }
 :is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) {
   text-shadow: var(--glass-text-halo, none);
 }

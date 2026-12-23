@@ -19,10 +19,10 @@ test('untrusted persisted values are bounded, invalid CSS and unknown properties
   expect(normalizeLiquidGlassPreferences({ blur: 200, bend: -20, dispersion: NaN, depth: Infinity, zoom: '2', shine: -1,
     tint: '#11223388', corners: 'bad', stretch: 'normal', extra: true })).toEqual({ blur: 32, bend: -3, shine: 0, stretch: 'normal' });
   for (const value of [null, [], false, 'bad']) expect(normalizeLiquidGlassPreferences(value)).toEqual({});
-  expect(liquidGlassPreferenceCss({})).toContain('--lg-glass:#ffffff00');
-  expect(liquidGlassPreferenceCss({})).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384f00}");
-  expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain('--lg-glass:#ffffff94');
-  expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384f94}");
+  expect(liquidGlassPreferenceCss({})).toContain('--glass-theme-tint:#ffffff00');
+  expect(liquidGlassPreferenceCss({})).toContain("[data-theme='dark']{--glass-theme-tint:#26384f00}");
+  expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain('--glass-theme-tint:#ffffff94');
+  expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain("[data-theme='dark']{--glass-theme-tint:#26384f94}");
   expect(normalizeLiquidGlassPreferences({ tintOpacity: 140 }).tintOpacity).toBe(100);
   expect(LIQUID_GLASS_FULL_EFFECTS).toMatchObject({ blur: 1.5, tintOpacity: 100 });
   expect(LIQUID_GLASS_LOW_EFFECTS).toMatchObject({ blur: 1.5, tintOpacity: 100, bend: 0 });
@@ -43,7 +43,7 @@ test('live overrides persist through the existing store and reset only removes g
   expect(result.current.preferences).toMatchObject({ bend: 1, blur: 1.5, tintOpacity: 100, preset: 'custom' });
   act(() => result.current.updatePreferences(null));
   expect(readUserPreference('uiPreferences', {})).toEqual({ keepProjectsExpanded: true, futureSetting: 42 });
-  expect(appearance.container.textContent).toContain('--lg-glass:#ffffff00');
+  expect(appearance.container.textContent).toContain('--glass-theme-tint:#ffffff00');
 });
 
 test('automatic enum selection removes that override and reset preserves unrelated preferences', () => {
@@ -73,9 +73,9 @@ test('text halo is bounded, disabled at zero and persists independently by devic
   expect(normalizeLiquidGlassPreferences({ textHalo: -1 })).toEqual({ textHalo: 0 });
   expect(normalizeLiquidGlassPreferences({ textHalo: NaN })).toEqual({});
   expect(snapLiquidGlassValue('textHalo', 0.05)).toBe(0);
-  expect(liquidGlassPreferenceCss({ textHalo: 0 })).toContain(':root{--glass-text-halo:none;--glass-content-halo:none}');
+  expect(liquidGlassPreferenceCss({ textHalo: 0 })).toContain('{--glass-text-halo:none;--glass-content-halo:none}');
   expect(liquidGlassPreferenceCss({ textHalo: 10 }).match(/drop-shadow\(/g)).toHaveLength(11);
-  expect(liquidGlassPreferenceCss({ textHalo: 0.5 })).toContain('1.5px rgb(var(--glass-text-halo-color) / 0.4)');
+  expect(liquidGlassPreferenceCss({ textHalo: 0.5 })).toContain('1.5px rgb(from var(--glass-text-halo-color) r g b / 0.4)');
   const desktop = renderHook(() => useLiquidGlassPreferences());
   act(() => desktop.result.current.updatePreferences({ textHalo: 2.5 }));
   expect(desktop.result.current.preset).toBe('custom');
@@ -123,7 +123,7 @@ test('phones and tablets default to low effects, can opt into full, and reset on
   expect(mobile.result.current.preset).toBe('full');
   expect(mobile.result.current.isDefault).toBe(false);
   expect(document.documentElement.hasAttribute('data-glisse-refraction')).toBe(false);
-  expect(appearance.container.textContent).toContain("[data-theme='dark'] .lg-glass{--lg-glass:#26384f00}");
+  expect(appearance.container.textContent).toContain("[data-theme='dark']{--glass-theme-tint:#26384f00}");
   act(() => mobile.result.current.updatePreferences({ blur: 8 }));
   expect(mobile.result.current.preset).toBe('custom');
   act(() => mobile.result.current.updatePreferences(null));

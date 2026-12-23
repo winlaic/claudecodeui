@@ -78,7 +78,7 @@ export function isLiquidGlassRefractionDisabled(preferences: LiquidGlassPreferen
 export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): string {
   const opacity = preferences.tintOpacity;
   const alpha = () => Math.round((100 - (opacity ?? 100)) * 255 / 100).toString(16).padStart(2, '0');
-  const declarations: string[] = [`--lg-glass:#ffffff${alpha()}`];
+  const declarations: string[] = ['--lg-glass:var(--glass-theme-tint)'];
   for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
     if (key === 'textHalo') continue;
     const value = preferences[key];
@@ -87,12 +87,13 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   }
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
-  let css = `:root .lg-glass{${declarations.join(';')}}:root[data-theme='dark'] .lg-glass{--lg-glass:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']) .lg-glass{--lg-glass:#26384f${alpha()}}}`;
+  let css = `:root{--glass-theme-tint:#ffffff${alpha()}}:root[data-theme='dark']{--glass-theme-tint:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']){--glass-theme-tint:#26384f${alpha()}}}:root .lg-glass{${declarations.join(';')}}`;
   const halo = preferences.textHalo ?? LIQUID_GLASS_CONTROLS.textHalo.initial;
   // Strength adds dense close shadows instead of diluting contrast with a wider blur; zero removes all work.
-  const shadows = Array.from({ length: Math.ceil(halo) }, (_, i) => `0 0 1.5px rgb(var(--glass-text-halo-color) / ${0.8 * Math.min(1, halo - i)})`);
-  if (halo > 0) shadows.push(`0 0 5px rgb(var(--glass-text-halo-color) / ${0.5 * Math.min(1, halo)})`);
-  css += `:root{--glass-text-halo:${shadows.join(',') || 'none'};--glass-content-halo:${shadows.map(shadow => `drop-shadow(${shadow})`).join(' ') || 'none'}}`;
+  const shadows = Array.from({ length: Math.ceil(halo) }, (_, i) => `0 0 1.5px rgb(from var(--glass-text-halo-color) r g b / ${0.8 * Math.min(1, halo - i)})`);
+  if (halo > 0) shadows.push(`0 0 5px rgb(from var(--glass-text-halo-color) r g b / ${0.5 * Math.min(1, halo)})`);
+  // Resolve colour at each material boundary; a root-resolved shadow cannot follow a nested sidebar or menu tint.
+  css += `:where(:root,.lg-glass,.lg-menu-content,.lg-tab-text,.lg-combobox-list,.composer-input-layout){--glass-text-halo:${shadows.join(',') || 'none'};--glass-content-halo:${shadows.map(shadow => `drop-shadow(${shadow})`).join(' ') || 'none'}}`;
   // Menus need Glisse's native frost to separate two layers of text; an explicit zero still disables blur.
   if (preferences.blur !== undefined) css += `:root .lg-menu-surface{--lg-blur:${preferences.blur === 0 ? 0 : Math.max(12, preferences.blur)}px}`;
   // Removing blur() avoids scheduling even a zero-radius backdrop blur.
