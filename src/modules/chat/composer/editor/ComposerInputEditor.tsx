@@ -87,8 +87,13 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
     const view = new EditorView({ parent: host.current, state });
     viewRef.current = view;
     inputElement.current = view.contentDOM;
-    if (latest.current.autoFocus) view.focus();
+    const layout = view.dom.closest<HTMLElement>('.composer-input-layout');
+    const phoneLayout = window.matchMedia('(max-width: 767px)');
     const resize = () => {
+      if (phoneLayout.matches && (view.hasFocus || latest.current.layoutExpanded && layout?.contains(document.activeElement))) {
+        latest.current.onExpandedChange(true);
+        return;
+      }
       if (view.state.doc.length === 0) {
         latest.current.onExpandedChange(false);
         return;
@@ -103,7 +108,6 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
         return;
       }
       // After the layout opens up, keep it open until the text fits back into the controls' one-line lane.
-      const layout = view.dom.closest<HTMLElement>('.composer-input-layout');
       const attachment = layout?.querySelector<HTMLElement>('[data-slot="composer-attachment-trigger"]');
       const trailing = layout?.querySelector<HTMLElement>('[data-slot="composer-input-trailing"]');
       const line = view.dom.querySelector('.cm-line');
@@ -116,11 +120,24 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
       latest.current.onExpandedChange(range.getBoundingClientRect().width > inlineWidth);
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    let focusFrame = 0;
+    const afterFocus = () => {
+      cancelAnimationFrame(focusFrame);
+      focusFrame = requestAnimationFrame(resize);
+    };
+    layout?.addEventListener('focusin', resize);
+    layout?.addEventListener('focusout', afterFocus);
+    phoneLayout.addEventListener('change', resize);
     observer?.observe(view.dom);
+    if (latest.current.autoFocus) view.focus();
     resize();
     return () => {
       writePasteDraft(scope, view.state.doc.toString(), view.state.field(field).fragments);
       observer?.disconnect();
+      cancelAnimationFrame(focusFrame);
+      layout?.removeEventListener('focusin', resize);
+      layout?.removeEventListener('focusout', afterFocus);
+      phoneLayout.removeEventListener('change', resize);
       if (inputElement.current === view.contentDOM) inputElement.current = null;
       viewRef.current = null;
       fieldRef.current = null;
