@@ -179,7 +179,9 @@
 .sidebar-action-menu .lg-menu-card { width: max-content; min-width: min(180px, var(--app-menu-max-width, 180px)); }
 .sidebar-action-menu .lg-menu-item { white-space: normal; }
 /* An open menu may cross expanded group rows; the sidebar scroll port remains its boundary. */
-.lg-sidebar-collapse:not([data-lg-collapsed]) > :has(.lg-menu-card[data-phase='open'], .lg-menu-card[data-phase='leaving']) { overflow: visible; }
+.lg-sidebar-collapse:not([data-lg-collapsed]) > :has(.lg-menu-card[data-phase='open'], .lg-menu-card[data-phase='leaving']) { min-width: 0; overflow: visible; }
+/* Keep sibling pins and action buttons below the row hosting an open menu. */
+.sidebar-session-row { z-index: 0; }
 .sidebar-material :is(.lg-sidebar-menu-item, .sidebar-session-row):has(.lg-menu-card[data-phase='open'], .lg-menu-card[data-phase='leaving']) { z-index: 1; }
 .sidebar-provider-icon { display: inline-flex; flex: none; width: 14px; height: 14px; opacity: .75; }
 .sidebar-provider-icon > svg { width: 100%; height: 100%; }
