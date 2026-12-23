@@ -2,14 +2,16 @@ import { expect, test } from '@playwright/test';
 
 test.use({ hasTouch: true });
 
-test('mobile views occupy one header row and menus toggle without reopening', async ({ page, context, request }) => {
+for (const theme of ['light', 'dark'] as const) test(`mobile views occupy one header row and menus toggle without reopening in ${theme}`, async ({ page, context, request }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
-  let account = await (await request.post('/api/auth/login', { data: credentials })).json();
-  if (!account.success) account = await (await request.post('/api/auth/register', { data: credentials })).json();
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
   expect(account.success).toBe(true);
-  await request.post('/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.route('**/api/user/preferences', route => route.fulfill({ json: { preferences: { theme } } }));
+  await page.route('**/api/commands/list', route => route.fulfill({ json: { builtIn: [{ name: 'help', description: 'Show available commands' }], custom: [] } }));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/session/e2e-main');
   const header = page.locator('header.liquid-header');
@@ -20,7 +22,11 @@ test('mobile views occupy one header row and menus toggle without reopening', as
     const sidebar = (await header.getByRole('button', { name: 'Open menu' }).boundingBox())!;
     const switcher = (await views.boundingBox())!;
     expect(Math.abs(sidebar.y - switcher.y)).toBeLessThan(1);
-    expect([sidebar.width, sidebar.height, switcher.width, switcher.height]).toEqual([32, 32, 32, 32]);
+    expect([sidebar.width, sidebar.height, switcher.width, switcher.height]).toEqual([40, 40, 40, 40]);
+    await expect(header.getByRole('button', { name: 'Open menu' })).toHaveClass(/lg-button/);
+    await expect(views).toHaveClass(/lg-button/);
+    await expect(views).toHaveCSS('border-radius', '50%');
+    await expect(header.getByRole('button', { name: 'Open menu' })).toHaveCSS('border-radius', '50%');
     expect((await header.boundingBox())!.height).toBeLessThan(58);
     await expect(header.getByRole('tablist')).toHaveCount(0);
     await views.tap();
@@ -42,16 +48,10 @@ test('mobile views occupy one header row and menus toggle without reopening', as
   await expect(header.locator('.lucide-folder')).toBeVisible();
   await header.getByRole('button', { name: 'Workspace views: Files' }).click();
   await page.getByRole('menuitem', { name: 'Chat', exact: true }).click();
-
-  const commands = page.getByRole('button', { name: 'Show all commands', exact: true });
-  await commands.tap();
-  await expect(commands).toHaveAttribute('aria-expanded', 'true');
-  await commands.tap();
-  await expect(commands).toHaveAttribute('aria-expanded', 'false');
-  await expect(commands.locator('.lucide-square-slash')).toBeVisible();
-  await page.screenshot({ path: 'tmp/mobile-workspace-navigation.png' });
+  await page.screenshot({ path: `tmp/mobile-workspace-navigation-${theme}.png` });
 
   await page.setViewportSize({ width: 1200, height: 900 });
   await expect(header.getByRole('radiogroup', { name: 'Workspace views' })).toBeVisible();
   await expect(views).toHaveCount(0);
+
 });

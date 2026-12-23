@@ -38,7 +38,8 @@ it('replaces the mobile tab row with one icon menu and updates it after selectio
   render(<Header />);
   expect(screen.queryByRole('tablist')).toBeNull();
   const trigger = screen.getByRole('button', { name: 'Workspace views: Chat' });
-  expect(trigger.className).toContain('h-8 w-8');
+  expect(trigger.classList.contains('lg-button')).toBe(true);
+  expect(trigger.style.borderRadius).toBe('50%');
   expect(trigger.querySelector('.lucide-message-square')).not.toBeNull();
   fireEvent.click(trigger);
   expect(screen.getByRole('menuitem', { name: 'Browser' })).toBeTruthy();

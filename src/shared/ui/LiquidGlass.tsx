@@ -19,7 +19,7 @@ export function LiquidGlassAppearance() {
   return <style data-liquid-glass-settings>{liquidGlassPreferenceCss(preferences)}</style>;
 }
 
-/** Chat and settings keep Glisse's button rendering and animations, refitting only when glass settings change. */
+/** Chat, workspace navigation and settings keep native Glisse buttons, refitting when glass settings change. */
 export const LiquidGlassButton = forwardRef<HTMLButtonElement, ComponentProps<typeof Button>>((props, ref) => {
   useLiquidGlassPreferences();
   return <Button {...props} ref={ref} />;

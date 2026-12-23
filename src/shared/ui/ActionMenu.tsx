@@ -37,7 +37,7 @@ type ActionMenuProps = {
   portal?: boolean;
   header?: React.ReactNode;
   onOpenChange?: (open: boolean) => void;
-  /** Chat export supplies its glass trigger while retaining this menu's focus and positioning behavior. */
+  /** Chat export and mobile workspace navigation supply glass triggers with this menu's focus and positioning. */
   renderTrigger?: (props: React.ButtonHTMLAttributes<HTMLButtonElement> & React.RefAttributes<HTMLButtonElement>) => React.ReactNode;
 };
 

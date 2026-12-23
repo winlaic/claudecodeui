@@ -4,7 +4,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ActionMenu } from '@/shared/ui';
-import { LiquidGlassSegmentedControl as SegmentedControl } from '@/shared/ui/LiquidGlass';
+import { LiquidGlassButton, LiquidGlassSegmentedControl as SegmentedControl } from '@/shared/ui/LiquidGlass';
 import { WORKSPACE_VIEWS } from '@/shared/constants';
 import { useWorkspaceViewPreferences } from '@/shared/hooks/useWorkspaceViewPreferences';
 import '@/modules/project-workspace/workspaceTabs.css';
@@ -93,10 +93,12 @@ export default function WorkspaceTabs({
 
   if (mobile) {
     const active = tabs.find(tab => tab.id === activeTab) ?? tabs[0];
+    const ActiveIcon = active.kind === 'builtin' ? active.icon : Puzzle;
     const label = t('tabs.views', { defaultValue: 'Workspace views' });
     return <ActionMenu label={label} ariaLabel={`${label}: ${labelOf(active)}`}
       icon={active.kind === 'builtin' ? active.icon : Puzzle} iconOnly variant="ghost" portal
-      triggerClassName="liquid-control h-8 w-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-accent/60 hover:text-foreground [&_svg]:size-5"
+      renderTrigger={props => <LiquidGlassButton {...props} size="lg" icon={<ActiveIcon />}
+        className="shrink-0" style={{ borderRadius: '50%' }} />}
       menuClassName="w-[260px] min-w-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border-border/50 bg-[rgb(var(--glass-surface))] p-1.5 backdrop-blur-xl"
       items={tabs.map(tab => ({
         key: tab.id,
