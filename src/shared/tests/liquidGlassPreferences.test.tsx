@@ -68,6 +68,28 @@ test('zero snaps expensive glass effects off and low effects keeps frost while d
   expect(liquidGlassPreferenceCss({ blur: 0 })).toContain('.lg-menu-surface{--lg-blur:0px}');
 });
 
+test('text halo is bounded, disabled at zero and persists independently by device', () => {
+  expect(normalizeLiquidGlassPreferences({ textHalo: 99 })).toEqual({ textHalo: 3 });
+  expect(normalizeLiquidGlassPreferences({ textHalo: -1 })).toEqual({ textHalo: 0 });
+  expect(normalizeLiquidGlassPreferences({ textHalo: NaN })).toEqual({});
+  expect(snapLiquidGlassValue('textHalo', 0.05)).toBe(0);
+  expect(liquidGlassPreferenceCss({ textHalo: 0 })).toContain(':root{--glass-text-halo:none}');
+  expect(liquidGlassPreferenceCss({ textHalo: 3 })).toContain('--glass-text-halo:0 0 4.5px rgb(var(--glass-text-halo-color) / 1),0 0 15px rgb(var(--glass-text-halo-color) / 1)');
+  const desktop = renderHook(() => useLiquidGlassPreferences());
+  act(() => desktop.result.current.updatePreferences({ textHalo: 2.5 }));
+  expect(desktop.result.current.preset).toBe('custom');
+  desktop.unmount();
+  vi.stubGlobal('navigator', { userAgent: 'iPad', platform: 'iPad', maxTouchPoints: 5 });
+  const mobile = renderHook(() => useLiquidGlassPreferences());
+  expect(mobile.result.current.preferences.textHalo).toBeUndefined();
+  act(() => mobile.result.current.updatePreferences({ textHalo: 0 }));
+  expect(readUserPreference('liquidGlassMobile', {})).toMatchObject({ textHalo: 0 });
+  expect(readUserPreference('liquidGlassDesktop', {})).toMatchObject({ textHalo: 2.5 });
+  act(() => mobile.result.current.updatePreferences(null));
+  expect(mobile.result.current.preferences.textHalo).toBeUndefined();
+  expect(liquidGlassPreferenceCss(mobile.result.current.preferences)).toContain('--glass-text-halo:0 0 1.5px');
+});
+
 test.each([
   ['Windows laptop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10, 'desktop'],
   ['Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0, 'desktop'],

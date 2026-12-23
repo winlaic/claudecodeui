@@ -303,6 +303,10 @@
         "label": "Rim brightness",
         "description": "Rim lighting strength. Zero skips rendering the highlight map."
       },
+      "textHalo": {
+        "label": "Text halo strength",
+        "description": "Improve contrast for text and placeholders on glass, using the theme color. 1× is the default; zero disables it."
+      },
       "tintOpacity": {
         "label": "Tint transparency",
         "description": "The theme chooses the tint color. 100% means no tint; lower values make it stronger."

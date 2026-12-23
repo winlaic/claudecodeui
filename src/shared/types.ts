@@ -4,7 +4,7 @@ import type { NavigateFunction } from 'react-router-dom';
 
 //----------------- LIQUID GLASS APPEARANCE ------------
 
-/** Optional Glisse overrides shared by appearance settings and glass controls; absent values use library defaults. */
+/** Optional glass overrides shared by appearance settings and controls; absent values use library or app defaults. */
 export type LiquidGlassPreferences = {
   preset?: 'full' | 'low' | 'custom';
   blur?: number;
@@ -13,6 +13,7 @@ export type LiquidGlassPreferences = {
   depth?: number;
   zoom?: number;
   shine?: number;
+  textHalo?: number;
   tintOpacity?: number;
   corners?: 'round' | 'squircle';
   stretch?: 'normal' | 'none';

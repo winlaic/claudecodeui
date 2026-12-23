@@ -43,13 +43,14 @@ export default function LiquidGlassSettings() {
     <SettingsCard divided>
       {(Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>).filter(key => key !== 'tintOpacity').map(key => {
         const control = LIQUID_GLASS_CONTROLS[key];
+        const value = preferences[key] ?? (key === 'textHalo' ? control.initial : undefined);
         return <SettingsRow key={key} label={text(`${key}.label`)} description={text(`${key}.description`)}
           className="flex-col items-stretch gap-2 [&>div:last-child]:w-full">
           <div className="flex items-center gap-3">
             <Slider aria-label={text(`${key}.label`)} className="min-w-0 flex-1" min={control.min} max={control.max} step={control.step}
               value={preferences[key] ?? control.initial} onValueChange={value => updatePreferences({ [key]: snapLiquidGlassValue(key, value) })} />
             <output className="w-20 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-              {preferences[key] === undefined ? text('automatic') : preferences[key] === 0 ? text('off') : `${preferences[key]}${control.unit}`}
+              {value === undefined ? text('automatic') : value === 0 ? text('off') : `${value}${control.unit}`}
             </output>
           </div>
         </SettingsRow>;

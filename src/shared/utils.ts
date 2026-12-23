@@ -49,6 +49,7 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   const alpha = () => Math.round((100 - (opacity ?? 100)) * 255 / 100).toString(16).padStart(2, '0');
   const declarations: string[] = [`--lg-glass:#ffffff${alpha()}`];
   for (const key of Object.keys(LIQUID_GLASS_CONTROLS) as Array<keyof typeof LIQUID_GLASS_CONTROLS>) {
+    if (key === 'textHalo') continue;
     const value = preferences[key];
     const { property, unit } = LIQUID_GLASS_CONTROLS[key];
     if (value !== undefined) declarations.push(`${property}:${value}${unit}`);
@@ -56,6 +57,9 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
   let css = `:root .lg-glass{${declarations.join(';')}}:root[data-theme='dark'] .lg-glass{--lg-glass:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']) .lg-glass{--lg-glass:#26384f${alpha()}}}`;
+  const halo = preferences.textHalo ?? LIQUID_GLASS_CONTROLS.textHalo.initial;
+  // A root variable also reaches menus and editors whose glass is a sibling, with no shadow work at zero.
+  css += `:root{--glass-text-halo:${halo === 0 ? 'none' : `0 0 ${1.5 * halo}px rgb(var(--glass-text-halo-color) / ${Math.min(1, 0.8 * halo)}),0 0 ${5 * halo}px rgb(var(--glass-text-halo-color) / ${Math.min(1, 0.5 * halo)})`}}`;
   // Menus need Glisse's native frost to separate two layers of text; an explicit zero still disables blur.
   if (preferences.blur !== undefined) css += `:root .lg-menu-surface{--lg-blur:${preferences.blur === 0 ? 0 : Math.max(12, preferences.blur)}px}`;
   // Removing blur() avoids scheduling even a zero-radius backdrop blur.

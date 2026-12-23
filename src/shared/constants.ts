@@ -32,7 +32,7 @@ export const WORKSPACE_VIEWS = [
 
 //----------------- LIQUID GLASS APPEARANCE ------------
 
-/** Public Glisse numeric properties and bounded settings controls; initial values only position untouched sliders. */
+/** Bounded glass controls; initial values position untouched sliders and supply app-owned effect defaults. */
 export const LIQUID_GLASS_CONTROLS = {
   blur: { property: '--lg-blur', min: 0, max: 32, step: 0.5, initial: 3, unit: 'px' },
   bend: { property: '--lg-glass-bend', min: -3, max: 3, step: 0.05, initial: 2, unit: '' },
@@ -40,6 +40,7 @@ export const LIQUID_GLASS_CONTROLS = {
   depth: { property: '--lg-glass-depth', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
   zoom: { property: '--lg-glass-zoom', min: 0.5, max: 2, step: 0.05, initial: 1, unit: '' },
   shine: { property: '--lg-rim-shine', min: 0, max: 1, step: 0.01, initial: 0.3, unit: '' },
+  textHalo: { property: '--glass-text-halo-strength', min: 0, max: 3, step: 0.05, initial: 1, unit: '×' },
   tintOpacity: { property: '--lg-glass-tint-opacity', min: 0, max: 100, step: 1, initial: 100, unit: '%' },
 } as const;
 
