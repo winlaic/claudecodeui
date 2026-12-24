@@ -1,6 +1,7 @@
 .composer-editor{position:relative;color:hsl(var(--foreground));}
 .composer-editor .cm-editor,.composer-editor .cm-scroller{font-family:inherit;font-size:16px;line-height:26px;}
-.composer-editor .cm-editor{font-family:inherit;font-size:16px;line-height:26px;}
+/* Keep the native caret above the separate placeholder and its halo. */
+.composer-editor .cm-editor{position:relative;z-index:1;font-family:inherit;font-size:16px;line-height:26px;}
 .composer-editor .cm-focused{outline:none;}
 .composer-editor .cm-content{padding:8px 0;line-height:26px;}
 .composer-editor .cm-line{padding:0 4px;line-height:26px;}
