@@ -91,7 +91,7 @@ export default function ChatExportMenu({
       label={t('export.trigger')}
       ariaLabel={t('export.trigger')}
       // Keep the trigger enabled during export so progress and cancellation stay reachable.
-      renderTrigger={props => <LiquidGlassButton {...props} size="lg" aria-busy={Boolean(busyFormat)}
+      renderTrigger={props => <LiquidGlassButton {...props} size="md" aria-busy={Boolean(busyFormat)}
         icon={busyFormat ? <Loader2 className="animate-spin" /> : <Download />} style={{ borderRadius: '50%' }} />}
       menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
       header={(

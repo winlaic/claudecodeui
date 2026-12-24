@@ -61,7 +61,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       const exportButton = page.getByRole('button', { name: 'Export conversation', exact: true });
       await expect(exportButton).toHaveClass(/lg-glass/);
       await expect(exportButton).toHaveCSS('border-radius', '50%');
-      expect((await exportButton.boundingBox())!.width).toBe(40);
+      expect((await exportButton.boundingBox())!.width).toBe(32);
       await exportButton.click();
       await expect(page.getByText('Export as', { exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
