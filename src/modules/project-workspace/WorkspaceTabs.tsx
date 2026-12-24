@@ -1,10 +1,9 @@
-import { Check, Puzzle, type LucideIcon } from 'lucide-react';
+import { Puzzle, type LucideIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ActionMenu } from '@/shared/ui';
-import { LiquidGlassButton, LiquidGlassSegmentedControl as SegmentedControl } from '@/shared/ui/LiquidGlass';
+import { LiquidGlassMenu, LiquidGlassSegmentedControl as SegmentedControl } from '@/shared/ui/LiquidGlass';
 import { WORKSPACE_VIEWS } from '@/shared/constants';
 import { useWorkspaceViewPreferences } from '@/shared/hooks/useWorkspaceViewPreferences';
 import '@/modules/project-workspace/workspaceTabs.css';
@@ -95,15 +94,11 @@ export default function WorkspaceTabs({
     const active = tabs.find(tab => tab.id === activeTab) ?? tabs[0];
     const ActiveIcon = active.kind === 'builtin' ? active.icon : Puzzle;
     const label = t('tabs.views', { defaultValue: 'Workspace views' });
-    return <ActionMenu label={label} ariaLabel={`${label}: ${labelOf(active)}`}
-      icon={active.kind === 'builtin' ? active.icon : Puzzle} iconOnly variant="ghost" portal
-      renderTrigger={props => <LiquidGlassButton {...props} size="lg" icon={<ActiveIcon />}
-        className="shrink-0" style={{ borderRadius: '50%' }} />}
-      menuClassName="w-[260px] min-w-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto rounded-2xl border-border/50 bg-[rgb(var(--glass-surface))] p-1.5 backdrop-blur-xl"
+    return <LiquidGlassMenu aria-label={`${label}: ${labelOf(active)}`} icon={<ActiveIcon />}
+      className="workspace-view-menu shrink-0"
       items={tabs.map(tab => ({
-        key: tab.id,
-        label: labelOf(tab),
-        icon: tab.id === activeTab ? Check : tab.kind === 'builtin' ? tab.icon : Puzzle,
+        label: <span className="workspace-view-option" data-selected={tab.id === activeTab || undefined}>{labelOf(tab)}</span>,
+        icon: tab.kind === 'builtin' ? <tab.icon /> : <Puzzle />,
         onSelect: () => setActiveTab(tab.id),
       }))} />;
   }

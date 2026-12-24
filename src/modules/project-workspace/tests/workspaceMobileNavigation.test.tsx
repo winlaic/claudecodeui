@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import '@/modules/i18n';
@@ -34,33 +34,40 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('replaces the mobile tab row with one icon menu and updates it after selection', () => {
+it('replaces the mobile tab row with one icon menu and updates it after selection', async () => {
   render(<Header />);
   expect(screen.queryByRole('tablist')).toBeNull();
   const trigger = screen.getByRole('button', { name: 'Workspace views: Chat' });
   expect(trigger.classList.contains('lg-button')).toBe(true);
-  expect(trigger.style.borderRadius).toBe('50%');
+  expect(trigger.closest('.workspace-view-menu')).not.toBeNull();
   expect(trigger.querySelector('.lucide-message-square')).not.toBeNull();
   fireEvent.click(trigger);
+  const chat = screen.getByRole('menuitem', { name: 'Chat' });
+  expect(chat.classList.contains('lg-menu-item')).toBe(true);
+  expect(chat.querySelector('.lucide-message-square')).not.toBeNull();
+  expect(chat.querySelector('[data-selected="true"]')).not.toBeNull();
+  expect(chat.querySelector('.lucide-check')).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Browser' })).toBeTruthy();
   expect(screen.getByRole('menuitem', { name: 'Tasks' })).toBeTruthy();
   expect(screen.getByRole('menuitem', { name: 'Test plugin' })).toBeTruthy();
   expect(screen.queryByRole('menuitem', { name: 'Hidden plugin' })).toBeNull();
   expect(screen.queryByRole('menuitem', { name: 'Shell' })).toBeNull();
   fireEvent.click(screen.getByRole('menuitem', { name: 'Files' }));
-  expect(screen.queryByRole('menu')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   const files = screen.getByRole('button', { name: 'Workspace views: Files' });
   expect(files.querySelector('.lucide-folder')).not.toBeNull();
   fireEvent.click(files);
-  fireEvent.mouseDown(files);
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   fireEvent.click(files);
-  expect(screen.queryByRole('menu')).toBeNull();
-  fireEvent.click(files);
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(screen.queryByRole('menu')).toBeNull();
+  const selectedFile = screen.getByRole('menuitem', { name: 'Files' });
+  expect(selectedFile.querySelector('.lucide-folder')).not.toBeNull();
+  expect(selectedFile.querySelector('[data-selected="true"]')).not.toBeNull();
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   fireEvent.click(files);
   fireEvent.pointerDown(document.body); fireEvent.pointerUp(document.body); fireEvent.click(document.body);
-  expect(screen.queryByRole('menu')).toBeNull();
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 });
 
 it('omits unavailable views and retains desktop tabs after a viewport switch', () => {

@@ -6,3 +6,33 @@
 .workspace-view-icon > svg { width: 100%; height: 100%; }
 .workspace-view-switch[data-compact] .workspace-view-label { gap: 0; }
 .workspace-view-switch[data-compact] .workspace-view-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.workspace-view-menu > .lg-button { border-radius: 50%; }
+.workspace-view-menu .lg-menu-card { width: max-content; min-width: 180px; }
+.workspace-view-menu .lg-menu-item { white-space: nowrap; }
+.workspace-view-menu .lg-menu-item:has(.workspace-view-option[data-selected='true']),
+.workspace-view-menu .lg-menu-card[data-scrubbing] .lg-menu-item:has(.workspace-view-option[data-selected='true']) {
+  background: var(--lg-selection);
+  color: var(--lg-foreground);
+}
+
+/* Frost behind the header, so its in-place menu can sample the page outside the bar. */
+@media (max-width: 767px) {
+  .liquid-workspace .workspace-header.liquid-header {
+    position: relative;
+    z-index: 20;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .workspace-header.liquid-header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: rgb(var(--glass-overlay-surface));
+    backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-overlay-blur)) saturate(140%);
+  }
+}
