@@ -8,31 +8,47 @@ import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, Norm
 
 //----------------- MENU DISMISSAL ------------
 
-/** Glass menus and composer popovers consume an outside press through its trailing click, including after unmount. */
+const stopMenuPress = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
+
+// This guard outlives a closing menu, but a new gesture immediately releases it.
+function consumeMenuGesture(allowProgrammaticClick: boolean) {
+  const trailing = ['mousedown', 'mouseup', 'touchend', 'click', 'contextmenu'];
+  if (!allowProgrammaticClick) trailing.push('pointerup', 'touchstart');
+  const release = (next?: Event) => {
+    if (next?.type === 'blur' && next.target !== window) return;
+    for (const type of trailing) window.removeEventListener(type, swallow, true);
+    for (const type of ['pointerdown', 'pointercancel', 'blur']) window.removeEventListener(type, release, true);
+  };
+  const swallow = (next: Event) => {
+    // Glisse selects the row with .click() on pointerup; only the browser's trailing click must be consumed.
+    if (allowProgrammaticClick && next.type === 'click' && (next as MouseEvent).detail === 0) return;
+    stopMenuPress(next);
+    if (next.type === 'click' || next.type === 'contextmenu') release();
+  };
+  for (const type of trailing) window.addEventListener(type, swallow, { capture: true, passive: false });
+  for (const type of ['pointerdown', 'pointercancel', 'blur']) window.addEventListener(type, release, true);
+}
+
+/** Menus consume outside dismissal and trailing clicks from Glisse's pointerup selection, even after unmount. */
 export function listenForOutsideMenuPress(getInside: () => readonly (Node | null)[] | null, dismiss: () => void): () => void {
-  const stop = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
   const outside = (event: Event) => {
     const inside = getInside();
     if (!inside || !(event.target instanceof Node) || inside.some(node => node?.contains(event.target as Node))) return;
-    stop(event);
-    if (event.type === 'pointerdown') {
-      // The menu can unmount on pointerdown; keep its dismissal gesture from clicking through afterwards.
-      const trailing = ['pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'contextmenu'];
-      const release = (next?: Event) => {
-        if (next?.type === 'blur' && next.target !== window) return;
-        for (const type of trailing) window.removeEventListener(type, swallow, true);
-        for (const type of ['pointerdown', 'pointercancel', 'blur']) window.removeEventListener(type, release, true);
-      };
-      const swallow = (next: Event) => { stop(next); if (next.type === 'click' || next.type === 'contextmenu') release(); };
-      for (const type of trailing) window.addEventListener(type, swallow, { capture: true, passive: false });
-      for (const type of ['pointerdown', 'pointercancel', 'blur']) window.addEventListener(type, release, true);
-    }
+    stopMenuPress(event);
+    if (event.type === 'pointerdown') consumeMenuGesture(false);
     dismiss();
   };
+  const select = (event: PointerEvent) => {
+    if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+    const card = event.target.closest('.lg-menu-card, .lg-context-menu-card');
+    if (card && getInside()?.some(node => node?.contains(card))) consumeMenuGesture(true);
+  };
   window.addEventListener('pointerdown', outside, { capture: true, passive: false });
+  window.addEventListener('pointerup', select, true);
   window.addEventListener('click', outside, true);
   return () => {
     window.removeEventListener('pointerdown', outside, true);
+    window.removeEventListener('pointerup', select, true);
     window.removeEventListener('click', outside, true);
   };
 }

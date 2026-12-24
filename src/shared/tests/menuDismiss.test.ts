@@ -39,3 +39,39 @@ test('a keyboard or assistive click outside dismisses without activating the tar
   expect(dismiss).toHaveBeenCalledTimes(1); expect(click).not.toHaveBeenCalled();
   cleanup();
 });
+
+for (const className of ['lg-menu-card', 'lg-context-menu-card']) test(`${className} selection consumes the trailing gesture after unmount while preserving programmatic selection`, () => {
+  const card = document.createElement('div'); card.className = className;
+  const row = document.createElement('button'); card.append(row);
+  const image = document.createElement('button'); document.body.append(card, image);
+  const activated = vi.fn();
+  for (const type of ['mousedown', 'mouseup', 'touchend', 'click']) image.addEventListener(type, activated);
+  const selected = vi.fn();
+  const cleanup = listenForOutsideMenuPress(() => [card], vi.fn());
+  row.addEventListener('click', () => { selected(); cleanup(); card.remove(); });
+  // Glisse chooses synchronously on pointerup; the OS click arrives after the selected row no longer exists.
+  card.addEventListener('pointerup', () => row.click());
+  const release = new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 });
+  Object.defineProperty(release, 'isPrimary', { value: true });
+  row.dispatchEvent(release);
+  expect(selected).toHaveBeenCalledTimes(1);
+  fireEvent.mouseDown(image); fireEvent.mouseUp(image); fireEvent.touchEnd(image); fireEvent.click(image, { detail: 1 });
+  expect(activated).not.toHaveBeenCalled();
+  fireEvent.pointerDown(image); fireEvent.click(image, { detail: 1 });
+  expect(activated).toHaveBeenCalledTimes(1);
+});
+
+test('a fresh gesture or cancellation releases an unfinished selection guard without a timeout', () => {
+  const card = document.createElement('div'); card.className = 'lg-menu-card'; document.body.append(card);
+  const cleanup = listenForOutsideMenuPress(() => [card], vi.fn());
+  const release = new MouseEvent('pointerup', { bubbles: true, button: 0 });
+  Object.defineProperty(release, 'isPrimary', { value: true });
+  card.dispatchEvent(release); cleanup(); card.remove();
+  const target = document.createElement('button'); document.body.append(target);
+  const click = vi.fn(); target.addEventListener('click', click);
+  fireEvent.click(target, { detail: 0 });
+  expect(click).toHaveBeenCalledTimes(1);
+  fireEvent.pointerCancel(window);
+  fireEvent.click(target, { detail: 1 });
+  expect(click).toHaveBeenCalledTimes(2);
+});
