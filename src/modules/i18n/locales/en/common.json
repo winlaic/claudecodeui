@@ -36,7 +36,7 @@
     "completed": "Completed",
     "inProgress": "In Progress",
     "reconnecting": "Reconnecting...",
-    "chatConnectionLost": "Chat connection lost. Reconnecting..."
+    "chatConnectionLost": "Reconnecting to server…"
   },
   "messages": {
     "savedSuccessfully": "Saved successfully",

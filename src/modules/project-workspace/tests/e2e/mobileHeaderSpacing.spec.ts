@@ -24,11 +24,23 @@ for (const width of [320, 390, 640, 767]) for (const theme of ['light', 'dark'])
     await page.screenshot({ path: `tmp/mobile-header-${width}-${theme}.png` });
     const a = (await left.boundingBox())!;
     const b = (await right.boundingBox())!;
-    expect(a.x).toBe(8);
-    expect(width - b.x - b.width).toBe(8);
+    expect(a.x).toBe(12);
+    expect(width - b.x - b.width).toBe(12);
     expect(a.width).toBe(40);
     expect(b.width).toBe(40);
     expect(a.y).toBe(b.y);
+    expect(a.y).toBe(12);
+    expect((await header.boundingBox())!.height).toBe(0);
+    expect(await header.evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    await expect(header.locator('h1, h2')).toHaveCount(0);
+    expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, 25)?.closest('header.workspace-header') === null)).toBe(true);
+    const emptyLayout = await page.locator('.chat-messages-pane').evaluate(element => {
+      const top = element.querySelector('.scroll-overlay-top-reserve')!.getBoundingClientRect().bottom;
+      const bottom = element.querySelector('.scroll-overlay-reserve')!.getBoundingClientRect().top;
+      const prompt = element.querySelector('.chat-content-width')!.getBoundingClientRect();
+      return { expected: (top + bottom) / 2, actual: (prompt.top + prompt.bottom) / 2 };
+    });
+    expect(Math.abs(emptyLayout.actual - emptyLayout.expected)).toBeLessThan(2);
     await right.tap();
     const menu = page.getByRole('menu');
     await expect(menu).toHaveClass(/lg-menu-card/);

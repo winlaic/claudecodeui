@@ -19,7 +19,8 @@ export function useComposerHeightMotion() {
       const editor = content.querySelector<HTMLElement>('.composer-editor .cm-scroller');
       if (!editor) return;
       const bounds = workspace.getBoundingClientRect();
-      const top = Math.max(bounds.top, header?.getBoundingClientRect().bottom ?? bounds.top, viewport?.offsetTop ?? 0) + 16;
+      const controls = workspace.querySelector('[data-workspace-top-controls]') ?? header;
+      const top = Math.max(bounds.top, controls?.getBoundingClientRect().bottom ?? bounds.top, viewport?.offsetTop ?? 0) + 16;
       const bottom = Math.min(bounds.bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight));
       // Cancel the animated form height; only natural non-editor content consumes the available space.
       const chrome = shell.offsetHeight - form.offsetHeight + content.offsetHeight - editor.offsetHeight;

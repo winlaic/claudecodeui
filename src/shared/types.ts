@@ -172,9 +172,9 @@ export type LoadingProgress = {
 
 // ---------------------------
 
-//----------------- TRANSIENT UI FEEDBACK ------------
-/** A short auto-dismissed status message shared by the sidebar and file-tree feedback views. */
-export type ToastMessage = { message: string; type: 'success' | 'error' | 'warning' };
+//----------------- UI NOTIFICATIONS ------------
+/** Shared capsule content; transient callers expire it, while connection and history own their persistent lifetimes. */
+export type ToastMessage = { message: string; type: 'success' | 'error' | 'warning' | 'info' | 'loading' };
 
 // ---------------------------
 

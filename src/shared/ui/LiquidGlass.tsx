@@ -63,8 +63,10 @@ export const LiquidGlassMenu = forwardRef<HTMLDivElement, ComponentProps<typeof 
         if (style.overflowY !== 'visible') { top = Math.max(top, bounds.top); bottom = Math.min(bottom, bounds.bottom); }
         if (style.overflowX !== 'visible') { left = Math.max(left, bounds.left); right = Math.min(right, bounds.right); }
       }
-      const header = root.closest('.liquid-main')?.querySelector('.workspace-header');
-      if (header) top = Math.max(top, header.getBoundingClientRect().bottom);
+      const workspace = root.closest('.liquid-main');
+      const header = workspace?.querySelector('[data-workspace-top-controls]') ?? workspace?.querySelector('.workspace-header');
+      // The top-right view menu grows from the floating controls themselves.
+      if (header && !header.contains(root)) top = Math.max(top, header.getBoundingClientRect().bottom);
       root.style.setProperty('--app-menu-max-height', `${Math.max(0, rect.bottom - top - 8, bottom - rect.top - 8)}px`);
       const start = (root.dataset.menuAlign === 'start') !== (getComputedStyle(root).direction === 'rtl');
       root.style.setProperty('--app-menu-max-width', `${Math.max(0, start ? right - rect.left - 8 : rect.right - left - 8)}px`);

@@ -104,6 +104,8 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
   let css = `:root{--glass-theme-tint:#ffffff${alpha()}}:root[data-theme='dark']{--glass-theme-tint:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']){--glass-theme-tint:#26384f${alpha()}}}:root .lg-glass{${declarations.join(';')}}`;
+  // Passive notification capsules share the blur setting without inheriting glass refraction or tint.
+  css += `:root{--notification-backdrop-filter:${preferences.blur === 0 ? 'none' : `blur(${preferences.blur ?? LIQUID_GLASS_CONTROLS.blur.initial}px)`}}`;
   const halo = preferences.textHalo ?? LIQUID_GLASS_CONTROLS.textHalo.initial;
   // Strength adds dense close shadows instead of diluting contrast with a wider blur; zero removes all work.
   const shadows = Array.from({ length: Math.ceil(halo) }, (_, i) => `0 0 1.5px rgb(from var(--glass-text-halo-color) r g b / ${0.8 * Math.min(1, halo - i)})`);

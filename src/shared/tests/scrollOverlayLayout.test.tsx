@@ -5,6 +5,17 @@ import { ScrollOverlayLayout } from '@/shared/ui';
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+it('reserves floating phone controls without needing a visible header bar', () => {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.hasAttribute('data-workspace-top-controls') ? new DOMRect(12, 12, 366, 40) : new DOMRect();
+  });
+  const { container } = render(<ScrollOverlayLayout header={<header><div data-workspace-top-controls /></header>}>
+    <div>Content</div>
+  </ScrollOverlayLayout>);
+  expect((container.firstElementChild as HTMLElement).style.getPropertyValue('--scroll-overlay-top-height')).toBe('64px');
+  expect(container.querySelector('header')!.getBoundingClientRect().height).toBe(0);
+});
+
 it('updates bottom reserve for changing footer height while keeping scroll content and controls mounted', () => {
   let height = 80;
   let notify!: ResizeObserverCallback;

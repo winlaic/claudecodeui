@@ -59,7 +59,7 @@ test('command menu suspends the keyboard without blurring and restores only an o
   expect(await page.evaluate(() => (window as unknown as KeyboardWindow).keyboardProbe.visible)).toBe(true);
   await expect(editor).toHaveAttribute('data-blurs', '0');
   await trigger.tap();
-  await page.locator('.workspace-header').tap({ position: { x: 180, y: 12 } });
+  await page.touchscreen.tap(180, 20);
   await expect(menu).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as KeyboardWindow).keyboardProbe.visible)).toBe(true);
   await trigger.tap();
@@ -105,7 +105,7 @@ for (const width of [320, 390, 767]) for (const mode of ['visual', 'layout']) te
   await expect(trigger).toBeInViewport();
   await expect.poll(async () => {
     const toolbar = (await trigger.boundingBox())!;
-    const header = (await page.locator('.workspace-header').boundingBox())!;
+    const header = (await page.locator('[data-workspace-top-controls]').boundingBox())!;
     return toolbar.y - header.y - header.height;
   }).toBeLessThanOrEqual(24);
   expect(await page.locator('.composer-editor .cm-scroller').evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);

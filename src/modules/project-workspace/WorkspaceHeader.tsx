@@ -1,9 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { AppTab, Project, ProjectSession } from '@/shared/types';
-import { cn } from '@/shared/utils';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
-import WorkspaceConnectionStatus from '@/modules/project-workspace/WorkspaceConnectionStatus';
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
 
@@ -20,7 +18,7 @@ type WorkspaceHeaderProps = {
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
 };
 
-/** WorkspaceMain places the title and connection status beside mobile view navigation or the desktop tab bar. */
+/** WorkspaceMain keeps floating phone controls and the desktop title/tab bar. */
 export default function WorkspaceHeader({
   activeTab,
   setActiveTab,
@@ -32,11 +30,17 @@ export default function WorkspaceHeader({
   onMenuClick,
   onRenameSession,
 }: WorkspaceHeaderProps) {
+  if (isMobile) return <header className="workspace-header workspace-header-mobile">
+    <div data-workspace-top-controls>
+      <MobileMenuButton onMenuClick={onMenuClick} />
+      <WorkspaceTabs mobile activeTab={activeTab} setActiveTab={setActiveTab}
+        shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />
+    </div>
+  </header>;
   return (
     <header className="liquid-header pwa-header-safe workspace-header flex-shrink-0 border-b border-border/60 px-3 py-1.5 sm:px-4 sm:py-2">
       <div className="flex min-w-0 items-center gap-3">
-        <div className={cn('flex min-w-0 flex-1 items-center gap-2', !isMobile && 'sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]')}>
-          {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]">
           <WorkspaceTitle
             activeTab={activeTab}
             selectedProject={selectedProject}
@@ -44,12 +48,9 @@ export default function WorkspaceHeader({
             shouldShowTasksTab={shouldShowTasksTab}
             onRenameSession={onRenameSession}
           />
-          <WorkspaceConnectionStatus />
-          {isMobile && <WorkspaceTabs mobile activeTab={activeTab} setActiveTab={setActiveTab}
-            shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />}
         </div>
 
-        {!isMobile && <div data-workspace-navigation className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
+        <div data-workspace-navigation className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
           <div className="flex justify-end">
             <WorkspaceTabs
               activeTab={activeTab}
@@ -58,7 +59,7 @@ export default function WorkspaceHeader({
               shouldShowBrowserTab={shouldShowBrowserTab}
             />
           </div>
-        </div>}
+        </div>
       </div>
     </header>
   );

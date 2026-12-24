@@ -24,7 +24,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
     await page.emulateMedia({ colorScheme: theme });
     try {
       await page.goto('/session/e2e-main');
-      const header = page.locator('header.liquid-header');
+      const header = page.locator('header.workspace-header');
       const control = header.getByRole('radiogroup', { name: 'Workspace views' });
       await expect(control).toHaveClass(/lg-segmented/);
       await expect(control.getByRole('radio', { name: 'Terminal' })).toBeVisible();

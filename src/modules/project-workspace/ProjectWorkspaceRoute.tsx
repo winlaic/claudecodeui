@@ -11,6 +11,7 @@ import { useWebSocket } from '@/shared/context/WebSocketContext';
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useVisualViewportKeyboardOffset } from '@/modules/project-workspace/hooks/useVisualViewportKeyboardOffset';
 import ProjectWorkspaceShell from '@/modules/project-workspace/ProjectWorkspaceShell';
+import WorkspaceConnectionStatus from '@/modules/project-workspace/WorkspaceConnectionStatus';
 
 const MemoizedProjectWorkspaceRouteContent = memo(ProjectWorkspaceRouteContent);
 
@@ -20,6 +21,7 @@ export default function ProjectWorkspaceRoute() {
   return (
     <SessionProtectionProvider subscribe={subscribe}>
       <PaletteOpsProvider>
+        <WorkspaceConnectionStatus />
         <MemoizedProjectWorkspaceRouteContent />
       </PaletteOpsProvider>
     </SessionProtectionProvider>

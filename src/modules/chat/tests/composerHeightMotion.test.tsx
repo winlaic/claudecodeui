@@ -65,24 +65,24 @@ test('phone height uses measured controls and viewport space without feeding bac
     return this.matches('.cm-scroller') ? 180 : 280;
   });
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    return new DOMRect(0, 0, 390, this.matches('.liquid-main') ? 500 : this.matches('.workspace-header') ? 50 : this.offsetHeight);
+    return new DOMRect(0, 0, 390, this.matches('.liquid-main') ? 500 : this.matches('[data-workspace-top-controls]') ? 52 : this.matches('.workspace-header') ? 0 : this.offsetHeight);
   });
   function PhoneComposer() {
     const { formRef, contentRef } = useComposerHeightMotion();
-    return <div className="liquid-main"><header className="workspace-header" /><div className="chat-composer-shell">
+    return <div className="liquid-main"><header className="workspace-header"><div data-workspace-top-controls /></header><div className="chat-composer-shell">
       <form ref={formRef}><div ref={contentRef}><div className="composer-editor"><div className="cm-scroller" /></div></div></form>
     </div></div>;
   }
   const view = render(<PhoneComposer />);
   const form = view.container.querySelector('form')!;
   const maxHeight = () => form.style.getPropertyValue('--composer-editor-max-height');
-  expect(maxHeight()).toBe('314px');
+  expect(maxHeight()).toBe('312px');
   act(() => { viewport.height = 350; viewport.dispatchEvent(new Event('resize')); });
-  expect(maxHeight()).toBe('164px');
+  expect(maxHeight()).toBe('162px');
   act(() => { animatedExtra = 100; notifications[0]([], {} as ResizeObserver); });
-  expect(maxHeight()).toBe('164px');
+  expect(maxHeight()).toBe('162px');
   act(() => { queuedHeight = 80; notifications[0]([], {} as ResizeObserver); });
-  expect(maxHeight()).toBe('84px');
+  expect(maxHeight()).toBe('82px');
   act(() => { phone.matches = false; phone.dispatchEvent(new Event('change')); });
   expect(maxHeight()).toBe('');
 });

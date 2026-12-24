@@ -8,10 +8,9 @@ import type { AppTab, Project } from '@/shared/types';
 
 /**
  * Issue #582: a dropped chat socket changed nothing on screen, so the user kept
- * typing into a chat that could not reach the server. The workspace header now
- * says it is reconnecting for as long as the socket is down, on every tab, and
- * shows nothing during the first handshake. Wired as App wires it: the real
- * WebSocketProvider driving the real header.
+ * typing into a chat that could not reach the server. One persistent notice
+ * now follows every view until recovery; the first handshake stays silent.
+ * Uses the real WebSocketProvider and workspace notification component.
  */
 
 // Hoisted to a constant so `user` keeps one identity across renders; a fresh
@@ -62,6 +61,7 @@ class FakeWebSocket {
 }
 
 const { WebSocketProvider } = await import('@/shared/context/WebSocketContext');
+const { default: WorkspaceConnectionStatus } = await import('@/modules/project-workspace/WorkspaceConnectionStatus');
 const { default: WorkspaceHeader } = await import('@/modules/project-workspace/WorkspaceHeader');
 
 const PROJECT: Project = {
@@ -76,6 +76,7 @@ const PROJECT: Project = {
 
 const header = (activeTab: AppTab) => (
   <WebSocketProvider>
+    <WorkspaceConnectionStatus />
     <WorkspaceHeader
       activeTab={activeTab}
       setActiveTab={() => undefined}
@@ -91,14 +92,7 @@ const header = (activeTab: AppTab) => (
 );
 
 const latestSocket = () => FakeWebSocket.instances[FakeWebSocket.instances.length - 1] as FakeWebSocket;
-// A boolean, not the element: a failed assertion on a jsdom node makes node:assert
-// inspect the whole DOM tree, which can exhaust the worker's memory.
-const isIndicatorShown = () => screen.queryByTitle('Chat connection lost. Reconnecting...') !== null;
-// What a screen reader is told, or null when the header has no polite live region.
-const liveRegionText = () => {
-  const region = document.querySelector('header [role="status"][aria-live="polite"]');
-  return region === null ? null : (region.textContent ?? '');
-};
+const reconnectNotices = () => screen.queryAllByText('Reconnecting to server…');
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -118,38 +112,34 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('the header shows nothing during the first handshake or while connected', () => {
+test('the initial handshake and a healthy socket stay silent', () => {
   render(header('chat'));
-  assert.equal(isIndicatorShown(), false, 'no warning while the first handshake is in flight');
-
+  assert.equal(reconnectNotices().length, 0);
   act(() => latestSocket().serverOpens());
-  assert.equal(isIndicatorShown(), false);
-  // The live region is already there, empty, before anything goes wrong: one
-  // inserted together with its text is not reliably announced.
-  assert.equal(liveRegionText(), '', 'an empty polite live region is mounted while connected');
+  assert.equal(reconnectNotices().length, 0);
 });
 
-test('the header says it is reconnecting while the chat socket is down, and clears once it is back', () => {
+test('one persistent notice survives retries and tab changes, then clears on recovery', () => {
   const view = render(header('chat'));
   act(() => latestSocket().serverOpens());
-
   act(() => latestSocket().serverDrops());
-  assert.equal(isIndicatorShown(), true, 'a dropped socket is shown');
-  assert.equal(screen.queryByText('Reconnecting...'), null, 'the visible warning is icon-only');
-  assert.equal(liveRegionText(), 'Chat connection lost. Reconnecting...', 'and announced, naming the chat connection');
-
-  // Still down while the retry handshakes, and on another tab too.
-  act(() => { vi.advanceTimersByTime(3000); });
-  view.rerender(header('files'));
-  assert.equal(isIndicatorShown(), true);
-
+  assert.equal(reconnectNotices().length, 1);
+  const notice = reconnectNotices()[0];
+  assert.equal(document.querySelectorAll('header .lucide-wifi-off').length, 0);
+  assert.equal(document.querySelectorAll('.toast-channel .lucide-wifi-off').length, 1);
+  for (let i = 0; i < 3; i++) {
+    act(() => { vi.advanceTimersByTime(10000); });
+    act(() => latestSocket().serverDrops());
+    view.rerender(header('files'));
+    assert.equal(reconnectNotices().length, 1);
+    assert.equal(reconnectNotices()[0] === notice, true);
+  }
   act(() => latestSocket().serverOpens());
-  assert.equal(isIndicatorShown(), false, 'the indicator clears once the socket reopens');
-  assert.equal(liveRegionText(), '');
+  assert.equal(reconnectNotices().length, 0);
 });
 
-test('a first connection that fails is shown too', () => {
+test('a failed initial connection also announces reconnection', () => {
   render(header('chat'));
   act(() => latestSocket().serverDrops());
-  assert.equal(isIndicatorShown(), true);
+  assert.equal(reconnectNotices().length, 1);
 });

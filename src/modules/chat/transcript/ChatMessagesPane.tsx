@@ -248,7 +248,7 @@ function ChatMessagesPane({
           </div>
         </div>
       )}
-      <div className={`chat-content-width mx-auto w-full shrink-0 space-y-3 px-2 sm:space-y-4 sm:px-4 ${chatMessages.length > 0 ? 'mt-auto' : ''}`}>
+      <div className={`chat-content-width mx-auto w-full shrink-0 space-y-3 px-2 sm:space-y-4 sm:px-4 ${chatMessages.length > 0 ? 'mt-auto' : 'my-auto'}`}>
       {sessionLoadError && <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
         <p className="font-medium">{t('session.loading.failed')}</p>
         <p className="mt-1 break-words text-xs text-muted-foreground">{sessionLoadError}</p>
@@ -379,7 +379,7 @@ function ChatMessagesPane({
       <div className="scroll-overlay-reserve" aria-hidden />
     </div>
     {onQuoteSelected && onCommentAdded && onCommentRemoved && <TranscriptSelectionTools key={`${selectedSession?.id ?? currentSessionId ?? 'new'}:${annotationsResetKey}`} quoteActive={quoteActive} onQuote={onQuoteSelected} onComment={onCommentAdded} onRemoveComment={onCommentRemoved} />}
-    {chatMessages.length > 0 && <HistoryLoadingStatus containerRef={scrollContainerRef} isLoading={isLoadingMoreMessages} />}
+    {chatMessages.length > 0 && <HistoryLoadingStatus containerRef={scrollContainerRef} isLoading={isActive && isLoadingMoreMessages} />}
     </div>
     </TranscriptScrollBoundary>
   );

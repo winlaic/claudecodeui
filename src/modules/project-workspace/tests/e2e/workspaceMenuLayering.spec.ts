@@ -11,6 +11,8 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
   await page.emulateMedia({ colorScheme: theme });
   await page.setViewportSize({ width, height: 600 });
   await page.goto('/session/e2e-main');
+  // Narrow composers reveal the model control only after entering input mode.
+  if (width < 768) await page.locator('[data-slot="composer-text-input"]').focus();
   const trigger = page.getByRole('button', { name: 'Select model, approval policy and reasoning effort', exact: true });
   await page.mouse.move(0, 0);
   for (const button of [trigger, page.locator('.composer-attachment-trigger')]) {
@@ -30,7 +32,7 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
   await expect(menu.locator('.lg-menu-content')).toHaveCSS('transform', 'none');
   const geometry = await menu.evaluate(element => {
     const bounds = element.getBoundingClientRect();
-    const header = document.querySelector('.workspace-header')!.getBoundingClientRect();
+    const header = (document.querySelector('[data-workspace-top-controls]') ?? document.querySelector('.workspace-header'))!.getBoundingClientRect();
     const x = bounds.x + bounds.width / 2;
     const y = Math.max(bounds.top + 10, header.top + 10);
     return { menu: bounds.toJSON(), header: header.toJSON(), hit: document.elementFromPoint(x, y)?.closest('[role="menu"]') === element };

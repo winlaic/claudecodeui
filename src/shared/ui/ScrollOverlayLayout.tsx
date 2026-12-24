@@ -34,7 +34,11 @@ export function ScrollOverlayLayout({ children, className, header, overlay, over
     const measure = () => {
       for (const edge of edges) {
         if (!edge.element) continue;
-        const height = edge.element.getBoundingClientRect().height;
+        const controls = edge.element.querySelector('[data-workspace-top-controls]');
+        // Floating phone controls need initial content clearance without painting a header bar.
+        const height = controls
+          ? controls.getBoundingClientRect().bottom - edge.element.getBoundingClientRect().top + 12
+          : edge.element.getBoundingClientRect().height;
         if (height === edge.previousHeight) continue;
         edge.previousHeight = height;
         // Overlays never consume their own measured height, preventing measurement feedback.

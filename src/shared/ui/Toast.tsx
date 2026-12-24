@@ -1,21 +1,66 @@
+import { useLayoutEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, Check, X } from 'lucide-react';
+import { AlertTriangle, Check, Info, LoaderCircle, X } from 'lucide-react';
 
 import type { ToastMessage } from '@/shared/types';
-import { cn } from '@/shared/utils';
+import '@/shared/ui/toast.css';
 
-/** Sidebar, FileTree and session-notifications share viewport-level status and error feedback. */
-export function Toast({ toast }: { toast: ToastMessage | null }) {
-  if (!toast) return null;
-  const Icon = toast.type === 'success' ? Check : toast.type === 'warning' ? AlertTriangle : X;
-  return createPortal(
-    <div role={toast.type === 'error' ? 'alert' : 'status'} className={cn(
-      'fixed bottom-4 right-4 z-[9999] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-lg px-4 py-2 shadow-lg animate-in slide-in-from-bottom-2 sm:max-w-lg',
-      toast.type === 'success' ? 'bg-green-600 text-white' : toast.type === 'error' ? 'bg-red-600 text-white'
-        : 'border border-amber-300/60 bg-amber-100 text-amber-950 dark:border-amber-700/60 dark:bg-amber-900 dark:text-amber-100',
-    )}>
-      <Icon className="h-4 w-4 shrink-0" />
-      <span className="min-w-0 break-words text-sm">{toast.message}</span>
-    </div>, document.body,
-  );
+// All publishers share one layout, so persistent and transient notices never overlap.
+let channel: HTMLDivElement | null = null;
+let publishers = 0;
+let releasePosition: (() => void) | null = null;
+
+/** Sidebar, files, session notifications, history and workspace connection share the top notification channel. */
+export function Toast({ toast, icon }: { toast: ToastMessage | ToastMessage[] | null; icon?: ReactNode }) {
+  const messages = toast === null ? [] : Array.isArray(toast) ? toast : [toast];
+  const active = messages.length > 0;
+  // Keep the external portal target mounted before feedback arrives, so live announcements are reliable.
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!channel) {
+      channel = document.createElement('div');
+      channel.className = 'toast-channel';
+      channel.setAttribute('aria-live', 'polite');
+      channel.setAttribute('aria-relevant', 'additions text');
+      document.body.append(channel);
+      const host = channel;
+      const observed = new WeakSet<Element>();
+      const position = () => {
+        const header = document.querySelector('.workspace-header');
+        if (header && !observed.has(header)) { observer?.observe(header); observed.add(header); }
+        const top = window.matchMedia('(max-width: 767px)').matches
+          ? header?.getBoundingClientRect().top ?? document.getElementById('root')?.getBoundingClientRect().top ?? 0
+          : header?.getBoundingClientRect().bottom ?? 56;
+        host.style.top = `${Math.max(top, window.visualViewport?.offsetTop ?? 0) + 8}px`;
+      };
+      const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
+      observer?.observe(document.documentElement);
+      position();
+      window.addEventListener('resize', position);
+      window.visualViewport?.addEventListener('resize', position);
+      window.visualViewport?.addEventListener('scroll', position);
+      releasePosition = () => {
+        observer?.disconnect();
+        window.removeEventListener('resize', position);
+        window.visualViewport?.removeEventListener('resize', position);
+        window.visualViewport?.removeEventListener('scroll', position);
+      };
+    }
+    publishers++;
+    setTarget(channel);
+    return () => {
+      if (--publishers === 0) { releasePosition?.(); releasePosition = null; channel?.remove(); channel = null; }
+    };
+  }, []);
+  if (!active || !target) return null;
+  return createPortal(messages.map(message => {
+    const Icon = { success: Check, warning: AlertTriangle, error: X, info: Info, loading: LoaderCircle }[message.type];
+    return <div key={`${message.type}:${message.message}`} role={message.type === 'error' ? 'alert' : 'status'}
+      aria-atomic="true" data-toast-type={message.type}
+      className="toast-notice">
+      {icon ?? <Icon aria-hidden="true" className={message.type === 'loading' ? 'animate-spin motion-reduce:animate-none' : undefined} />}
+      <span>{message.message}</span>
+    </div>;
+  }), target);
 }
