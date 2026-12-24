@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { Badge, Button, Input, LLMProviderLogo } from '@/shared/ui';
+import { PROVIDER_LABELS, PROVIDER_ORDER } from '@/shared/constants';
 import type {
   CustomProviderModelInput,
   LLMProvider,
@@ -21,12 +22,7 @@ import type {
   ProviderModelsDefinition,
 } from '@/shared/types';
 
-const PROVIDERS: Array<{ id: LLMProvider; label: string }> = [
-  { id: 'claude', label: 'Claude' },
-  { id: 'codex', label: 'Codex' },
-  { id: 'cursor', label: 'Cursor' },
-  { id: 'opencode', label: 'OpenCode' },
-];
+const PROVIDERS = PROVIDER_ORDER.map(id => ({ id, label: PROVIDER_LABELS[id] }));
 
 type ModelLibraryPanelProps = {
   initialProvider: LLMProvider;

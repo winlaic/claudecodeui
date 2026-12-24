@@ -18,6 +18,21 @@ import type { ComponentType } from 'react';
 import type { AppTab, FileStatusCode, LLMProvider, McpProvider, McpScope, McpTransport, SettingsMainTab } from '@/shared/types';
 import type { UserPreferenceKey } from '@/shared/userSettings';
 
+//----------------- AI PROVIDER PRESENTATION ------------
+
+/** Settings, model pickers and onboarding share this provider display order. */
+export const PROVIDER_ORDER: LLMProvider[] = ['codex', 'opencode', 'cursor', 'claude'];
+
+/** Provider labels shared by settings selectors and model management. */
+export const PROVIDER_LABELS: Record<LLMProvider, string> = {
+  codex: 'Codex',
+  opencode: 'OpenCode',
+  cursor: 'Cursor',
+  claude: 'Claude',
+};
+
+// ---------------------------
+
 //----------------- WORKSPACE NAVIGATION ------------
 
 /** Workspace navigation and appearance settings use the same built-in page names and icons. */

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
+import { PROVIDER_ORDER as PROVIDERS } from '@/shared/constants';
 import type { PendingPermissionRequest, PermissionMode, ProjectSession, LLMProvider, Project, CustomProviderModelInput, ProviderModelActions, ProviderModelOption, ProviderModelsDefinition, ProviderSessionSettings, SessionEstablishedContext } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 import { readSelectedProvider, writeSelectedProvider } from '@/shared/selectedProvider';
@@ -30,8 +31,6 @@ const FALLBACK_DEFAULT_MODEL: Record<LLMProvider, string> = {
   codex: 'gpt-5.6-sol',
   opencode: 'anthropic/claude-sonnet-4-5',
 };
-
-const PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode'];
 
 type ComposerSession = { provider: LLMProvider; sessionId: string };
 type SeededSession = ComposerSession & { newSessionTrigger: number | undefined; projectPath: string | null };

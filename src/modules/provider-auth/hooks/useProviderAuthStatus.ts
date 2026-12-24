@@ -1,14 +1,13 @@
 import { useCallback, useState } from 'react';
 
 import { api } from '@/shared/api';
+import { PROVIDER_ORDER as CLI_PROVIDERS } from '@/shared/constants';
 import type {
   LLMProvider,
   ProviderAuthStatus,
   ProviderAuthStatusMap,
   ProviderAuthSubscriptionOverride,
 } from '@/shared/types';
-
-const CLI_PROVIDERS: LLMProvider[] = ['claude', 'cursor', 'codex', 'opencode'];
 
 const createInitialProviderAuthStatusMap = (loading = true): ProviderAuthStatusMap => ({
   claude: { authenticated: false, email: null, method: null, error: null, loading },

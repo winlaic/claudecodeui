@@ -129,6 +129,8 @@ test('the model library toggles "use only my models" for the selected provider',
   );
 
   const toggle = screen.getByRole('checkbox', { name: /Use only my models/ });
+  assert.deepEqual([...document.querySelectorAll('button[aria-pressed]')].map(button => button.textContent?.trim()),
+    ['Codex', 'OpenCode', 'Cursor', 'Claude']);
   assert.equal((toggle as HTMLInputElement).checked, false);
   screen.getByText(/Hide the built-in Claude models from every model picker/);
 
@@ -354,6 +356,8 @@ test('the model picker says which providers list only your models', () => {
   };
 
   const merged = renderPicker({ claude: MERGED_CATALOG, codex });
+  assert.deepEqual([...document.querySelectorAll('[cmdk-group-heading] button')].map(button => button.textContent?.trim().replace(/\d+$/, '')),
+    ['OpenAI', 'OpenCode', 'Cursor', 'Anthropic']);
   screen.getByText('Built-in and custom models in one list');
   merged.unmount();
 
