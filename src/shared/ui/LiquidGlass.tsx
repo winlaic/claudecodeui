@@ -3,12 +3,14 @@ import { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { ComponentProps } from 'react';
 
 import { useLiquidGlassPreferences } from '@/shared/hooks/useLiquidGlassPreferences';
+import { useGlassSurfaceHalo } from '@/shared/hooks/useGlassSurfaceHalo';
 import { isLiquidGlassRefractionDisabled, liquidGlassPreferenceCss, listenForOutsideMenuPress } from '@/shared/utils';
 
 /** App mounts the optional appearance rules; empty rules restore each component's original Glisse defaults. */
 export function LiquidGlassAppearance() {
   const { preferences } = useLiquidGlassPreferences();
   const refractionDisabled = isLiquidGlassRefractionDisabled(preferences);
+  useGlassSurfaceHalo(preferences.textHalo !== 0);
   useLayoutEffect(() => {
     const root = document.documentElement;
     // The official off switch tears down lenses and their background-following work.

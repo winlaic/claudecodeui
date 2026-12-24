@@ -47,11 +47,13 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     console.log(JSON.stringify({ theme, width, selected: await read() }));
     // Compare channels with a one-level tolerance for CSS mixing versus 8-bit canvas rounding.
     const check = async () => {
-      const { shadow, expected } = await read();
-      const actualNumbers = shadow.match(/[\d.]+/g)?.map(Number) ?? [];
-      const expectedNumbers = expected.match(/[\d.]+/g)!.map(Number);
-      expect.soft(actualNumbers).toHaveLength(expectedNumbers.length);
-      actualNumbers.forEach((value, i) => expect.soft(Math.abs(value - expectedNumbers[i])).toBeLessThanOrEqual(1 / 255));
+      await expect.poll(async () => {
+        const { shadow, expected } = await read();
+        const actualNumbers = shadow.match(/[\d.]+/g)?.map(Number) ?? [];
+        const expectedNumbers = expected.match(/[\d.]+/g)!.map(Number);
+        if (actualNumbers.length !== expectedNumbers.length) return Infinity;
+        return Math.max(...actualNumbers.map((value, i) => Math.abs(value - expectedNumbers[i])));
+      }).toBeLessThanOrEqual(1 / 255 + 0.000001);
     };
     await check();
     await row.hover(); await check();

@@ -93,7 +93,7 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   const shadows = Array.from({ length: Math.ceil(halo) }, (_, i) => `0 0 1.5px rgb(from var(--glass-text-halo-color) r g b / ${0.8 * Math.min(1, halo - i)})`);
   if (halo > 0) shadows.push(`0 0 5px rgb(from var(--glass-text-halo-color) r g b / ${0.5 * Math.min(1, halo)})`);
   // Resolve colour at each material boundary; a root-resolved shadow cannot follow a nested sidebar or menu tint.
-  css += `:where(:root,.lg-glass,.lg-menu-content,.lg-tab-text,.lg-combobox-list,.composer-input-layout,.sidebar-session-surface){--glass-text-halo:${shadows.join(',') || 'none'};--glass-content-halo:${shadows.map(shadow => `drop-shadow(${shadow})`).join(' ') || 'none'}}`;
+  css += `:where(:root,.lg-glass,.lg-menu-content,.lg-tab-text,.lg-combobox-list,.composer-input-layout,[data-glass-halo-surface]){--glass-text-halo:${shadows.join(',') || 'none'};--glass-content-halo:${shadows.map(shadow => `drop-shadow(${shadow})`).join(' ') || 'none'}}`;
   // Menus need Glisse's native frost to separate two layers of text; an explicit zero still disables blur.
   if (preferences.blur !== undefined) css += `:root .lg-menu-surface{--lg-blur:${preferences.blur === 0 ? 0 : Math.max(12, preferences.blur)}px}`;
   // Removing blur() avoids scheduling even a zero-radius backdrop blur.

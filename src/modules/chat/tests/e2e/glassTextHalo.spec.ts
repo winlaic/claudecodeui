@@ -43,7 +43,11 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     expect(await search.evaluate(node => getComputedStyle(node, '::placeholder').textShadow)).toBe('none');
     const sidebarTint = await page.locator('.lg-sidebar-panel').evaluate(node => getComputedStyle(node).getPropertyValue('--lg-sidebar-glass'));
     const sidebarHalo = await haloFor(sidebarTint);
-    await expect(page.locator('.sidebar-mode-switch .lg-tab-text').first()).toHaveCSS('text-shadow', sidebarHalo);
+    const selectedSegment = page.getByRole('radiogroup', { name: 'Sidebar view', exact: true }).getByRole('radio', { checked: true }).locator('.lg-tab-text');
+    await expect.poll(async () => {
+      const color = await selectedSegment.evaluate(node => getComputedStyle(node).getPropertyValue('--glass-text-halo-color'));
+      return await selectedSegment.evaluate(node => getComputedStyle(node).textShadow) === await haloFor(color);
+    }).toBe(true);
     await expect(page.locator('.sidebar-project-title').first()).toHaveCSS('text-shadow', sidebarHalo);
     const panel = page.locator('.lg-sidebar-panel');
     await panel.evaluate(node => (node as HTMLElement).style.setProperty('--lg-sidebar-glass', '#65778799'));
@@ -54,7 +58,11 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     await heading.getByRole('button', { name: 'Project options', exact: true }).click();
     const sidebarMenu = page.getByRole('menu');
     await expect(sidebarMenu).not.toHaveAttribute('data-morphing');
-    await expect(sidebarMenu.locator('.lg-menu-item').first()).toHaveCSS('text-shadow', halo);
+    const sidebarOption = sidebarMenu.locator('.lg-menu-item').first();
+    await expect.poll(async () => {
+      const color = await sidebarOption.evaluate(node => getComputedStyle(node).getPropertyValue('--glass-text-halo-color'));
+      return await sidebarOption.evaluate(node => getComputedStyle(node).textShadow) === await haloFor(color);
+    }).toBe(true);
     await page.keyboard.press('Escape');
     await expect(sidebarMenu).toHaveCount(0);
     await page.locator('.sidebar-material').screenshot({ path: `tmp/glass-sidebar-halo-${width}-${theme}.png` });
@@ -76,7 +84,11 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     const menu = page.getByRole('menu');
     await expect(menu).not.toHaveAttribute('data-morphing');
     await expect(menu.locator('.lg-menu-content')).toHaveCSS('transform', 'none');
-    await expect(menu.locator('.lg-menu-item').first()).toHaveCSS('text-shadow', halo);
+    const menuOption = menu.locator('.lg-menu-item').first();
+    await expect.poll(async () => {
+      const color = await menuOption.evaluate(node => getComputedStyle(node).getPropertyValue('--glass-text-halo-color'));
+      return await menuOption.evaluate(node => getComputedStyle(node).textShadow) === await haloFor(color);
+    }).toBe(true);
     await expect(menu.locator('svg').first()).toHaveCSS('text-shadow', 'none');
     await expect(menu.locator('svg').first()).toHaveCSS('filter', /drop-shadow/);
     await page.screenshot({ path: `tmp/glass-text-halo-${width}-${theme}-menu.png` });

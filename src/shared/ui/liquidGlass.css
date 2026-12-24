@@ -13,14 +13,17 @@
 }
 .lg-sidebar-panel { --glass-text-halo-color: var(--lg-sidebar-glass); }
 .lg-glass[data-tint] { --glass-text-halo-color: var(--lg-tint); }
-:is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) {
+:is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout, [data-glass-halo-surface]) {
   text-shadow: var(--glass-text-halo, none);
 }
 :is(.lg-glass, .lg-menu-content, .lg-combobox-list, .composer-input-layout) :is(button, input, textarea, select),
 .lg-input input::placeholder {
   text-shadow: inherit;
 }
-:is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout) svg {
+[data-glass-halo-surface][data-glass-halo-surface] {
+  text-shadow: var(--glass-text-halo, none);
+}
+:is(.lg-glass, .lg-menu-content, .lg-tab-text, .lg-combobox-list, .composer-input-layout, [data-glass-halo-surface]) svg {
   text-shadow: none;
   filter: var(--glass-content-halo, none);
 }

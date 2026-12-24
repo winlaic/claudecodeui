@@ -2,12 +2,9 @@
   --lg-sidebar-glass: rgb(250 250 250 / 0.6);
 }
 
-/* Match the halo to the row's overlay composited over its sidebar tint, without pixel sampling. */
+/* The same opacity drives the row fill and the shared material-following halo. */
 .sidebar-material .sidebar-session-surface {
-  --sidebar-row-color: hsl(var(--muted));
   --sidebar-row-opacity: 0;
-  --glass-text-halo-color: color-mix(in srgb, var(--sidebar-row-color) calc(var(--sidebar-row-opacity) * 100%), rgb(from var(--lg-sidebar-glass) r g b / 1));
-  text-shadow: var(--glass-text-halo, none);
 }
 
 @layer components {
