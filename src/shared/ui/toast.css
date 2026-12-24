@@ -31,6 +31,7 @@
 }
 .toast-notice > svg { width: 16px; height: 16px; flex: none; }
 .toast-notice > span { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 767px) { .toast-channel { flex-direction: column; } }
 .toast-notice[data-toast-type='error'] > svg { color: #dc2626; }
 .toast-notice[data-toast-type='warning'] > svg { color: #b77910; }
 .toast-notice[data-toast-type='success'] > svg { color: #16a34a; }

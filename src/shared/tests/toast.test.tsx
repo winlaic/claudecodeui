@@ -62,15 +62,30 @@ test('the live channel is ready before feedback and Strict Mode does not leak du
   expect(document.querySelector('.toast-channel')).toBeNull();
 });
 
-test('phone notices follow the safe page top and desktop notices follow the header bottom', () => {
+test('phone notices align their first capsule with the controls, including wrapping and removal; desktop stays below the header', async () => {
   let phone = true;
   vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: phone, media: query } as MediaQueryList));
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this.hasAttribute('data-workspace-top-controls')) return new DOMRect(12, 44, 366, 40);
     return this.matches('.workspace-header') ? new DOMRect(0, phone ? 32 : 0, 390, phone ? 0 : 57) : new DOMRect();
   });
-  render(<><header className="workspace-header" /><Toast toast={{ message: 'Reconnecting', type: 'info' }} /></>);
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.textContent === 'Wrapped notice' ? 60 : 40;
+  });
+  const header = <header className="workspace-header"><div data-workspace-top-controls /></header>;
+  const view = render(<>{header}<Toast toast={{ message: 'Reconnecting', type: 'info' }} /></>);
+  await act(async () => {});
   const channel = document.querySelector<HTMLElement>('.toast-channel')!;
-  expect(channel.style.top).toBe('40px');
+  expect(channel.style.top).toBe('44px');
+  view.rerender(<>{header}<Toast toast={[{ message: 'Reconnecting', type: 'info' }, { message: 'Wrapped notice', type: 'warning' }]} /></>);
+  await act(async () => {});
+  expect(channel.style.top).toBe('44px');
+  view.rerender(<>{header}<Toast toast={[{ message: 'Wrapped notice', type: 'warning' }, { message: 'Reconnecting', type: 'info' }]} /></>);
+  await act(async () => {});
+  expect(channel.style.top).toBe('34px');
+  view.rerender(<>{header}<Toast toast={{ message: 'Reconnecting', type: 'info' }} /></>);
+  await act(async () => {});
+  expect(channel.style.top).toBe('44px');
   act(() => { phone = false; window.dispatchEvent(new Event('resize')); });
   expect(channel.style.top).toBe('65px');
 });

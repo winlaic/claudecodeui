@@ -28,20 +28,32 @@ export function Toast({ toast, icon }: { toast: ToastMessage | ToastMessage[] | 
       const observed = new WeakSet<Element>();
       const position = () => {
         const header = document.querySelector('.workspace-header');
-        if (header && !observed.has(header)) { observer?.observe(header); observed.add(header); }
-        const top = window.matchMedia('(max-width: 767px)').matches
+        const controls = document.querySelector('[data-workspace-top-controls]');
+        for (const element of [header, controls]) if (element && !observed.has(element)) { observer?.observe(element); observed.add(element); }
+        const phone = window.matchMedia('(max-width: 767px)').matches;
+        let top = (phone
           ? header?.getBoundingClientRect().top ?? document.getElementById('root')?.getBoundingClientRect().top ?? 0
-          : header?.getBoundingClientRect().bottom ?? 56;
-        host.style.top = `${Math.max(top, window.visualViewport?.offsetTop ?? 0) + 8}px`;
+          : header?.getBoundingClientRect().bottom ?? 56) + 8;
+        // Phone notices retain arrival order, anchored by the first capsule's real height.
+        const first = host.firstElementChild as HTMLElement | null;
+        if (phone && controls && first) {
+          const bounds = controls.getBoundingClientRect();
+          top = Math.max(header?.getBoundingClientRect().top ?? 0, bounds.top + (bounds.height - first.offsetHeight) / 2);
+        }
+        host.style.top = `${Math.max(top, window.visualViewport?.offsetTop ?? 0)}px`;
       };
       const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(position);
       observer?.observe(document.documentElement);
+      observer?.observe(host);
+      const notices = new MutationObserver(position);
+      notices.observe(host, { childList: true, subtree: true, characterData: true });
       position();
       window.addEventListener('resize', position);
       window.visualViewport?.addEventListener('resize', position);
       window.visualViewport?.addEventListener('scroll', position);
       releasePosition = () => {
         observer?.disconnect();
+        notices.disconnect();
         window.removeEventListener('resize', position);
         window.visualViewport?.removeEventListener('resize', position);
         window.visualViewport?.removeEventListener('scroll', position);

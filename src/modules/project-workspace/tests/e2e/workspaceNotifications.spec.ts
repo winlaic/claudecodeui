@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 type ConnectionProbe = Window & { connectionProbe: { blocked: boolean; attempts: number; drop(): void } };
 
-for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
+for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
   test(`passive notifications stack and reconnect persists at ${width}px in ${theme}`, async ({ page, context, request }) => {
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
     let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
@@ -55,13 +55,21 @@ for (const width of [390, 820, 1440]) for (const theme of ['light', 'dark'] as c
     const geometry = await page.locator('.toast-channel').evaluate(element => {
       const bounds = [...element.children].map(node => node.getBoundingClientRect()).sort((a, b) => a.top - b.top);
       const header = document.querySelector('.workspace-header')!.getBoundingClientRect();
-      return { top: bounds[0].top, headerBottom: header.bottom, gap: bounds[1].top - bounds[0].bottom,
+      const controls = document.querySelector('[data-workspace-top-controls]')?.getBoundingClientRect();
+      return { top: bounds[0].top, center: (bounds[0].top + bounds[0].bottom) / 2,
+        controlsCenter: controls ? (controls.top + controls.bottom) / 2 : null,
+        arrivalOrder: element.firstElementChild!.getBoundingClientRect().top === bounds[0].top,
+        headerBottom: header.bottom, gap: bounds[1].top - bounds[0].bottom,
         passive: [...element.querySelectorAll('*')].every(node => getComputedStyle(node).pointerEvents === 'none'),
         blur: getComputedStyle(element.firstElementChild!).backdropFilter,
         tint: getComputedStyle(element.firstElementChild!).backgroundColor,
         refraction: element.querySelectorAll('.lg-glass, svg filter').length };
     });
-    expect(geometry.top).toBe(width < 768 ? 8 : geometry.headerBottom + 8);
+    if (width < 768) {
+      expect(geometry.center).toBe(geometry.controlsCenter);
+      expect(geometry.arrivalOrder).toBe(true);
+    }
+    else expect(geometry.top).toBe(geometry.headerBottom + 8);
     expect(geometry.gap).toBe(8);
     expect(geometry.passive).toBe(true);
     expect(geometry.blur).toBe('blur(1.5px)');
