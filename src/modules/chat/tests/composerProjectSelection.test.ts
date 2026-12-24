@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { Project, ProjectSession } from '@/shared/types';
-import { resetUserPreferences } from '@/shared/userSettings';
+import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 
 /**
  * A new chat starts from the selection of its project's latest session, an
@@ -149,6 +149,7 @@ const session = (id: string) => ({ id, __provider: 'claude' }) as ProjectSession
 beforeEach(() => {
   localStorage.clear();
   resetUserPreferences();
+  writeUserPreference('selectedProvider', 'claude');
   backend.row = { model: 'sonnet', effort: null, permissionMode: 'plan' };
   backend.project = { model: 'opus', effort: null, permissionMode: 'acceptEdits' };
   backend.beforeSave = null;

@@ -32,7 +32,8 @@ export default function AgentsSettingsTab({
   onCodexPermissionModeChange,
   projects,
 }: AgentsSettingsTabProps) {
-  const [selectedAgent, setSelectedAgent] = useState<AgentProvider>('claude');
+  // Open on the first provider; later clicks only change this settings panel.
+  const [selectedAgent, setSelectedAgent] = useState<AgentProvider>(PROVIDER_ORDER[0]);
   const [selectedCategory, setSelectedCategory] = useState<AgentCategory>('account');
   const visibleCategories = useMemo<AgentCategory[]>(() => (
     selectedAgent === 'opencode'

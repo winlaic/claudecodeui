@@ -17,11 +17,9 @@ import { readUserPreference, writeUserPreference } from '@/shared/userSettings';
  * choice both reaches every reader at once and follows the user between devices.
  */
 
-const DEFAULT_PROVIDER: LLMProvider = 'claude';
-
 export function readSelectedProvider(): LLMProvider {
   const stored = readUserPreference<string | null>('selectedProvider', null);
-  return PROVIDER_ORDER.includes(stored as LLMProvider) ? (stored as LLMProvider) : DEFAULT_PROVIDER;
+  return PROVIDER_ORDER.includes(stored as LLMProvider) ? (stored as LLMProvider) : PROVIDER_ORDER[0];
 }
 
 export function writeSelectedProvider(provider: LLMProvider): void {

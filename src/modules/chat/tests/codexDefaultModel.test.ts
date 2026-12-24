@@ -74,7 +74,8 @@ afterEach(() => {
 });
 
 test('a new browser starts Codex chats on the catalog default before the catalog loads', async () => {
-  const { result } = await renderCodexProviderState();
+  const { useChatProviderState } = await import('@/modules/chat/hooks/useChatProviderState');
+  const { result } = renderHook(() => useChatProviderState({ selectedSession: null, selectedProject: null }));
 
   await waitFor(() => {
     assert.equal(result.current.provider, 'codex');

@@ -5,7 +5,7 @@ import { beforeEach, test, vi } from 'vitest';
 
 import '@/modules/i18n';
 import ModelLibraryPanel from '@/modules/chat/modals/ModelLibraryPanel';
-import { resetUserPreferences } from '@/shared/userSettings';
+import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 import type {
   CustomProviderModelInput,
   LLMProvider,
@@ -113,6 +113,7 @@ const createActions = () => {
 beforeEach(() => {
   localStorage.clear();
   resetUserPreferences();
+  writeUserPreference('selectedProvider', 'claude');
 });
 
 test('the model library declares effort levels for a new custom model', async () => {

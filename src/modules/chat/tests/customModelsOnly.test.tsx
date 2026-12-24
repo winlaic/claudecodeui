@@ -6,7 +6,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import '@/modules/i18n';
 import ModelLibraryPanel from '@/modules/chat/modals/ModelLibraryPanel';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
-import { resetUserPreferences } from '@/shared/userSettings';
+import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 import type {
   LLMProvider,
   ProviderModelActions,
@@ -107,6 +107,7 @@ const createActions = (setCustomModelsOnly: ProviderModelActions['setCustomModel
 beforeEach(() => {
   localStorage.clear();
   resetUserPreferences();
+  writeUserPreference('selectedProvider', 'claude');
   toggleRequests.length = 0;
   toggleFailures.length = 0;
 });
