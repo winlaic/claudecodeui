@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { MouseEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createPortal } from 'react-dom';
-import { Check, Loader2, X } from 'lucide-react';
 
+import { ImageLightbox } from '@/shared/ui/ImageLightbox';
 import { api } from '@/shared/api';
 import type { ImageVariant } from '@/shared/api';
 import type { ChatImage } from '@/shared/types';
@@ -107,116 +105,6 @@ function useChatImageSrc(image: ChatImage, projectId?: string | null, preferFile
   }, [image.data, imagePath, loadVariant]);
 
   return { src, failed, onError: () => setFailed(true), loadVariant: image.data ? undefined : loadVariant };
-}
-
-/**
- * Fullscreen image overlay in the claude.ai style: dark backdrop, centered
- * image, closes on backdrop click, close button, or Escape.
- *
- * Used by chat's ChatMessageImages and ComposerAttachment to expand a
- * thumbnail to full size.
- */
-export function ImageLightbox({ src, alt, onClose, loadVariant }: {
-  src: string;
-  alt: string;
-  onClose: () => void;
-  loadVariant?: (variant: ImageVariant, signal: AbortSignal) => Promise<Response | null>;
-}) {
-  const { t } = useTranslation();
-  const [displaySrc, setDisplaySrc] = useState(src);
-  const [canLoadOriginal, setCanLoadOriginal] = useState(Boolean(loadVariant));
-  const [isOriginal, setIsOriginal] = useState(false);
-  const [loadingOriginal, setLoadingOriginal] = useState(false);
-  const [originalError, setOriginalError] = useState(false);
-  const originalUrl = useRef<string | null>(null);
-  const originalRequest = useRef<AbortController | null>(null);
-  useEffect(() => {
-    setDisplaySrc(src);
-    setIsOriginal(false);
-    setOriginalError(false);
-    if (!loadVariant) { setCanLoadOriginal(false); return; }
-    const controller = new AbortController();
-    let compressedUrl: string | null = null;
-    void loadVariant('compressed', controller.signal).then(async response => {
-      if (!response || controller.signal.aborted) { setCanLoadOriginal(false); return; }
-      setCanLoadOriginal(response.headers.get('X-Image-Variant') !== 'original');
-      const blob = await response.blob();
-      if (controller.signal.aborted) return;
-      compressedUrl = URL.createObjectURL(blob);
-      setDisplaySrc(compressedUrl);
-    }).catch(() => { if (!controller.signal.aborted) setCanLoadOriginal(false); });
-    return () => {
-      controller.abort();
-      if (compressedUrl) URL.revokeObjectURL(compressedUrl);
-      originalRequest.current?.abort();
-      if (originalUrl.current) URL.revokeObjectURL(originalUrl.current);
-      originalUrl.current = null;
-    };
-  }, [loadVariant, src]);
-
-  const loadOriginal = async (event: MouseEvent<HTMLButtonElement>) => {
-    event.stopPropagation();
-    if (!loadVariant || loadingOriginal || isOriginal) return;
-    const controller = new AbortController();
-    originalRequest.current = controller;
-    setLoadingOriginal(true);
-    setOriginalError(false);
-    try {
-      const response = await loadVariant('original', controller.signal);
-      if (!response?.ok) throw new Error('Image unavailable');
-      const url = URL.createObjectURL(await response.blob());
-      if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
-      originalUrl.current = url;
-      setDisplaySrc(originalUrl.current);
-      setIsOriginal(true);
-    } catch {
-      if (!controller.signal.aborted) setOriginalError(true);
-    } finally {
-      if (!controller.signal.aborted) setLoadingOriginal(false);
-      if (originalRequest.current === controller) originalRequest.current = null;
-    }
-  };
-  useEffect(() => {
-    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [onClose]);
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label={alt}
-    >
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label={t('chat:misc.closeImagePreview')}
-        className="absolute right-4 top-4 rounded-full bg-white/10 p-2 text-white transition-colors hover:bg-white/20"
-      >
-        <X className="h-5 w-5" />
-      </button>
-      <img
-        src={displaySrc}
-        alt={alt}
-        onClick={(event) => event.stopPropagation()}
-        className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain shadow-2xl"
-      />
-      {canLoadOriginal && <button type="button" onClick={loadOriginal} disabled={loadingOriginal || isOriginal}
-        className="absolute bottom-5 left-5 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/15 bg-black/45 px-4 text-sm font-medium text-white shadow-lg backdrop-blur-md transition-colors hover:bg-black/65 disabled:cursor-default disabled:opacity-80">
-        {loadingOriginal ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : isOriginal ? <Check className="h-4 w-4" aria-hidden /> : null}
-        {loadingOriginal ? t('chat:misc.loadingOriginalImage') : isOriginal ? t('chat:misc.originalImageLoaded') : originalError ? t('chat:misc.originalImageLoadFailed') : t('chat:misc.loadOriginalImage')}
-      </button>}
-    </div>,
-    document.body,
-  );
 }
 
 function ChatMessageImage({ image, projectId, preview }: { image: ChatImage; projectId?: string | null; preview: boolean }) {

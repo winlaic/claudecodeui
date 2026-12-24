@@ -30,7 +30,8 @@ it('shows an image-view notice with its actual image and an expandable preview',
   expect(file).toHaveBeenCalledWith('project', '/tmp/chart.png', expect.objectContaining({ signal: expect.any(AbortSignal) }), 'preview');
   fireEvent.click(screen.getByRole('button', { name: /chart.png/ }));
   expect(screen.getByRole('dialog', { name: 'chart.png' })).toBeDefined();
-  fireEvent.keyDown(document, { key: 'Escape' });
+  // Native modal dialogs receive cancel on Escape; jsdom does not synthesize it.
+  fireEvent(screen.getByRole('dialog', { name: 'chart.png' }), new Event('cancel', { cancelable: true }));
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 

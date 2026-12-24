@@ -591,6 +591,10 @@
     }
   },
   "misc": {
+    "imageZoom": "图片缩放",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "fitImage": "适应屏幕",
     "copyToClipboard": "复制到剪贴板",
     "copyCommand": "复制命令",
     "runningTask": "正在运行任务",

@@ -585,6 +585,10 @@
     "dismiss": "Dismiss failure notice"
   },
   "misc": {
+    "imageZoom": "Image zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fitImage": "Fit image",
     "copyToClipboard": "Copy to clipboard",
     "copyCommand": "Copy command",
     "runningTask": "Running task",

@@ -6,6 +6,12 @@ import { afterEach } from 'vitest';
 // and effects live — for the rest of the file.
 afterEach(cleanup);
 
+// jsdom has no native dialog top layer; browser tests cover its real behaviour.
+if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+}
+
 // jsdom ships no `matchMedia`, and components that pick a layout from the
 // viewport call it during render. Report the desktop breakpoint, which is the
 // layout the sidebar row tests assert on.

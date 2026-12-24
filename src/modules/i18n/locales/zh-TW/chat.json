@@ -1,4 +1,10 @@
 {
+  "misc": {
+    "imageZoom": "圖片縮放",
+    "zoomIn": "放大",
+    "zoomOut": "縮小",
+    "fitImage": "適應螢幕"
+  },
   "submissionQueue": {
     "writerOccupied": "另一個 Codex 程序正在使用此對話。",
     "discarding": "正在捨棄…",

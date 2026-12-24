@@ -1,0 +1,43 @@
+.image-lightbox.lg-modal {
+  background: #101318;
+  color: #fff;
+}
+
+/* The photo owns the fullscreen stage; only its floating controls are glass. */
+.image-lightbox.lg-modal > .lg-modal-card.lg-dialog-card.lg-glass {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.image-lightbox .lg-modal-bar.lg-sheet-bar:not(:has(>.lg-sheet-title>:is(.lg-glass,.lg-segmented))) {
+  position: relative;
+  min-height: 64px;
+  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.image-lightbox .lg-modal-bar .lg-sheet-title { grid-column: 1; font-size: 14px; font-weight: 500; }
+.image-lightbox .lg-modal-bar > .lg-button { grid-column: 2; }
+.image-lightbox .lg-modal-scroll { min-height: 0; display: flex; overflow: hidden; --lg-edge-top-size: 0px; }
+.image-lightbox .lg-modal-scroll::before,
+.image-lightbox .lg-modal-scroll::after { display: none; }
+.image-lightbox .lg-modal-card:has(>.lg-modal-bar) .lg-modal-body { position: relative; display: flex; padding: 0; overflow: hidden; }
+.image-lightbox-stage { position: absolute; inset: 0; display: flex; min-width: 0; min-height: 0; align-items: center; justify-content: center; overflow: hidden; touch-action: none; user-select: none; }
+.image-lightbox-stage img { display: block; flex: none; max-width: calc(100% - 24px); max-height: calc(100% - 24px); object-fit: contain; touch-action: none; user-select: none; cursor: grab; }
+.image-lightbox-stage:active img { cursor: grabbing; }
+.image-lightbox-status { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; color: #d1d5db; text-align: center; font-size: 14px; }
+.image-lightbox .lg-modal-footer { justify-content: space-between; align-items: center; gap: 16px; padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.image-lightbox-zoom { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.image-lightbox-percentage { min-width: 4ch; font-size: 12px; font-variant-numeric: tabular-nums; color: #d1d5db; text-align: center; }
+@media (max-width: 480px) {
+  .image-lightbox .lg-modal-footer { justify-content: center; gap: 12px; }
+  .image-lightbox-zoom { margin-left: 0; }
+}
