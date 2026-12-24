@@ -63,8 +63,11 @@ export function useComposerMenuAnchor(
     if (!isOpen || !menu || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(updateAnchor);
     observer.observe(menu);
+    // The height animation moves toolbar triggers without resizing the viewport or the menu.
+    const composer = (getTrigger?.() ?? triggerRef.current)?.closest('[data-slot="prompt-input"]');
+    if (composer) observer.observe(composer);
     return () => observer.disconnect();
-  }, [isOpen, hasAnchor, updateAnchor]);
+  }, [isOpen, hasAnchor, updateAnchor, getTrigger]);
 
   useEffect(() => {
     if (!isOpen) {

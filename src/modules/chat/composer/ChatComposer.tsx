@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ClipboardEvent,
   FormEvent,
@@ -39,6 +39,7 @@ import { ScheduledMessageList } from '@/modules/chat/composer/ScheduledMessageLi
 import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import { BackgroundActivityMenu } from '@/modules/chat/composer/BackgroundActivityMenu';
 import ComposerSendControls from '@/modules/chat/composer/ComposerSendControls';
+import { useCommandKeyboard } from '@/modules/chat/hooks/useCommandKeyboard';
 
 type MentionableFile = {
   name: string;
@@ -246,18 +247,8 @@ export default function ChatComposer({
   const { t } = useTranslation('chat');
   const fileDropdownRef = useRef<HTMLDivElement | null>(null);
   const commandTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const suspendCommandKeyboard = useCommandKeyboard(isCommandMenuOpen, editorScope, inputElementRef);
   const selectedFileRef = useRef<HTMLDivElement | null>(null);
-  const commandMenuPosition = useMemo(() => {
-    if (!isCommandMenuOpen) {
-      return { top: 0, left: 16, bottom: 90 };
-    }
-    const textareaRect = editorRef.current?.getBounds();
-    return {
-      top: textareaRect ? Math.max(16, textareaRect.top - 316) : 0,
-      left: textareaRect ? textareaRect.left : 16,
-      bottom: textareaRect ? window.innerHeight - textareaRect.top + 8 : 90,
-    };
-  }, [isCommandMenuOpen, editorRef]);
 
   useEffect(() => {
     const dropdown = fileDropdownRef.current;
@@ -425,7 +416,6 @@ export default function ChatComposer({
           selectedIndex={selectedCommandIndex}
           onSelect={onCommandSelect}
           onClose={onCloseCommandMenu}
-          position={commandMenuPosition}
           isOpen={isCommandMenuOpen}
           frequentCommands={frequentCommands}
         />
@@ -450,7 +440,13 @@ export default function ChatComposer({
                 aria-label={t('input.showAllCommands')}
                 aria-haspopup="listbox"
                 aria-expanded={isCommandMenuOpen}
-                onClick={onToggleCommandMenu}
+                onPointerDown={(event) => {
+                  if (editorRef.current?.isFocused()) {
+                    event.preventDefault();
+                  }
+                }}
+                onMouseDown={(event) => { if (editorRef.current?.isFocused()) event.preventDefault(); }}
+                onClick={() => { suspendCommandKeyboard(); onToggleCommandMenu(); }}
                 className="relative"
               >
                 <SquareSlash />

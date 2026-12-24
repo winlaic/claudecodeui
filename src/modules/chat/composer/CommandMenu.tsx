@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import type { CSSProperties, ReactElement, RefObject } from 'react';
@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 import '@/modules/chat/composer/composerMenuSurface.css';
-import { listenForOutsideMenuPress } from '@/shared/utils';
+import { useComposerMenuAnchor } from '@/modules/chat/hooks/useComposerMenuAnchor';
 
 type CommandMenuCommand = {
   name: string;
@@ -31,7 +31,6 @@ type CommandMenuProps = {
   selectedIndex?: number;
   onSelect?: (command: CommandMenuCommand, index: number, isHover: boolean) => void;
   onClose: () => void;
-  position?: { top: number; left: number; bottom?: number };
   isOpen?: boolean;
   frequentCommands?: CommandMenuCommand[];
   triggerRef?: RefObject<HTMLButtonElement | null>;
@@ -79,10 +78,6 @@ const namespaceAccentClasses: Record<string, string> = {
   other: 'border-gray-200 bg-gray-50 text-gray-600 dark:border-gray-500/20 dark:bg-gray-500/10 dark:text-gray-200',
 };
 
-const MENU_EDGE_GAP = 16;
-const MENU_MAX_HEIGHT = 360;
-const MENU_MIN_HEIGHT = 160;
-
 const getCommandKey = (command: CommandMenuCommand) =>
   `${command.name}::${command.namespace || command.type || 'other'}::${command.path || ''}`;
 
@@ -93,39 +88,6 @@ const getNamespaceIcon = (namespace: string) => namespaceIcons[namespace] || nam
 const getNamespaceAccentClass = (namespace: string) =>
   namespaceAccentClasses[namespace] || namespaceAccentClasses.other;
 
-const getMenuPosition = (position: { top: number; left: number; bottom?: number }): CSSProperties => {
-  if (typeof window === 'undefined') {
-    return { position: 'fixed', top: '16px', left: '16px' };
-  }
-  const maxAnchorBottom = Math.max(MENU_EDGE_GAP, window.innerHeight - MENU_EDGE_GAP - MENU_MIN_HEIGHT);
-  if (window.innerWidth < 640) {
-    const anchorBottom = Math.min(Math.max(MENU_EDGE_GAP, position.bottom ?? 90), maxAnchorBottom);
-    return {
-      position: 'fixed',
-      bottom: `${anchorBottom}px`,
-      left: '16px',
-      right: '16px',
-      width: 'auto',
-      maxWidth: 'calc(100vw - 32px)',
-      maxHeight: `min(54vh, calc(100vh - ${anchorBottom}px - ${MENU_EDGE_GAP}px))`,
-    };
-  }
-  const anchorBottom = Math.min(Math.max(MENU_EDGE_GAP, position.bottom ?? 90), maxAnchorBottom);
-  const clampedLeft = Math.max(
-    MENU_EDGE_GAP,
-    Math.min(position.left, window.innerWidth - 440 - MENU_EDGE_GAP),
-  );
-
-  return {
-    position: 'fixed',
-    bottom: `${anchorBottom}px`,
-    left: `${clampedLeft}px`,
-    width: 'min(440px, calc(100vw - 32px))',
-    maxWidth: 'calc(100vw - 32px)',
-    maxHeight: `min(${MENU_MAX_HEIGHT}px, calc(100vh - ${anchorBottom}px - ${MENU_EDGE_GAP}px))`,
-  };
-};
-
 /**
  * Rendered by chat's ChatComposer as the slash-command palette that appears
  * while the user is typing a command in the input.
@@ -135,13 +97,15 @@ export default function CommandMenu({
   selectedIndex = -1,
   onSelect,
   onClose,
-  position = { top: 0, left: 0 },
   isOpen = false,
   frequentCommands = [],
   triggerRef,
 }: CommandMenuProps) {
   const { t } = useTranslation();
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const getTrigger = useCallback(() => triggerRef?.current ?? null, [triggerRef]);
+  // The palette is an alternate keyboard; dismissal must not focus its toolbar button.
+  const restoreFocus = useCallback(() => {}, []);
+  const { menuRef, anchor } = useComposerMenuAnchor(isOpen, onClose, 440, { getTrigger, restoreFocus });
 
   // Built-in command descriptions arrive from the backend in English.
   // Translate them through the chat locale so the menu reads in the user's
@@ -158,14 +122,8 @@ export default function CommandMenu({
     return t(`chat:composer.commands.${key}`, { defaultValue: command.description });
   };
   const selectedItemRef = useRef<HTMLDivElement | null>(null);
-  const menuPosition = getMenuPosition(position);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-    return listenForOutsideMenuPress(() => [menuRef.current, triggerRef?.current ?? null], onClose);
-  }, [isOpen, onClose, triggerRef]);
+  const menuPosition: CSSProperties = { position: 'fixed', ...anchor,
+    width: 'min(440px, calc(100vw - 32px))', maxHeight: Math.min(360, anchor?.maxHeight ?? 360) };
 
   useEffect(() => {
     if (!selectedItemRef.current || !menuRef.current) {
@@ -176,7 +134,7 @@ export default function CommandMenu({
     if (itemRect.bottom > menuRect.bottom || itemRect.top < menuRect.top) {
       selectedItemRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
-  }, [selectedIndex]);
+  }, [selectedIndex, menuRef]);
 
   if (!isOpen) {
     return null;
