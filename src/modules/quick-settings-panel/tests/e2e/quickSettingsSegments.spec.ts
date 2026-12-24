@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
+for (const width of [320, 360, 390, 430, 767, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
   test(`control center uses native segments and dismisses outside at ${width}px in ${theme}`, async ({ page, request, context }) => {
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
     let account = await (await request.post('/api/auth/login', { data: credentials })).json();
@@ -27,6 +27,24 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
     await picker.getByRole('radio', { name: 'Notifications', exact: true }).click();
     await expect(picker.getByRole('radio', { name: 'Notifications', exact: true })).toHaveAttribute('aria-checked', 'true');
     await expect.poll(() => drawer.evaluate(node => Math.abs(node.getBoundingClientRect().right - innerWidth))).toBeLessThan(1);
+    if (width < 768) {
+      const handleBox = (await handle.boundingBox())!;
+      const drawerBox = (await drawer.boundingBox())!;
+      console.log(JSON.stringify({ width, handleBox, drawerBox }));
+      await expect.poll(() => picker.evaluate(node => {
+        const thumb = node.querySelector('.lg-segmented-thumb')!.getBoundingClientRect();
+        const selected = node.querySelector('[role="radio"][aria-checked="true"]')!.getBoundingClientRect();
+        return Math.abs(thumb.x + thumb.width / 2 - selected.x - selected.width / 2);
+      })).toBeLessThan(1);
+      await page.screenshot({ path: `tmp/control-center-return-${width}-${theme}.png` });
+      expect(drawerBox.x).toBeGreaterThanOrEqual(56);
+      expect(handleBox.x).toBeGreaterThanOrEqual(16);
+      expect(Math.abs(handleBox.x + handleBox.width - drawerBox.x)).toBeLessThan(1);
+      await handle.click();
+      await expect(handle).toHaveAttribute('aria-label', 'Open settings panel');
+      await handle.click();
+      await expect(handle).toHaveAttribute('aria-label', 'Close settings panel');
+    }
     // Wait for the native lens to settle before judging spacing or taking a screenshot.
     await expect(picker).not.toHaveAttribute('data-lifted');
     const geometry = await picker.getByRole('radio').evaluateAll(nodes => nodes.map(node => {

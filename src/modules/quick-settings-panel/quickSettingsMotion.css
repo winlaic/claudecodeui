@@ -10,6 +10,13 @@
   --quick-settings-slide-easing: cubic-bezier(0, 0, 0.2, 1);
 }
 
+/* Leave the 40px handle fully visible with 16px of outer breathing room. */
+@media (max-width: 767px) {
+  .quick-settings-slide {
+    --quick-settings-slide-distance: min(22rem, calc(100vw - 56px));
+  }
+}
+
 .quick-settings-drawer {
   width: var(--quick-settings-slide-distance);
   transition: transform var(--quick-settings-slide-duration) var(--quick-settings-slide-easing);
