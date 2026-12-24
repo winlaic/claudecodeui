@@ -67,3 +67,11 @@
   grid-row: 2;
   justify-self: end;
 }
+
+@media (max-width: 767px) {
+  .composer-input-layout[data-expanded='false'] .composer-controls-menu[data-crowded='true']:not(:has(button[aria-expanded='true'])) {
+    position: absolute;
+    visibility: hidden;
+    pointer-events: none;
+  }
+}

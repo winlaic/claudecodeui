@@ -31,6 +31,9 @@ test('composer controls sit inside the input, text wraps above them, and Glisse 
     const top = page.locator('.composer-top-toolbar-tools');
     const tokenSummary = top.locator('.composer-token-summary');
     await expect(editor).toBeVisible();
+    await editor.clear();
+    await top.getByRole('button', { name: 'Show all commands' }).focus();
+    await expect(input).toHaveAttribute('data-expanded', 'false');
     await expect(surface.locator('[data-composer-glass]')).toHaveClass(/lg-glass/);
     await expect(top.getByRole('button', { name: 'Show all commands' })).toBeVisible();
     await expect(tokenSummary.locator('svg')).toHaveCount(0);
@@ -50,8 +53,12 @@ test('composer controls sit inside the input, text wraps above them, and Glisse 
     expect(layout.send.width).toBeCloseTo(40, 0);
     expect(layout.send.height).toBeCloseTo(40, 0);
     expect(layout.editor.width).toBeGreaterThan(0);
-    expect(layout.picker.left).toBeGreaterThan(layout.attachment.right);
-    expect(layout.send.left).toBeGreaterThan(layout.picker.right);
+    if (width < 768 && await page.locator('.composer-controls-menu').getAttribute('data-crowded') === 'true') {
+      await expect(page.locator('.composer-controls-menu')).toBeHidden();
+    } else {
+      expect(layout.picker.left).toBeGreaterThan(layout.attachment.right);
+      expect(layout.send.left).toBeGreaterThan(layout.picker.right);
+    }
     expect(layout.attachment.left).toBeGreaterThanOrEqual(layout.input.left);
     expect(layout.send.right).toBeLessThanOrEqual(layout.input.right);
 

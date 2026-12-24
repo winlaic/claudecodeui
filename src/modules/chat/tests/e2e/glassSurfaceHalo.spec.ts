@@ -56,6 +56,7 @@ for (const width of [390, 1440]) for (const theme of ['light', 'dark'] as const)
     });
     await check(selected, [sidebarColor, ...trackColors]);
     if (width < 768) await page.getByRole('button', { name: 'Close sidebar', exact: true }).click({ position: { x: width - 10, y: 200 } });
+    if (width < 768) await page.locator('[data-slot="composer-text-input"]').focus();
     await page.getByRole('button', { name: 'Select model, approval policy and reasoning effort', exact: true }).click();
     const menu = page.getByRole('menu');
     await expect(menu).not.toHaveAttribute('data-morphing');

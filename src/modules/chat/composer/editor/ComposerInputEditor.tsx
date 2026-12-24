@@ -115,8 +115,10 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
       const range = document.createRange();
       range.selectNodeContents(line);
       const style = getComputedStyle(layout);
+      const hiddenModel = phoneLayout.matches ? trailing.querySelector<HTMLElement>('.composer-controls-menu[data-crowded="true"]') : null;
+      const hiddenModelWidth = hiddenModel ? hiddenModel.offsetWidth + parseFloat(getComputedStyle(trailing).columnGap) : 0;
       const inlineWidth = layout.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
-        - attachment.offsetWidth - trailing.offsetWidth - Number.parseFloat(style.columnGap) * 2;
+        - attachment.offsetWidth - (trailing.offsetWidth - hiddenModelWidth) - Number.parseFloat(style.columnGap) * 2;
       latest.current.onExpandedChange(range.getBoundingClientRect().width > inlineWidth);
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);

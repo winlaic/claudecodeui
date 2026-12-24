@@ -156,6 +156,31 @@ function ComposerModelMenu({
     }
   }
 
+  useLayoutEffect(() => {
+    const menu = root.current;
+    const layout = menu?.closest<HTMLElement>('.composer-input-layout');
+    const trailing = menu?.parentElement;
+    const attachment = layout?.querySelector<HTMLElement>('[data-slot="composer-attachment-trigger"]');
+    if (!menu || !layout || !trailing || !attachment) return;
+    const measure = () => {
+      if (!layout.clientWidth) return;
+      const style = getComputedStyle(layout);
+      const trailingStyle = getComputedStyle(trailing);
+      const controls = [...trailing.children] as HTMLElement[];
+      const fixedWidth = controls.reduce((width, control) => width + (control === menu ? 0 : control.offsetWidth), 0);
+      const room = layout.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+        - attachment.offsetWidth - fixedWidth - parseFloat(style.columnGap) * 2
+        - parseFloat(trailingStyle.columnGap) * (controls.length - 1);
+      // Keep the hidden menu measurable so its disappearance cannot change the decision.
+      const crowded = String(menu.offsetWidth >= room * 0.4);
+      if (menu.dataset.crowded !== crowded) menu.dataset.crowded = crowded;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const element of [layout, attachment, trailing, ...trailing.children]) observer.observe(element);
+    return () => observer.disconnect();
+  }, [modelLabel, effortLabel, items.length, showModelSubmenu]);
+
   if (items.length === 0) return null;
   const modelAndEffort = <span className="composer-controls-label">
     <span className="truncate">{modelLabel}</span>{effortValues.length > 0 && <span className="composer-controls-effort">{effortLabel}</span>}
