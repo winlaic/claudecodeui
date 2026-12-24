@@ -132,12 +132,12 @@ for (const viewport of [{ width: 390, height: 900 }, { width: 600, height: 960 }
     await expect(handle).toHaveAttribute('aria-label', 'Open settings panel');
     expect(await page.evaluate(() => document.body.style.position)).toBe('');
     await handle.click();
-    const drawer = page.getByRole('tablist', { name: 'Quick Settings', exact: true }).locator('..').locator('..');
+    const drawer = page.locator('.quick-settings-drawer');
     await expect(drawer).toBeInViewport();
     const drawerBox = (await drawer.boundingBox())!;
     expect(drawerBox.y).toBe(geometry.workspaceTop);
     expect(drawerBox.height).toBe(geometry.workspaceHeight);
-    await drawer.getByRole('button', { name: 'Close panel', exact: true }).click();
+    await page.keyboard.press('Escape');
     await send.click();
     await expect.poll(() => submissions.length).toBe(1);
     expect(submissions[0]).toMatchObject({ type: 'chat.send', sessionId: 'e2e-main', content: 'Keyboard geometry draft' });

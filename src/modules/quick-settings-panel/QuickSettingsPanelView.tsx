@@ -15,7 +15,6 @@ import type {
   QuickSettingsPreferences,
   SlashCommand,
 } from '@/shared/types';
-import { getQuickSettingsTabId, getQuickSettingsTabPanelId } from '@/shared/utils';
 import QuickSettingsCommandsTab from '@/modules/quick-settings-panel/QuickSettingsCommandsTab';
 import QuickSettingsContent from '@/modules/quick-settings-panel/QuickSettingsContent';
 import QuickSettingsHandle from '@/modules/quick-settings-panel/QuickSettingsHandle';
@@ -135,19 +134,17 @@ function QuickSettingsPanelView({ selectedProject, onInsertCommand }: QuickSetti
 
   const panelBody = (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-1.5 border-b border-border/50 px-2 py-2">
+      <div className="flex items-center gap-3 border-b border-border/50 p-3">
         <QuickSettingsTabs activeTab={activeTab} onSelectTab={selectTab} />
         <QuickSettingsPanelHeader
           isPinned={isPinned}
           canPin={canPin}
           onTogglePin={togglePin}
-          onClose={close}
         />
       </div>
       <div
-        role="tabpanel"
-        id={getQuickSettingsTabPanelId(activeTab)}
-        aria-labelledby={getQuickSettingsTabId(activeTab)}
+        role="region"
+        aria-labelledby="quick-settings-tabs"
         className="flex min-h-0 flex-1 flex-col"
       >
         {activeTab === 'notifications' ? (

@@ -4,7 +4,7 @@ import type { i18n as I18n } from 'i18next';
 import { twMerge } from 'tailwind-merge';
 
 import { LIQUID_GLASS_CONTROLS, PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
-import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, QuickSettingsTab, SlashCommand } from '@/shared/types';
+import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, SlashCommand } from '@/shared/types';
 
 //----------------- MENU DISMISSAL ------------
 
@@ -422,15 +422,6 @@ export const isSkillCommand = (command: SlashCommand): boolean =>
 
 // ---------------------------
 
-//----------------- QUICK SETTINGS PANEL ------------
-
-/** DOM id of a quick settings tab button; pairs with `getQuickSettingsTabPanelId` for aria-controls / aria-labelledby. */
-export const getQuickSettingsTabId = (tab: QuickSettingsTab): string => `quick-settings-tab-${tab}`;
-
-/** DOM id of the tabpanel a quick settings tab controls; pairs with `getQuickSettingsTabId`. */
-export const getQuickSettingsTabPanelId = (tab: QuickSettingsTab): string => `quick-settings-tabpanel-${tab}`;
-
-// ---------------------------
 //----------------- PENDING ASYNC QUESTIONS ------------
 /** Question cards and their visibility control share the same unresolved requests, including submissions awaiting acknowledgement. */
 export function getPendingAsyncQuestions(questions: readonly AsyncQuestionMessage[]): AsyncQuestionMessage[] {
