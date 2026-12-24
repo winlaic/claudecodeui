@@ -63,10 +63,17 @@ export function useComposerMenuAnchor(
     if (!isOpen || !menu || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(updateAnchor);
     observer.observe(menu);
-    // The height animation moves toolbar triggers without resizing the viewport or the menu.
-    const composer = (getTrigger?.() ?? triggerRef.current)?.closest('[data-slot="prompt-input"]');
-    if (composer) observer.observe(composer);
-    return () => observer.disconnect();
+    const observeComposer = () => {
+      const composer = (getTrigger?.() ?? triggerRef.current)?.closest('[data-slot="prompt-input"]');
+      if (composer) observer.observe(composer);
+      const content = composer?.querySelector('[data-slot="prompt-input-content"]');
+      if (content) observer.observe(content);
+      updateAnchor();
+    };
+    observeComposer();
+    // A later sibling's imperative button ref is temporarily null during layout effects.
+    const frame = requestAnimationFrame(observeComposer);
+    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
   }, [isOpen, hasAnchor, updateAnchor, getTrigger]);
 
   useEffect(() => {

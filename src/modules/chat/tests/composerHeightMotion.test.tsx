@@ -49,3 +49,40 @@ test('reduced motion keeps natural sizing without scheduling animation', () => {
   expect(animate).not.toHaveBeenCalled();
   delete (HTMLElement.prototype as { animate?: unknown }).animate;
 });
+
+test('phone height uses measured controls and viewport space without feeding back the shell animation', () => {
+  const viewport = Object.assign(new EventTarget(), { offsetTop: 0, height: 500 });
+  const phone = Object.assign(new EventTarget(), { matches: true });
+  const notifications: ResizeObserverCallback[] = [];
+  let animatedExtra = 0;
+  let queuedHeight = 0;
+  vi.stubGlobal('visualViewport', viewport);
+  vi.stubGlobal('matchMedia', () => phone);
+  vi.stubGlobal('ResizeObserver', class { constructor(callback: ResizeObserverCallback) { notifications.push(callback); } observe() {} disconnect() {} });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    if (this.matches('.chat-composer-shell')) return 300 + animatedExtra + queuedHeight;
+    if (this.tagName === 'FORM') return 280 + animatedExtra;
+    return this.matches('.cm-scroller') ? 180 : 280;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return new DOMRect(0, 0, 390, this.matches('.liquid-main') ? 500 : this.matches('.workspace-header') ? 50 : this.offsetHeight);
+  });
+  function PhoneComposer() {
+    const { formRef, contentRef } = useComposerHeightMotion();
+    return <div className="liquid-main"><header className="workspace-header" /><div className="chat-composer-shell">
+      <form ref={formRef}><div ref={contentRef}><div className="composer-editor"><div className="cm-scroller" /></div></div></form>
+    </div></div>;
+  }
+  const view = render(<PhoneComposer />);
+  const form = view.container.querySelector('form')!;
+  const maxHeight = () => form.style.getPropertyValue('--composer-editor-max-height');
+  expect(maxHeight()).toBe('314px');
+  act(() => { viewport.height = 350; viewport.dispatchEvent(new Event('resize')); });
+  expect(maxHeight()).toBe('164px');
+  act(() => { animatedExtra = 100; notifications[0]([], {} as ResizeObserver); });
+  expect(maxHeight()).toBe('164px');
+  act(() => { queuedHeight = 80; notifications[0]([], {} as ResizeObserver); });
+  expect(maxHeight()).toBe('84px');
+  act(() => { phone.matches = false; phone.dispatchEvent(new Event('change')); });
+  expect(maxHeight()).toBe('');
+});

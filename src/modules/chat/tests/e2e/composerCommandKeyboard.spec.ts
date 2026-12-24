@@ -74,6 +74,8 @@ test('command menu suspends the keyboard without blurring and restores only an o
   await trigger.tap();
   await expect(menu).toBeVisible();
   await expect(editor).toHaveAttribute('inputmode', 'none');
+  await expect.poll(() => page.locator('[data-slot="prompt-input"]').evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
+  await expect.poll(async () => (await menu.boundingBox())!.y + (await menu.boundingBox())!.height - (await trigger.boundingBox())!.y).toBeLessThanOrEqual(-7);
   await trigger.tap();
   expect(await page.evaluate(() => (window as unknown as KeyboardWindow).keyboardProbe.shows)).toBe(shows);
 });
@@ -83,6 +85,7 @@ for (const width of [320, 390, 767]) for (const mode of ['visual', 'layout']) te
   let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
   if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
   expect(account.success).toBe(true);
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers: { Authorization: `Bearer ${account.token}` } });
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.setViewportSize({ width, height: 700 });
   await page.goto('/session/e2e-main');
@@ -100,7 +103,11 @@ for (const width of [320, 390, 767]) for (const mode of ['visual', 'layout']) te
   const trigger = page.getByRole('button', { name: 'Show all commands', exact: true });
   await expect.poll(async () => (await trigger.boundingBox())!.y).toBeGreaterThan(56);
   await expect(trigger).toBeInViewport();
-  expect(await page.locator('.composer-editor .cm-scroller').evaluate(node => node.clientHeight)).toBeLessThanOrEqual(123);
+  await expect.poll(async () => {
+    const toolbar = (await trigger.boundingBox())!;
+    const header = (await page.locator('.workspace-header').boundingBox())!;
+    return toolbar.y - header.y - header.height;
+  }).toBeLessThanOrEqual(24);
   expect(await page.locator('.composer-editor .cm-scroller').evaluate(node => node.scrollHeight > node.clientHeight)).toBe(true);
   await expect.poll(() => page.locator('[data-slot="prompt-input"]').evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
   await page.screenshot({ path: `tmp/command-keyboard-long-${width}-${mode}.png` });

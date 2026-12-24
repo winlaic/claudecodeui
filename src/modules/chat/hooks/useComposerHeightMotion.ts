@@ -8,6 +8,44 @@ export function useComposerHeightMotion() {
   useLayoutEffect(() => {
     const form = formRef.current;
     const content = contentRef.current;
+    const shell = form?.closest<HTMLElement>('.chat-composer-shell');
+    const workspace = form?.closest<HTMLElement>('.liquid-main');
+    if (!form || !content || !shell || !workspace || typeof ResizeObserver === 'undefined') return;
+    const phone = window.matchMedia('(max-width: 767px)');
+    const header = workspace.querySelector('.workspace-header');
+    const viewport = window.visualViewport;
+    const measure = () => {
+      if (!phone.matches) { form.style.removeProperty('--composer-editor-max-height'); return; }
+      const editor = content.querySelector<HTMLElement>('.composer-editor .cm-scroller');
+      if (!editor) return;
+      const bounds = workspace.getBoundingClientRect();
+      const top = Math.max(bounds.top, header?.getBoundingClientRect().bottom ?? bounds.top, viewport?.offsetTop ?? 0) + 16;
+      const bottom = Math.min(bounds.bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight));
+      // Cancel the animated form height; only natural non-editor content consumes the available space.
+      const chrome = shell.offsetHeight - form.offsetHeight + content.offsetHeight - editor.offsetHeight;
+      const height = `${Math.max(42, Math.floor(bottom - top - chrome))}px`;
+      if (form.style.getPropertyValue('--composer-editor-max-height') !== height) form.style.setProperty('--composer-editor-max-height', height);
+    };
+    const observer = new ResizeObserver(measure);
+    for (const element of [content, shell, workspace, header]) if (element) observer.observe(element);
+    window.addEventListener('resize', measure);
+    viewport?.addEventListener('resize', measure);
+    viewport?.addEventListener('scroll', measure);
+    phone.addEventListener('change', measure);
+    measure();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      viewport?.removeEventListener('resize', measure);
+      viewport?.removeEventListener('scroll', measure);
+      phone.removeEventListener('change', measure);
+      form.style.removeProperty('--composer-editor-max-height');
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    const content = contentRef.current;
     if (!form || !content || typeof ResizeObserver === 'undefined') return;
     let previousHeight: number | undefined;
     let animation: Animation | undefined;

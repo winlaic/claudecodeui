@@ -111,3 +111,29 @@ it('keeps a tall menu in a reduced visual viewport while the keyboard moves its 
   const bounds = screen.getByRole('menu').getBoundingClientRect();
   expect(bounds.top).toBe(8); expect(bounds.bottom).toBe(112);
 });
+
+it('attaches sizing observers after a later sibling supplies its imperative trigger ref', () => {
+  let trigger: HTMLButtonElement | null = null;
+  let nextFrame!: FrameRequestCallback;
+  const observed: Element[] = [];
+  const getTrigger = () => trigger;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => { nextFrame = callback; return 1; });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  vi.stubGlobal('ResizeObserver', class { observe(element: Element) { observed.push(element); } disconnect() {} });
+  function DelayedMenu() {
+    const { menuRef, anchor } = useComposerMenuAnchor(true, closeMenu, 320, { getTrigger });
+    return <div ref={menuRef} data-bottom={anchor?.bottom}>Commands</div>;
+  }
+  const view = render(<DelayedMenu />);
+  const form = document.createElement('form');
+  form.dataset.slot = 'prompt-input';
+  form.innerHTML = '<div data-slot="prompt-input-content"><button type="button">Command</button></div>';
+  trigger = form.querySelector('button');
+  trigger!.getBoundingClientRect = () => new DOMRect(40, 440, 32, 32);
+  document.body.append(form);
+  act(() => nextFrame(0));
+  expect(observed).toContain(form);
+  expect(observed).toContain(form.firstElementChild);
+  expect(view.container.firstElementChild?.getAttribute('data-bottom')).toBe(String(window.innerHeight - 432));
+  form.remove();
+});
