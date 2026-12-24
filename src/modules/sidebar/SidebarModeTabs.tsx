@@ -33,7 +33,7 @@ export default function SidebarModeTabs({
       onValueChange={value => onSearchModeChange(value as SidebarSearchMode)}
       items={modes.map(({ mode, label }) => ({ value: mode, label: <span className="relative" title={label}>
         {label}
-        {mode === 'running' && runningSessionsCount > 0 && <span aria-hidden="true"
+        {mode === 'running' && runningSessionsCount > 0 && <span aria-hidden="true" data-glass-halo="off"
           className="absolute -right-2 -top-2 flex h-3 min-w-3 items-center justify-center rounded-full bg-emerald-500 px-0.5 text-[8px] font-semibold leading-none text-white ring-1 ring-background">
           {runningBadgeText}
         </span>}

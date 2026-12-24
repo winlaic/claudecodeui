@@ -2,18 +2,26 @@
   --lg-sidebar-glass: rgb(250 250 250 / 0.6);
 }
 
+/* Match the halo to the row's overlay composited over its sidebar tint, without pixel sampling. */
+.sidebar-material .sidebar-session-surface {
+  --sidebar-row-color: hsl(var(--muted));
+  --sidebar-row-opacity: 0;
+  --glass-text-halo-color: color-mix(in srgb, var(--sidebar-row-color) calc(var(--sidebar-row-opacity) * 100%), rgb(from var(--lg-sidebar-glass) r g b / 1));
+  text-shadow: var(--glass-text-halo, none);
+}
+
 @layer components {
   .sidebar-session-surface[data-session-status] {
     position: relative;
     isolation: isolate;
-    background: transparent;
+    background: hsl(var(--muted) / var(--sidebar-row-opacity));
     border-color: transparent;
     box-shadow: none;
     -webkit-touch-callout: none;
   }
 
   .sidebar-session-surface[data-session-status]:hover {
-    background: hsl(var(--muted) / 0.52);
+    --sidebar-row-opacity: 0.52;
   }
 
   .sidebar-session-surface:focus-visible {
@@ -23,7 +31,7 @@
 
   .sidebar-session-surface[data-session-status][data-session-selected='true'],
   .sidebar-session-surface[data-session-status][data-session-checked='true'] {
-    background: hsl(var(--muted) / 0.78);
+    --sidebar-row-opacity: 0.78;
     box-shadow: none;
   }
 
