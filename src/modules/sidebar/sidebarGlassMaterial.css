@@ -123,6 +123,10 @@
 /* Keep the title clear of Glisse's travelling trigger while its native sidebar animation runs. */
 .workspace-sidebar-layout.lg-sidebar-wrapper { min-height: 0; }
 .workspace-sidebar-layout .workspace-header { padding-inline-start: calc(16px + var(--lg-sidebar-trigger-room, 0px)); }
+/* The phone header owns its buttons; desktop travelling-trigger clearance must not add a left inset. */
+@media (max-width: 767px) {
+  .workspace-sidebar-layout .workspace-header { padding-inline: 8px; }
+}
 .workspace-sidebar-layout > .lg-sidebar > .lg-sidebar-panel { min-height: 0; }
 .liquid-sidebar-frame > .lg-sidebar { width: 100%; height: 100%; margin: 0; padding: 0; }
 
