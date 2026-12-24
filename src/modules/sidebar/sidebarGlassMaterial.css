@@ -200,17 +200,7 @@
   .sidebar-session-row:not([data-session-selecting='true']) .sidebar-session-indicator { opacity: 0; }
 }
 
-/* Animate the list's height on touch devices without resolving every grid track each frame. */
-@supports (interpolate-size: allow-keywords) {
-  @media (hover: none) and (pointer: coarse) {
-    .sidebar-material .lg-sidebar-collapse:has(> .sidebar-project-sessions) {
-      display: block;
-      interpolate-size: allow-keywords;
-      height: auto;
-      overflow: clip;
-      transition-property: height, opacity, visibility;
-    }
-    .sidebar-material .lg-sidebar-collapse[data-lg-collapsed]:has(> .sidebar-project-sessions) { height: 0; }
-    .sidebar-material .lg-sidebar-collapse:not([data-lg-collapsed]):has(> .sidebar-project-sessions .lg-menu-card:is([data-phase='open'], [data-phase='leaving'])) { overflow: visible; }
-  }
+/* Cache the filtered icons together while Glisse's native grid clips the list. */
+@media (hover: none) and (pointer: coarse) {
+  .sidebar-project-sessions > div { will-change: transform; }
 }

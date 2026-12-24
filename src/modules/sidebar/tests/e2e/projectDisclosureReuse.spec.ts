@@ -1,6 +1,7 @@
-import { expect, test } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
+import sharp from 'sharp';
 
-test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 900 } });
+test.use({ ...devices['Pixel 7'], viewport: { width: 390, height: 900 } });
 
 test('phone project disclosure reuses rows and keeps its animation and menus', async ({ page, request, context }) => {
   test.setTimeout(120_000);
@@ -25,8 +26,9 @@ test('phone project disclosure reuses rows and keeps its animation and menus', a
   const group = heading.locator('xpath=../..');
   const content = group.locator('.sidebar-project-sessions');
   const collapse = content.locator('..');
-  await expect(collapse).toHaveCSS('display', 'block');
-  await expect(collapse).toHaveCSS('transition-property', 'height, opacity, visibility');
+  await expect(collapse).toHaveCSS('display', 'grid');
+  await expect(collapse).toHaveCSS('transition-property', 'grid-template-rows, opacity, visibility');
+  await expect(collapse).toHaveCSS('transition-duration', '0.35s, 0.25s, 0s');
   await trigger.tap();
   await expect(content.locator('[data-session-id]')).toHaveCount(20);
   const row = content.locator('[data-session-id="perf-0"]');
@@ -47,6 +49,14 @@ test('phone project disclosure reuses rows and keeps its animation and menus', a
   await row.getByRole('button', { name: 'Session options for Performance conversation 0', exact: true }).tap();
   const menu = page.getByRole('menu');
   await expect(menu).not.toHaveAttribute('data-morphing');
+  await expect(menu.locator('.lg-menu-content')).toHaveCSS('transform', 'none');
+  const cached = await sharp(await menu.screenshot()).removeAlpha().raw().toBuffer();
+  const withoutCache = await page.addStyleTag({ content: '.sidebar-project-sessions > div { will-change: auto !important; }' });
+  const uncached = await sharp(await menu.screenshot()).removeAlpha().raw().toBuffer();
+  expect(cached.length).toBe(uncached.length);
+  const difference = cached.reduce((sum, value, i) => sum + Math.abs(value - uncached[i]), 0) / cached.length;
+  expect(difference).toBeLessThan(1);
+  await withoutCache.evaluate(node => (node as HTMLElement).remove());
   const box = (await menu.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.y).toBeGreaterThanOrEqual(0);
