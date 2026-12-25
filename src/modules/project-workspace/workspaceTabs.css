@@ -7,6 +7,24 @@
 .workspace-view-switch[data-compact] .workspace-view-label { gap: 0; }
 .workspace-view-switch[data-compact] .workspace-view-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
+.workspace-view-disclosure { position: relative; flex: none; width: 40px; height: 40px; }
+.workspace-view-trigger.lg-button { border-radius: 50%; transition: opacity 100ms; }
+.workspace-view-disclosure[data-open] > .workspace-view-trigger { opacity: 0; pointer-events: none; }
+.workspace-view-disclosure > .workspace-view-reveal {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  width: 40px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms;
+}
+.workspace-view-disclosure[data-open] > .workspace-view-reveal {
+  opacity: 1;
+  pointer-events: auto;
+}
+.workspace-view-disclosure:not([data-open]) .workspace-view-reveal .lg-tab { pointer-events: none; }
+
 .workspace-view-menu > .lg-button { border-radius: 50%; }
 .workspace-view-menu .lg-menu-card { width: max-content; min-width: 180px; }
 .workspace-view-menu .lg-menu-item { white-space: nowrap; }

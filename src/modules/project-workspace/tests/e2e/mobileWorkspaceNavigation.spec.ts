@@ -30,32 +30,31 @@ for (const theme of ['light', 'dark'] as const) test(`mobile floating views dism
     expect((await header.boundingBox())!.height).toBeLessThan(58);
     await expect(header.getByRole('tablist')).toHaveCount(0);
     await views.tap();
-    const menu = page.getByRole('menu');
+    const menu = header.getByRole('radiogroup', { name: 'Workspace views' });
     await expect(menu).toBeVisible();
-    await expect(menu).not.toHaveAttribute('data-morphing');
-    await expect(menu.locator('.lg-menu-content')).toHaveCSS('transform', 'none');
+    await expect.poll(() => menu.evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
     const bounds = (await menu.boundingBox())!;
     expect(bounds.x).toBeGreaterThanOrEqual(8);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 8);
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(height - 8);
-    expect(await menu.locator('.lg-menu-surface').evaluate(element => getComputedStyle(element).backdropFilter)).toContain('blur');
+    await expect(menu).toHaveClass(/lg-segmented/);
     if (width === 390) await page.screenshot({ path: 'tmp/mobile-workspace-view-menu.png' });
-    // Glisse's in-place menu covers its trigger; dismiss from the unobstructed page.
+    // The expanded capsule occupies its trigger; outside dismissal consumes this gesture.
     await page.touchscreen.tap(20, Math.min(200, height - 100));
     await expect(menu).toHaveCount(0);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await views.click();
-  await page.getByRole('menuitem', { name: 'Files', exact: true }).click();
-  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Files', exact: true }).click();
+  await expect(header.getByRole('radiogroup')).toHaveCount(0);
   await expect(header.getByRole('button', { name: 'Workspace views: Files' })).toBeVisible();
   await expect(header.getByRole('button', { name: 'Workspace views: Files' }).locator('.lucide-folder')).toBeVisible();
   await header.getByRole('button', { name: 'Workspace views: Files' }).click();
-  await page.getByRole('menuitem', { name: 'Chat', exact: true }).click();
+  await page.getByRole('radio', { name: 'Chat', exact: true }).click();
   await page.screenshot({ path: `tmp/mobile-workspace-navigation-${theme}.png` });
 
   await page.setViewportSize({ width: 1200, height: 900 });
-  await expect(header.getByRole('radiogroup', { name: 'Workspace views' })).toBeVisible();
-  await expect(views).toHaveCount(0);
+  await expect(header.getByRole('radiogroup', { name: 'Workspace views' })).toHaveCount(0);
+  await expect(views).toBeVisible();
 
 });

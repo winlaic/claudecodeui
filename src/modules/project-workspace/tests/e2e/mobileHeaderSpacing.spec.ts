@@ -1,5 +1,4 @@
 import { devices, expect, test } from '@playwright/test';
-import sharp from 'sharp';
 
 test.use({ ...devices['Pixel 7'] });
 
@@ -42,53 +41,23 @@ for (const width of [320, 390, 640, 767]) for (const theme of ['light', 'dark'])
     });
     expect(Math.abs(emptyLayout.actual - emptyLayout.expected)).toBeLessThan(2);
     await right.tap();
-    const menu = page.getByRole('menu');
-    await expect(menu).toHaveClass(/lg-menu-card/);
-    await expect(menu).not.toHaveAttribute('data-morphing');
-    await expect(menu.locator('.lg-menu-content')).toHaveCSS('transform', 'none');
-    const selected = menu.getByRole('menuitem', { name: 'Chat', exact: true });
-    await expect(selected.locator('.lucide-message-square')).toBeVisible();
-    await expect(selected.locator('.lucide-check')).toHaveCount(0);
-    await expect(selected.locator('[data-selected="true"]')).toBeVisible();
-    expect(await selected.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-    const bounds = (await menu.boundingBox())!;
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width);
-    expect(await menu.evaluate(node => {
-      const rect = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height - 20));
-    })).toBe(true);
-    await page.screenshot({ path: `tmp/mobile-views-menu-${width}-${theme}.png` });
-    const clip = { x: Math.ceil(bounds.x + 50), y: Math.ceil(bounds.y + bounds.height - 14), width: 80, height: 6 };
-    await page.evaluate(clip => {
-      const stripes = document.createElement('div');
-      stripes.dataset.frostReference = '';
-      Object.assign(stripes.style, { position: 'fixed', left: `${clip.x - 8}px`, top: `${clip.y - 20}px`, width: '96px', height: '48px', background: 'repeating-linear-gradient(90deg,#000 0 4px,#fff 4px 8px)', pointerEvents: 'none' });
-      document.querySelector('.liquid-main')!.append(stripes);
-    }, clip);
-    const surface = menu.locator('.lg-menu-surface');
-    const contrast = async (blur: number) => {
-      await surface.evaluate((node, blur) => (node as HTMLElement).style.setProperty('--lg-blur', `${blur}px`), blur);
-      const pixels = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer();
-      const values = Array.from(pixels).filter((_, i) => i % 3 === 0);
-      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-      return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length);
-    };
-    const clear = await contrast(0);
-    const frost = await contrast(12);
-    expect(clear).toBeGreaterThan(30);
-    expect(frost).toBeLessThan(clear / 3);
-    await page.locator('[data-frost-reference]').evaluate(node => node.remove());
-    await menu.getByRole('menuitem', { name: 'Files', exact: true }).tap();
-    await expect(menu).toHaveCount(0);
+    const picker = header.getByRole('radiogroup', { name: 'Workspace views' });
+    await expect(picker).toHaveClass(/lg-segmented/);
+    await expect.poll(() => picker.evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
+    const bounds = (await picker.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(a.x + a.width + 12);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width - 12);
+    await expect(picker.getByRole('radio', { name: 'Chat', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await page.screenshot({ path: `tmp/mobile-views-expanded-${width}-${theme}.png` });
+    await picker.getByRole('radio', { name: 'Files', exact: true }).tap();
+    await expect(picker).toHaveCount(0);
     const files = header.getByRole('button', { name: 'Workspace views: Files', exact: true });
     await expect(files.locator('.lucide-folder')).toBeVisible();
     await files.tap();
-    await expect(menu).not.toHaveAttribute('data-morphing');
-    const selectedFiles = menu.getByRole('menuitem', { name: 'Files', exact: true });
-    await expect(selectedFiles.locator('.lucide-folder')).toBeVisible();
-    await expect(selectedFiles.locator('[data-selected="true"]')).toBeVisible();
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('radio', { name: 'Files', exact: true })).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);
     await left.tap();
     await expect.poll(() => page.locator('.sidebar-material').evaluate(node => node.getBoundingClientRect().left)).toBe(0);
   });

@@ -7,87 +7,79 @@ import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import type { AppTab, Project } from '@/shared/types';
 import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 
-vi.mock('@/shared/context/WebSocketContext', () => ({ useWebSocket: () => ({ connectionStatus: 'connected' }) }));
 vi.mock('@/modules/plugins', () => ({
-  usePlugins: () => ({ plugins: [
-    { name: 'test', displayName: 'Test plugin', enabled: true },
-    { name: 'hidden', displayName: 'Hidden plugin', enabled: false },
-  ] }),
-  PluginIcon: () => null,
+  usePlugins: () => ({ plugins: [{ name: 'test', displayName: 'Test plugin', enabled: true, icon: 'icon.svg' }, { name: 'hidden', displayName: 'Hidden plugin', enabled: false }] }),
+  PluginIcon: () => <svg data-plugin-icon />,
 }));
-
 const PROJECT: Project = { projectId: 'test', path: '/repo', fullPath: '/repo', displayName: 'A long project name', sessions: [] };
-
 function Header({ mobile = true, extras = true }: { mobile?: boolean; extras?: boolean }) {
-  // Exercise the real header after changing a view rather than replacing it with a mock.
+  // Keep the real selected view across open/close and responsive rerenders.
   const [tab, setTab] = useState<AppTab>('chat');
   return <WorkspaceHeader activeTab={tab} setActiveTab={setTab} selectedProject={PROJECT} selectedSession={null}
-    shouldShowTasksTab={extras} shouldShowBrowserTab={extras} isMobile={mobile}
-    onMenuClick={() => {}} onRenameSession={async () => true} />;
+    shouldShowTasksTab={extras} shouldShowBrowserTab={extras} isMobile={mobile} onMenuClick={() => {}} onRenameSession={async () => true} />;
 }
-
 beforeEach(() => {
   resetUserPreferences();
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    return this.matches('.workspace-view-disclosure') ? new DOMRect(1160, 0, 40, 40) : new DOMRect(0, 0, 40, 40);
+  });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
   Element.prototype.scrollIntoView = () => {};
 });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-afterEach(() => vi.unstubAllGlobals());
-
-it('replaces the mobile tab row with one icon menu and updates it after selection', async () => {
-  render(<Header />);
-  expect(screen.queryByRole('tablist')).toBeNull();
+for (const mobile of [true, false]) it(`expands a native segmented picker, selects a plugin and folds back to its icon (${mobile ? 'phone' : 'desktop'})`, async () => {
+  vi.stubGlobal('innerWidth', mobile ? 390 : 1200);
+  render(<Header mobile={mobile} />);
+  expect(screen.queryByRole('radiogroup')).toBeNull();
   const trigger = screen.getByRole('button', { name: 'Workspace views: Chat' });
-  expect(trigger.classList.contains('lg-button')).toBe(true);
-  expect(trigger.closest('.workspace-view-menu')).not.toBeNull();
   expect(trigger.querySelector('.lucide-message-square')).not.toBeNull();
   fireEvent.click(trigger);
-  const chat = screen.getByRole('menuitem', { name: 'Chat' });
-  expect(chat.classList.contains('lg-menu-item')).toBe(true);
-  expect(chat.querySelector('.lucide-message-square')).not.toBeNull();
-  expect(chat.querySelector('[data-selected="true"]')).not.toBeNull();
-  expect(chat.querySelector('.lucide-check')).toBeNull();
-  expect(screen.getByRole('menuitem', { name: 'Browser' })).toBeTruthy();
-  expect(screen.getByRole('menuitem', { name: 'Tasks' })).toBeTruthy();
-  expect(screen.getByRole('menuitem', { name: 'Test plugin' })).toBeTruthy();
-  expect(screen.queryByRole('menuitem', { name: 'Hidden plugin' })).toBeNull();
-  expect(screen.queryByRole('menuitem', { name: 'Shell' })).toBeNull();
-  fireEvent.click(screen.getByRole('menuitem', { name: 'Files' }));
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  const files = screen.getByRole('button', { name: 'Workspace views: Files' });
-  expect(files.querySelector('.lucide-folder')).not.toBeNull();
-  fireEvent.click(files);
-  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  fireEvent.click(files);
-  const selectedFile = screen.getByRole('menuitem', { name: 'Files' });
-  expect(selectedFile.querySelector('.lucide-folder')).not.toBeNull();
-  expect(selectedFile.querySelector('[data-selected="true"]')).not.toBeNull();
-  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-  fireEvent.click(files);
-  fireEvent.pointerDown(document.body); fireEvent.pointerUp(document.body); fireEvent.click(document.body);
-  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-});
-
-it('omits unavailable views and retains desktop tabs after a viewport switch', () => {
-  const view = render(<Header extras={false} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Workspace views: Chat' }));
-  expect(screen.queryByRole('menuitem', { name: 'Browser' })).toBeNull();
-  expect(screen.queryByRole('menuitem', { name: 'Tasks' })).toBeNull();
-  view.rerender(<Header mobile={false} />);
-  expect(screen.queryByRole('menu')).toBeNull();
-  expect(screen.getByRole('radiogroup', { name: 'Workspace views' })).toBeTruthy();
+  expect(screen.getByRole('radiogroup').classList.contains('lg-segmented')).toBe(true);
   expect(screen.getByRole('radio', { name: 'Chat' }).getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('radio', { name: 'Chat' }).querySelector('svg')).not.toBeNull();
-});
-
-it('visibility changes hide built-ins and plugins independently and return a hidden active view to Chat', () => {
-  render(<Header mobile={false} />);
+  expect(screen.getByRole('radio', { name: 'Browser' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Tasks' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'Hidden plugin' })).toBeNull();
   expect(screen.queryByRole('radio', { name: 'Shell' })).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Test plugin' }));
-  expect(screen.getByRole('radio', { name: 'Test plugin' }).getAttribute('aria-checked')).toBe('true');
+  await waitFor(() => expect(screen.queryByRole('radiogroup')).toBeNull());
+  const plugin = screen.getByRole('button', { name: 'Workspace views: Test plugin' });
+  expect(plugin.querySelector('[data-plugin-icon]')).not.toBeNull();
+  expect(document.activeElement).toBe(plugin);
+  fireEvent.click(plugin);
+  fireEvent.click(screen.getByRole('radio', { name: 'Test plugin' }));
+  await waitFor(() => expect(screen.queryByRole('radiogroup')).toBeNull());
+});
+
+it('Escape, tabbing away and outside presses dismiss without activating the underlying page', async () => {
+  vi.stubGlobal('innerWidth', 390);
+  const clicked = vi.fn();
+  render(<><Header extras={false} /><button onClick={clicked}>Outside</button></>);
+  const trigger = screen.getByRole('button', { name: 'Workspace views: Chat' });
+  fireEvent.click(trigger);
+  expect(screen.queryByRole('radio', { name: 'Browser' })).toBeNull();
+  fireEvent.keyDown(screen.getByRole('radiogroup'), { key: 'Escape' });
+  expect(screen.queryByRole('radiogroup')).toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(screen.getByText('Outside')); fireEvent.pointerUp(screen.getByText('Outside')); fireEvent.click(screen.getByText('Outside'));
+  expect(clicked).not.toHaveBeenCalled();
+  expect(screen.queryByRole('radiogroup')).toBeNull();
+  fireEvent.click(trigger);
+  await waitFor(() => expect(screen.getByRole('radio', { name: 'Chat' })).toBe(document.activeElement));
+  act(() => screen.getByText('Outside').focus());
+  expect(screen.queryByRole('radiogroup')).toBeNull();
+});
+
+it('visibility changes retain settings semantics and return a hidden plugin to Chat', async () => {
+  vi.stubGlobal('innerWidth', 1200);
+  render(<Header mobile={false} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Workspace views: Chat' }));
+  fireEvent.click(screen.getByRole('radio', { name: 'Test plugin' }));
+  await waitFor(() => expect(screen.queryByRole('radiogroup')).toBeNull());
   act(() => writeUserPreference('uiPreferences', { hiddenWorkspaceViews: ['plugin:test', 'files', 'chat'] }));
+  const trigger = screen.getByRole('button', { name: 'Workspace views: Chat' });
+  fireEvent.click(trigger);
   expect(screen.queryByRole('radio', { name: 'Test plugin' })).toBeNull();
   expect(screen.queryByRole('radio', { name: 'Files' })).toBeNull();
   expect(screen.getByRole('radio', { name: 'Shell' })).toBeTruthy();
