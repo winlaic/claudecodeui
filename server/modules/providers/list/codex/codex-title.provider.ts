@@ -15,7 +15,8 @@ export class CodexTitleProvider implements IProviderSessionTitles {
       // These are version-pinned native feature controls, matching the official temporary structured request.
       for (const feature of ['apps', 'code_mode', 'code_mode_only', 'context_management', 'current_time_reminder', 'deferred_executor', 'enable_fanout', 'goals', 'hooks', 'image_generation', 'memories', 'multi_agent', 'multi_agent_v2', 'plugins', 'request_permissions_tool', 'shell_snapshot', 'shell_tool', 'standalone_web_search', 'token_budget', 'tool_suggest', 'unified_exec', 'view_image']) config[`features.${feature}`] = false;
       const servers = effective.mcp_servers;
-      if (servers && typeof servers === 'object' && !Array.isArray(servers)) for (const server of Object.keys(servers)) config[`mcp_servers.${JSON.stringify(server)}.enabled`] = false;
+      // Nested overrides preserve literal MCP names, including dots; RPC dotted keys do not parse TOML quoting.
+      if (servers && typeof servers === 'object' && !Array.isArray(servers)) config.mcp_servers = Object.fromEntries(Object.keys(servers).map((server) => [server, { enabled: false }]));
       const { thread } = await rpc.call('thread/start', { model: request.model, modelProvider: request.modelProvider, cwd: request.projectPath,
         permissions: ':read-only', approvalPolicy: 'never', ephemeral: true, threadSource: 'thread_title',
         runtimeWorkspaceRoots: [], environments: [], dynamicTools: [], selectedCapabilityRoots: [], config,
