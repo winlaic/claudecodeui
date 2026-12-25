@@ -70,7 +70,7 @@ export function ComposerTranscriptOverlay({ questions, showJump, onJump, sendMes
         {showJump && <Button type="button" size="md" onClick={onJump}
           aria-label={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
           title={t('input.scrollToBottom', { defaultValue: 'Scroll to bottom' })}
-          className="composer-scroll-bottom-glass pointer-events-auto absolute left-1/2 top-0 -translate-x-1/2"
+          className="composer-scroll-bottom-glass pointer-events-auto absolute inset-x-0 top-0 mx-auto"
           icon={<ArrowDown />} />}
         {pendingCount > 0 && <Button type="button" size="md" onClick={() => setCardsHidden(hidden => !hidden)}
           aria-label={visibilityLabel} title={visibilityLabel} aria-expanded={!cardsHidden} aria-controls={stackId}
