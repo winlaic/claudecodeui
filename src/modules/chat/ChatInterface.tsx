@@ -313,6 +313,7 @@ function ChatInterface({
     handleCommandSelect,
     handleToggleCommandMenu,
     showFileDropdown,
+    isFileDropdownLoading,
     filteredFiles,
     selectedFileIndex,
     mentionPaths,
@@ -349,7 +350,6 @@ function ChatInterface({
     handleGrantToolPermission,
     commandModalPayload,
     closeCommandModal,
-    showCostModal,
     editingAnchorId,
     beginEditMessage,
     cancelEditMessage,
@@ -720,7 +720,6 @@ function ChatInterface({
             onRefresh: refreshSessionMetadata,
           } : undefined}
           tokenBudget={tokenBudget}
-          onShowTokenUsage={showCostModal}
           isEditingSentMessage={Boolean(editingAnchorId)}
           onCancelEditMessage={cancelEditMessage}
           scheduledMessages={scheduledMessages}
@@ -752,6 +751,7 @@ function ChatInterface({
           attachmentRejections={attachmentRejections}
           onDismissAttachmentRejections={dismissAttachmentRejections}
           showFileDropdown={showFileDropdown}
+          isFileDropdownLoading={isFileDropdownLoading}
           filteredFiles={filteredFiles}
           selectedFileIndex={selectedFileIndex}
           onSelectFile={selectFile}

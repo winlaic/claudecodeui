@@ -97,6 +97,24 @@ test('project files route requests gitignore filtering when explicitly enabled',
   assert.deepEqual(inputs, [['project-1', { respectGitignore: true }]]);
 });
 
+test('filesystem mention browsing requests one-level file entries only when explicitly enabled', async () => {
+  const inputs: Parameters<FileTreeServices['browseWorkspace']>[] = [];
+  const services = createFakeServices({
+    browseWorkspace: async (...input) => {
+      inputs.push(input);
+      return { path: '/workspace', suggestions: [{ name: 'README.md', path: '/workspace/README.md', type: 'file' }] };
+    },
+  });
+
+  await withFileTreeServer(services, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/file-tree/browse-filesystem?path=%2Fworkspace&includeFiles=true`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { path: '/workspace', suggestions: [{ name: 'README.md', path: '/workspace/README.md', type: 'file' }] });
+  });
+
+  assert.deepEqual(inputs, [['/workspace', true]]);
+});
+
 test('image content requests return a bounded compressed variant and reject unknown variants', async () => {
   const source = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#829ab1' } }).jpeg().toBuffer();
   const services = createFakeServices({ readImageFile: async () => ({ content: source, contentType: 'image/jpeg', sourceKey: 'route-test:2400x1200' }) });

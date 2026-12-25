@@ -320,6 +320,12 @@ async function dispatchRun(
     // be taken back. Inside the try so a rewind that throws still releases the
     // run instead of leaving the session processing forever.
     await beforeRun?.(run, lease, runtimeOptions);
+    const onTurnAccepted = runtimeOptions.onTurnAccepted;
+    // Native admission starts isolated naming while the main turn continues on its own thread.
+    runtimeOptions.onTurnAccepted = (...args: unknown[]) => {
+      if (typeof onTurnAccepted === 'function') onTurnAccepted(...args);
+      sessionTitleService.start(sessionId, command, userId);
+    };
     receipt?.attach(runtimeOptions);
     if (sessionHistoryOperationsService.supports(sessionId)) run.historyVersion = sessionStateDb.get(sessionId).historyVersion;
     enteredRuntime = true;

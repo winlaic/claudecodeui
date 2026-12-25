@@ -1,32 +1,26 @@
-import { memo } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { Modal } from 'glisse';
 import { useTranslation } from 'react-i18next';
 
-import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
+import { LiquidGlassButton } from '@/shared/ui/LiquidGlass';
 
 type TokenUsageSummaryProps = {
   usage: Record<string, unknown> | null;
-  onClick?: () => void;
 };
 
 const formatTokenCount = (value: number) => {
-  if (!Number.isFinite(value) || value <= 0) {
-    return '0';
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  const prefixes = ['', 'k', 'M', 'B', 'T'];
+  let scaled = value;
+  let prefix = 0;
+  while (scaled >= 999.5 && prefix < prefixes.length - 1) {
+    scaled /= 1_000;
+    prefix += 1;
   }
-
-  // Thresholds sit where rounding would carry into the next unit, so 9,960 reads "10K", not "10.0K".
-  if (value >= 999_500) {
-    return `${(value / 1_000_000).toFixed(value >= 9_950_000 ? 0 : 1)}M`;
-  }
-
-  if (value >= 9_950) {
-    return `${Math.round(value / 1_000)}K`;
-  }
-
-  if (value >= 1_000) {
-    return `${(value / 1_000).toFixed(1)}K`;
-  }
-
-  return value.toLocaleString();
+  if (prefix === 0) return Math.round(value).toLocaleString();
+  const digits = scaled < 9.95 ? 1 : 0;
+  return `${scaled.toFixed(digits).replace(/\.0$/, '')}${prefixes[prefix]}`;
 };
 
 const readUsageNumber = (value: unknown) => {
@@ -34,35 +28,116 @@ const readUsageNumber = (value: unknown) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-/**
- * Rendered by chat's ChatComposer to show the session's context-window usage
- * and open the detailed token breakdown on click.
- */
-function TokenUsageSummary({ usage, onClick }: TokenUsageSummaryProps) {
-  const { t } = useTranslation();
-  const breakdown =
-    usage?.breakdown && typeof usage.breakdown === 'object'
-      ? usage.breakdown as Record<string, unknown>
-      : null;
-  const inputTokens = readUsageNumber(usage?.inputTokens ?? breakdown?.input);
-  const outputTokens = readUsageNumber(usage?.outputTokens ?? breakdown?.output);
-  const usedTokens = readUsageNumber(usage?.used) || inputTokens + outputTokens;
-
-  return (
-    <Button variant="glass" size="lg"
-      type="button"
-      onClick={onClick}
-      className="composer-toolbar-button composer-token-summary inline-flex items-center gap-1.5 tabular-nums"
-      title={t('chat:misc.tokensUsed', { count: usedTokens })}
-      aria-label={t('chat:misc.showTokenUsage')}
-    >
-      <span>{formatTokenCount(usedTokens)}</span>
-      <span className="hidden text-muted-foreground/70 md:inline">
-        {t('chat:misc.tokensLabel', { count: usedTokens })}
-      </span>
-    </Button>
-  );
+function contextHue(used: number, total: number) {
+  const safeRemaining = Math.min(100_000, total);
+  const remaining = Math.max(0, total - used);
+  return safeRemaining > 0 ? 120 * Math.min(1, remaining / safeRemaining) : 120;
 }
 
-/** Memoized: the composer re-renders on every keystroke and this row's numbers only move when a turn ends. */
+function capsuleLiquidWidth(percent: number, capsuleHeight: number, capsuleWidth: number) {
+  if (percent <= 0 || capsuleWidth <= 0 || capsuleHeight <= 0) return 0;
+  if (percent >= 1) return 1;
+
+  const radius = capsuleHeight / 2;
+  const straightArea = Math.max(0, capsuleWidth - capsuleHeight) * capsuleHeight;
+  const totalArea = straightArea + Math.PI * radius ** 2;
+  let low = 0;
+  let high = capsuleWidth;
+
+  for (let step = 0; step < 22; step += 1) {
+    const position = (low + high) / 2;
+    const area = position <= capsuleHeight
+      ? (() => {
+        const offset = radius - position;
+        return radius ** 2 * Math.acos(offset / radius)
+          - offset * Math.sqrt(Math.max(0, radius ** 2 - offset ** 2));
+      })()
+      : Math.PI * radius ** 2 + (position - capsuleHeight) * capsuleHeight;
+    if (area / totalArea < percent) low = position;
+    else high = position;
+  }
+
+  return ((low + high) / 2) / capsuleWidth;
+}
+
+/** Rendered by ChatComposer to show context occupancy and open its detailed usage panel. */
+function TokenUsageSummary({ usage }: TokenUsageSummaryProps) {
+  const { t } = useTranslation();
+  // The selected conversation's live snapshot stays local to the only control that opens this panel.
+  const [open, setOpen] = useState(false);
+  const breakdown = usage?.breakdown && typeof usage.breakdown === 'object'
+    ? usage.breakdown as Record<string, unknown> : {};
+  const used = readUsageNumber(usage?.used) || readUsageNumber(usage?.inputTokens ?? breakdown.input) + readUsageNumber(usage?.outputTokens ?? breakdown.output);
+  const total = readUsageNumber(usage?.total);
+  const contextKnown = usage?.contextKnown !== false;
+  const percent = contextKnown && total > 0 ? Math.min(100, Math.max(0, used / total * 100)) : 0;
+  const hue = contextHue(used, total);
+  const progressColor = `hsl(${hue} 96% 45% / .72)`;
+  const liquidHaloColor = `hsl(${hue} 52% 40%)`;
+  const summary = `${contextKnown ? formatTokenCount(used) : '—'} / ${total > 0 ? formatTokenCount(total) : '—'}`;
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const element = button.current;
+    if (!element) return;
+    const updateLevel = () => {
+      const width = capsuleLiquidWidth(percent / 100, element.clientHeight, element.clientWidth);
+      element.style.setProperty('--liquid-width', `${width * 100}%`);
+    };
+    updateLevel();
+    const observer = new ResizeObserver(updateLevel);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [percent]);
+  const rows = [
+    { key: 'input', label: t('chat:misc.contextInput'), value: readUsageNumber(usage?.inputTokens ?? breakdown.input) },
+    { key: 'output', label: t('chat:misc.contextOutput'), value: readUsageNumber(usage?.outputTokens ?? breakdown.output) },
+    { key: 'cached', label: t('chat:misc.contextCached'), value: readUsageNumber(usage?.cachedInputTokens ?? breakdown.cachedInputTokens) },
+    { key: 'cacheWrite', label: t('chat:misc.contextCacheWrite'), value: readUsageNumber(usage?.cacheWriteInputTokens ?? breakdown.cacheWriteInputTokens) },
+    { key: 'reasoning', label: t('chat:misc.contextReasoning'), value: readUsageNumber(usage?.reasoningOutputTokens ?? breakdown.reasoningOutputTokens) },
+    { key: 'cumulative', label: t('chat:misc.contextCumulative'), value: readUsageNumber(usage?.cumulativeTokens) },
+  ].filter(row => row.value > 0);
+
+  return <>
+    <LiquidGlassButton ref={button} variant="glass" size="lg" type="button" onClick={() => setOpen(true)}
+      className="composer-toolbar-button composer-token-summary tabular-nums"
+      style={{ '--context-hue': hue, '--context-progress': percent / 100, '--context-color': progressColor, '--context-halo-color': liquidHaloColor } as CSSProperties}
+      title={t('chat:misc.contextUsageButton', { summary })} aria-label={t('chat:misc.contextUsageButton', { summary })}>
+      <span className="composer-token-progress" aria-hidden="true" />
+      <span className="composer-token-content">
+        <span className="composer-token-label">{t('chat:misc.contextLabel')}</span>
+        <span>{summary}</span>
+      </span>
+      <span className="composer-token-liquid-halo" aria-hidden="true">
+        <span className="composer-token-content">
+          <span className="composer-token-label">{t('chat:misc.contextLabel')}</span>
+          <span>{summary}</span>
+        </span>
+      </span>
+    </LiquidGlassButton>
+
+    <Modal open={open} onOpenChange={setOpen} title={t('chat:misc.contextUsageTitle')} size="sm" className="composer-context-modal">
+      <Modal.Body className="composer-context-modal-body">
+        <section className="composer-context-overview" aria-label={t('chat:misc.contextLabel')}>
+          <div className="composer-context-overview-line">
+            <span>{t('chat:misc.contextLabel')}</span>
+            <strong>{summary}</strong>
+          </div>
+          <div className="composer-context-progress" role="progressbar" aria-label={t('chat:misc.contextLabel')}
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}
+            style={{ '--context-hue': hue, '--context-progress': percent / 100 } as CSSProperties}>
+            <span />
+          </div>
+          <div className="composer-context-percent">{t('chat:misc.contextPercent', { percent: Math.round(percent) })}</div>
+        </section>
+
+        <section className="composer-context-breakdown" aria-label={t('chat:misc.contextDetails')}>
+          <div className="composer-context-row"><span>{t('chat:misc.contextTotal')}</span><strong>{contextKnown ? formatTokenCount(used) : '—'}</strong></div>
+          {rows.map(row => <div className="composer-context-row" key={row.key}><span>{row.label}</span><strong>{formatTokenCount(row.value)}</strong></div>)}
+          {rows.length === 0 && <p className="composer-context-unavailable">{t('chat:misc.contextBreakdownUnavailable')}</p>}
+        </section>
+      </Modal.Body>
+    </Modal>
+  </>;
+}
+
 export default memo(TokenUsageSummary);

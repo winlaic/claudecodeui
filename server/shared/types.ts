@@ -1803,9 +1803,9 @@ export type FileTreeServiceDependencies = {
  * mutations themselves.
  */
 export type FileTreeServices = {
-  browseWorkspace(inputPath: string | null): Promise<{
+  browseWorkspace(inputPath: string | null, includeFiles?: boolean): Promise<{
     path: string;
-    suggestions: Array<{ path: string; name: string; type: 'directory' }>;
+    suggestions: Array<{ path: string; name: string; type: 'directory' | 'file' }>;
   }>;
   createWorkspaceFolder(folderPath: string): Promise<{ success: true; path: string }>;
   readTextFile(projectId: string, filePath: string): Promise<{ content: string; path: string }>;

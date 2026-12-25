@@ -117,9 +117,17 @@ export async function getCodexSessionMessages(sessionId: string): Promise<CodexH
     if (entry.type === 'event_msg') {
       if (payload.type === 'token_count' && payload.info) {
         const info = payload.info as AnyRecord;
-        if (info.total_token_usage) {
-          const usage = info.total_token_usage as AnyRecord;
-          tokenUsage = { used: usage.total_tokens || 0, total: info.model_context_window || 200000 };
+        if (info.total_token_usage || info.last_token_usage) {
+          const last = info.last_token_usage as AnyRecord | undefined;
+          const cumulative = info.total_token_usage as AnyRecord | undefined;
+          tokenUsage = {
+            used: last?.total_tokens ?? 0,
+            total: last ? info.model_context_window || 200000 : undefined,
+            contextKnown: Boolean(last),
+            cumulativeTokens: cumulative?.total_tokens || 0,
+            inputTokens: last?.input_tokens || 0,
+            outputTokens: last?.output_tokens || 0,
+          };
         }
         continue;
       }

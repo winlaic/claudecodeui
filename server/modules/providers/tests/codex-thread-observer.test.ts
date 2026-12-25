@@ -42,8 +42,14 @@ test('thread token usage and errors retain their source turn version and unknown
   codexThreadObserver.bind(connection, 'usage-app', 'usage-thread', { send: (value) => messages.push(value as AnyRecord) }, context);
   const emit = (method: string, params: AnyRecord) => { for (const handler of handlers) handler(method, { threadId: 'usage-thread', ...params }); };
   emit('turn/started', { turn: { id: 'source' } });
-  emit('thread/tokenUsage/updated', { turnId: 'source', tokenUsage: { total: { totalTokens: 21, inputTokens: 12, outputTokens: 9 }, modelContextWindow: 1000 } });
+  emit('thread/tokenUsage/updated', { turnId: 'source', tokenUsage: {
+    total: { totalTokens: 1_046_000_000, inputTokens: 1_045_000_000, outputTokens: 1_000_000 },
+    last: { totalTokens: 21, inputTokens: 12, outputTokens: 9, cachedInputTokens: 2, cacheWriteInputTokens: 1, reasoningOutputTokens: 3 },
+    modelContextWindow: 1000,
+  } });
   assert.equal(messages.find((message) => message.text === 'token_budget')?.tokenBudget.used, 21);
+  assert.equal(messages.find((message) => message.text === 'token_budget')?.tokenBudget.cumulativeTokens, 1_046_000_000);
+  assert.equal(messages.find((message) => message.text === 'token_budget')?.tokenBudget.cachedInputTokens, 2);
   assert.equal(messages.find((message) => message.text === 'token_budget')?.historyVersion, 3);
   codexThreadObserver.bind(connection, 'usage-app', 'usage-thread', { send: (value) => messages.push(value as AnyRecord) }, { ...context, historyVersion: 4 });
   emit('error', { turnId: 'source', willRetry: false, error: { message: 'old turn failed' } });

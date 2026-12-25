@@ -440,6 +440,33 @@ function createRealFileSystemService(projectRoot: string, workspaceRoot = projec
   });
 }
 
+test('shallow mention browsing returns files, follows safe directory symlinks, and confines absolute traversal to the workspace path', async () => {
+  const workspaceRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'file-tree-mention-'));
+  try {
+    const target = path.join(workspaceRoot, 'source-folder');
+    await fsPromises.mkdir(target);
+    await fsPromises.writeFile(path.join(workspaceRoot, 'README.md'), 'read me');
+    await fsPromises.symlink(target, path.join(workspaceRoot, 'linked-target'));
+    await fsPromises.writeFile(path.join(target, 'through-link.txt'), 'link followed');
+
+    const service = createRealFileSystemService(workspaceRoot);
+    const entries = await service.browseWorkspace(workspaceRoot, true);
+    assert.deepEqual(entries.suggestions.map(({ name, type }) => [name, type]), [
+      ['linked-target', 'directory'], ['source-folder', 'directory'], ['README.md', 'file'],
+    ]);
+    assert.equal((await service.browseWorkspace(path.join(workspaceRoot, 'linked-target'), true)).suggestions[0].name, 'through-link.txt');
+    assert.equal((await service.readTextFile('project-1', 'linked-target/through-link.txt')).content, 'link followed');
+
+    const filesystemRoot = path.parse(workspaceRoot).root;
+    const rootEntries = await service.browseWorkspace(filesystemRoot, true);
+    const resolvedWorkspaceRoot = await fsPromises.realpath(workspaceRoot);
+    const firstWorkspaceDirectory = path.relative(filesystemRoot, resolvedWorkspaceRoot).split(path.sep)[0];
+    assert.deepEqual(rootEntries.suggestions.map((entry) => entry.path), [path.join(filesystemRoot, firstWorkspaceDirectory)]);
+  } finally {
+    await fsPromises.rm(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
 test('the temp directory can be browsed and read, but never written to', async () => {
   const temporaryDirectory = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'file-tree-tmp-'));
   const projectRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'file-tree-project-'));

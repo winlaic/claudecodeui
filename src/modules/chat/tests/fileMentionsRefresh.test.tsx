@@ -6,215 +6,115 @@ import { test, vi } from 'vitest';
 
 import type { ComposerEditorHandle, Project } from '@/shared/types';
 
-/**
- * Regression guard for #1367: a file added after the composer loaded the
- * project's file list (an upload, an agent edit, a terminal command) must be
- * offered by the `@` dropdown the next time the user types `@`, without a page
- * reload or a project switch.
- */
-
-const getFiles = vi.fn();
-
-vi.mock('@/shared/api', () => ({
-  api: { getFiles: (...args: unknown[]) => getFiles(...args) },
-}));
+const browseFilesystem = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/api', () => ({ api: { browseFilesystem: (...args: unknown[]) => browseFilesystem(...args) } }));
 
 const { useFileMentions } = await import('@/modules/chat/hooks/useFileMentions');
 
 const ROOT = '/home/user/project';
 const project: Project = { projectId: 'p1', displayName: 'project', fullPath: ROOT };
+const entry = (name: string, type: 'file' | 'directory', parent: string) => ({ name, type, path: `${parent}/${name}` });
+const treeResponse = (path: string, suggestions: Array<{ name: string; path: string; type: 'file' | 'directory' }>) => ({
+  ok: true,
+  json: async () => ({ path, suggestions }),
+});
+const keyEvent = (key: string) => ({ key, preventDefault: vi.fn() }) as unknown as KeyboardEvent<HTMLTextAreaElement>;
 
-const fileNode = (name: string) => ({ type: 'file', name, path: `${ROOT}/${name}` });
-const treeResponse = (names: string[]) => ({ ok: true, json: async () => names.map(fileNode) });
-
-// A getFiles response the test resolves by hand, to hold a request in flight.
-const deferredTreeResponse = () => {
-  let resolve: (names: string[]) => void = () => {};
-  const promise = new Promise<ReturnType<typeof treeResponse>>((resolvePromise) => {
-    resolve = (names) => resolvePromise(treeResponse(names));
-  });
-  return { promise, resolve };
-};
-
-const keyEvent = (key: string) =>
-  ({ key, preventDefault: () => {} }) as unknown as KeyboardEvent<HTMLTextAreaElement>;
-
-const renderMentions = () => {
+const renderMentions = (initialInput = '') => {
   const editorRef: RefObject<ComposerEditorHandle | null> = { current: null };
-  const hook = renderHook(
-    ({ input }: { input: string }) =>
-      useFileMentions({ selectedProject: project, input, setInput: vi.fn(), editorRef }),
-    { initialProps: { input: '' } },
-  );
-
-  // Mirrors the composer: the input changes and the caret follows it.
+  const setInput = vi.fn();
+  const hook = renderHook(({ input }: { input: string }) => useFileMentions({ selectedProject: project, input, setInput, editorRef }), {
+    initialProps: { input: initialInput },
+  });
   const type = (input: string) => {
     hook.rerender({ input });
-    act(() => {
-      hook.result.current.setCursorPosition(input.length);
-    });
+    act(() => hook.result.current.setCursorPosition(input.length));
   };
-
-  const shownNames = () => hook.result.current.filteredFiles.map((file) => file.name);
-
-  return { ...hook, type, shownNames };
+  const shownNames = () => hook.result.current.filteredFiles.map(file => file.name);
+  const confirm = () => act(() => hook.result.current.handleFileMentionsKeyDown(keyEvent('Enter')));
+  const lastInput = () => setInput.mock.calls.at(-1)?.[0] as string;
+  return { ...hook, type, shownNames, confirm, lastInput, setInput };
 };
 
-test('a file added after the list was loaded shows up the next time `@` opens the dropdown', async () => {
-  getFiles.mockReset();
-  getFiles.mockResolvedValueOnce(treeResponse(['a.txt']));
-  getFiles.mockResolvedValue(treeResponse(['a.txt', 'uploaded.txt']));
-
+test('opening @ lists only the current directory and fuzzy filters its immediate entries', async () => {
+  browseFilesystem.mockReset().mockResolvedValue(treeResponse(ROOT, [
+    entry('src', 'directory', ROOT), entry('README.md', 'file', ROOT), entry('docs', 'directory', ROOT),
+  ]));
   const { type, shownNames } = renderMentions();
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 1));
-
-  type('@upl');
-
-  await waitFor(() => assert.deepEqual(shownNames(), ['uploaded.txt']));
-  assert.equal(getFiles.mock.calls.length, 2);
-});
-
-test('typing the query while the dropdown stays open does not refetch on every keystroke', async () => {
-  getFiles.mockReset();
-  getFiles.mockResolvedValue(treeResponse(['a.txt', 'b.txt']));
-
-  const { type, shownNames } = renderMentions();
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 1));
-
   type('@');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 2));
-  type('@a');
-  type('@a.');
-  type('@a.t');
-
-  await waitFor(() => assert.deepEqual(shownNames(), ['a.txt']));
-  assert.equal(getFiles.mock.calls.length, 2);
-
-  // Closing the dropdown (a space ends the query) and typing `@` again refetches once more.
-  type('@a.t ');
-  type('@a.t @');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 3));
+  await waitFor(() => assert.deepEqual(shownNames(), ['src', 'README.md', 'docs']));
+  assert.equal(browseFilesystem.mock.calls[0][0], ROOT);
+  assert.equal((browseFilesystem.mock.calls[0][1] as { includeFiles: boolean }).includeFiles, true);
+  type('@rme');
+  await waitFor(() => assert.deepEqual(shownNames(), ['README.md']));
+  assert.equal(browseFilesystem.mock.calls.length, 1, 'fuzzy typing does not refetch or recursively search');
 });
 
-test('the previous list stays visible while the refetch is in flight', async () => {
-  getFiles.mockReset();
-  getFiles.mockResolvedValueOnce(treeResponse(['a.txt']));
-  const refetch = deferredTreeResponse();
-  getFiles.mockReturnValueOnce(refetch.promise);
+test('confirming a directory moves one level; confirming a file removes @ from the final text', async () => {
+  browseFilesystem.mockReset()
+    .mockResolvedValueOnce(treeResponse(ROOT, [entry('src', 'directory', ROOT)]))
+    .mockResolvedValueOnce(treeResponse(`${ROOT}/src`, [entry('index.ts', 'file', `${ROOT}/src`), entry('utils', 'directory', `${ROOT}/src`)]))
+    .mockResolvedValue(treeResponse(`${ROOT}/src`, []));
+  const { type, shownNames, confirm, lastInput } = renderMentions();
+  type('@src');
+  await waitFor(() => assert.deepEqual(shownNames(), ['src']));
+  confirm();
+  assert.equal(lastInput(), '@src/');
+  type(lastInput());
+  await waitFor(() => assert.deepEqual(shownNames(), ['index.ts', 'utils']));
+  type('@src/inde');
+  await waitFor(() => assert.deepEqual(shownNames(), ['index.ts']));
+  confirm();
+  assert.equal(lastInput(), 'src/index.ts ');
+  assert.equal(lastInput().includes('@'), false);
+  assert.deepEqual(browseFilesystem.mock.calls.map(call => call[0]), [ROOT, `${ROOT}/src`]);
+});
 
-  const { type, shownNames } = renderMentions();
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 1));
+test('home-directory mentions preserve ~/ after file selection', async () => {
+  browseFilesystem.mockReset().mockResolvedValue(treeResponse('/home/user', [entry('notes.md', 'file', '/home/user')]));
+  const { type, shownNames, confirm, lastInput } = renderMentions();
+  type('@~');
+  await waitFor(() => assert.deepEqual(shownNames(), ['notes.md']));
+  assert.equal(browseFilesystem.mock.calls[0][0], '~');
+  confirm();
+  assert.equal(lastInput(), '~/notes.md ');
+});
 
+test('absolute mentions can traverse from / and keep the absolute path without @', async () => {
+  browseFilesystem.mockReset()
+    .mockResolvedValueOnce(treeResponse('/', [entry('home', 'directory', '')]))
+    .mockResolvedValueOnce(treeResponse('/home', [entry('user', 'directory', '/home')]))
+    .mockResolvedValueOnce(treeResponse('/home/user', [entry('notes.md', 'file', '/home/user')]))
+    .mockResolvedValue(treeResponse('/home/user', []));
+  const { type, shownNames, confirm, lastInput } = renderMentions();
+  type('@/home');
+  await waitFor(() => assert.deepEqual(shownNames(), ['home']));
+  confirm();
+  assert.equal(lastInput(), '@/home/');
+  type('@/home/user');
+  await waitFor(() => assert.deepEqual(shownNames(), ['user']));
+  confirm();
+  assert.equal(lastInput(), '@/home/user/');
+  type('@/home/user/notes');
+  await waitFor(() => assert.deepEqual(shownNames(), ['notes.md']));
+  confirm();
+  assert.equal(lastInput(), '/home/user/notes.md ');
+  assert.equal(browseFilesystem.mock.calls[0][0], '/');
+  assert.equal(browseFilesystem.mock.calls[1][0], '/home');
+  assert.equal(browseFilesystem.mock.calls[2][0], '/home/user');
+});
+
+test('Escape closes the picker without allowing the pending folder response to reopen it', async () => {
+  let resolve!: (response: ReturnType<typeof treeResponse>) => void;
+  browseFilesystem.mockReset().mockReturnValue(new Promise<ReturnType<typeof treeResponse>>(done => { resolve = done; }));
+  const { result, type } = renderMentions();
   type('@');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 2));
-  assert.deepEqual(shownNames(), ['a.txt']);
-
-  await act(async () => {
-    refetch.resolve(['a.txt', 'new.txt']);
-  });
-  await waitFor(() => assert.deepEqual(shownNames(), ['a.txt', 'new.txt']));
-});
-
-test('an older refetch that lands after a newer one cannot overwrite it', async () => {
-  getFiles.mockReset();
-  getFiles.mockResolvedValueOnce(treeResponse(['a.txt']));
-  const olderRefetch = deferredTreeResponse();
-  const newerRefetch = deferredTreeResponse();
-  getFiles.mockReturnValueOnce(olderRefetch.promise);
-  getFiles.mockReturnValueOnce(newerRefetch.promise);
-
-  const { type, shownNames } = renderMentions();
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 1));
-
-  type('@');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 2));
-  type('@ ');
-  type('@ @');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 3));
-
-  // The newer request superseded the older one.
-  const olderSignal = (getFiles.mock.calls[1][1] as { signal: AbortSignal }).signal;
-  assert.equal(olderSignal.aborted, true);
-
-  await act(async () => {
-    newerRefetch.resolve(['a.txt', 'newer.txt']);
-  });
-  await waitFor(() => assert.deepEqual(shownNames(), ['a.txt', 'newer.txt']));
-
-  await act(async () => {
-    olderRefetch.resolve(['a.txt', 'older.txt']);
-  });
-  assert.deepEqual(shownNames(), ['a.txt', 'newer.txt']);
-});
-
-test('a refetch that lands after Escape dismissed the dropdown does not re-open it', async () => {
-  getFiles.mockReset();
-  getFiles.mockResolvedValueOnce(treeResponse(['a.txt']));
-  const refetch = deferredTreeResponse();
-  getFiles.mockReturnValueOnce(refetch.promise);
-  getFiles.mockResolvedValue(treeResponse(['a.txt', 'new.txt']));
-
-  const { result, type, shownNames } = renderMentions();
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 1));
-
-  type('mail me at foo@');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 2));
-  assert.equal(result.current.showFileDropdown, true);
-
-  act(() => {
-    result.current.handleFileMentionsKeyDown(keyEvent('Escape'));
-  });
+  await waitFor(() => assert.equal(browseFilesystem.mock.calls.length, 1));
+  const signal = (browseFilesystem.mock.calls[0][1] as { signal: AbortSignal }).signal;
+  act(() => result.current.handleFileMentionsKeyDown(keyEvent('Escape')));
+  assert.equal(signal.aborted, true);
   assert.equal(result.current.showFileDropdown, false);
-
-  // Let the refetch, which brings a changed list, finish completely.
-  await act(async () => {
-    refetch.resolve(['a.txt', 'new.txt']);
-    await new Promise((resolveTimeout) => setTimeout(resolveTimeout, 0));
-  });
-
-  // Still dismissed, so the next Enter reaches the composer and sends the message.
+  await act(async () => resolve(treeResponse(ROOT, [entry('late.txt', 'file', ROOT)])));
   assert.equal(result.current.showFileDropdown, false);
-  let enterHandled = true;
-  act(() => {
-    enterHandled = result.current.handleFileMentionsKeyDown(keyEvent('Enter'));
-  });
-  assert.equal(enterHandled, false);
-  assert.equal(getFiles.mock.calls.length, 2);
-
-  // Typing on inside the query re-opens the dropdown, which fetches again.
-  type('mail me at foo@ne');
-  await waitFor(() => assert.deepEqual(shownNames(), ['new.txt']));
-  assert.equal(getFiles.mock.calls.length, 3);
-});
-
-test('Escape before any file matched stops a late refetch from showing the dropdown', async () => {
-  getFiles.mockReset();
-  getFiles.mockResolvedValueOnce(treeResponse(['a.txt']));
-  const refetch = deferredTreeResponse();
-  getFiles.mockReturnValueOnce(refetch.promise);
-
-  const { result, type, shownNames } = renderMentions();
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 1));
-
-  // Nothing in the loaded list matches yet, so no dropdown is shown.
-  type('mail foo@zz');
-  await waitFor(() => assert.equal(getFiles.mock.calls.length, 2));
-  assert.deepEqual(shownNames(), []);
-
-  act(() => {
-    result.current.handleFileMentionsKeyDown(keyEvent('Escape'));
-  });
-
-  // The refetch brings a matching file.
-  await act(async () => {
-    refetch.resolve(['a.txt', 'zz-new.txt']);
-    await new Promise((resolveTimeout) => setTimeout(resolveTimeout, 0));
-  });
-
-  assert.equal(result.current.showFileDropdown, false);
-  let enterHandled = true;
-  act(() => {
-    enterHandled = result.current.handleFileMentionsKeyDown(keyEvent('Enter'));
-  });
-  assert.equal(enterHandled, false);
+  assert.deepEqual(result.current.filteredFiles, []);
 });

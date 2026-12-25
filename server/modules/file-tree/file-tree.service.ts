@@ -251,6 +251,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
     currentDepth = 0,
     includeEntry: FileTreeEntryFilter = includeEntryByFallbackDirectoryNames,
     remainingEntries = { value: MAXIMUM_FILE_TREE_ENTRIES },
+    followSymlinks = false,
   ): Promise<FileTreeNode[]> {
     const visibleEntries = await collectVisibleEntries(directoryPath, includeEntry, remainingEntries);
 
@@ -265,6 +266,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         permissions: '000',
         permissionsRwx: '---------',
       };
+      let isDirectory = entry.isDirectory();
 
       try {
         await acquire();
@@ -282,6 +284,10 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
             + permissionBitsToRwx(otherPermissions);
           if (stats.isSymbolicLink()) {
             item.isSymlink = true;
+            if (followSymlinks) {
+              const safeTargetPath = await resolveBrowsablePath(itemPath, true);
+              isDirectory = (await fileSystem.stat(safeTargetPath)).isDirectory();
+            }
           }
         } finally {
           release();
@@ -289,6 +295,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
       } catch {
         // Metadata failures should not hide an otherwise readable tree entry.
       }
+      item.type = isDirectory ? 'directory' : 'file';
 
       // Skip recursing into pseudo-filesystems and other system-critical
       // directories (e.g. /proc, /sys) — they're never valid project roots,
@@ -296,13 +303,14 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
       // that make traversal from a broad root (e.g. "/") pathologically slow.
       const isForbiddenSystemDir = FORBIDDEN_WORKSPACE_PATHS.includes(normalizeProjectPath(itemPath));
 
-      if (entry.isDirectory() && currentDepth < maximumDepth && !isForbiddenSystemDir) {
+      if (isDirectory && currentDepth < maximumDepth && !isForbiddenSystemDir) {
         item.children = await buildFileTree(
           itemPath,
           maximumDepth,
           currentDepth + 1,
           includeEntry,
           remainingEntries,
+          followSymlinks,
         );
       }
 
@@ -326,10 +334,18 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
    * `createWorkspaceFolder` deliberately does not do this, which is what keeps
    * them read-only.
    */
-  async function resolveBrowsablePath(targetPath: string): Promise<string> {
+  async function resolveBrowsablePath(targetPath: string, allowWorkspaceAncestor = false): Promise<string> {
     const readOnlyPath = await dependencies.workspace.resolveReadOnlyRootPath(targetPath);
     if (readOnlyPath) {
       return readOnlyPath;
+    }
+
+    if (allowWorkspaceAncestor) {
+      const workspaceRoot = path.resolve(await fileSystem.realpath(dependencies.workspace.rootPath).catch(() => dependencies.workspace.rootPath));
+      const relativeToWorkspace = path.relative(path.resolve(targetPath), workspaceRoot);
+      if (relativeToWorkspace && !relativeToWorkspace.startsWith('..') && !path.isAbsolute(relativeToWorkspace)) {
+        return path.resolve(targetPath);
+      }
     }
 
     const validation = await dependencies.workspace.validatePath(targetPath);
@@ -349,26 +365,30 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
    * projects directory, and the transcript quotes those paths verbatim. Those
    * resolve through the read-only root policy instead of the project root.
    *
-   * The agent may also point at a file in another folder of the workspace, the
-   * same tree `browseWorkspace` lists, so anything under the workspace root is
-   * readable too. Symlinks are resolved before that comparison. The writing
-   * endpoints keep using `resolvePathInsideProject` alone, so nothing outside
-   * the project can be changed.
+   * The agent may also point at a file in another folder of the workspace, so
+   * relative and absolute inputs resolve through the same symlink-aware roots.
+   * Writing endpoints remain restricted to the project root.
    */
   async function resolveReadablePath(projectRoot: string, targetPath: string): Promise<string> {
-    if (path.isAbsolute(targetPath)) {
-      const readOnlyPath = await dependencies.workspace.resolveReadOnlyRootPath(targetPath);
-      if (readOnlyPath) {
-        return readOnlyPath;
-      }
+    const candidatePath = path.isAbsolute(targetPath) ? targetPath : path.resolve(projectRoot, targetPath);
+    const readOnlyPath = await dependencies.workspace.resolveReadOnlyRootPath(candidatePath);
+    if (readOnlyPath) return readOnlyPath;
 
-      const workspacePath = await resolvePathUnderRoots(targetPath, [dependencies.workspace.rootPath]);
-      if (workspacePath) {
-        return workspacePath;
-      }
+    const workspacePath = await resolvePathUnderRoots(candidatePath, [dependencies.workspace.rootPath]);
+    if (workspacePath) return workspacePath;
+
+    const realCandidatePath = await fileSystem.realpath(candidatePath).catch(() => null);
+    if (realCandidatePath) {
+      const readOnlyTarget = await dependencies.workspace.resolveReadOnlyRootPath(realCandidatePath);
+      const workspaceTarget = await resolvePathUnderRoots(realCandidatePath, [dependencies.workspace.rootPath]);
+      if (readOnlyTarget) return readOnlyTarget;
+      if (workspaceTarget) return workspaceTarget;
+      throw createFileTreeError('Path is outside the allowed workspace', 403, 'PATH_OUTSIDE_PROJECT');
     }
 
-    return resolvePathInsideProject(projectRoot, targetPath);
+    if (!path.isAbsolute(targetPath)) return resolvePathInsideProject(projectRoot, targetPath);
+
+    throw createFileTreeError('Path is outside the allowed workspace', 403, 'PATH_OUTSIDE_PROJECT');
   }
 
   async function cleanupTemporaryFiles(files: FileTreeUploadedFile[]): Promise<void> {
@@ -382,12 +402,12 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
   }
 
   return {
-    async browseWorkspace(inputPath) {
+    async browseWorkspace(inputPath, includeFiles = false) {
       const requestedPath = inputPath
         ? expandWorkspacePath(dependencies.workspace.rootPath, inputPath)
         : dependencies.workspace.rootPath;
       const targetPath = path.resolve(requestedPath);
-      const resolvedPath = await resolveBrowsablePath(targetPath);
+      const resolvedPath = await resolveBrowsablePath(targetPath, includeFiles);
 
       try {
         await fileSystem.access(resolvedPath);
@@ -400,11 +420,19 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         throw createFileTreeError('Directory not accessible', 404, 'DIRECTORY_NOT_ACCESSIBLE');
       }
 
-      const fileTree = await buildFileTree(resolvedPath, 1);
-      const directories = fileTree
-        .filter((item) => item.type === 'directory')
-        .map((item) => ({ path: item.path, name: item.name, type: 'directory' as const }))
+      const fileTree = await buildFileTree(resolvedPath, includeFiles ? 0 : 1, 0, includeEntryByFallbackDirectoryNames, undefined, includeFiles);
+      const relativeToWorkspace = includeFiles
+        ? path.relative(resolvedPath, path.resolve(await fileSystem.realpath(dependencies.workspace.rootPath).catch(() => dependencies.workspace.rootPath)))
+        : '';
+      const workspaceAncestorChild = relativeToWorkspace && !relativeToWorkspace.startsWith('..') && !path.isAbsolute(relativeToWorkspace)
+        ? relativeToWorkspace.split(path.sep)[0]
+        : null;
+      const entries = fileTree
+        .filter((item) => !workspaceAncestorChild || item.name === workspaceAncestorChild && item.type === 'directory')
+        .filter((item) => includeFiles || item.type === 'directory')
+        .map((item) => ({ path: item.path, name: item.name, type: item.type }))
         .sort((left, right) => {
+          if (left.type !== right.type) return left.type === 'directory' ? -1 : 1;
           const leftHidden = left.name.startsWith('.');
           const rightHidden = right.name.startsWith('.');
           if (leftHidden && !rightHidden) return 1;
@@ -419,12 +447,12 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         // The configured workspace root remains the comparison fallback.
       }
 
-      const suggestions = resolvedPath === resolvedWorkspaceRoot
+      const suggestions = !includeFiles && resolvedPath === resolvedWorkspaceRoot
         ? [
-            ...directories.filter((directory) => COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),
-            ...directories.filter((directory) => !COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),
+            ...entries.filter((directory) => COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),
+            ...entries.filter((directory) => !COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),
           ]
-        : directories;
+        : entries;
 
       return { path: resolvedPath, suggestions };
     },

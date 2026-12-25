@@ -110,11 +110,6 @@ type UseChatComposerStateArgs = {
   onTranscriptAnnotationsConsumed?: () => void;
 };
 
-type MentionableFile = {
-  name: string;
-  path: string;
-};
-
 type CommandExecutionResult = {
   type: 'builtin' | 'custom';
   action?: string;
@@ -656,19 +651,6 @@ export function useChatComposerState({
     ],
   );
 
-  const showCostModal = useCallback(() => {
-    executeCommand(
-      {
-        name: '/cost',
-        description: 'Display token usage information',
-        namespace: 'builtin',
-        metadata: { type: 'builtin' },
-      } as SlashCommand,
-      '/cost',
-      { preserveInput: true },
-    );
-  }, [executeCommand]);
-
   const {
     slashCommands,
     slashCommandsCount,
@@ -693,6 +675,7 @@ export function useChatComposerState({
 
   const {
     showFileDropdown,
+    isFileDropdownLoading,
     filteredFiles,
     selectedFileIndex,
     mentionPaths,
@@ -1668,7 +1651,8 @@ export function useChatComposerState({
     handleCommandSelect,
     handleToggleCommandMenu,
     showFileDropdown,
-    filteredFiles: filteredFiles as MentionableFile[],
+    isFileDropdownLoading,
+    filteredFiles,
     selectedFileIndex,
     mentionPaths,
     selectFile,
@@ -1704,6 +1688,5 @@ export function useChatComposerState({
     handleGrantToolPermission,
     commandModalPayload,
     closeCommandModal,
-    showCostModal,
   };
 }

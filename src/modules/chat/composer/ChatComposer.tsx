@@ -8,7 +8,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X } from 'lucide-react';
+import { PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X, Folder, File, ChevronRight } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
@@ -40,11 +40,7 @@ import ComposerModelMenu from '@/modules/chat/composer/ComposerModelMenu';
 import { BackgroundActivityMenu } from '@/modules/chat/composer/BackgroundActivityMenu';
 import ComposerSendControls from '@/modules/chat/composer/ComposerSendControls';
 import { useCommandKeyboard } from '@/modules/chat/hooks/useCommandKeyboard';
-
-type MentionableFile = {
-  name: string;
-  path: string;
-};
+import type { MentionableFile } from '@/modules/chat/hooks/useFileMentions';
 
 // A stable empty default, so a composer with no pending inputs (every
 // caller but the chat tab) does not get a new array each render.
@@ -90,7 +86,6 @@ type ChatComposerProps = {
   /** Native background tasks have one composer popover instead of a floating transcript strip. */
   backgroundContext?: ComposerBackgroundContext;
   tokenBudget: Record<string, unknown> | null;
-  onShowTokenUsage: () => void;
   slashCommandsCount: number;
   onToggleCommandMenu: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement> | MouseEvent<HTMLButtonElement> | TouchEvent<HTMLButtonElement>) => void;
@@ -127,6 +122,7 @@ type ChatComposerProps = {
   attachmentRejections: AttachmentRejection[];
   onDismissAttachmentRejections: () => void;
   showFileDropdown: boolean;
+  isFileDropdownLoading: boolean;
   filteredFiles: MentionableFile[];
   selectedFileIndex: number;
   onSelectFile: (file: MentionableFile) => void;
@@ -189,7 +185,6 @@ export default function ChatComposer({
   onDismissActionError,
   backgroundContext,
   tokenBudget,
-  onShowTokenUsage,
   slashCommandsCount,
   onToggleCommandMenu,
   onSubmit,
@@ -218,6 +213,7 @@ export default function ChatComposer({
   attachmentRejections,
   onDismissAttachmentRejections,
   showFileDropdown,
+  isFileDropdownLoading,
   filteredFiles,
   selectedFileIndex,
   onSelectFile,
@@ -374,16 +370,17 @@ export default function ChatComposer({
           how much context is left, so the token usage stays reachable below it. */}
       {hasQuestionPanel && (
         <div className="mx-auto flex chat-content-width justify-end">
-          <TokenUsageSummary usage={tokenBudget} onClick={onShowTokenUsage} />
+          <TokenUsageSummary usage={tokenBudget} />
         </div>
       )}
 
       {!hasQuestionPanel && <div className="composer-input-frame relative z-0 mx-auto chat-content-width">
-        {showFileDropdown && filteredFiles.length > 0 && (
+        {showFileDropdown && (isFileDropdownLoading || filteredFiles.length > 0) && (
           <div
             ref={fileDropdownRef}
             className="absolute bottom-full left-0 right-0 z-50 mb-2 max-h-48 overflow-y-auto rounded-xl border border-border/50 bg-card/95 shadow-lg backdrop-blur-md"
           >
+            {isFileDropdownLoading && <div className="px-4 py-3 text-sm text-muted-foreground">{t('input.browsingMentionFolder')}</div>}
             {filteredFiles.map((file, index) => (
               <div
                 key={file.path}
@@ -403,10 +400,15 @@ export default function ChatComposer({
                   onSelectFile(file);
                 }}
               >
-                <div className="text-sm font-medium">{file.name}</div>
-                <div className="font-mono text-xs text-muted-foreground">{file.path}</div>
+                <div className="flex min-w-0 items-center gap-2">
+                  {file.type === 'directory' ? <Folder className="h-4 w-4 shrink-0 text-muted-foreground" /> : <File className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{file.name}</span>
+                  {file.type === 'directory' && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                </div>
+                <div className="truncate pl-6 font-mono text-xs text-muted-foreground">{file.path}</div>
               </div>
             ))}
+            {!isFileDropdownLoading && !filteredFiles.length && <div className="px-4 py-3 text-sm text-muted-foreground">{t('input.noMentionFiles')}</div>}
           </div>
         )}
 
@@ -427,7 +429,7 @@ export default function ChatComposer({
         >
           <PromptInputFooter className="composer-top-toolbar">
             <PromptInputTools className="composer-top-toolbar-tools min-w-0">
-              <TokenUsageSummary usage={tokenBudget} onClick={onShowTokenUsage} />
+              <TokenUsageSummary usage={tokenBudget} />
               {nativeControls && <PromptInputButton
                 tooltip={{ content: t('nativeCommands.compact') }}
                 aria-label={t('nativeCommands.compact')}

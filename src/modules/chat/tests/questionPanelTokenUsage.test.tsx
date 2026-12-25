@@ -13,11 +13,11 @@ import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 /**
  * A question from the agent replaces the input box, which is where the token
  * usage normally sits. The answer often depends on how much context is left,
- * so the usage button must stay on screen, and still open the breakdown, while
+ * so the usage button must stay on screen, and still open its details, while
  * the question panel is up.
  *
  * Every prop below is a stub of the composer's current interface; only
- * `pendingPermissionRequests`, `tokenBudget` and `onShowTokenUsage` matter here.
+ * `pendingPermissionRequests` and `tokenBudget` matter here.
  */
 
 type Props = ComponentProps<typeof ChatComposer>;
@@ -59,7 +59,6 @@ const props = (overrides: Partial<Props>): Props => ({
   onSelectModel: () => undefined,
   modelsLoading: false,
   tokenBudget: { used: 42_000 },
-  onShowTokenUsage: () => undefined,
   slashCommandsCount: 0,
   onToggleCommandMenu: () => undefined,
   onSubmit: () => undefined,
@@ -76,6 +75,7 @@ const props = (overrides: Partial<Props>): Props => ({
   attachmentRejections: [],
   onDismissAttachmentRejections: () => {},
   showFileDropdown: false,
+  isFileDropdownLoading: false,
   filteredFiles: [],
   selectedFileIndex: -1,
   onSelectFile: () => undefined,
@@ -102,7 +102,7 @@ const props = (overrides: Partial<Props>): Props => ({
   ...overrides,
 });
 
-const tokenUsageButtons = () => screen.queryAllByRole('button', { name: 'Show token usage' });
+const tokenUsageButtons = () => screen.queryAllByRole('button', { name: /Context usage/ });
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })));
@@ -119,11 +119,10 @@ test('no question pending: the token usage sits in the input box, once', () => {
   assert.equal(tokenUsageButtons().length, 1);
 });
 
-test('question pending: the input is gone but the token usage stays and opens the breakdown', () => {
-  const onShowTokenUsage = vi.fn();
+test('question pending: the input is gone but the token usage stays and opens the breakdown', async () => {
   render(
     <UiPreferencesProvider>
-      <ChatComposer {...props({ pendingPermissionRequests: [QUESTION_REQUEST], onShowTokenUsage })} />
+      <ChatComposer {...props({ pendingPermissionRequests: [QUESTION_REQUEST] })} />
     </UiPreferencesProvider>,
   );
 
@@ -131,9 +130,9 @@ test('question pending: the input is gone but the token usage stays and opens th
   assert.equal(document.querySelector('[data-slot="prompt-input-textarea"]'), null, 'the input is replaced by the question');
   const buttons = tokenUsageButtons();
   assert.equal(buttons.length, 1, 'token usage is still on screen, once');
-  assert.ok(buttons[0].textContent?.includes('42K'), 'it shows the used tokens');
+  assert.ok(buttons[0].textContent?.includes('42k'), 'it shows the used tokens');
 
   fireEvent.click(buttons[0]);
 
-  assert.equal(onShowTokenUsage.mock.calls.length, 1, 'clicking it opens the token breakdown');
+  assert.ok(await screen.findByRole('progressbar'), 'clicking it opens the context details');
 });

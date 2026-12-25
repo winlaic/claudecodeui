@@ -83,6 +83,7 @@ test('Codex token usage uses the latest token_count snapshot', async () => {
           type: 'token_count',
           info: {
             total_token_usage: { input_tokens: 10, output_tokens: 4, total_tokens: 14 },
+            last_token_usage: { input_tokens: 10, output_tokens: 4, total_tokens: 14 },
             model_context_window: 100_000,
           },
         },
@@ -92,7 +93,8 @@ test('Codex token usage uses the latest token_count snapshot', async () => {
         payload: {
           type: 'token_count',
           info: {
-            total_token_usage: { input_tokens: 40, output_tokens: 9, total_tokens: 49 },
+            total_token_usage: { input_tokens: 1_045_000_000, output_tokens: 1_000_000, total_tokens: 1_046_000_000 },
+            last_token_usage: { input_tokens: 180_000, cached_input_tokens: 120_000, cache_write_input_tokens: 8_000, output_tokens: 20_000, reasoning_output_tokens: 3_000, total_tokens: 200_000 },
             model_context_window: 250_000,
           },
         },
@@ -107,11 +109,16 @@ test('Codex token usage uses the latest token_count snapshot', async () => {
     });
 
     assert.deepEqual(await service.getSessionTokenUsage('app-session'), {
-      used: 49,
+      used: 200_000,
       total: 250_000,
-      inputTokens: 40,
-      outputTokens: 9,
-      breakdown: { input: 40, output: 9 },
+      contextKnown: true,
+      cumulativeTokens: 1_046_000_000,
+      inputTokens: 180_000,
+      outputTokens: 20_000,
+      cachedInputTokens: 120_000,
+      cacheWriteInputTokens: 8_000,
+      reasoningOutputTokens: 3_000,
+      breakdown: { input: 180_000, output: 20_000 },
     });
   } finally {
     await rm(tempDirectory, { recursive: true, force: true });
@@ -323,6 +330,7 @@ test('Codex token usage reads only the tail of a large rollout', async () => {
           type: 'token_count',
           info: {
             total_token_usage: { input_tokens: 21, output_tokens: 8, total_tokens: 29 },
+            last_token_usage: { input_tokens: 21, output_tokens: 8, total_tokens: 29 },
             model_context_window: 150_000,
           },
         },
@@ -337,6 +345,8 @@ test('Codex token usage reads only the tail of a large rollout', async () => {
     assert.deepEqual(await service.getSessionTokenUsage('app-session'), {
       used: 29,
       total: 150_000,
+      contextKnown: true,
+      cumulativeTokens: 29,
       inputTokens: 21,
       outputTokens: 8,
       breakdown: { input: 21, output: 8 },
@@ -367,7 +377,9 @@ test('Codex token usage falls back to the whole file when the tail has no token_
     });
 
     const usage = await service.getSessionTokenUsage('app-session');
-    assert.equal(usage.used, 6);
+    assert.equal(usage.used, 0, 'cumulative totals are not presented as context occupancy');
+    assert.equal(usage.contextKnown, false);
+    assert.equal(usage.cumulativeTokens, 6);
   } finally {
     await rm(tempDirectory, { recursive: true, force: true });
   }

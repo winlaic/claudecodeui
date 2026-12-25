@@ -399,8 +399,10 @@ export const api = {
     appPath(`/api/file-tree/projects/${encodeURIComponent(projectId)}/files/upload`),
 
   // Browse filesystem for project suggestions
-  browseFilesystem: (dirPath: string | null = null) =>
-    get(`/api/file-tree/browse-filesystem${query({ path: dirPath })}`),
+  browseFilesystem: (dirPath: string | null = null, options: ApiRequestOptions & { includeFiles?: boolean } = {}) => {
+    const { includeFiles, ...requestOptions } = options;
+    return get(`/api/file-tree/browse-filesystem${query({ path: dirPath, includeFiles: includeFiles ? 'true' : undefined })}`, requestOptions);
+  },
 
   createFolder: (folderPath: string) => post('/api/file-tree/create-folder', { path: folderPath }),
 

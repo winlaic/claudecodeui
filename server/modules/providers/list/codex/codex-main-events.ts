@@ -100,10 +100,14 @@ export function createCodexMainEvents(sessionId: string, threadId: string, write
       } else if (method === 'turn/plan/updated') {
         for (const message of context.normalizeMessage({ type: 'item', itemType: 'todo_list', itemId: `plan_${params.turnId}`, items: params.plan?.map((step: AnyRecord) => ({ text: step.step, completed: step.status === 'completed' })) }, sessionId)) writer.send(message);
       } else if (method === 'thread/tokenUsage/updated') {
-        const usage = params.tokenUsage?.total;
+        const usage = params.tokenUsage?.last;
+        const cumulative = params.tokenUsage?.total;
         if (usage) send(createNormalizedMessage({ sessionId, provider: 'codex', kind: 'status', text: 'token_budget', tokenBudget: {
-          used: usage.totalTokens, total: params.tokenUsage.modelContextWindow || 200000, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens,
-          breakdown: { input: usage.inputTokens, output: usage.outputTokens },
+          used: usage.totalTokens, total: params.tokenUsage.modelContextWindow || 200000, contextKnown: true,
+          cumulativeTokens: cumulative?.totalTokens, inputTokens: usage.inputTokens, outputTokens: usage.outputTokens,
+          cachedInputTokens: usage.cachedInputTokens, cacheWriteInputTokens: usage.cacheWriteInputTokens, reasoningOutputTokens: usage.reasoningOutputTokens,
+          breakdown: { input: usage.inputTokens, output: usage.outputTokens, cachedInputTokens: usage.cachedInputTokens,
+            cacheWriteInputTokens: usage.cacheWriteInputTokens, reasoningOutputTokens: usage.reasoningOutputTokens },
         } }));
       }
     },

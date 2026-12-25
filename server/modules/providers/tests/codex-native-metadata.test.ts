@@ -8,7 +8,39 @@ import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.
 import { codexSessionMetadata } from '@/modules/providers/list/codex/codex-session-metadata.provider.js';
 import { sessionMetadataService as metadata } from '@/modules/providers/services/session-metadata.service.js';
 import { sessionTitleService } from '@/modules/providers/services/session-title.service.js';
+import { providerRuntimeService } from '@/modules/providers/services/provider-runtime.service.js';
+import { sessionsService } from '@/modules/providers/services/sessions.service.js';
+import { chatRunRegistry, runDetachedChatTurn } from '@/modules/websocket/index.js';
 import type { AnyRecord } from '@/shared/index.js';
+
+test('native gateway generates and saves a title while the first turn is still running', { skip: process.env.CODEX_NATIVE_TEST !== '1', timeout: 30_000 }, async (t) => {
+  const fixture = await createNativeCodexFixture();
+  t.mock.method(codexAppServer, 'resolveCommand', () => fixture.launch);
+  const previous = process.env.DATABASE_PATH;
+  closeConnection(); process.env.DATABASE_PATH = path.join(fixture.root, 'app.db');
+  await initializeDatabase();
+  const content = 'native-test-parallel-title-hold';
+  const { sessionId } = sessionsService.createAppSession('codex', fixture.project, content);
+  let settled = false;
+  let accepted = 0;
+  const running = runDetachedChatTurn({ sessionId, userId: null, content, options: { model: 'gpt-5.5', messageId: 'parallel-title-input', onTurnAccepted: () => { accepted++; } } }, { runtime: providerRuntimeService });
+  void running.then(() => { settled = true; });
+  t.after(async () => {
+    await providerRuntimeService.abort('codex', sessionId); await running;
+    await sessionTitleService.close(); await fixture.close(); chatRunRegistry.clearAll(); closeConnection();
+    if (previous === undefined) delete process.env.DATABASE_PATH; else process.env.DATABASE_PATH = previous;
+  });
+
+  await waitForNative(() => fixture.inputs.some((input) => input.marker === content));
+  await waitForNative(() => sessionsDb.getSessionById(sessionId)?.custom_name === '原生会话测试', 5_000);
+
+  assert.equal(settled, false, 'naming must not wait for the main response');
+  assert.equal(accepted, 1, 'the existing native acceptance callback is preserved');
+  assert.equal(chatRunRegistry.isProcessing(sessionId), true);
+  assert.equal((await metadata.read(sessionId))!.active, true);
+  assert.equal((await metadata.read(sessionId))!.title, '原生会话测试');
+  assert.equal(fixture.inputs.filter((input) => input.titleRequest).length, 1);
+});
 
 test('real native metadata, isolated titles, settings, archive and legacy local provenance', { skip: process.env.CODEX_NATIVE_TEST !== '1', timeout: 120_000 }, async (t) => {
   const fixture = await createNativeCodexFixture();

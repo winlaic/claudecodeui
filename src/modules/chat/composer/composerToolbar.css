@@ -17,10 +17,12 @@
 
 .composer-top-toolbar-tools {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
+  container: composer-tools / inline-size;
 }
 
 /* Glisse owns the material; this only provides the composer layout and edge alignment. */
@@ -28,7 +30,55 @@
   flex-shrink: 0;
   color: hsl(var(--muted-foreground));
 }
-.composer-token-summary { padding-inline: 14px; }
+.composer-token-summary { position: relative; isolation: isolate; padding-inline: 12px; }
+.composer-token-progress {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-color: color-mix(in srgb, var(--context-color, hsl(145 96% 45% / .72)) 34%, white 66%);
+  clip-path: polygon(0 0, var(--liquid-width, 0%) 0, var(--liquid-width, 0%) 100%, 0 100%);
+  pointer-events: none;
+  transition: clip-path 420ms cubic-bezier(.2,.8,.2,1), background-color 420ms ease;
+}
+:is([data-theme='dark'], .dark) .composer-token-progress {
+  background-color: color-mix(in srgb, var(--context-color, hsl(145 96% 45% / .72)) 36%, #171a22 64%);
+}
+.composer-token-content { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.composer-token-liquid-halo {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  clip-path: polygon(0 0, var(--liquid-width, 0%) 0, var(--liquid-width, 0%) 100%, 0 100%);
+  color: transparent;
+  pointer-events: none;
+  text-shadow: 0 0 1px color-mix(in srgb, var(--context-halo-color) 28%, transparent), 0 0 3px color-mix(in srgb, var(--context-halo-color) 14%, transparent);
+  transition: clip-path 420ms cubic-bezier(.2,.8,.2,1);
+}
+.composer-token-liquid-halo .composer-token-content,
+.composer-token-liquid-halo .composer-token-content > * { color: transparent; }
+.composer-token-label { display: none; color: hsl(var(--muted-foreground)); }
+.composer-context-modal { --lg-modal-width: 390px; }
+.composer-context-modal-body { display: grid; gap: 14px; padding: 14px; }
+.composer-context-overview { display: grid; gap: 8px; }
+.composer-context-overview-line,
+.composer-context-row { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 16px; }
+.composer-context-overview-line { font-size: 13px; color: var(--lg-muted); }
+.composer-context-overview-line strong { color: var(--lg-foreground); font-variant-numeric: tabular-nums; }
+.composer-context-progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--lg-rail); }
+.composer-context-progress > span { display: block; width: calc(var(--context-progress) * 100%); height: 100%; border-radius: inherit; background: hsl(var(--context-hue) 90% 42%); transition: width 420ms cubic-bezier(.2,.8,.2,1), background-color 420ms ease; }
+[data-theme='dark'] .composer-context-progress > span { background: hsl(var(--context-hue) 92% 55%); }
+.composer-context-percent { justify-self: end; color: var(--lg-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.composer-context-breakdown { display: grid; gap: 0; border: 1px solid var(--lg-edge); border-radius: 12px; padding-inline: 12px; }
+.composer-context-row { padding-block: 9px; border-bottom: 1px solid var(--lg-separator); font-size: 13px; }
+.composer-context-row:last-child { border-bottom: 0; }
+.composer-context-row span { color: var(--lg-muted); }
+.composer-context-row strong { color: var(--lg-foreground); font-variant-numeric: tabular-nums; }
+.composer-context-unavailable { padding-block: 10px; color: var(--lg-muted); font-size: 12px; }
 .composer-count-badge {
   position: absolute;
   right: -4px;
@@ -151,8 +201,10 @@
 
 /* Compact labels according to the chat column, including when a sidebar is open. */
 @container composer (width < 900px) {
-  .composer-token-summary { min-width: 40px; padding-inline: 12px; }
+  .composer-token-summary { min-width: 40px; }
 }
+
+@container composer-tools (min-width: 520px) { .composer-token-label { display: inline; } }
 
 @container composer (width < 640px) {
   .composer-picker .lg-menu-card { width: min(200px, calc(100vw - 9rem)); }
