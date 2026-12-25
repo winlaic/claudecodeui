@@ -55,12 +55,12 @@ export function listenForOutsideMenuPress(getInside: () => readonly (Node | null
 
 //----------------- LIQUID GLASS APPEARANCE ------------
 
-/** Selects the glass profile by device identity, including iPads using a desktop UA; window resizing never changes it. */
-export function getLiquidGlassDeviceGroup(device: Pick<Navigator, 'userAgent' | 'platform' | 'maxTouchPoints'> | undefined = typeof navigator === 'undefined' ? undefined : navigator): 'desktop' | 'mobile' {
-  if (!device) return 'desktop';
-  return /Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle|PlayBook/i.test(device.userAgent)
-    || /Mac/i.test(`${device.platform} ${device.userAgent}`) && device.maxTouchPoints > 1
-    ? 'mobile' : 'desktop';
+/** Groups saved glass defaults by primary input capability, without identifying a device or browser. */
+export function getLiquidGlassDeviceGroup(input: { coarsePointer: boolean; hover: boolean } = {
+  coarsePointer: typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches,
+  hover: typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches,
+}): 'desktop' | 'mobile' {
+  return input.coarsePointer && !input.hover ? 'mobile' : 'desktop';
 }
 
 /** Validates persisted glass settings before they become CSS; unknown or invalid values retain Glisse defaults. */

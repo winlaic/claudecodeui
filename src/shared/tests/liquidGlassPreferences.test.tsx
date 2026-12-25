@@ -80,7 +80,7 @@ test('text halo is bounded, disabled at zero and persists independently by devic
   act(() => desktop.result.current.updatePreferences({ textHalo: 2.5 }));
   expect(desktop.result.current.preset).toBe('custom');
   desktop.unmount();
-  vi.stubGlobal('navigator', { userAgent: 'iPad', platform: 'iPad', maxTouchPoints: 5 });
+  setInputCapabilities(true, false);
   const mobile = renderHook(() => useLiquidGlassPreferences());
   expect(mobile.result.current.preferences.textHalo).toBeUndefined();
   act(() => mobile.result.current.updatePreferences({ textHalo: 0 }));
@@ -92,16 +92,12 @@ test('text halo is bounded, disabled at zero and persists independently by devic
 });
 
 test.each([
-  ['Windows laptop', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', 'Win32', 10, 'desktop'],
-  ['Mac', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 0, 'desktop'],
-  ['Linux', 'Mozilla/5.0 (X11; Linux x86_64)', 'Linux x86_64', 0, 'desktop'],
-  ['iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 'iPhone', 5, 'mobile'],
-  ['Android phone', 'Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile', 'Linux armv8l', 5, 'mobile'],
-  ['Android tablet', 'Mozilla/5.0 (Linux; Android 14; SM-X910)', 'Linux armv8l', 10, 'mobile'],
-  ['iPad', 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)', 'iPad', 5, 'mobile'],
-  ['iPad desktop UA', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'MacIntel', 5, 'mobile'],
-])('%s selects the correct glass profile', (_name, userAgent, platform, maxTouchPoints, expected) => {
-  expect(getLiquidGlassDeviceGroup({ userAgent, platform, maxTouchPoints })).toBe(expected);
+  ['fine pointer with hover', false, true, 'desktop'],
+  ['coarse pointer without hover', true, false, 'mobile'],
+  ['coarse pointer with hover', true, true, 'desktop'],
+  ['fine pointer without hover', false, false, 'desktop'],
+])('%s selects the profile by primary input capability', (_name, coarsePointer, hover, expected) => {
+  expect(getLiquidGlassDeviceGroup({ coarsePointer, hover })).toBe(expected);
 });
 
 test('phones and tablets default to low effects, can opt into full, and reset only their own profile', () => {
@@ -110,7 +106,7 @@ test('phones and tablets default to low effects, can opt into full, and reset on
   expect(desktop.result.current.preferences).toMatchObject({ blur: 2, dispersion: 1.2, tintOpacity: 100, preset: 'custom' });
   act(() => desktop.result.current.updatePreferences({ blur: 4 }));
   desktop.unmount();
-  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 14; Tablet)', platform: 'Linux armv8l', maxTouchPoints: 10 });
+  setInputCapabilities(true, false);
   const mobile = renderHook(() => useLiquidGlassPreferences());
   const appearance = render(<LiquidGlassAppearance />);
   expect(mobile.result.current.deviceGroup).toBe('mobile');
@@ -133,3 +129,10 @@ test('phones and tablets default to low effects, can opt into full, and reset on
   expect(readUserPreference('uiPreferences', {})).toEqual({ liquidGlass: { blur: 2, dispersion: 1.2 } });
   appearance.unmount();
 });
+
+function setInputCapabilities(coarsePointer: boolean, hover: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(pointer: coarse)' ? coarsePointer : query === '(hover: hover)' ? hover : false,
+    addEventListener: () => {}, removeEventListener: () => {},
+  }));
+}

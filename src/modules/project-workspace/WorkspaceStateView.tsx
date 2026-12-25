@@ -2,6 +2,7 @@ import { Folder } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
+import { useLiquidGlassDeviceGroup } from '@/shared/hooks/useLiquidGlassDeviceGroup';
 
 type WorkspaceStateViewProps = {
   mode: 'loading' | 'empty';
@@ -14,11 +15,12 @@ export default function WorkspaceStateView({ mode, isMobile, onMenuClick }: Work
   const { t } = useTranslation();
 
   const isLoading = mode === 'loading';
+  const compactDevice = useLiquidGlassDeviceGroup() === 'mobile';
 
   return (
     <div className="flex h-full flex-col">
-      <div className={isMobile ? 'workspace-header workspace-header-mobile' : 'workspace-header pwa-header-safe flex h-14 shrink-0 items-center border-b border-border/50 px-3'}>
-        {isMobile && <div data-workspace-top-controls><MobileMenuButton onMenuClick={onMenuClick} /></div>}
+      <div className={compactDevice ? 'workspace-header workspace-header-mobile' : 'workspace-header pwa-header-safe flex h-14 shrink-0 items-center border-b border-border/50 px-3'}>
+        {compactDevice && <div data-workspace-top-controls><MobileMenuButton onMenuClick={onMenuClick} /></div>}
       </div>
 
       {isLoading ? (

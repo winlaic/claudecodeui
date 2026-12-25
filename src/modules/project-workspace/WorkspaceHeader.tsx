@@ -4,6 +4,7 @@ import type { AppTab, Project, ProjectSession } from '@/shared/types';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
+import { useLiquidGlassDeviceGroup } from '@/shared/hooks/useLiquidGlassDeviceGroup';
 
 type WorkspaceHeaderProps = {
   activeTab: AppTab;
@@ -12,7 +13,6 @@ type WorkspaceHeaderProps = {
   selectedSession: ProjectSession | null;
   shouldShowTasksTab: boolean;
   shouldShowBrowserTab: boolean;
-  isMobile: boolean;
   onMenuClick: () => void;
   /** Persists a new title for a session; resolves false when the backend refuses it. */
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
@@ -26,14 +26,14 @@ export default function WorkspaceHeader({
   selectedSession,
   shouldShowTasksTab,
   shouldShowBrowserTab,
-  isMobile,
   onMenuClick,
   onRenameSession,
 }: WorkspaceHeaderProps) {
-  if (isMobile) return <header className="workspace-header workspace-header-mobile">
+  const compactDevice = useLiquidGlassDeviceGroup() === 'mobile';
+  if (compactDevice) return <header className="workspace-header workspace-header-mobile">
     <div data-workspace-top-controls>
       <MobileMenuButton onMenuClick={onMenuClick} />
-      <WorkspaceTabs mobile activeTab={activeTab} setActiveTab={setActiveTab}
+      <WorkspaceTabs activeTab={activeTab} setActiveTab={setActiveTab}
         shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />
     </div>
   </header>;

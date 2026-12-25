@@ -30,13 +30,13 @@ export function Toast({ toast, icon }: { toast: ToastMessage | ToastMessage[] | 
         const header = document.querySelector('.workspace-header');
         const controls = document.querySelector('[data-workspace-top-controls]');
         for (const element of [header, controls]) if (element && !observed.has(element)) { observer?.observe(element); observed.add(element); }
-        const phone = window.matchMedia('(max-width: 767px)').matches;
-        let top = (phone
+        const compactDevice = controls !== null;
+        let top = (compactDevice
           ? header?.getBoundingClientRect().top ?? document.getElementById('root')?.getBoundingClientRect().top ?? 0
           : header?.getBoundingClientRect().bottom ?? 56) + 8;
         // Phone notices retain arrival order, anchored by the first capsule's real height.
         const first = host.firstElementChild as HTMLElement | null;
-        if (phone && controls && first) {
+        if (compactDevice && controls && first) {
           const bounds = controls.getBoundingClientRect();
           top = Math.max(header?.getBoundingClientRect().top ?? 0, bounds.top + (bounds.height - first.offsetHeight) / 2);
         }

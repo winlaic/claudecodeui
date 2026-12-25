@@ -157,7 +157,6 @@ function WorkspaceMain({
         selectedSession={selectedSession}
         shouldShowTasksTab={shouldShowTasksTab}
         shouldShowBrowserTab={shouldShowBrowserTab}
-        isMobile={isMobile}
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
       />}>

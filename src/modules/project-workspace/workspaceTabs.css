@@ -8,6 +8,7 @@
 .workspace-view-switch[data-compact] .workspace-view-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .workspace-view-disclosure { position: relative; flex: none; width: 40px; height: 40px; }
+.workspace-view-disclosure:not([data-layout='collapsed']) { width: var(--workspace-picker-width, 40px); }
 .workspace-view-trigger.lg-button { border-radius: 50%; transition: opacity 100ms; }
 .workspace-view-disclosure[data-open] > .workspace-view-trigger { opacity: 0; pointer-events: none; }
 .workspace-view-disclosure > .workspace-view-reveal {

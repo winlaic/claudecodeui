@@ -84,7 +84,6 @@ const header = (activeTab: AppTab) => (
       selectedSession={null}
       shouldShowTasksTab={false}
       shouldShowBrowserTab={false}
-      isMobile={false}
       onMenuClick={() => undefined}
       onRenameSession={async () => true}
     />
@@ -95,6 +94,9 @@ const latestSocket = () => FakeWebSocket.instances[FakeWebSocket.instances.lengt
 const reconnectNotices = () => screen.queryAllByText('Reconnecting to server…');
 
 beforeEach(() => {
+  // jsdom has no text-range geometry; real browser tests cover the measured navigation tiers.
+  const createRange = document.createRange.bind(document);
+  vi.spyOn(document, 'createRange').mockImplementation(() => Object.assign(createRange(), { getBoundingClientRect: () => new DOMRect() }));
   vi.useFakeTimers();
   FakeWebSocket.instances = [];
   vi.stubGlobal('WebSocket', FakeWebSocket);
@@ -108,6 +110,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

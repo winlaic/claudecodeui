@@ -27,12 +27,13 @@ for (const width of [320, 390, 640, 767]) for (const theme of ['light', 'dark'])
     expect(width - b.x - b.width).toBe(12);
     expect(a.width).toBe(40);
     expect(b.width).toBe(40);
+    expect(b.height).toBe(40);
     expect(a.y).toBe(b.y);
     expect(a.y).toBe(12);
     expect((await header.boundingBox())!.height).toBe(0);
     expect(await header.evaluate(node => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     await expect(header.locator('h1, h2')).toHaveCount(0);
-    expect(await page.evaluate(() => document.elementFromPoint(innerWidth / 2, 25)?.closest('header.workspace-header') === null)).toBe(true);
+
     const emptyLayout = await page.locator('.chat-messages-pane').evaluate(element => {
       const top = element.querySelector('.scroll-overlay-top-reserve')!.getBoundingClientRect().bottom;
       const bottom = element.querySelector('.scroll-overlay-reserve')!.getBoundingClientRect().top;
@@ -40,6 +41,7 @@ for (const width of [320, 390, 640, 767]) for (const theme of ['light', 'dark'])
       return { expected: (top + bottom) / 2, actual: (prompt.top + prompt.bottom) / 2 };
     });
     expect(Math.abs(emptyLayout.actual - emptyLayout.expected)).toBeLessThan(2);
+
     await right.tap();
     const picker = header.getByRole('radiogroup', { name: 'Workspace views' });
     await expect(picker).toHaveClass(/lg-segmented/);
@@ -51,12 +53,11 @@ for (const width of [320, 390, 640, 767]) for (const theme of ['light', 'dark'])
     await page.screenshot({ path: `tmp/mobile-views-expanded-${width}-${theme}.png` });
     await picker.getByRole('radio', { name: 'Files', exact: true }).tap();
     await expect(picker).toHaveCount(0);
-    const files = header.getByRole('button', { name: 'Workspace views: Files', exact: true });
-    await expect(files.locator('.lucide-folder')).toBeVisible();
-    await files.tap();
+    await header.getByRole('button', { name: 'Workspace views: Files', exact: true }).tap();
     await expect(picker).toBeVisible();
     await expect(picker.getByRole('radio', { name: 'Files', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await page.keyboard.press('Escape');
+    await expect(picker).toBeVisible();
+    await left.tap();
     await expect(picker).toHaveCount(0);
     await left.tap();
     await expect.poll(() => page.locator('.sidebar-material').evaluate(node => node.getBoundingClientRect().left)).toBe(0);

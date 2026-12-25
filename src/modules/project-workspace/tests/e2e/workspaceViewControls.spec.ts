@@ -26,7 +26,6 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await page.goto('/session/e2e-main');
       const header = page.locator('header.workspace-header');
       const control = header.getByRole('radiogroup', { name: 'Workspace views' });
-      await header.getByRole('button', { name: 'Workspace views: Chat' }).click();
       await expect(control).toHaveClass(/lg-segmented/);
       await expect(control.getByRole('radio', { name: 'Terminal' })).toBeVisible();
       await expect(control.getByRole('radio', { name: 'Shell', exact: true })).toHaveCount(0);
@@ -68,7 +67,6 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await exportButton.click();
       await expect(page.getByText('Export as', { exact: true })).toBeVisible();
       await page.keyboard.press('Escape');
-      await header.getByRole('button', { name: 'Workspace views: Chat' }).click();
       await expect.poll(() => control.evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
       const selected = control.getByRole('radio', { name: 'Chat', exact: true });
       await selected.hover();
@@ -88,7 +86,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       })).toBe(true);
       await page.screenshot({ path: `tmp/workspace-pressed-${width}-${theme}.png` });
       await page.mouse.up();
-      await expect(control).toHaveCount(0);
+      await expect(control).toBeVisible();
       await expect.poll(() => header.locator('.workspace-view-switch').evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
       await page.screenshot({ path: `tmp/workspace-views-${width}-${theme}.png` });
 
@@ -106,18 +104,14 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await page.screenshot({ path: `tmp/workspace-view-settings-${width}-${theme}.png` });
       await expect.poll(async () => (await (await request.get(preferencesUrl, { headers })).json()).preferences.uiPreferences.hiddenWorkspaceViews).toEqual(['plugin:terminal-test']);
       await page.keyboard.press('Escape');
-      await header.getByRole('button', { name: 'Workspace views: Chat' }).click();
       await expect(control.getByRole('radio', { name: 'Shell', exact: true })).toBeVisible();
       await expect(control.getByRole('radio', { name: 'Terminal' })).toHaveCount(0);
       await page.reload();
-      await header.getByRole('button', { name: 'Workspace views: Chat' }).click();
       await expect(header.getByRole('radio', { name: 'Shell', exact: true })).toBeVisible();
       await expect(header.getByRole('radio', { name: 'Terminal' })).toHaveCount(0);
       await page.keyboard.press('Escape');
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(header.getByRole('button', { name: 'Open menu', exact: true })).toBeVisible();
-      await expect(header.locator('.workspace-view-trigger')).toBeVisible();
-      await header.getByRole('button', { name: 'Workspace views: Chat' }).click();
       await expect(page.getByRole('radio', { name: 'Shell', exact: true })).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Terminal' })).toHaveCount(0);
     } finally {
