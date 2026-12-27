@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
-for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark'] as const) {
+for (const width of [320, 390, 820, 1440]) test.describe(`${width}px sidebar`, () => {
+  test.use({ hasTouch: width < 768 });
+
+  for (const theme of ['light', 'dark'] as const) {
   test(`sidebar header owns settings and creation at ${width}px in ${theme}`, async ({ page, request, context }) => {
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
     let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
@@ -69,6 +72,27 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
       expect(Math.abs(segment.width - segmentMetrics[0].width)).toBeLessThanOrEqual(0.5);
     }
     await expect(search).toBeVisible(); await expect(create).toBeVisible();
+    const segmentBox = (await sidebar.locator('.sidebar-mode-switch').first().boundingBox())!;
+    const searchBox = (await sidebar.locator('.lg-input').boundingBox())!;
+    expect(searchBox.y - segmentBox.y - segmentBox.height).toBe(8);
+    const listViewport = sidebar.locator('.lg-sidebar-content');
+    const listViewportBox = (await listViewport.boundingBox())!;
+    expect(listViewportBox.y - searchBox.y - searchBox.height).toBe(8);
+    expect(searchBox.x).toBe(12);
+
+    if (width >= 768) {
+      await settings.hover();
+      await expect(settings).toHaveAttribute('data-within', '');
+      await expect.poll(() => settings.evaluate(node => getComputedStyle(node).backgroundColor)).toBe(
+        theme === 'dark' ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.18)',
+      );
+      if (await collapse.isVisible()) {
+        await collapse.hover();
+        expect(await collapse.evaluate(node => getComputedStyle(node).backgroundImage)).toContain(
+          theme === 'dark' ? '0.1' : '0.18',
+        );
+      }
+    }
     const { inputBox, buttonBox } = await sidebar.evaluate(node => ({
       inputBox: node.querySelector('.lg-input')!.getBoundingClientRect().toJSON(),
       buttonBox: node.querySelector('button[aria-label="Create new project"]')!.getBoundingClientRect().toJSON(),
@@ -96,7 +120,8 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
     expect(starRequests).toBe(0);
     console.log(JSON.stringify({ event: 'sidebar-header-layout', width, theme, inputBox, buttonBox, actionOrder, listBox, last, starRequests }));
   });
-}
+  }
+});
 
 test('an empty project list keeps creation beside the search input', async ({ page, request, context }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
@@ -117,7 +142,10 @@ test('an empty project list keeps creation beside the search input', async ({ pa
   await create.click(); await expect(page.getByRole('dialog', { name: 'Create New Project', exact: true })).toBeVisible();
 });
 
-for (const width of [320, 820]) test(`Chinese sidebar views stay centered at ${width}px`, async ({ page, request, context }) => {
+for (const width of [320, 820]) test.describe(`${width}px Chinese sidebar`, () => {
+  test.use({ hasTouch: width < 768 });
+
+  test(`Chinese sidebar views stay centered at ${width}px`, async ({ page, request, context }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
   if (!account.success) account = await (await request.post(`${prefix}/api/auth/register`, { data: credentials })).json();
@@ -146,4 +174,5 @@ for (const width of [320, 820]) test(`Chinese sidebar views stay centered at ${w
     expect(metric.labelWidth).toBeLessThanOrEqual(metric.width);
   }
   await page.screenshot({ path: test.info().outputPath(`sidebar-header-${width}-zh.png`) });
+  });
 });

@@ -20,7 +20,9 @@ export const sessionNotificationsDb = {
       .all(userId, cursor ?? null, cursor ?? null, limit + 1) as Row[];
     const notifications = rows.slice(0, limit).map(readRow);
     const hasMore = rows.length > limit;
-    return { notifications, hasMore, ...(hasMore ? { nextCursor: notifications.at(-1)!.sequence } : {}) };
+    const { total } = getConnection().prepare('SELECT COUNT(*) AS total FROM session_notifications WHERE user_id = ? AND payload IS NOT NULL')
+      .get(userId) as { total: number };
+    return { notifications, total, hasMore, ...(hasMore ? { nextCursor: notifications.at(-1)!.sequence } : {}) };
   },
   clear(userId: number): { clearedThrough: number } {
     const db = getConnection();

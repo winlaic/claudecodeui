@@ -43,3 +43,20 @@ test('live refresh merges newly arrived records at the top without dropping olde
   await view.emit({ kind: 'session_notification' });
   await waitFor(() => expect(view.result.current.items.map(record => record.sequence)).toEqual([3, 2, 1]));
 });
+
+test('a live head refresh keeps the older-page cursor and the badge uses the server total', async () => {
+  const page = (items: SessionNotificationRecord[], nextCursor?: number) => ({ ok: true, json: async () => ({ data: {
+    notifications: items, total: 120, hasMore: nextCursor !== undefined, nextCursor,
+  } }) });
+  requests.history.mockResolvedValueOnce(page([item(100), item(99)], 99))
+    .mockResolvedValueOnce(page([item(98), item(97)], 97))
+    .mockResolvedValueOnce(page([item(101), item(100)], 100))
+    .mockResolvedValueOnce(page([item(96)], 96));
+  const view = harness();
+  await waitFor(() => expect(view.result.current.total).toBe(120));
+  await act(async () => view.result.current.loadMore());
+  await view.emit({ kind: 'session_notification' });
+  await act(async () => view.result.current.loadMore());
+  expect(requests.history.mock.calls.map(call => call[0])).toEqual([undefined, 99, undefined, 97]);
+  expect(view.result.current.items.map(record => record.sequence)).toEqual([101, 100, 99, 98, 97, 96]);
+});

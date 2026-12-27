@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
-import { NotificationCenter, SessionNotificationsProvider } from '@/modules/session-notifications';
+import { NotificationTray, SessionNotificationsProvider } from '@/modules/session-notifications';
 import * as browserNotifications from '@/modules/session-notifications/browserNotifications';
 import type { ServerEvent, SessionNotificationRecord } from '@/shared/types';
 
@@ -34,23 +34,27 @@ afterEach(() => {
 async function mount(activeSessionId: string | null = null) {
   const open = vi.fn();
   const view = render(<SessionNotificationsProvider activeSessionId={activeSessionId} subscribe={subscribe} onOpen={open}>
-    <NotificationCenter />
+    <NotificationTray>{action => <button data-notification-trigger onClick={action.onToggle}>Notices</button>}</NotificationTray>
   </SessionNotificationsProvider>);
+  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(2));
   return { ...view, open };
 }
 
 test('opening a popup removes only that occurrence from durable history and the center', async () => {
   const view = await mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await act(async () => { for (const notice of records) emit({ kind: 'session_notification', notice }); });
   const popup = document.querySelector('.session-notifications') as HTMLElement;
   fireEvent.click(within(popup).getByRole('button', { name: 'Project · Conversation 102 · finished' }));
   await waitFor(() => expect(requests.remove).toHaveBeenCalledExactlyOnceWith(102));
   expect(view.open).toHaveBeenCalledWith(record(102));
+  if (screen.queryByRole('button', { name: 'Notices' })?.getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(1));
   expect(records.map(item => item.sequence)).toEqual([101]);
   view.unmount();
-  const remount = render(<NotificationCenter />);
+  const remount = render(<NotificationTray>{action => <button data-notification-trigger onClick={action.onToggle}>Notices</button>}</NotificationTray>);
+  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await waitFor(() => expect(remount.container.querySelectorAll('.session-notification-card')).toHaveLength(1));
   expect(remount.container.textContent).toContain('Conversation 101');
 });
@@ -60,6 +64,7 @@ test('opening a center card clears it while other notices for the same session r
   fireEvent.click(screen.getByRole('button', { name: 'Project · Conversation 101 · finished' }));
   await waitFor(() => expect(requests.remove).toHaveBeenCalledExactlyOnceWith(101));
   expect(view.open).toHaveBeenCalledWith(record(101));
+  if (screen.queryByRole('button', { name: 'Notices' })?.getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(1));
   expect(records.map(item => item.sequence)).toEqual([102]);
 });

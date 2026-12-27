@@ -3,10 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/shared/api';
 import type { SessionNotificationHistoryPage, SessionNotificationRecord, SubscribeServerEvents } from '@/shared/types';
 
-/** NotificationCenter reads durable authenticated history; epochs and clear watermarks prevent stale requests from resurrecting deleted cards. */
+/** The notification tray reads durable history; epochs and clear watermarks prevent stale requests from resurrecting deleted cards. */
 export function useNotificationHistory(subscribe: SubscribeServerEvents) {
   // Keep rendered records, pagination and feedback together for atomic page commits.
-  const [state, setState] = useState<{ items: SessionNotificationRecord[]; loading: boolean; hasMore: boolean; error: string | null }>({ items: [], loading: true, hasMore: false, error: null });
+  const [state, setState] = useState<{ items: SessionNotificationRecord[]; total: number; loading: boolean; hasMore: boolean; error: string | null }>({ items: [], total: 0, loading: true, hasMore: false, error: null });
   // Only server-confirmed clears/removals advance the epoch or hide records from older fetches.
   const control = useRef({ alive: true, epoch: 0, head: 0, cursor: undefined as number | undefined, more: false, clearedThrough: 0, removed: new Set<number>() });
   const load = useCallback(async (cursor?: number, replace = false) => {
@@ -24,8 +24,8 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
         const keep = replace ? [] : value.items;
         const merged = new Map([...keep, ...records].map(item => [item.id, item]));
         const items = [...merged.values()].sort((a, b) => b.sequence - a.sequence);
-        current.cursor = data.nextCursor;
-        return { items, loading: false, error: null, hasMore: data.hasMore };
+        if (replace || cursor !== undefined) current.cursor = data.nextCursor;
+        return { items, total: data.total ?? items.length, loading: false, error: null, hasMore: current.cursor !== undefined };
       });
     } catch { if (current.alive && current.epoch === epoch && current.head === head) setState(value => ({ ...value, loading: false, error: 'loadFailed' })); }
   }, []);
@@ -49,7 +49,10 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
       if (!response.ok) throw new Error();
       const { data } = await response.json() as { data: { clearedThrough: number } };
       control.current.epoch++; control.current.clearedThrough = Math.max(control.current.clearedThrough, data.clearedThrough);
-      setState(value => ({ ...value, items: value.items.filter(item => item.sequence > data.clearedThrough), error: null }));
+      setState(value => {
+        const items = value.items.filter(item => item.sequence > data.clearedThrough);
+        return { ...value, items, total: items.length, error: null };
+      });
       await load(undefined, true);
       return data.clearedThrough;
     } catch { setState(value => ({ ...value, error: 'clearFailed' })); return null; }
@@ -59,7 +62,7 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
       const response = await api.notifications.remove(item.sequence);
       if (!response.ok) throw new Error();
       control.current.epoch++; control.current.removed.add(item.sequence);
-      setState(value => ({ ...value, items: value.items.filter(candidate => candidate.id !== item.id), error: null }));
+      setState(value => ({ ...value, items: value.items.filter(candidate => candidate.id !== item.id), total: Math.max(0, value.total - 1), error: null }));
       await load(); return true;
     } catch { setState(value => ({ ...value, error: 'clearFailed' })); return false; }
   }, [load]);

@@ -7,6 +7,8 @@ import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import type { AppTab, Project } from '@/shared/types';
 import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 
+vi.mock('@/modules/session-notifications', () => ({ NotificationTray: ({ children }: { children: (action: undefined) => React.ReactNode }) => children(undefined) }));
+
 vi.mock('@/modules/plugins', () => ({
   usePlugins: () => ({ plugins: [{ name: 'test', displayName: 'Test plugin', enabled: true, icon: 'icon.svg' }, { name: 'hidden', displayName: 'Hidden plugin', enabled: false }] }),
   PluginIcon: () => <svg data-plugin-icon />,
@@ -51,7 +53,7 @@ it('uses measured text and icon thresholds for compact devices without hiding th
   expect(root.getAttribute('data-layout')).toBe('collapsed');
   fireEvent.click(screen.getByRole('button', { name: 'Workspace views: Chat' }));
   expect(screen.getByRole('radiogroup').hasAttribute('data-compact')).toBe(false);
-  for (const [width, layout] of [[510, 'icons'], [255, 'icons'], [207, 'collapsed'], [255, 'icons'], [526, 'full']] as const) {
+  for (const [width, layout] of [[510, 'icons'], [264, 'icons'], [263, 'collapsed'], [264, 'icons'], [526, 'full']] as const) {
     act(() => { available = width; resizeCallbacks.forEach(callback => callback([], {} as ResizeObserver)); });
     expect(root.getAttribute('data-layout')).toBe('collapsed');
     expect(screen.getByRole('button', { name: /Workspace views:/ })).toBeTruthy();
@@ -68,7 +70,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 for (const compactDevice of [true, false]) it(`shows the input-capability workspace picker and retains plugin selection (${compactDevice ? 'touch-first' : 'hover-capable'})`, async () => {
   vi.stubGlobal('innerWidth', 1200);
-  available = compactDevice ? 250 : 526;
+  available = compactDevice ? 264 : 526;
   setInput(compactDevice, !compactDevice);
   render(<Header />);
   if (!compactDevice) {

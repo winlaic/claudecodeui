@@ -88,7 +88,7 @@ function SidebarHeader({
               aria-label={t(open ? 'tooltips.hideSidebar' : 'common:versionUpdate.ariaLabels.showSidebar')} />}
           </div>
         </div>
-        <div className="mt-2.5 space-y-2">
+        <div className="sidebar-header-tools">
           {showSearchTools && <SidebarModeTabs searchMode={searchMode} onSearchModeChange={onSearchModeChange}
             runningSessionsCount={runningSessionsCount} t={t} />}
           {/* Keep creation reachable before the first project exists; only filters depend on list availability. */}

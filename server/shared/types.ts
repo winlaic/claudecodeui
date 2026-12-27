@@ -2203,4 +2203,4 @@ export type SessionNotificationPayload = {
 export type SessionNotificationRecord = SessionNotificationNotice & { sequence: number; createdAt: string };
 
 /** One bounded history page; a cursor addresses the oldest returned occurrence instead of a shifting offset. */
-export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; hasMore: boolean; nextCursor?: number };
+export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; total: number; hasMore: boolean; nextCursor?: number };

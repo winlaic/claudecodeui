@@ -5,8 +5,8 @@ import type { NotificationPreferencesState, SessionNotificationNotice, Subscribe
 type NotificationActions = { subscribe: SubscribeServerEvents; updatePreferences: (preferences: NotificationPreferencesState) => void;
   openNotice: (notice: SessionNotificationNotice) => void; dismissPopup: (id: string) => void; clearPopups: (through: number) => void };
 
-/** This module's provider shares accepted preferences, live subscription and navigation with Settings and NotificationCenter. */
+/** This module's provider shares accepted preferences, live subscription and navigation with Settings and NotificationTray. */
 export const SessionNotificationActionsContext = createContext<NotificationActions | null>(null);
 
-/** Settings saves preferences and the center uses shared navigation; standalone settings/tests may have no live workspace. */
+/** Settings saves preferences and the notification tray uses shared navigation; standalone settings/tests may have no live workspace. */
 export function useOptionalSessionNotificationActions() { return useContext(SessionNotificationActionsContext); }

@@ -21,6 +21,9 @@ test('untrusted persisted values are bounded, invalid CSS and unknown properties
   for (const value of [null, [], false, 'bad']) expect(normalizeLiquidGlassPreferences(value)).toEqual({});
   expect(liquidGlassPreferenceCss({})).toContain('--glass-theme-tint:#ffffff00');
   expect(liquidGlassPreferenceCss({})).toContain("[data-theme='dark']{--glass-theme-tint:#26384f00}");
+  expect(liquidGlassPreferenceCss({})).toContain(':root .lg-button,:root .lg-button[data-within]{--lg-glass-active:var(--glass-button-active)}');
+  expect(liquidGlassPreferenceCss({})).toContain('--glass-button-active:rgb(255 255 255/.18)');
+  expect(liquidGlassPreferenceCss({})).toContain('--glass-button-active:rgb(255 255 255/.1)');
   expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain('--glass-theme-tint:#ffffff94');
   expect(liquidGlassPreferenceCss({ tintOpacity: 42 })).toContain("[data-theme='dark']{--glass-theme-tint:#26384f94}");
   expect(normalizeLiquidGlassPreferences({ tintOpacity: 140 }).tintOpacity).toBe(100);

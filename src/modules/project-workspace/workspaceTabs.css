@@ -4,13 +4,80 @@
 .workspace-view-label > svg,
 .workspace-view-icon { display: inline-flex; flex: none; width: 16px; height: 16px; }
 .workspace-view-icon > svg { width: 100%; height: 100%; }
+.workspace-navigation-actions { display: flex; align-items: center; gap: 8px; }
+.workspace-notifications-action { position: relative; flex: none; }
+.workspace-navigation-actions[data-grouped] > .workspace-notifications-action {
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(.82);
+  transform-origin: center;
+  transition: opacity 180ms ease, transform 240ms cubic-bezier(.2,.8,.2,1), visibility 0s linear 180ms;
+}
+.workspace-navigation-actions[data-grouped]:has(.workspace-view-disclosure[data-open]:not([data-picker-transition])) > .workspace-notifications-action {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+  transition-delay: 0s;
+}
+.workspace-navigation-actions[data-grouped]:has(.workspace-view-disclosure[data-open][data-picker-transition]) > .workspace-notifications-action {
+  opacity: 0;
+  visibility: visible;
+  transform: scale(.82);
+  transition-delay: 0s;
+}
+.workspace-notifications-action > .lg-button { border-radius: 50%; }
+.workspace-navigation-capsule { position: absolute; right: 0; top: 0; }
+.workspace-navigation-capsule .lg-toolbar-group.lg-glass { height: 40px; border-radius: 20px; }
+.workspace-navigation-capsule .lg-toolbar-group > .lg-toolbar-item { height: 32px; border-radius: 16px; }
+.workspace-notification-icon { position: relative; display: grid; place-items: center; }
+.workspace-notification-icon > svg { width: 18px; height: 18px; }
+.workspace-notification-icon .workspace-notifications-badge { inset-inline-end: -10px; inset-block-start: -13px; }
+.workspace-navigation-actions[data-grouped]:has(.workspace-view-disclosure:not([data-open])) > .workspace-notifications-action { visibility: hidden; }
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure:not([data-open]):not([data-picker-transition]) > .workspace-view-trigger-motion { visibility: hidden; }
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure[data-open] > .workspace-navigation-capsule { visibility: hidden; opacity: 0; }
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure[data-picker-transition] > .workspace-navigation-capsule {
+  visibility: visible;
+}
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure:not([data-open]):not([data-picker-transition]) > .workspace-view-trigger-motion { pointer-events: none; }
+.workspace-navigation-actions[data-grouped] .workspace-view-menu > .lg-button { visibility: hidden; }
+.workspace-navigation-actions[data-grouped] .workspace-view-menu { pointer-events: none; }
+.workspace-navigation-actions[data-grouped] .workspace-view-menu .lg-menu-card { pointer-events: auto; }
+
+@keyframes workspace-notification-bell-in {
+  from { opacity: 0; transform: scale(.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes workspace-notification-bell-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.82); }
+}
+.workspace-navigation-actions[data-grouped]:has(.workspace-view-disclosure[data-open][data-picker-transition]) > .workspace-notifications-action {
+  visibility: visible;
+  animation: workspace-notification-bell-in 380ms cubic-bezier(.2,.8,.2,1) both;
+  transition: none;
+}
+.workspace-navigation-actions[data-grouped]:has(.workspace-view-disclosure:not([data-open])[data-picker-transition]) > .workspace-notifications-action {
+  visibility: visible;
+  animation: workspace-notification-bell-out 380ms cubic-bezier(.2,.8,.2,1) both;
+  transition: none;
+}
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure[data-picker-transition] .workspace-navigation-capsule .lg-toolbar-group > .lg-toolbar-item:first-child {
+  animation: workspace-notification-bell-out 380ms cubic-bezier(.2,.8,.2,1) both;
+}
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure:not([data-open])[data-picker-transition] .workspace-navigation-capsule .lg-toolbar-group > .lg-toolbar-item:first-child {
+  animation-name: workspace-notification-bell-in;
+}
 .workspace-view-switch[data-compact] .workspace-view-label { gap: 0; }
 .workspace-view-switch[data-compact] .workspace-view-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .workspace-view-disclosure { position: relative; flex: none; width: 40px; height: 40px; }
 .workspace-view-disclosure:not([data-layout='collapsed']) { width: var(--workspace-picker-width, 40px); }
-.workspace-view-trigger.lg-button { border-radius: 50%; transition: opacity 100ms; }
-.workspace-view-disclosure[data-open] > .workspace-view-trigger { opacity: 0; pointer-events: none; }
+.workspace-view-trigger.lg-button { width: 100%; border-radius: 20px; }
+.workspace-view-trigger-motion { position: absolute; inset-block-start: 0; inset-inline-end: 0; width: 40px; height: 40px; z-index: 3; }
+.workspace-view-disclosure[data-open] > .workspace-view-trigger-motion { pointer-events: none; }
+.workspace-view-disclosure[data-open] .workspace-view-trigger,
+.workspace-view-disclosure[data-open] .workspace-view-trigger * { pointer-events: none; }
+.workspace-view-disclosure[data-open]:not([data-picker-transition]) > .workspace-view-trigger-motion { visibility: hidden; }
 .workspace-view-disclosure > .workspace-view-reveal {
   position: absolute;
   inset-block-start: 0;
@@ -25,6 +92,34 @@
   pointer-events: auto;
 }
 .workspace-view-disclosure:not([data-open]) .workspace-view-reveal .lg-tab { pointer-events: none; }
+
+/* Match the visible thumb to the trigger; the track's inset sits outside its 40px face. */
+.workspace-header-mobile .workspace-view-reveal {
+  --lg-tab-height: calc(var(--lg-control-size, 40px) + 2 * var(--lg-thumb-inset));
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  transition: opacity 380ms cubic-bezier(.2,.8,.2,1);
+}
+.workspace-header-mobile .workspace-view-disclosure:is([data-picker-transition], :not([data-open])) .lg-tab-bar-glass { left: auto; }
+.workspace-header-mobile .workspace-view-disclosure:is([data-picker-transition], :not([data-open])) .lg-tab-face { display: inline-flex; }
+.workspace-header-mobile .workspace-view-disclosure[data-picker-transition] > .workspace-view-reveal { opacity: 1; }
+.workspace-header-mobile .workspace-view-disclosure:not([data-open]) .workspace-view-reveal { pointer-events: none; }
+
+@keyframes workspace-view-capsule-in {
+  from { opacity: 0; transform: scale(.78); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes workspace-view-capsule-out {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(.78); }
+}
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure[data-picker-transition] > .workspace-navigation-capsule {
+  animation: workspace-view-capsule-in 380ms cubic-bezier(.2,.8,.2,1) both;
+  transform-origin: right center;
+}
+.workspace-navigation-actions[data-grouped] .workspace-view-disclosure[data-picker-transition][data-open] > .workspace-navigation-capsule {
+  animation-name: workspace-view-capsule-out;
+}
 
 .workspace-view-menu > .lg-button { border-radius: 50%; }
 .workspace-view-menu .lg-menu-card { width: max-content; min-width: 180px; }

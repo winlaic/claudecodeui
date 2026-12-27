@@ -104,6 +104,8 @@ export function liquidGlassPreferenceCss(preferences: LiquidGlassPreferences): s
   if (preferences.corners) declarations.push(`--lg-corner-shape:${preferences.corners}`);
   if (preferences.stretch) declarations.push(`--lg-press-stretch:${preferences.stretch}`);
   let css = `:root{--glass-theme-tint:#ffffff${alpha()}}:root[data-theme='dark']{--glass-theme-tint:#26384f${alpha()}}@media(prefers-color-scheme:dark){:root:not([data-theme='light']){--glass-theme-tint:#26384f${alpha()}}}:root .lg-glass{${declarations.join(';')}}`;
+  // Glisse's default button hover is a grey fill; keep the active glass translucent and softly white.
+  css += `:root{--glass-button-active:rgb(255 255 255/.18)}:root[data-theme='dark'],:root.dark{--glass-button-active:rgb(255 255 255/.1)}@media(prefers-color-scheme:dark){:root:not([data-theme='light']){--glass-button-active:rgb(255 255 255/.1)}}:root .lg-button,:root .lg-button[data-within]{--lg-glass-active:var(--glass-button-active)}`;
   // Passive notification capsules share the blur setting without inheriting glass refraction or tint.
   css += `:root{--notification-backdrop-filter:${preferences.blur === 0 ? 'none' : `blur(${preferences.blur ?? LIQUID_GLASS_CONTROLS.blur.initial}px)`}}`;
   const halo = preferences.textHalo ?? LIQUID_GLASS_CONTROLS.textHalo.initial;

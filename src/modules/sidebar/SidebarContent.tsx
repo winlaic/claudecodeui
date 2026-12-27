@@ -245,7 +245,7 @@ export default function SidebarContent({
         t={t}
       />
 
-      <GlisseSidebarContent ref={projectViewport} className="sidebar-list-material scroll-overlay-scrollbar" style={{ padding: '6px 8px', touchAction: 'pan-y' }}>
+      <GlisseSidebarContent ref={projectViewport} className="sidebar-list-material scroll-overlay-scrollbar" style={{ padding: '8px 8px 4px', touchAction: 'pan-y' }}>
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions
             showSessions={showPinsAboveLists && searchMode === 'conversations'}

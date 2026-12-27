@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
 const record = (sequence: number) => ({ id: `activation-${sequence}`, sequence, createdAt: '2026-12-18T04:00:00.000Z',
-  sessionId: 'e2e-notifications-other', provider: 'codex', projectName: 'Destination project', sessionName: `Conversation ${sequence}`, event: 'finished' });
+    sessionId: 'e2e-search-typed', provider: 'codex', projectName: 'Destination project', sessionName: `Conversation ${sequence}`, event: 'finished' });
 async function emit(page: Page, event: unknown) {
   await page.evaluate(event => {
     const sockets = (window as unknown as { activationSockets: WebSocket[] }).activationSockets;
@@ -46,20 +46,20 @@ for (const width of [390, 1440]) for (const source of ['popup', 'center']) {
     await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { activationSockets: WebSocket[] }).activationSockets.some(socket => socket.readyState === WebSocket.OPEN))).toBe(true);
     if (source === 'center') {
-      await page.getByRole('button', { name: 'Open settings panel', exact: true }).click();
-      await expect(page.locator('.notification-center .session-notification-card')).toHaveCount(2);
+      await page.getByRole('button', { name: /^Notifications/ }).click();
+      await expect(page.locator('.notification-tray .session-notification-card')).toHaveCount(2);
     } else {
       for (const notice of records) await emit(page, { kind: 'session_notification', notice });
       await expect(page.locator('.session-notifications .session-notification-card')).toHaveCount(2);
     }
-    const surface = source === 'center' ? '.notification-center' : '.session-notifications';
+    const surface = source === 'center' ? '.notification-tray' : '.session-notifications';
     await page.locator(`${surface} [data-notification-id="activation-102"] .session-notification-open`).click();
     await expect.poll(() => deleted).toEqual([102]);
-    await expect(page).toHaveURL(new RegExp(`${prefix}/session/e2e-notifications-other$`));
+    await expect(page).toHaveURL(new RegExp(`${prefix}/session/e2e-search-typed$`));
     await emit(page, { kind: 'notification_history_changed' });
     await page.reload(); await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
-    await page.getByRole('button', { name: 'Open settings panel', exact: true }).click();
-    const center = page.locator('.notification-center');
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    const center = page.locator('.notification-tray');
     await expect(center.locator('.session-notification-card')).toHaveCount(1);
     await expect(center).toContainText('Conversation 101');
     await expect(center).not.toContainText('Conversation 102');

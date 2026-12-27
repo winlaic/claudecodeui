@@ -5,6 +5,7 @@ import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
 import WorkspaceTitle from '@/modules/project-workspace/WorkspaceTitle';
 import { useLiquidGlassDeviceGroup } from '@/shared/hooks/useLiquidGlassDeviceGroup';
+import { NotificationTray } from '@/modules/session-notifications';
 
 type WorkspaceHeaderProps = {
   activeTab: AppTab;
@@ -33,8 +34,8 @@ export default function WorkspaceHeader({
   if (compactDevice) return <header className="workspace-header workspace-header-mobile">
     <div data-workspace-top-controls>
       <MobileMenuButton onMenuClick={onMenuClick} />
-      <WorkspaceTabs activeTab={activeTab} setActiveTab={setActiveTab}
-        shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />
+      <NotificationTray>{notification => <WorkspaceTabs activeTab={activeTab} setActiveTab={setActiveTab}
+        notification={notification} shouldShowTasksTab={shouldShowTasksTab} shouldShowBrowserTab={shouldShowBrowserTab} />}</NotificationTray>
     </div>
   </header>;
   return (
@@ -52,12 +53,13 @@ export default function WorkspaceHeader({
 
         <div data-workspace-navigation className="-mx-3 min-w-0 sm:mx-0 sm:flex-1">
           <div className="flex justify-end">
-            <WorkspaceTabs
+            <NotificationTray>{notification => <WorkspaceTabs
+              notification={notification}
               activeTab={activeTab}
               setActiveTab={setActiveTab}
               shouldShowTasksTab={shouldShowTasksTab}
               shouldShowBrowserTab={shouldShowBrowserTab}
-            />
+            />}</NotificationTray>
           </div>
         </div>
       </div>

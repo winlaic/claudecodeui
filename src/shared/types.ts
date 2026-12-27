@@ -1576,26 +1576,6 @@ export type ProviderCliUpdateResult = {
 
 // ---------------------------
 
-//----------------- QUICK SETTINGS PANEL ------------
-
-/** Identifier of a boolean user preference exposed in the quick settings panel; use it as the key when reading or writing one preference. */
-export type PreferenceToggleKey =
-  | 'showRawParameters'
-  | 'showThinking'
-  | 'sendByCtrlEnter'
-  | 'voiceEnabled';
-
-/** The full set of quick settings booleans keyed by PreferenceToggleKey, held together so the panel can read every toggle from one object. */
-export type QuickSettingsPreferences = Record<PreferenceToggleKey, boolean>;
-
-/** Which content area the quick settings panel is showing: 'settings' (preference toggles) or 'commands' (slash-command list); persisted with the pin state and used by the tab bar and the panel view. */
-export type QuickSettingsTab = 'notifications' | 'settings' | 'commands';
-
-/** Inline style for the quick settings drag handle, produced by the drag hook from the stored handle position and applied by the handle component. */
-export type QuickSettingsHandleStyle = CSSProperties;
-
-// ---------------------------
-
 //----------------- SETTINGS ------------
 
 /** The per-provider agent context the agents settings tab builds once and hands to each of its sections. */
@@ -2391,4 +2371,7 @@ export type ComposerPasteFragment = { id: string; from: number; to: number };
 /** A durable notification with its monotonic history cursor and creation time. */
 export type SessionNotificationRecord = SessionNotificationNotice & { sequence: number; createdAt: string };
 /** One authenticated newest-first notification history page. */
-export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; hasMore: boolean; nextCursor?: number };
+export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; total?: number; hasMore: boolean; nextCursor?: number };
+
+/** Workspace navigation renders this notification action beside, or grouped with, the current view. */
+export type WorkspaceNotificationAction = { count: number; label: string; open: boolean; onToggle: () => void };

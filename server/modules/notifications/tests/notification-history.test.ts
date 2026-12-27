@@ -26,8 +26,10 @@ test('history persists through connection restart and each user reads only their
 test('cursor pagination stays stable when a newer occurrence arrives between pages', async () => database((a) => {
   getConnection().transaction(() => { for (let index = 0; index < 7; index++) sessionNotificationsDb.append(a, notice(`notice-${index}`), new Date().toISOString()); })();
   const first = notificationHistoryService.list(a, 3); assert.equal(first.hasMore, true);
+  assert.equal(first.total, 7);
   notificationHistoryService.record(a, notice('newest'), new Date().toISOString());
   const next = notificationHistoryService.list(a, 3, first.nextCursor);
+  assert.equal(next.total, 8);
   const last = notificationHistoryService.list(a, 3, next.nextCursor);
   assert.deepEqual([...first.notifications, ...next.notifications, ...last.notifications].map(item => item.id), ['notice-6', 'notice-5', 'notice-4', 'notice-3', 'notice-2', 'notice-1', 'notice-0']);
   assert.equal(last.hasMore, false);

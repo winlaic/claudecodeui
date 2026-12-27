@@ -7,7 +7,40 @@
   --sidebar-row-opacity: 0;
 }
 
+/* Glisse's sidebar hover defaults to a grey wash; keep the sidebar's glass highlight soft and neutral. */
+.sidebar-material {
+  --lg-highlight: rgb(255 255 255 / 0.18);
+  --lg-hover: rgb(255 255 255 / 0.18);
+}
+
+:root[data-theme='dark'] .sidebar-material,
+:root.dark .sidebar-material {
+  --lg-highlight: rgb(255 255 255 / 0.1);
+  --lg-hover: rgb(255 255 255 / 0.1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .sidebar-material {
+    --lg-highlight: rgb(255 255 255 / 0.1);
+    --lg-hover: rgb(255 255 255 / 0.1);
+  }
+}
+
 @layer components {
+  .sidebar-header-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sidebar-header-tools {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .sidebar-header-actions { gap: 8px; }
+
   .sidebar-session-surface[data-session-status] {
     position: relative;
     isolation: isolate;
@@ -69,7 +102,7 @@
 
   .sidebar-session-meta { flex-wrap: wrap; row-gap: 4px; }
 
-  .sidebar-project-heading { margin-block: 8px 2px; }
+  .sidebar-project-heading { margin-block: 4px 2px; }
 
   .sidebar-project-name:focus-visible {
     @apply rounded-md outline-none ring-2 ring-ring/50;
@@ -169,6 +202,12 @@
 }
 .workspace-sidebar-layout .lg-sidebar-bar > .lg-sidebar-trigger { width: 40px; height: 40px; top: 12px; }
 .workspace-sidebar-layout .lg-sidebar-trigger-slot { width: 40px; height: 40px; }
+.workspace-sidebar-layout .lg-sidebar-trigger { --lg-hover: rgb(255 255 255 / 0.18); }
+:root[data-theme='dark'] .workspace-sidebar-layout .lg-sidebar-trigger,
+:root.dark .workspace-sidebar-layout .lg-sidebar-trigger { --lg-hover: rgb(255 255 255 / 0.1); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .workspace-sidebar-layout .lg-sidebar-trigger { --lg-hover: rgb(255 255 255 / 0.1); }
+}
 .sidebar-material .sidebar-project-surface:hover { background-color: var(--lg-highlight); }
 .sidebar-project-name.lg-sidebar-menu-button { min-width: 0; min-height: 32px; padding-inline: 8px 92px; background: transparent; }
 .sidebar-project-name::after { position: absolute; inset: 0; border-radius: inherit; content: ''; }
