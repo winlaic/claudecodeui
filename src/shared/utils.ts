@@ -550,7 +550,7 @@ export function countTextCharacters(text: string): number {
 
 //----------------- SESSION NOTIFICATION PREFERENCES ------------
 
-/** Factory notification choices shared by settings drafts and live delivery; new visual channels start disabled. */
+/** Settings and notification delivery share default-off system channels and a default-expanded in-page tray. */
 export const createDefaultNotificationPreferences = (): NotificationPreferencesState => ({
   channels: {
     inApp: false,
@@ -565,6 +565,7 @@ export const createDefaultNotificationPreferences = (): NotificationPreferencesS
     error: true,
   },
   inAppDurationSeconds: 10,
+  autoExpand: true,
 });
 
 /** Hydrates older preference payloads without enabling missing delivery channels. */
@@ -590,5 +591,6 @@ export const normalizeNotificationPreferences = (
     inAppDurationSeconds: duration !== undefined && [0, 5, 10, 30].includes(duration)
       ? duration
       : defaults.inAppDurationSeconds,
+    autoExpand: typeof preferences?.autoExpand === 'boolean' ? preferences.autoExpand : true,
   };
 };

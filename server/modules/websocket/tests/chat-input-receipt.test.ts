@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createChatInputReceipt } from '@/modules/websocket/services/chat-input-receipt.service.js';
+import { notificationHistoryService } from '@/modules/notifications/index.js';
 import { AppError, type AnyRecord } from '@/shared/index.js';
 
 function harness() {
@@ -78,4 +79,19 @@ test('the receipt writer preserves class-based session identity and reconnection
   assert.equal(original.sessionId, 'native');
   assert.equal(receipt.writer.getSessionId?.(), 'native');
   assert.equal(original.updates, 1);
+});
+
+test('notifications are acknowledged only once after input acceptance, never after submission or refusal', t => {
+  const markRead = t.mock.fn();
+  const capture = t.mock.method(notificationHistoryService, 'inputReceipt', () => markRead);
+  const success = harness();
+  const options: AnyRecord = {};
+  success.receipt.attach(options);
+  assert.equal(capture.mock.callCount(), 1);
+  assert.equal(markRead.mock.callCount(), 0);
+  options.onUserInputAccepted(); options.onTurnAccepted(); success.receipt.finish();
+  assert.equal(markRead.mock.callCount(), 1);
+  const failure = harness();
+  failure.receipt.rejected(new Error('refused'), false); failure.receipt.finish();
+  assert.equal(markRead.mock.callCount(), 1);
 });

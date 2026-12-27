@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { NotificationTray, SessionNotificationsProvider } from '@/modules/session-notifications';
@@ -31,36 +31,17 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'serviceWorker');
   window.history.replaceState(null, '', '/');
 });
-async function mount(activeSessionId: string | null = null) {
+async function mount() {
   const open = vi.fn();
-  const view = render(<SessionNotificationsProvider activeSessionId={activeSessionId} subscribe={subscribe} onOpen={open}>
+  const view = render(<SessionNotificationsProvider subscribe={subscribe} onOpen={open}>
     <NotificationTray>{action => <button data-notification-trigger onClick={action.onToggle}>Notices</button>}</NotificationTray>
   </SessionNotificationsProvider>);
-  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(2));
   return { ...view, open };
 }
 
-test('opening a popup removes only that occurrence from durable history and the center', async () => {
-  const view = await mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
-  await act(async () => { for (const notice of records) emit({ kind: 'session_notification', notice }); });
-  const popup = document.querySelector('.session-notifications') as HTMLElement;
-  fireEvent.click(within(popup).getByRole('button', { name: 'Project · Conversation 102 · finished' }));
-  await waitFor(() => expect(requests.remove).toHaveBeenCalledExactlyOnceWith(102));
-  expect(view.open).toHaveBeenCalledWith(record(102));
-  if (screen.queryByRole('button', { name: 'Notices' })?.getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
-  await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(1));
-  expect(records.map(item => item.sequence)).toEqual([101]);
-  view.unmount();
-  const remount = render(<NotificationTray>{action => <button data-notification-trigger onClick={action.onToggle}>Notices</button>}</NotificationTray>);
-  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
-  await waitFor(() => expect(remount.container.querySelectorAll('.session-notification-card')).toHaveLength(1));
-  expect(remount.container.textContent).toContain('Conversation 101');
-});
-
 test('opening a center card clears it while other notices for the same session remain', async () => {
-  const view = await mount('same-session');
+  const view = await mount();
   fireEvent.click(screen.getByRole('button', { name: 'Project · Conversation 101 · finished' }));
   await waitFor(() => expect(requests.remove).toHaveBeenCalledExactlyOnceWith(101));
   expect(view.open).toHaveBeenCalledWith(record(101));
@@ -104,9 +85,53 @@ test('a system notification opening a new window consumes its deep-linked occurr
 
 test('a failed deletion keeps the durable record and reports feedback without blocking navigation', async () => {
   requests.remove.mockResolvedValue({ ok: false });
-  const view = await mount('same-session');
+  const view = await mount();
   fireEvent.click(screen.getByRole('button', { name: 'Project · Conversation 102 · finished' }));
   expect(view.open).toHaveBeenCalledWith(record(102));
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('clearFailed'));
   expect(records).toHaveLength(2);
+});
+
+test('the tray starts expanded, stays open while working and never renders empty content or a clear-all action', async () => {
+  const view = await mount();
+  expect(screen.queryByRole('button', { name: 'clearAll' })).toBeNull();
+  const outside = document.createElement('button'); document.body.append(outside);
+  fireEvent.pointerDown(outside); fireEvent.click(outside);
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  expect(requests.remove).not.toHaveBeenCalled();
+  records = [];
+  await act(async () => emit({ kind: 'notification_history_changed' }));
+  await waitFor(() => expect(screen.queryAllByRole('listitem')).toHaveLength(0));
+  await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+  expect(view.container.textContent).not.toContain('empty');
+  outside.remove();
+});
+
+test('a manual collapse lasts until remount, and saved automatic expansion off starts collapsed', async () => {
+  const view = await mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
+  await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+  await act(async () => emit({ kind: 'session_notification', notice: record(103) }));
+  expect(screen.queryByRole('region')).toBeNull();
+  view.unmount();
+  const next = await mount();
+  expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  next.unmount();
+  requests.preferences.mockResolvedValue({ ok: true, json: async () => ({ success: true, preferences: { autoExpand: false } }) });
+  render(<SessionNotificationsProvider subscribe={subscribe} onOpen={vi.fn()}>
+    <NotificationTray>{action => <button data-notification-trigger onClick={action.onToggle}>Notices</button>}</NotificationTray>
+  </SessionNotificationsProvider>);
+  await act(async () => {});
+  expect(screen.queryByRole('region')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+});
+
+test('a fresh notice enters from the right in the unified tray, without a second popup', async () => {
+  await mount();
+  records.unshift({ ...record(103), event: 'question' });
+  await act(async () => emit({ kind: 'session_notification', notice: records[0] }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3));
+  expect(document.querySelector('[data-notification-id="run-103"]')?.classList.contains('is-transient')).toBe(true);
+  expect(document.querySelector('.session-notifications')).toBeNull();
 });

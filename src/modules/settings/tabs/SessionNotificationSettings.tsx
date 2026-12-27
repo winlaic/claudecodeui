@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown } from 'lucide-react';
 
 import { getSystemNotificationPermission, requestSystemNotificationPermission } from '@/modules/session-notifications';
 import SettingsCard from '@/modules/settings/SettingsCard';
@@ -38,22 +37,10 @@ export default function SessionNotificationSettings({ preferences, onChange, isD
   return <div className="space-y-3">
     <h4 className="font-medium text-foreground">{t('notifications.sessionCards.title')}</h4>
     <SettingsCard divided>
-      <SettingsRow label={t('notifications.sessionCards.inApp')} description={t('notifications.sessionCards.inAppDescription')}>
-        <SettingsToggle checked={preferences.channels.inApp} ariaLabel={t('notifications.sessionCards.inApp')}
-          onChange={inApp => onChange({ ...preferences, channels: { ...preferences.channels, inApp } })} />
-      </SettingsRow>
-      <SettingsRow label={t('notifications.sessionCards.duration')} description={t('notifications.sessionCards.durationDescription')}>
-        <div className="relative shrink-0">
-        <select
-          aria-label={t('notifications.sessionCards.duration')}
-          value={preferences.inAppDurationSeconds}
-          onChange={event => onChange({ ...preferences, inAppDurationSeconds: Number(event.target.value) as NotificationPreferencesState['inAppDurationSeconds'] })}
-          className="h-9 w-auto appearance-none rounded-md border border-border bg-background pl-3 pr-9 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/40"
-        >
-          {[5, 10, 30, 0].map(seconds => <option key={seconds} value={seconds}>{t(`notifications.sessionCards.durationOptions.${seconds}`)}</option>)}
-        </select>
-        <ChevronDown aria-hidden className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-        </div>
+      <SettingsRow label={t('notifications.sessionCards.autoExpand', 'Automatically expand notifications')}
+        description={t('notifications.sessionCards.autoExpandDescription', 'Start with notifications expanded on each page load. Empty lists stay invisible.')}>
+        <SettingsToggle checked={preferences.autoExpand !== false} ariaLabel={t('notifications.sessionCards.autoExpand', 'Automatically expand notifications')}
+          onChange={autoExpand => onChange({ ...preferences, autoExpand })} />
       </SettingsRow>
       {!isDesktop && <SettingsRow label={t('notifications.sessionCards.system')} description={t('notifications.sessionCards.systemDescription')}>
         <SettingsToggle checked={preferences.channels.browser === true} ariaLabel={t('notifications.sessionCards.system')}

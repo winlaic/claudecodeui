@@ -34,7 +34,11 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
     void load(undefined, true);
     const stop = subscribe(event => {
       if (event.kind === 'notification_history_changed') { control.current.epoch++; void load(undefined, true); }
-      else if (event.kind === 'session_notification' || event.kind === 'websocket_reconnected') void load();
+      else if (event.kind === 'session_notification') {
+        const notice = event.notice as SessionNotificationRecord | undefined;
+        if (notice?.id && notice.event !== 'question') setState(value => ({ ...value, items: value.items.filter(item => item.id === notice.id || item.sessionId !== notice.sessionId || item.provider !== notice.provider || item.event !== notice.event) }));
+        void load();
+      } else if (event.kind === 'websocket_reconnected') { control.current.epoch++; void load(undefined, true); }
     });
     return () => { control.current.alive = false; control.current.epoch++; stop(); };
   }, [load, subscribe]);

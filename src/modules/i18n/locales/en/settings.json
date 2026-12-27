@@ -205,7 +205,9 @@
       "backgroundDescription": "Receive the same notifications through browser push while the page is closed. The browser and server must reach the push service.",
       "backgroundFailed": "Could not update background delivery:",
       "stopped": "Agent stopped",
-      "failed": "Run failed"
+      "failed": "Run failed",
+      "autoExpand": "Automatically expand notifications",
+      "autoExpandDescription": "Expand notifications on each page load. Empty lists stay invisible."
     },
     "center": {
       "title": "Notifications",

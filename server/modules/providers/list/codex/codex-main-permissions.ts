@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { createNotificationEvent, notifyUserIfEnabled } from '@/modules/notifications/index.js';
+import { createNotificationEvent, notifyUserIfEnabled, notificationHistoryService } from '@/modules/notifications/index.js';
 
 import type { AnyRecord, CodexAppServerConnection, ProviderPermissionDecision, ProviderRuntimeWriter } from '@/shared/index.js';
 import { createNormalizedMessage } from '@/shared/index.js';
@@ -54,6 +54,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
         result = { action: decision.allow ? 'accept' : 'decline', content: decision.allow ? decision.updatedInput ?? null : null };
       } else result = { decision: decision.allow ? 'accept' : 'decline' };
       connection.respond(rpcId, result);
+      notificationHistoryService.resolve(`permission:${sessionId}:${requestId}`);
       writer.send(createNormalizedMessage({ kind: canceled ? 'permission_cancelled' : 'permission_resolved', sessionId, provider: 'codex', requestId }));
     } });
     writer.send(prompt);
@@ -64,6 +65,7 @@ export function attachCodexPermissions(connection: CodexAppServerConnection, ses
     for (const [requestId, entry] of pending) {
       if (entry.connection === connection && entry.sessionId === sessionId && entry.threadId === threadId && entry.rpcId === params.requestId) {
         pending.delete(requestId);
+        notificationHistoryService.resolve(`permission:${sessionId}:${requestId}`);
         writer.send(createNormalizedMessage({ kind: 'permission_cancelled', sessionId, provider: 'codex', requestId }));
       }
     }

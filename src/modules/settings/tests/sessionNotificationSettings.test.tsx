@@ -8,20 +8,14 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 afterEach(() => { vi.unstubAllGlobals(); });
 const preferences: NotificationPreferencesState = { channels: { inApp: false, webPush: false, desktop: false, sound: true }, events: { actionRequired: true, stop: true, error: true }, inAppDurationSeconds: 10 };
 
-test('the in-page switch edits the notification draft without changing other channels', () => {
+test('automatic expansion defaults on and edits only that saved preference', () => {
   const change = vi.fn();
   render(<SessionNotificationSettings preferences={preferences} onChange={change} />);
-  fireEvent.click(screen.getByRole('switch', { name: 'inApp' }));
-  expect(change).toHaveBeenCalledWith({ ...preferences, channels: { ...preferences.channels, inApp: true } });
-});
-
-test('the in-page card duration can be set to persistent or a timed dismissal', () => {
-  const change = vi.fn();
-  render(<SessionNotificationSettings preferences={preferences} onChange={change} />);
-  fireEvent.change(screen.getByRole('combobox', { name: 'duration' }), { target: { value: '0' } });
-  expect(change).toHaveBeenCalledWith({ ...preferences, inAppDurationSeconds: 0 });
-  fireEvent.change(screen.getByRole('combobox', { name: 'duration' }), { target: { value: '30' } });
-  expect(change).toHaveBeenLastCalledWith({ ...preferences, inAppDurationSeconds: 30 });
+  const toggle = screen.getByRole('switch', { name: 'autoExpand' });
+  expect(toggle.getAttribute('aria-checked')).toBe('true');
+  fireEvent.click(toggle);
+  expect(change).toHaveBeenCalledWith({ ...preferences, autoExpand: false });
+  expect(screen.queryByRole('combobox', { name: 'duration' })).toBeNull();
 });
 
 test('system permission is requested by the toggle, never by opening settings', async () => {

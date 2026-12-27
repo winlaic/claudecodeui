@@ -18,6 +18,8 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.route('**/api/user/preferences', route => route.fulfill({ json: { preferences: { theme } } }));
   await page.route('**/api/plugins', route => route.fulfill({ json: { plugins: [] } }));
+  let autoExpand = true;
+  await page.route('**/api/settings/notification-preferences', route => route.fulfill({ json: { success: true, preferences: { autoExpand } } }));
   let records = Array.from({ length: 18 }, (_, index) => ({ sequence: 18 - index, id: `tray-${18 - index}`, sessionId: 'e2e-main', provider: 'codex',
     projectName: index % 2 ? 'CloudCLI' : 'A project with a longer display name', sessionName: `Conversation ${18 - index}: Review the responsive interface`,
     event: index % 3 === 0 ? 'question' : 'finished', createdAt: '2026-12-26T04:00:00.000Z' }));
@@ -46,7 +48,6 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
   await expect(page.locator('.quick-settings-drawer,.quick-settings-slide')).toHaveCount(0);
   if (touch) await expect(bell).toHaveClass('lg-toolbar-item');
   else await expect(bell).toHaveClass(/lg-button/);
-  await bell.click();
   const tray = page.getByRole('region', { name: 'Notifications', exact: true });
   await expect(tray).toBeVisible();
   await expect(tray.locator('.session-notification-card')).toHaveCount(18);
@@ -164,10 +165,9 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
   await header.getByRole('button', { name: 'Notifications (16)', exact: true }).click();
   await expect(tray).toHaveCount(0);
   await header.getByRole('button', { name: 'Notifications (16)', exact: true }).click();
-  await page.mouse.click(4, 800);
-  await expect(tray).toHaveCount(0);
-  await expect(page.locator('[data-slot="composer-text-input"]')).not.toBeFocused();
-  await header.getByRole('button', { name: 'Notifications (16)', exact: true }).click();
+  await page.locator('[data-slot="composer-text-input"]').click();
+  await expect(tray).toBeVisible();
+  await expect(page.locator('[data-slot="composer-text-input"]')).toBeFocused();
   await page.setViewportSize({ width, height: 600 });
   await expect.poll(async () => {
     const bounds = (await tray.boundingBox())!;
@@ -178,10 +178,22 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
     const bounds = (await tray.boundingBox())!;
     return bounds.y <= 0 && bounds.height >= 600;
   }).toBe(true);
-  await tray.getByRole('button', { name: 'Clear all notifications', exact: true }).click();
-  await expect(tray).toContainText('All caught up');
   await expect(tray.getByRole('button', { name: 'Clear all notifications', exact: true })).toHaveCount(0);
-  await expect(header.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(tray).toHaveCount(0);
+  if (width === 390 && theme === 'light') {
+    await page.reload();
+    await expect(tray).toBeVisible();
+    autoExpand = false;
+    await page.reload();
+    await expect(header.getByRole('button', { name: 'Notifications (16)', exact: true })).toBeVisible();
+    await expect(tray).toHaveCount(0);
+    await header.getByRole('button', { name: 'Notifications (16)', exact: true }).click();
+    await expect(tray).toBeVisible();
+  }
+  records = [];
+  await page.reload();
+  await expect(header.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(tray).toHaveCount(0);
+  await expect(page.getByText('All caught up', { exact: true })).toHaveCount(0);
 });

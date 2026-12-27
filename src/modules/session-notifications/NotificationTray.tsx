@@ -1,12 +1,10 @@
-import { Bell, Trash2 } from 'lucide-react';
 import { ScrollArea, Spinner } from 'glisse';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { LiquidGlass, LiquidGlassButton } from '@/shared/ui/LiquidGlass';
-import type { WorkspaceNotificationAction } from '@/shared/types';
-import { listenForOutsideMenuPress } from '@/shared/utils';
+import type { SessionNotificationNotice, WorkspaceNotificationAction } from '@/shared/types';
 import { SessionNotificationCard } from '@/modules/session-notifications/SessionNotificationCard';
 import { useOptionalSessionNotificationActions } from '@/modules/session-notifications/context/SessionNotificationActionsContext';
 import { useNotificationHistory } from '@/modules/session-notifications/hooks/useNotificationHistory';
@@ -18,22 +16,41 @@ const EMPTY_SUBSCRIPTION = () => () => {};
 export function NotificationTray({ children }: { children: (action: WorkspaceNotificationAction) => ReactNode }) {
   const { t } = useTranslation('settings');
   const actions = useOptionalSessionNotificationActions();
-  const history = useNotificationHistory(actions?.subscribe ?? EMPTY_SUBSCRIPTION);
+  const subscribe = actions?.subscribe ?? EMPTY_SUBSCRIPTION;
+  const history = useNotificationHistory(subscribe);
   const loadMore = history.loadMore;
-  // Only an explicit press reveals history; loading and live updates keep the badge current while closed.
-  const [open, setOpen] = useState(false);
-  // Keep the stack mounted during its exit, and suppress duplicate destructive requests.
+  // Manual changes last only for this page load; initial visibility follows the saved preference.
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const expanded = manualOpen ?? actions?.autoExpand ?? true;
+  const open = (actions?.preferencesReady ?? true) && expanded && history.items.length > 0;
+  // Retain the cards only long enough for the closing animation.
   const [present, setPresent] = useState(false);
-  // A clear-all request remains disabled until the server confirms or rejects it.
-  const [clearing, setClearing] = useState(false);
+  // Only fresh live occurrences enter from the right; opening existing history does not replay arrivals.
+  const incoming = useRef(new Set<string>());
+  // A repeated canonical frame must not replay a card's arrival after reconnecting.
+  const seen = useRef(new Set<string>());
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const loadSentinel = useRef<HTMLDivElement>(null);
   const id = useId();
-  const dismiss = () => setOpen(false);
+  useEffect(() => subscribe(event => {
+    const notice = event.notice as SessionNotificationNotice | undefined;
+    if (event.kind === 'session_notification' && notice?.id && !seen.current.has(notice.id)) {
+      seen.current.add(notice.id);
+      incoming.current.add(notice.id);
+      if (incoming.current.size > 256) incoming.current.delete(incoming.current.values().next().value!);
+    }
+  }), [subscribe]);
+  useLayoutEffect(() => {
+    history.items.forEach(notice => seen.current.add(notice.id));
+    if (!open || !panel.current) return;
+    for (const card of panel.current.querySelectorAll<HTMLElement>('[data-notification-id]')) {
+      if (incoming.current.delete(card.dataset.notificationId!)) card.classList.add('is-transient');
+    }
+  }, [open, history.items]);
+  const dismiss = () => setManualOpen(false);
   useEffect(() => {
     if (!open) return;
-    const stop = listenForOutsideMenuPress(() => [panel.current, ...root.current!.querySelectorAll('[data-notification-trigger]')], dismiss);
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault(); event.stopPropagation(); dismiss();
@@ -42,10 +59,10 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
       });
     };
     window.addEventListener('keydown', escape, true);
-    return () => { stop(); window.removeEventListener('keydown', escape, true); };
+    return () => { window.removeEventListener('keydown', escape, true); };
   }, [open]);
   useEffect(() => {
-    if (open) return;
+    if (open) { setPresent(true); return; }
     const timer = window.setTimeout(() => setPresent(false), 180);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -162,13 +179,8 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
     resize.observe(scroller);
     return () => { resize.disconnect(); observer.disconnect(); };
   }, [open, history.hasMore, history.loading, history.error, loadMore]);
-  const clearAll = async () => {
-    setClearing(true);
-    try { const through = await history.clearAll(); if (through !== null) actions?.clearPopups(through); }
-    finally { setClearing(false); }
-  };
   return <div ref={root} className="workspace-notifications" data-notifications-open={open || undefined}>
-    {children({ count: history.total, label: t('notifications.center.title'), open, onToggle: () => { setPresent(true); setOpen(value => !value); } })}
+    {children({ count: history.total, label: t('notifications.center.title'), open, onToggle: () => setManualOpen(!expanded) })}
     {(open || present) && <div ref={panel} id={id} popover="manual" role="region" aria-label={t('notifications.center.title')}
       inert={!open} className="notification-tray" data-closing={!open || undefined}>
       <ScrollArea className="notification-tray-scroll">
@@ -176,19 +188,14 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
           {t(`notifications.center.${history.error}`)}
           <LiquidGlassButton size="sm" onClick={() => { void history.refresh(undefined, true); }}>{t('notifications.center.retry')}</LiquidGlassButton>
         </LiquidGlass>}
-        <div role="list" aria-label={t('notifications.center.title')} className="notification-tray-list">
+        <div role="list" aria-live="polite" aria-relevant="additions" aria-label={t('notifications.center.title')} className="notification-tray-list">
           {history.items.map(notice =>
-            <SessionNotificationCard notice={notice} onOpen={value => { actions?.openNotice(value); dismiss(); }}
-              key={notice.id} onDismiss={async () => { const removed = await history.remove(notice); if (removed) actions?.dismissPopup(notice.id); return removed; }} />)}
+            <SessionNotificationCard notice={notice} onOpen={value => actions?.openNotice(value)}
+              key={notice.id} onDismiss={() => history.remove(notice)} />)}
         </div>
-        {!history.items.length && !history.loading && !history.error && <LiquidGlass className="notification-tray-empty">
-          <Bell aria-hidden="true" /><span>{t('notifications.center.empty')}</span>
-        </LiquidGlass>}
         <div ref={loadSentinel} className="notification-tray-sentinel">
           {history.loading && <div role="status" className="notification-tray-loading"><Spinner size="sm" />{t('notifications.center.loading')}</div>}
         </div>
-        {!!history.items.length && <div className="notification-tray-footer"><LiquidGlassButton size="md" icon={<Trash2 />} loading={clearing}
-          onClick={() => { void clearAll(); }}>{t('notifications.center.clearAll')}</LiquidGlassButton></div>}
       </ScrollArea>
     </div>}
   </div>;

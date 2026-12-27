@@ -1624,9 +1624,10 @@ export type ClaudeSettingsPermissionSource = {
   ask: string[];
 };
 
-/** The user's notification settings, grouped into delivery channels (in-app, browser system, web push, desktop, sound) and the events that trigger them; mirrors the payload of the notification preferences API. */
+/** The user's notification delivery, event and initial tray visibility settings; mirrors the notification preferences API. */
 export type NotificationPreferencesState = {
   channels: {
+    /** Legacy popup preference retained for API compatibility; the unified tray uses autoExpand. */
     inApp: boolean;
     /** Master browser system channel; missing legacy values inherit the existing background-push opt-in. */
     browser?: boolean;
@@ -1634,8 +1635,10 @@ export type NotificationPreferencesState = {
     desktop: boolean;
     sound: boolean;
   };
-  /** In-page card lifetime in seconds; zero means it remains until dismissed. */
+  /** Legacy popup lifetime retained for API compatibility; tray cards no longer expire. */
   inAppDurationSeconds: 0 | 5 | 10 | 30;
+  /** Initial tray visibility on each page load; manual open/close is never persisted. */
+  autoExpand?: boolean;
   events: {
     actionRequired: boolean;
     stop: boolean;

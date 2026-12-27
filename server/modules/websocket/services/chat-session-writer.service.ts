@@ -1,4 +1,5 @@
 import { WS_OPEN_STATE } from '@/modules/websocket/services/websocket-state.service.js';
+import { notificationHistoryService } from '@/modules/notifications/index.js';
 import type { LLMProvider, NormalizedMessage, RealtimeClientConnection } from '@/shared/index.js';
 import { createCompleteMessage, readObjectRecord } from '@/shared/index.js';
 
@@ -106,6 +107,9 @@ export class ChatSessionWriter {
 
     const outbound = this.options.decorateOutboundEvent(message);
     if (outbound) {
+      if ((outbound.kind === 'permission_resolved' || outbound.kind === 'permission_cancelled') && typeof outbound.sessionId === 'string' && typeof outbound.requestId === 'string') {
+        notificationHistoryService.resolveRequest(this.options.provider, outbound.sessionId, outbound.requestId);
+      }
       this.forward(outbound);
     }
   }

@@ -6,10 +6,9 @@ import type { PointerEvent } from 'react';
 import type { SessionNotificationNotice } from '@/shared/types';
 import '@/modules/session-notifications/sessionNotifications.css';
 
-/** The toast queue and durable tray share compact frosted cards and occurrence-specific navigation. */
-export function SessionNotificationCard({ notice, onOpen, onDismiss, transient = false, closing = false, onMouseEnter, onMouseLeave }: {
+/** NotificationTray renders compact frosted cards with occurrence-specific navigation and swipe dismissal. */
+export function SessionNotificationCard({ notice, onOpen, onDismiss }: {
   notice: SessionNotificationNotice; onOpen: (notice: SessionNotificationNotice) => void; onDismiss: () => void | Promise<boolean>;
-  transient?: boolean; closing?: boolean; onMouseEnter?: () => void; onMouseLeave?: () => void;
 }) {
   const { t, i18n } = useTranslation('settings');
   const card = useRef<HTMLDivElement>(null);
@@ -56,7 +55,8 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss, transient =
   const hasTime = date !== null && Number.isFinite(date.getTime());
   const locale = i18n?.resolvedLanguage ?? i18n?.language;
   const Icon = notice.event === 'question' ? MessageCircleQuestion : notice.event === 'failed' ? CircleAlert : notice.event === 'stopped' ? Square : Check;
-  return <div ref={card} role="listitem" aria-busy={dismissing || undefined} className={`session-notification-card${transient ? ' is-transient' : ''}${closing ? ' is-closing' : ''}`}
+  return <div ref={card} role="listitem" data-notification-id={notice.id} aria-busy={dismissing || undefined} className="session-notification-card"
+    onAnimationEnd={event => { if (event.target === event.currentTarget) event.currentTarget.classList.remove('is-transient'); }}
     onPointerDown={event => {
       if (!event.isPrimary || event.button !== 0 || dismissing || (event.target as Element).closest('.session-notification-close')) return;
       gesture.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, swiping: false, blockedClick: false };
@@ -76,8 +76,7 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss, transient =
       event.currentTarget.style.opacity = String(Math.max(.15, 1 - Math.abs(dx) / event.currentTarget.offsetWidth));
     }}
     onPointerUp={event => finishGesture(event)} onPointerCancel={event => finishGesture(event, true)}
-    onClickCapture={event => { if (gesture.current.blockedClick || dismissing) { event.preventDefault(); event.stopPropagation(); gesture.current.blockedClick = false; } }}
-    onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave}>
+    onClickCapture={event => { if (gesture.current.blockedClick || dismissing) { event.preventDefault(); event.stopPropagation(); gesture.current.blockedClick = false; } }}>
     <button type="button" className="session-notification-open" onClick={() => onOpen(notice)} aria-label={`${notice.projectName} · ${notice.sessionName} · ${label}`}>
       <span className={`session-notification-icon ${notice.event}`}><Icon size={18} strokeWidth={2} /></span>
       <span className="session-notification-text">

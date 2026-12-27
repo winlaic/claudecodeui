@@ -20,6 +20,7 @@ type NotificationPreferences = {
     error: boolean;
   };
   inAppDurationSeconds: 0 | 5 | 10 | 30;
+  autoExpand: boolean;
 };
 
 const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
@@ -35,6 +36,7 @@ const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
     error: true,
   },
   inAppDurationSeconds: 10,
+  autoExpand: true,
 };
 
 function normalizeNotificationPreferences(value: unknown): NotificationPreferences {
@@ -61,10 +63,11 @@ function normalizeNotificationPreferences(value: unknown): NotificationPreferenc
       error: source.events?.error !== false,
     },
     inAppDurationSeconds: [0, 5, 10, 30].includes(source.inAppDurationSeconds) ? source.inAppDurationSeconds : 10,
+    autoExpand: typeof source.autoExpand === 'boolean' ? source.autoExpand : true,
   };
 }
 
-/** Settings and notification delivery use the same persisted channel, event and in-page lifetime preferences. */
+/** Settings and notification delivery share persisted channel, event and initial tray visibility preferences. */
 export const notificationPreferencesDb = {
   /** Returns the normalized preferences for a user, creating defaults on first read. */
   getNotificationPreferences(userId: number): NotificationPreferences {

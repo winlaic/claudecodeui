@@ -154,6 +154,10 @@
         "notConfigured": "請先儲存 Webhook URL。",
         "requestFailed": "請求失敗，請再試一次。"
       }
+    },
+    "sessionCards": {
+      "autoExpand": "自動展開通知",
+      "autoExpandDescription": "每次開啟頁面時展開通知；沒有通知時不顯示。"
     }
   },
   "appearanceSettings": {

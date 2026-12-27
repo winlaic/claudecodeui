@@ -11,7 +11,7 @@ async function emit(page: Page, event: unknown) {
   }, event);
 }
 
-for (const width of [390, 1440]) for (const source of ['popup', 'center']) {
+for (const width of [390, 1440]) for (const source of ['tray']) {
   test(`${source} click clears one durable occurrence and survives refresh at ${width}px`, async ({ page, request, context }) => {
     const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
     let account = await (await request.post(`${prefix}/api/auth/login`, { data: credentials })).json();
@@ -45,20 +45,13 @@ for (const width of [390, 1440]) for (const source of ['popup', 'center']) {
     await page.goto(`${prefix}/session/e2e-main`);
     await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
     await expect.poll(() => page.evaluate(() => (window as unknown as { activationSockets: WebSocket[] }).activationSockets.some(socket => socket.readyState === WebSocket.OPEN))).toBe(true);
-    if (source === 'center') {
-      await page.getByRole('button', { name: /^Notifications/ }).click();
-      await expect(page.locator('.notification-tray .session-notification-card')).toHaveCount(2);
-    } else {
-      for (const notice of records) await emit(page, { kind: 'session_notification', notice });
-      await expect(page.locator('.session-notifications .session-notification-card')).toHaveCount(2);
-    }
-    const surface = source === 'center' ? '.notification-tray' : '.session-notifications';
+    await expect(page.locator('.notification-tray .session-notification-card')).toHaveCount(2);
+    const surface = '.notification-tray';
     await page.locator(`${surface} [data-notification-id="activation-102"] .session-notification-open`).click();
     await expect.poll(() => deleted).toEqual([102]);
     await expect(page).toHaveURL(new RegExp(`${prefix}/session/e2e-search-typed$`));
     await emit(page, { kind: 'notification_history_changed' });
     await page.reload(); await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
-    await page.getByRole('button', { name: /^Notifications/ }).click();
     const center = page.locator('.notification-tray');
     await expect(center.locator('.session-notification-card')).toHaveCount(1);
     await expect(center).toContainText('Conversation 101');

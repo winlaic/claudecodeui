@@ -60,3 +60,15 @@ test('a live head refresh keeps the older-page cursor and the badge uses the ser
   expect(requests.history.mock.calls.map(call => call[0])).toEqual([undefined, 99, undefined, 97]);
   expect(view.result.current.items.map(record => record.sequence)).toEqual([101, 100, 99, 98, 97, 96]);
 });
+
+test('a new result replaces the same session/type while older pages and independent pending requests remain', async () => {
+  const pending = { ...item(2), event: 'question' as const };
+  const other = { ...item(1), sessionId: 'other' };
+  const latest = item(4);
+  requests.history.mockResolvedValueOnce(response([item(3), pending, other]))
+    .mockResolvedValueOnce(response([latest, pending, other]));
+  const view = harness();
+  await waitFor(() => expect(view.result.current.items).toHaveLength(3));
+  await view.emit({ kind: 'session_notification', notice: latest });
+  await waitFor(() => expect(view.result.current.items.map(item => item.sequence)).toEqual([4, 2, 1]));
+});

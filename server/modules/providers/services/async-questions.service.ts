@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { notificationHistoryService } from '@/modules/notifications/index.js';
 
 import { asyncQuestionsDb, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import { AsyncQuestionHistoryRecovery } from '@/modules/providers/services/async-question-history-recovery.service.js';
@@ -151,6 +152,7 @@ export const asyncQuestionsService = {
     return `<send_user_message_question_reply>\n${JSON.stringify(replies)}\n</send_user_message_question_reply>`;
   },
   publish(message: AsyncQuestionMessage): void {
+    if (message.status === 'answered' || message.status === 'revoked') notificationHistoryService.resolve(`question:${message.sessionId}:${message.messageId}`);
     for (const listener of listeners) listener(message);
   },
 };

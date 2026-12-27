@@ -282,12 +282,12 @@ export default function WorkspaceTabs({
   const notificationLabel = notification ? `${notification.label}${notification.count ? ` (${notification.count})` : ''}` : '';
   const grouped = compactDevice && notification;
   return <div className="workspace-navigation-actions" data-grouped={grouped || undefined}>
-    {notification && <div className="workspace-notifications-action"><LiquidGlassButton size="lg" icon={<Bell />} data-notification-trigger
+    {notification && <div className="workspace-notifications-action" aria-hidden={grouped && !open ? true : undefined} inert={Boolean(grouped && !open)}><LiquidGlassButton size="lg" icon={<Bell />} data-notification-trigger
       aria-label={notificationLabel} aria-expanded={notification.open} onClick={notification.onToggle} />{badge}</div>}
     <div ref={root} className="workspace-view-disclosure" data-layout={visibleLayout} data-open={expanded || undefined}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}
     onBlur={event => { if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close(); }}>
-    {grouped && <Toolbar className="workspace-navigation-capsule" aria-label={label}
+    {grouped && <Toolbar className="workspace-navigation-capsule" aria-label={label} aria-hidden={open || undefined} inert={open}
       items={[[
         { label: notificationLabel, icon: <span className="workspace-notification-icon"><Bell />{badge}</span>, pressed: notification.open, onSelect: notification.onToggle },
         { label: `${label}: ${labelOf(active)}`, icon: activeIcon, onSelect: () => {

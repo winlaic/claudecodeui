@@ -202,7 +202,9 @@
       "backgroundDescription": "通过浏览器后台推送接收同样的通知，需要浏览器及服务器能连接推送服务。",
       "backgroundFailed": "后台接收更新失败：",
       "stopped": "Agent 已停止",
-      "failed": "运行失败"
+      "failed": "运行失败",
+      "autoExpand": "自动展开通知",
+      "autoExpandDescription": "每次打开页面时展开通知；没有通知时不显示。"
     },
     "center": {
       "title": "通知中心",
