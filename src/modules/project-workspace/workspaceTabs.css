@@ -26,12 +26,29 @@
   transition-delay: 0s;
 }
 .workspace-notifications-action > .lg-button { border-radius: 50%; }
+/* Use the native selection colour on both button forms, retaining the glass material and rim. */
+:root .workspace-notifications-action > .lg-button[aria-pressed='true'] {
+  --lg-glass: var(--lg-selection);
+  --lg-glass-active: color-mix(in srgb, var(--lg-selection) 85%, var(--glass-button-active));
+}
+.workspace-notifications-action > .lg-button,
+.workspace-navigation-capsule .lg-toolbar-item:first-child { transition: background-color 180ms ease; }
+.workspace-notification-glyph { display: grid; place-items: center; width: 20px; height: 20px; }
+.workspace-notification-glyph > svg { grid-area: 1 / 1; width: 100%; height: 100%; transition: opacity 180ms ease; }
+.workspace-notification-solid { opacity: 0; }
+.workspace-notification-glyph[data-expanded] > .workspace-notification-outline { opacity: 0; }
+.workspace-notification-glyph[data-expanded] > .workspace-notification-solid { opacity: 1; }
 .workspace-navigation-capsule { position: absolute; right: 0; top: 0; }
 .workspace-navigation-capsule .lg-toolbar-group.lg-glass { height: 40px; border-radius: 20px; }
 .workspace-navigation-capsule .lg-toolbar-group > .lg-toolbar-item { height: 32px; border-radius: 16px; }
 .workspace-notification-icon { position: relative; display: grid; place-items: center; }
-.workspace-notification-icon > svg { width: 18px; height: 18px; }
+.workspace-notification-icon > .workspace-notification-glyph { width: 18px; height: 18px; }
 .workspace-notification-icon .workspace-notifications-badge { inset-inline-end: -10px; inset-block-start: -13px; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-notifications-action > .lg-button,
+  .workspace-navigation-capsule .lg-toolbar-item:first-child,
+  .workspace-notification-glyph > svg { transition: none; }
+}
 .workspace-navigation-actions[data-grouped]:has(.workspace-view-disclosure:not([data-open])) > .workspace-notifications-action { visibility: hidden; }
 .workspace-navigation-actions[data-grouped] .workspace-view-disclosure:not([data-open]):not([data-picker-transition]) > .workspace-view-trigger-motion { visibility: hidden; }
 .workspace-navigation-actions[data-grouped] .workspace-view-disclosure[data-open] > .workspace-navigation-capsule { visibility: hidden; opacity: 0; }

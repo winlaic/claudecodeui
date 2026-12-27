@@ -280,16 +280,19 @@ export default function WorkspaceTabs({
   const visibleLayout = compactDevice && !open ? 'collapsed' : useMenu ? 'collapsed' : layout;
   const badge = notification && notification.count > 0 ? <span aria-hidden="true" data-glass-halo="off" className="workspace-notifications-badge">{notification.count > 99 ? '99+' : notification.count}</span> : null;
   const notificationLabel = notification ? `${notification.label}${notification.count ? ` (${notification.count})` : ''}` : '';
+  const notificationIcon = <span className="workspace-notification-glyph" data-expanded={notification?.open || undefined} aria-hidden="true">
+    <Bell className="workspace-notification-outline" /><Bell className="workspace-notification-solid" fill="currentColor" />
+  </span>;
   const grouped = compactDevice && notification;
   return <div className="workspace-navigation-actions" data-grouped={grouped || undefined}>
-    {notification && <div className="workspace-notifications-action" aria-hidden={grouped && !open ? true : undefined} inert={Boolean(grouped && !open)}><LiquidGlassButton size="lg" icon={<Bell />} data-notification-trigger
-      aria-label={notificationLabel} aria-expanded={notification.open} onClick={notification.onToggle} />{badge}</div>}
+    {notification && <div className="workspace-notifications-action" aria-hidden={grouped && !open ? true : undefined} inert={Boolean(grouped && !open)}><LiquidGlassButton size="lg" icon={notificationIcon} data-notification-trigger
+      aria-label={notificationLabel} aria-expanded={notification.open} aria-pressed={notification.open} onClick={notification.onToggle} />{badge}</div>}
     <div ref={root} className="workspace-view-disclosure" data-layout={visibleLayout} data-open={expanded || undefined}
     onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); } }}
     onBlur={event => { if (open && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) close(); }}>
     {grouped && <Toolbar className="workspace-navigation-capsule" aria-label={label} aria-hidden={open || undefined} inert={open}
       items={[[
-        { label: notificationLabel, icon: <span className="workspace-notification-icon"><Bell />{badge}</span>, pressed: notification.open, onSelect: notification.onToggle },
+        { label: notificationLabel, icon: <span className="workspace-notification-icon">{notificationIcon}{badge}</span>, pressed: notification.open, onSelect: notification.onToggle },
         { label: `${label}: ${labelOf(active)}`, icon: activeIcon, onSelect: () => {
           if (useMenu) overflowMenu.current?.querySelector('button')?.click();
           else { clearTimeout(closeTimer.current); setOpen(true); }

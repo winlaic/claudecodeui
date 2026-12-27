@@ -50,6 +50,29 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
   else await expect(bell).toHaveClass(/lg-button/);
   const tray = page.getByRole('region', { name: 'Notifications', exact: true });
   await expect(tray).toBeVisible();
+  await expect(bell).toHaveAttribute('aria-pressed', 'true');
+  await expect(bell.locator('.workspace-notification-solid')).toHaveCSS('opacity', '1');
+  await expect(bell.locator('.workspace-notification-outline')).toHaveCSS('opacity', '0');
+  await page.mouse.move(20, 200);
+  const openButton = await bell.evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height,
+    background: getComputedStyle(node).backgroundColor, badge: node.querySelector('.workspace-notifications-badge')?.textContent ?? node.parentElement?.querySelector('.workspace-notifications-badge')?.textContent }));
+  await bell.click();
+  await page.mouse.move(20, 200);
+  await expect(tray).toHaveCount(0);
+  await expect(bell).toHaveAttribute('aria-pressed', 'false');
+  await expect(bell.locator('.workspace-notification-outline')).toHaveCSS('opacity', '1');
+  await expect(bell.locator('.workspace-notification-solid')).toHaveCSS('opacity', '0');
+  await expect.poll(() => bell.evaluate(node => getComputedStyle(node).backgroundColor)).not.toBe(openButton.background);
+  const closedButton = await bell.evaluate(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height,
+    badge: node.querySelector('.workspace-notifications-badge')?.textContent ?? node.parentElement?.querySelector('.workspace-notifications-badge')?.textContent }));
+  expect(closedButton.width).toBeCloseTo(openButton.width, 1);
+  expect(closedButton.height).toBeCloseTo(openButton.height, 1);
+  expect(closedButton.badge).toBe(openButton.badge);
+  await page.screenshot({ path: `tmp/notification-bell-closed-${width}-${theme}.png` });
+  await bell.click();
+  await page.mouse.move(20, 200);
+  await expect(tray).toBeVisible();
+  await expect(bell.locator('.workspace-notification-solid')).toHaveCSS('opacity', '1');
   await expect(tray.locator('.session-notification-card')).toHaveCount(18);
   await expect(tray.getByRole('button', { name: 'Load more notifications', exact: true })).toHaveCount(0);
   await expect.poll(() => tray.evaluate(node => node.getAnimations().some(animation => animation.playState === 'running'))).toBe(false);
