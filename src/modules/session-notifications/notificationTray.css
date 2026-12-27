@@ -7,14 +7,16 @@
 }
 .notification-tray[data-closing] { animation: notification-tray-exit 180ms ease-in both; pointer-events: none; }
 .notification-tray-scroll { min-height: 0; overscroll-behavior: contain; touch-action: pan-y; padding: 16px; margin: -16px; pointer-events: none; }
-.notification-tray-scroll > .lg-scroll-view { padding-inline: 16px; touch-action: pan-y; pointer-events: none; }
+/* Native scroll anchoring would counteract the card stack's animated layout changes. */
+.notification-tray-scroll > .lg-scroll-view { padding-inline: 16px; touch-action: pan-y; pointer-events: none; overflow-anchor: none; }
 /* A filtered scrollport blocks card backdrop sampling; use Glisse's native edge layers instead. */
 .notification-tray-scroll.lg-scroll { filter: none !important; }
 .notification-tray-scroll.lg-scroll[data-soften] { mask-image: none; -webkit-mask-image: none; }
 /* This mirrored thumb can lag rapid input and feed its stale scrollTop back into the native view. */
 .notification-tray-scroll > .lg-scroller { display: none !important; }
 .notification-tray-scroll > .lg-scroll-edge[data-foot] { display: block; }
-.notification-tray-list { display: flex; flex-direction: column; gap: 8px; }
+.notification-tray-list { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.notification-tray-item { flex-shrink: 0; min-width: 0; }
 .notification-tray-feedback { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
 .notification-tray-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; color: var(--lg-muted); font-size: 12px; }
 .notification-tray-sentinel { min-height: 1px; }

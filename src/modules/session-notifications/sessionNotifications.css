@@ -4,7 +4,7 @@
   backdrop-filter: blur(10px) saturate(140%); -webkit-backdrop-filter: blur(10px) saturate(140%);
   box-shadow: 0 3px 12px var(--lg-shadow); touch-action: pan-y; user-select: none;
 }
-.session-notification-card.is-transient { animation: session-notification-enter 340ms cubic-bezier(.2,.8,.2,1) both; }
+.session-notification-card.is-transient { animation: session-notification-enter 380ms cubic-bezier(.22,1,.36,1) both; }
 .session-notification-open {
   display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 12px 34px 12px 12px;
   text-align: left; color: hsl(var(--foreground)); border-radius: inherit;

@@ -20,8 +20,11 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss }: {
     setDismissing(true);
     const element = card.current;
     if (element?.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      try { await element.animate([{ translate: getComputedStyle(element).translate, opacity: 1 },
-        { translate: `${direction * (element.offsetWidth + 24)}px 0`, opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' }).finished; } catch { /* Unmount cancels motion. */ }
+      const style = getComputedStyle(element);
+      try { await element.animate([{ translate: style.translate, opacity: style.opacity, scale: style.scale },
+        { translate: `${direction * (element.offsetWidth + 24)}px 0`, opacity: 0, scale: '.96' }], {
+        duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards',
+      }).finished; } catch { /* Unmount cancels motion. */ }
     }
     try {
       const removed = await onDismiss();
@@ -46,7 +49,7 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss }: {
       const element = event.currentTarget;
       if (element.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) element.animate([
         { translate: `${current.dx}px 0`, opacity: getComputedStyle(element).opacity }, { translate: '0px 0px', opacity: 1 },
-      ], { duration: 180, easing: 'ease-out' });
+      ], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
       element.style.removeProperty('translate'); element.style.removeProperty('opacity');
     }
   };

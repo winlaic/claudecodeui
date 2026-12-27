@@ -8,6 +8,7 @@ import type { SessionNotificationNotice, WorkspaceNotificationAction } from '@/s
 import { SessionNotificationCard } from '@/modules/session-notifications/SessionNotificationCard';
 import { useOptionalSessionNotificationActions } from '@/modules/session-notifications/context/SessionNotificationActionsContext';
 import { useNotificationHistory } from '@/modules/session-notifications/hooks/useNotificationHistory';
+import { useNotificationStackMotion } from '@/modules/session-notifications/hooks/useNotificationStackMotion';
 import '@/modules/session-notifications/notificationTray.css';
 
 const EMPTY_SUBSCRIPTION = () => () => {};
@@ -113,6 +114,7 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
       window.visualViewport?.removeEventListener('scroll', fit);
     };
   }, [open, children]);
+  const listRef = useNotificationStackMotion(open, history.items);
   useLayoutEffect(() => {
     if (!open || !panel.current) return;
     const view = panel.current.querySelector<HTMLElement>('.lg-scroll-view');
@@ -154,6 +156,8 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
         card.style.pointerEvents = pointerEvents;
         card.toggleAttribute('data-tray-fade', Boolean(mask));
       }
+      // Follow moving cards through the existing fade bounds, then stop sampling once motion settles.
+      if (list.getAnimations?.({ subtree: true }).some(animation => animation.playState === 'running')) schedule();
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
     view.addEventListener('scroll', schedule, { passive: true });
@@ -161,7 +165,7 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
     resize.observe(view); resize.observe(list);
     schedule();
     return () => { view.removeEventListener('scroll', schedule); resize.disconnect(); cancelAnimationFrame(frame); };
-  }, [open, history.items.length]);
+  }, [open, history.items]);
   useEffect(() => {
     if (!open || !history.hasMore || history.loading || history.error || !loadSentinel.current) return;
     const scroller = panel.current?.querySelector('.lg-scroll-view');
@@ -188,10 +192,11 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
           {t(`notifications.center.${history.error}`)}
           <LiquidGlassButton size="sm" onClick={() => { void history.refresh(undefined, true); }}>{t('notifications.center.retry')}</LiquidGlassButton>
         </LiquidGlass>}
-        <div role="list" aria-live="polite" aria-relevant="additions" aria-label={t('notifications.center.title')} className="notification-tray-list">
+        <div ref={listRef} role="list" aria-live="polite" aria-relevant="additions" aria-label={t('notifications.center.title')} className="notification-tray-list">
           {history.items.map(notice =>
-            <SessionNotificationCard notice={notice} onOpen={value => actions?.openNotice(value)}
-              key={notice.id} onDismiss={() => history.remove(notice)} />)}
+            <div key={notice.id} className="notification-tray-item" data-notification-slot={notice.id} role="presentation">
+              <SessionNotificationCard notice={notice} onOpen={value => actions?.openNotice(value)} onDismiss={() => history.remove(notice)} />
+            </div>)}
         </div>
         <div ref={loadSentinel} className="notification-tray-sentinel">
           {history.loading && <div role="status" className="notification-tray-loading"><Spinner size="sm" />{t('notifications.center.loading')}</div>}
