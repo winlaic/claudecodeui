@@ -22,7 +22,7 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
   const questions = ['older', 'latest'].map((id, index) => ({
     sessionId: 'e2e-main', threadId, messageId: id,
     createdAt: `2026-12-14T00:00:0${index}Z`, status: 'pending',
-    questions: [{ id: `${id}-item`, question: `${id} question with a long description that should wrap inside the narrower glass panel`, options: ['Recommended', 'Alternative'] }],
+    questions: [{ id: `${id}-item`, question: `${id} question with a long description that should wrap inside the narrower glass panel`, options: ['Recommended', 'Alternative', 'Another approach'] }],
   }));
   const submissions: Record<string, unknown>[] = [];
   const errors: string[] = [];
@@ -49,6 +49,12 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
   const latest = page.locator('[data-question-id="latest"]');
   const older = page.locator('[data-question-id="older"]');
   await expect(latest.getByRole('textbox')).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const answers = latest.locator('.async-question-options').locator('..');
+  const answerSize = await answers.evaluate(element => ({ height: element.clientHeight, contentHeight: element.scrollHeight }));
+  console.log(JSON.stringify({ event: 'question-answer-height', theme, ...answerSize }));
+  await page.screenshot({ path: `tmp/async-question-height-${theme}.png` });
+  expect(answerSize.contentHeight).toBeLessThanOrEqual(answerSize.height + 1);
   // The disclosure belongs to the card's single glass surface, rather than another glass button.
   const header = latest.locator('header button');
   await expect(header).not.toHaveClass(/lg-button|lg-glass/);
@@ -86,6 +92,68 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
     await page.waitForTimeout(350);
     await page.screenshot({ path: `tmp/async-question-glisse-${theme}-${width}.png` });
   }
+  for (const [width, height] of [[1440, 900], [820, 900], [390, 844], [390, 568], [740, 360], [390, 400]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(350);
+    const layout = await latest.evaluate(element => {
+      const list = element.querySelector<HTMLElement>('.async-question-answer-area')!;
+      const footer = element.querySelector('.async-question-footer')!.getBoundingClientRect();
+      const card = element.getBoundingClientRect();
+      return { height: card.height, available: Number.parseFloat(getComputedStyle(element).getPropertyValue('--question-fade-content-origin')),
+        listHeight: list.clientHeight, listContentHeight: list.scrollHeight, footerBottom: footer.bottom - card.top };
+    });
+    console.log(JSON.stringify({ event: 'question-height-layout', theme, width, viewportHeight: height, ...layout }));
+    expect(layout.height).toBeLessThanOrEqual(Math.max(188, layout.available) + 1);
+    expect(layout.footerBottom).toBeLessThanOrEqual(layout.height + 1);
+    expect(layout.listHeight).toBeGreaterThan(0);
+    if (height >= 800) expect(layout.listContentHeight).toBeLessThanOrEqual(layout.listHeight + 1);
+    await latest.locator('.async-question-footer').evaluate(element => {
+      const scroller = element.closest('.async-question-cards')!;
+      const bottom = scroller.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(scroller).scrollPaddingBottom);
+      scroller.scrollTop += element.getBoundingClientRect().bottom - bottom;
+    });
+    const visibleFooter = await latest.locator('.async-question-footer').evaluate(element => {
+      const scroller = element.closest('.async-question-cards')!;
+      const rect = element.getBoundingClientRect();
+      const bounds = scroller.getBoundingClientRect();
+      const style = getComputedStyle(scroller);
+      return rect.top >= bounds.top + Number.parseFloat(style.scrollPaddingTop) - 1
+        && rect.bottom <= bounds.bottom - Number.parseFloat(style.scrollPaddingBottom) + 1;
+    });
+    expect(visibleFooter).toBe(true);
+    await page.screenshot({ path: `tmp/async-question-fit-${theme}-${width}x${height}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await latest.getByRole('textbox').focus();
+  await expect.poll(() => latest.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--question-fade-content-origin')))).toBeGreaterThan(400);
+  const beforeKeyboard = await latest.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--question-fade-content-origin')));
+  // Headless Chrome has no IME: shrink the visual viewport without changing the layout viewport.
+  await page.evaluate(() => {
+    Object.defineProperty(visualViewport, 'height', { configurable: true, value: innerHeight - 320 });
+    visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(() => latest.evaluate(element => Number.parseFloat(getComputedStyle(element).getPropertyValue('--question-fade-content-origin')))).toBeLessThan(beforeKeyboard - 250);
+  await page.waitForTimeout(350);
+  await expect(latest.getByRole('textbox')).toBeFocused();
+  await expect(latest.getByRole('textbox')).toBeInViewport({ ratio: 0.9 });
+  const keyboardLayout = await latest.evaluate(element => {
+    const card = element.getBoundingClientRect();
+    const footer = element.querySelector('.async-question-footer')!.getBoundingClientRect();
+    const scroller = element.closest('.async-question-cards')!;
+    const bottom = scroller.getBoundingClientRect().bottom - Number.parseFloat(getComputedStyle(scroller).scrollPaddingBottom);
+    return { height: card.height, footerBottom: footer.bottom - card.top, footerVisible: footer.bottom <= bottom + 1,
+      available: Number.parseFloat(getComputedStyle(element).getPropertyValue('--question-fade-content-origin')) };
+  });
+  expect(keyboardLayout.height).toBeLessThanOrEqual(Math.max(188, keyboardLayout.available) + 1);
+  expect(keyboardLayout.footerBottom).toBeLessThanOrEqual(keyboardLayout.height + 1);
+  expect(keyboardLayout.footerVisible).toBe(true);
+  await page.screenshot({ path: `tmp/async-question-keyboard-${theme}.png` });
+  await page.evaluate(() => {
+    Reflect.deleteProperty(visualViewport!, 'height');
+    visualViewport!.dispatchEvent(new Event('resize'));
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForTimeout(350);
   const backdropRoots = await latest.evaluate(element => {
     const roots = [];
     for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {

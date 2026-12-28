@@ -78,8 +78,33 @@
 
 .async-question-card .async-question-card-body {
   margin-top: 0;
+  max-height: none;
+  overflow: hidden;
   border-top: 0;
   padding-top: 8px;
+}
+
+.async-question-card > [data-state] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  /* Use measured reading space; extremely short viewports can scroll the whole card instead of crushing its controls. */
+  max-height: max(180px, calc(var(--question-fade-content-origin, 70dvh) - 8px));
+}
+
+.async-question-reveal > div,
+.async-question-card .async-question-card-body,
+.async-question-card .async-question-card-body > fieldset,
+.async-question-form,
+.async-question-form > div {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.async-question-answer-area {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .async-question-reveal {
@@ -156,6 +181,7 @@
 
 .async-question-footer {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;

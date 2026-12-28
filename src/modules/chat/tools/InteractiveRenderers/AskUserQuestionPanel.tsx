@@ -295,7 +295,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
         </div>}
 
         {/* Options — tight spacing */}
-        <div className="scrollbar-thin max-h-48 overflow-y-auto px-3 pb-2" role={multi ? 'group' : undefined} aria-label={multi ? q.question : undefined}>
+        <div className={asyncAnswers ? 'async-question-answer-area scrollbar-thin px-3 pb-2' : 'scrollbar-thin max-h-48 overflow-y-auto px-3 pb-2'} role={multi ? 'group' : undefined} aria-label={multi ? q.question : undefined}>
           {optionControls}
 
             {/* "Other" option, unless the question offers its options only */}
