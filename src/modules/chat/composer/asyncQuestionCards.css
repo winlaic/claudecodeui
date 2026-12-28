@@ -49,6 +49,10 @@
 }
 
 .pending-interaction-card-disclosure {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: default;
 }
 
@@ -70,6 +74,29 @@
   border-top: 1px solid var(--lg-edge);
   border-radius: 0 0 14px 14px;
   padding-top: 4px;
+}
+
+.async-question-card .async-question-card-body {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 8px;
+}
+
+.async-question-reveal {
+  visibility: visible;
+  opacity: 1;
+  transition: grid-template-rows 240ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease, visibility 0s;
+}
+
+.async-question-reveal[data-state='closed'] {
+  visibility: hidden;
+  opacity: 0;
+  transition: grid-template-rows 240ms cubic-bezier(.2, .8, .2, 1), opacity 160ms ease, visibility 0s 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .async-question-reveal,
+  .async-question-reveal[data-state='closed'] { transition: none; }
 }
 
 .async-question-form {

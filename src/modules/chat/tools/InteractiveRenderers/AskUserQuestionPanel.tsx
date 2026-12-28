@@ -233,7 +233,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
         {!asyncAnswers && <div className="absolute left-0 right-0 top-0 h-[2px] bg-gradient-to-r from-blue-500 via-cyan-400 to-teal-400" />}
 
         {/* Header + Question — compact */}
-        <div className="px-4 pb-2 pt-3.5">
+        {(!asyncAnswers || multi) && <div className="px-4 pb-2 pt-3.5">
           {!asyncAnswers && <div className="mb-1.5 flex items-center gap-2.5">
             {/* Question icon */}
             <div className="relative flex-shrink-0">
@@ -292,7 +292,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
           {multi && (
             <span className="text-[10px] text-gray-400 dark:text-gray-500">Select all that apply</span>
           )}
-        </div>
+        </div>}
 
         {/* Options — tight spacing */}
         <div className="scrollbar-thin max-h-48 overflow-y-auto px-3 pb-2" role={multi ? 'group' : undefined} aria-label={multi ? q.question : undefined}>

@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleHelp } from 'lucide-react';
 
-import { LiquidGlass } from '@/shared/ui';
+import { Collapsible, CollapsibleContent, LiquidGlass } from '@/shared/ui';
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
 import { PendingInteractionCardHeader } from '@/modules/chat/composer/PendingInteractionCardHeader';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
@@ -53,14 +53,16 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   const busy = submittedMessage === message || message.status === 'submitting';
   return <LiquidGlass variant="regular" className="pending-interaction-card async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
+    <Collapsible open={expanded}>
     <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
-      <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         <p id={titleId} className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-foreground">{activeQuestion.question}</p>
         {activeQuestion.total > 1 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{activeQuestion.index + 1}/{activeQuestion.total}</span>}
       </div>
     </PendingInteractionCardHeader>
-    <div id={bodyId} hidden={!expanded} className="async-question-card-body">
+    <CollapsibleContent id={bodyId} className="async-question-reveal" aria-hidden={!expanded} inert={!expanded}>
+    <div className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
         <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers}
           onCurrentQuestionChange={onCurrentQuestionChange} onDecision={(_id, decision) => {
@@ -76,6 +78,8 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
       {!isSessionBound && <p role="alert" className="px-2 py-1 text-xs text-destructive">{t('input.routeSessionUnresolved')}</p>}
       {message.error && <p role="alert" className="px-2 py-1 text-xs text-destructive">{message.error}</p>}
     </div>
+    </CollapsibleContent>
+    </Collapsible>
   </LiquidGlass>;
 }
 

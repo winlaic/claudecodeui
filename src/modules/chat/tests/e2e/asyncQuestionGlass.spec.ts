@@ -49,7 +49,11 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
   const latest = page.locator('[data-question-id="latest"]');
   const older = page.locator('[data-question-id="older"]');
   await expect(latest.getByRole('textbox')).toBeVisible();
-  await page.screenshot({ path: `tmp/async-question-glisse-${theme}.png` });
+  // The disclosure belongs to the card's single glass surface, rather than another glass button.
+  const header = latest.locator('header button');
+  await expect(header).not.toHaveClass(/lg-button|lg-glass/);
+  await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(header).toHaveCSS('backdrop-filter', 'none');
   const materials = [];
   for (const width of [360, 767, 768, 820, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -76,6 +80,12 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
     expect(material.scrollWidth).toBeLessThanOrEqual(material.clientWidth + 1);
     expect(material.corners).toEqual(['18px', '18px', '18px', '18px']);
   }
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    // Let the glass lens and responsive layout settle before visual inspection.
+    await page.waitForTimeout(350);
+    await page.screenshot({ path: `tmp/async-question-glisse-${theme}-${width}.png` });
+  }
   const backdropRoots = await latest.evaluate(element => {
     const roots = [];
     for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
@@ -89,8 +99,21 @@ for (const theme of ['light', 'dark'] as const) test(`pending questions use one 
   console.log(JSON.stringify({ event: 'question-glass-backdrop-roots', theme, backdropRoots }));
   expect(backdropRoots).toEqual([]);
   await expect(older.getByRole('textbox')).toBeHidden();
-  await latest.getByRole('button', { name: 'Collapse', exact: true }).click();
+  const expandedHeight = await latest.evaluate(element => element.getBoundingClientRect().height);
+  const collapseHeights = await latest.evaluate(async element => {
+    element.querySelector<HTMLButtonElement>('header button')!.click();
+    const heights: number[] = [];
+    const started = performance.now();
+    while (performance.now() - started < 350) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      heights.push(element.getBoundingClientRect().height);
+    }
+    return heights;
+  });
   await expect(latest.getByRole('textbox')).toBeHidden();
+  await expect.poll(() => latest.evaluate(element => element.getBoundingClientRect().height)).toBeLessThan(expandedHeight);
+  const collapsedHeight = await latest.evaluate(element => element.getBoundingClientRect().height);
+  expect(collapseHeights.some(height => height > collapsedHeight + 1 && height < expandedHeight - 1)).toBe(true);
   await expect(older.getByRole('textbox')).toBeHidden();
   await latest.getByRole('button', { name: 'Expand', exact: true }).click();
   await latest.getByRole('textbox').fill('My answer');

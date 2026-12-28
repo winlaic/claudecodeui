@@ -68,6 +68,7 @@ describe('asynchronous questions beside the real composer controls', () => {
     group.questions.push({ id: 'second', question: 'Any constraints?', options: [] });
     const view = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
     expect(view.container.querySelector('.async-question-card-header')?.textContent).toContain('Which approach?');
+    expect(view.container.querySelector('header .lg-button, header .lg-glass')).toBeNull();
     expect(screen.queryByRole('button', { name: /Other/ })).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: 'Which approach?' }), { target: { value: 'My approach' } });
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
