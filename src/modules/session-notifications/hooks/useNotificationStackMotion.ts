@@ -27,7 +27,7 @@ export function useNotificationStackMotion(open: boolean, items: readonly Sessio
       const top = node.offsetTop;
       const previous = positions.current.get(id);
       const running = animations.current.get(node);
-      const translation = running ? Number.parseFloat(getComputedStyle(node).translate.split(/\s+/)[1]) || 0 : 0;
+      const translation = Number.parseFloat(getComputedStyle(node).translate.split(/\s+/)[1]) || 0;
       next.set(id, top);
       return { node, top, previous, translation };
     });

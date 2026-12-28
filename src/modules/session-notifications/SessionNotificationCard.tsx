@@ -13,29 +13,65 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss }: {
   const { t, i18n } = useTranslation('settings');
   const card = useRef<HTMLDivElement>(null);
   const gesture = useRef({ pointer: -1, x: 0, y: 0, dx: 0, swiping: false, blockedClick: false });
+  const stack = useRef<Animation[]>([]);
   // A failed server deletion restores the card instead of losing visible history.
   const [dismissing, setDismissing] = useState(false);
+  const stackRows = () => {
+    const wrapper = card.current?.parentElement;
+    const gap = Number.parseFloat(getComputedStyle(wrapper?.parentElement ?? document.documentElement).rowGap) || 0;
+    return { wrapper, rows: wrapper ? [...wrapper.parentElement!.children].slice([...wrapper.parentElement!.children].indexOf(wrapper) + 1) as HTMLElement[] : [], distance: (wrapper?.getBoundingClientRect().height ?? 0) + gap };
+  };
+  const moveStack = (progress: number, duration = 0) => {
+    const { rows, distance } = stackRows();
+    stack.current.forEach(animation => animation.cancel());
+    stack.current = duration ? rows.map(row => row.animate([
+      { translate: getComputedStyle(row).translate }, { translate: `0 ${-distance * progress}px` },
+    ], { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' })) : [];
+    if (!duration) rows.forEach(row => { row.style.translate = progress ? `0 ${-distance * progress}px` : ''; });
+    return stack.current;
+  };
+  const finishStack = (animations: Animation[], committed: boolean) => {
+    animations.forEach(animation => {
+      const row = animation.effect instanceof KeyframeEffect ? animation.effect.target as HTMLElement : null;
+      if (committed) animation.commitStyles();
+      animation.cancel();
+      if (!committed && row) row.style.removeProperty('translate');
+    });
+    stack.current = [];
+  };
+  const swipeProgress = (dx: number, width: number) => Math.min(1, Math.abs(dx) / Math.min(88, width * .25));
   const dismiss = async (direction = 1) => {
     if (dismissing) return;
     setDismissing(true);
     const element = card.current;
-    if (element?.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const rows = stackRows().rows;
+    const animate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const moves = animate ? moveStack(1, 280) : [];
+    if (animate && element?.animate) {
       const style = getComputedStyle(element);
-      try { await element.animate([{ translate: style.translate, opacity: style.opacity, scale: style.scale },
-        { translate: `${direction * (element.offsetWidth + 24)}px 0`, opacity: 0, scale: '.96' }], {
-        duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards',
-      }).finished; } catch { /* Unmount cancels motion. */ }
+      try {
+        await Promise.all([...moves.map(animation => animation.finished), element.animate([
+          { translate: style.translate, opacity: style.opacity, scale: style.scale, filter: getComputedStyle(element).filter },
+          { translate: `${direction * (element.offsetWidth + 24)}px 0`, opacity: 0, scale: '.96', filter: 'blur(5px)' },
+        ], { duration: 280, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' }).finished]);
+      } catch { finishStack(moves, false); return; }
     }
     try {
+      finishStack(moves, true);
       const removed = await onDismiss();
+      if (removed !== false) rows.forEach(row => { row.style.removeProperty('translate'); });
       if (removed === false && element?.isConnected) {
         element.getAnimations().forEach(animation => animation.cancel());
         element.style.removeProperty('translate'); element.style.removeProperty('opacity');
+        element.style.removeProperty('scale'); element.style.removeProperty('filter');
+        rows.forEach(row => { row.style.translate = ''; });
         setDismissing(false);
       }
     } catch {
       element?.getAnimations().forEach(animation => animation.cancel());
       element?.style.removeProperty('translate'); element?.style.removeProperty('opacity');
+      element?.style.removeProperty('scale'); element?.style.removeProperty('filter');
+      rows.forEach(row => { row.style.translate = ''; });
       setDismissing(false);
     }
   };
@@ -47,10 +83,13 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss }: {
     if (!cancelled && Math.abs(current.dx) >= Math.min(88, event.currentTarget.offsetWidth * .25)) void dismiss(Math.sign(current.dx));
     else {
       const element = event.currentTarget;
+      const stackMoves = moveStack(0, 260);
       if (element.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) element.animate([
-        { translate: `${current.dx}px 0`, opacity: getComputedStyle(element).opacity }, { translate: '0px 0px', opacity: 1 },
+        { translate: getComputedStyle(element).translate, opacity: getComputedStyle(element).opacity, filter: getComputedStyle(element).filter },
+        { translate: '0px 0px', opacity: 1, filter: 'none' },
       ], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
-      element.style.removeProperty('translate'); element.style.removeProperty('opacity');
+      else { element.style.translate = ''; element.style.opacity = ''; element.style.filter = ''; }
+      void Promise.all(stackMoves.map(animation => animation.finished)).then(() => finishStack(stackMoves, false)).catch(() => {});
     }
   };
   const label = t(`notifications.sessionCards.${notice.event}`);
@@ -72,11 +111,15 @@ export function SessionNotificationCard({ notice, onOpen, onDismiss }: {
       if (!current.swiping && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
         current.swiping = true; current.blockedClick = true;
         event.currentTarget.setPointerCapture(event.pointerId);
+        card.current?.getAnimations().forEach(animation => animation.cancel());
       }
       if (!current.swiping) return;
       current.dx = dx;
       event.currentTarget.style.translate = `${dx}px 0`;
-      event.currentTarget.style.opacity = String(Math.max(.15, 1 - Math.abs(dx) / event.currentTarget.offsetWidth));
+      const progress = swipeProgress(dx, event.currentTarget.offsetWidth);
+      event.currentTarget.style.opacity = String(1 - progress * .65);
+      event.currentTarget.style.filter = `blur(${progress * 5}px)`;
+      moveStack(progress);
     }}
     onPointerUp={event => finishGesture(event)} onPointerCancel={event => finishGesture(event, true)}
     onClickCapture={event => { if (gesture.current.blockedClick || dismissing) { event.preventDefault(); event.stopPropagation(); gesture.current.blockedClick = false; } }}>
