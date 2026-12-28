@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, CircleHelp } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 
 import { Collapsible, CollapsibleContent, LiquidGlass } from '@/shared/ui';
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
@@ -77,9 +77,7 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
           const label = `${t('asyncQuestions.questionNumber', { number: index + 1, defaultValue: `Question ${index + 1}` })}: ${question.question} — ${t(answered ? 'asyncQuestions.answered' : 'asyncQuestions.unanswered', { defaultValue: answered ? 'Answered' : 'Unanswered' })}`;
           return <button key={question.id} type="button" className="question-step-button" aria-label={label} title={label}
             aria-current={index === currentStep ? 'step' : undefined} data-answered={answered}
-            onClick={() => { setSelectedStep(index); setExpansionMode('expanded'); }}>
-            <span>{index + 1}</span>{answered && <Check className="question-step-check" aria-hidden />}
-          </button>;
+            onClick={() => { setSelectedStep(index); setExpansionMode('expanded'); }} />;
         })}
       </nav>}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
