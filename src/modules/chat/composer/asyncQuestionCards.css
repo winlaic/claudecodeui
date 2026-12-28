@@ -130,7 +130,7 @@
 
 .async-question-options {
   display: grid;
-  gap: 6px;
+  gap: 10px;
 }
 
 .async-question-options .lg-radio,

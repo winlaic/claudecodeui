@@ -333,7 +333,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
             {/* Other text input — inline */}
             {(asyncAnswers || (q.custom !== false && isOtherOn)) && (
-              <div className={asyncAnswers ? 'px-0.5 pt-1' : 'pl-[30px] pr-0.5'}>
+              <div className={asyncAnswers ? 'px-0.5 pt-2.5' : 'pl-[30px] pr-0.5'}>
                 <div className="relative">
                   <textarea
                     ref={otherInputRef}
