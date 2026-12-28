@@ -17,6 +17,7 @@ test('renders Codex question replies in a dedicated question capsule and keeps r
   assert.ok(screen.getByText('系统问题'));
   assert.ok(screen.getByText('Which approach?'));
   assert.ok(screen.getByText('A with revision'));
+  assert.ok(screen.getByText('Which approach?').closest('.transcript-question-card')?.classList.contains('lg-glass'));
   fireEvent.click(screen.getByRole('button', { name: /Revert/ }));
   assert.equal(onRevert.mock.calls[0]?.[0].transcriptAnchorId, 'turn-stopped');
 });

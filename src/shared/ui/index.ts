@@ -27,6 +27,7 @@ export { Dialog, DialogTrigger, DialogContent, DialogTitle } from '@/shared/ui/D
 export { Input } from '@/shared/ui/Input';
 export { ModuleLoadingBoundary } from '@/shared/ui/ModuleLoadingBoundary';
 export { LLMProviderLogo } from '@/shared/ui/LLMProviderLogo';
+export { LiquidGlass, LiquidGlassButton } from '@/shared/ui/LiquidGlass';
 export { PillBar, Pill } from '@/shared/ui/PillBar';
 export { ScrollArea } from '@/shared/ui/ScrollArea';
 export { ScrollOverlayLayout } from '@/shared/ui/ScrollOverlayLayout';

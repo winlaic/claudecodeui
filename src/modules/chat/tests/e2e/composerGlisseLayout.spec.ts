@@ -37,7 +37,7 @@ test('composer controls sit inside the input, text wraps above them, and Glisse 
     await expect(surface.locator('[data-composer-glass]')).toHaveClass(/lg-glass/);
     await expect(top.getByRole('button', { name: 'Show all commands' })).toBeVisible();
     await expect(tokenSummary.locator('svg')).toHaveCount(0);
-    await expect(tokenSummary.locator('span').first()).toHaveText('0');
+    await expect(tokenSummary.locator('.composer-token-content > span:not(.composer-token-label)').first()).toHaveText('0 / 200k');
 
     const layout = await page.evaluate(() => {
       const surface = document.querySelector('.composer-editor-surface')!.getBoundingClientRect();

@@ -5,7 +5,7 @@ import { Archive, Bot, BrainIcon, CircleHelp, ImageIcon, Info, LoaderCircle, Rot
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
 import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, getToolConfig, shouldHideToolResult } from '@/modules/chat/tools';
-import { LLMProviderLogo, Shimmer } from '@/shared/ui';
+import { LLMProviderLogo, LiquidGlass, Shimmer } from '@/shared/ui';
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
 import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
@@ -234,14 +234,14 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
               {questionReplies.length > 0 ? (
                 <div className="flex flex-col items-end gap-1">
                   {questionReplies.map((reply, index) => (
-                    <div key={`${reply.question}-${index}`} className="flex flex-col items-end gap-1">
-                      <div className="rounded-xl border border-primary/25 bg-primary/10 px-3 py-2 text-left text-xs text-foreground shadow-sm dark:bg-primary/15">
+                      <div key={`${reply.question}-${index}`} className="flex max-w-full flex-col items-end gap-1">
+                      <LiquidGlass variant="regular" className="transcript-question-card max-w-full text-left text-xs text-foreground">
                         <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-primary">
                           <CircleHelp className="h-3.5 w-3.5" aria-hidden />
                           <span>系统问题</span>
                         </div>
                         <Markdown breaks className="prose prose-xs max-w-none dark:prose-invert">{reply.question}</Markdown>
-                      </div>
+                      </LiquidGlass>
                       <div className="transcript-user-bubble">
                         <div dir="auto" className="break-words text-sm">
                           <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{reply.answer}</Markdown>

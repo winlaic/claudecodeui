@@ -130,6 +130,6 @@ export function projectCodexItem(item: ThreadItem, context: {
   return projected.map((message) => ({ ...message,
     ...(message.kind === 'tool_use' && !(item.type === 'commandExecution' && context.itemPhase) ? { toolResult: projected.find((row) => row.kind === 'tool_result' && row.toolId === message.toolId) } : {}),
     threadId: context.threadId, turnId: context.turnId,
-    nativeItemId: item.id, providerMetadata: metadata,
+    nativeItemId: item.id, providerMetadata: { ...message.providerMetadata, ...metadata },
     ...(item.type === 'agentMessage' ? { delivery: item.delivery } : {}) }));
 }

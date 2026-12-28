@@ -40,3 +40,11 @@ test('ordinary legacy status notes remain ordinary notifications', () => {
   assert.equal(row.summary, 'Turn interrupted');
   assert.equal(row.compact, undefined);
 });
+
+test('native Codex question replies retain their parsed question metadata for the transcript bubble', () => {
+  const questionReplies = [{ questionItemId: 'request-1', question: 'Which option?', answer: 'The first one' }];
+  const text = `<send_user_message_question_reply>\n${JSON.stringify(questionReplies)}\n</send_user_message_question_reply>`;
+  const [row] = projectCodexItem({ type: 'userMessage', id: 'answer', clientId: null, content: [{ type: 'text', text, text_elements: [] }] }, context);
+  assert.deepEqual(row.providerMetadata?.questionReplies, [{ question: 'Which option?', answer: 'The first one' }]);
+  assert.equal(row.content, 'Which option?\nThe first one');
+});

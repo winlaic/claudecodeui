@@ -119,7 +119,8 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
       const hiddenModelWidth = hiddenModel ? hiddenModel.offsetWidth + parseFloat(getComputedStyle(trailing).columnGap) : 0;
       const inlineWidth = layout.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight)
         - attachment.offsetWidth - (trailing.offsetWidth - hiddenModelWidth) - Number.parseFloat(style.columnGap) * 2;
-      latest.current.onExpandedChange(range.getBoundingClientRect().width > inlineWidth);
+      // Require a little slack before collapsing; font and control measurements shift during the layout animation.
+      latest.current.onExpandedChange(range.getBoundingClientRect().width > inlineWidth - 24);
     };
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
     let focusFrame = 0;

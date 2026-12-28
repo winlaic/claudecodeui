@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { Button } from '@/shared/ui';
+import { LiquidGlass, LiquidGlassButton } from '@/shared/ui';
 import type PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
 import { PendingInteractionCardHeader } from '@/modules/chat/composer/PendingInteractionCardHeader';
 import type { PendingCardExpansionMode, PendingPermissionRequest } from '@/shared/types';
@@ -52,7 +52,7 @@ export function PermissionRequestCard({ request, isLatest, pendingPermissionRequ
   const alreadyAllowed = permissionEntry ? getClaudeSettings().allowedTools.includes(permissionEntry) : false;
   const matchingRequestIds = permissionEntry ? pendingPermissionRequests.filter(item =>
     buildClaudeToolPermissionEntry(item.toolName, formatToolInputForDisplay(item.input)) === permissionEntry).map(item => item.requestId) : [request.requestId];
-  return <section role="alert" className="pending-interaction-card permission-request-card" data-permission-id={request.requestId}
+  return <LiquidGlass variant="regular" role="alert" className="pending-interaction-card permission-request-card" data-permission-id={request.requestId}
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
     <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
       icon={<ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" aria-hidden />}>
@@ -82,19 +82,19 @@ export function PermissionRequestCard({ request, isLatest, pendingPermissionRequ
         </details>}
       </div>
       <div className="permission-request-actions">
-        <Button type="button" variant="outline" size="sm" className="permission-request-deny" onClick={() => handlePermissionDecision(request.requestId,
-          { allow: false, message: t('misc.userDeniedTool') })}>{t('agentPrompts.deny', { defaultValue: 'Deny' })}</Button>
-        {alwaysPatterns ? <Button type="button" variant="outline" size="sm"
+        <LiquidGlassButton type="button" variant="glass" size="md" destructive className="permission-request-deny" onClick={() => handlePermissionDecision(request.requestId,
+          { allow: false, message: t('misc.userDeniedTool') })}>{t('agentPrompts.deny', { defaultValue: 'Deny' })}</LiquidGlassButton>
+        {alwaysPatterns ? <LiquidGlassButton type="button" variant="glass" size="md"
           onClick={() => handlePermissionDecision(request.requestId, { allow: true, rememberEntry: 'always' })}>
           {t('agentPrompts.alwaysAllow', { defaultValue: 'Always allow' })}
-        </Button> : rememberable ? <Button type="button" variant="outline" size="sm" disabled={!permissionEntry} onClick={() => {
+        </LiquidGlassButton> : rememberable ? <LiquidGlassButton type="button" variant="glass" size="md" disabled={!permissionEntry} onClick={() => {
           if (permissionEntry && !alreadyAllowed) handleGrantToolPermission({ entry: permissionEntry, toolName: request.toolName });
           handlePermissionDecision(matchingRequestIds, { allow: true, rememberEntry: permissionEntry });
-        }}>{t(alreadyAllowed ? 'agentPrompts.allowSaved' : 'agentPrompts.allowRemember', { defaultValue: alreadyAllowed ? 'Allow (saved)' : 'Allow & remember' })}</Button> : null}
-        <Button type="button" size="sm" onClick={() => handlePermissionDecision(request.requestId, { allow: true })}>
+        }}>{t(alreadyAllowed ? 'agentPrompts.allowSaved' : 'agentPrompts.allowRemember', { defaultValue: alreadyAllowed ? 'Allow (saved)' : 'Allow & remember' })}</LiquidGlassButton> : null}
+        <LiquidGlassButton type="button" variant="filled" size="md" onClick={() => handlePermissionDecision(request.requestId, { allow: true })}>
           {t('agentPrompts.allowOnce', { defaultValue: 'Allow once' })}
-        </Button>
+        </LiquidGlassButton>
       </div>
     </div>
-  </section>;
+  </LiquidGlass>;
 }

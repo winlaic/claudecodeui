@@ -2,6 +2,7 @@ import { useCallback, useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CircleHelp } from 'lucide-react';
 
+import { LiquidGlass } from '@/shared/ui';
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
 import { PendingInteractionCardHeader } from '@/modules/chat/composer/PendingInteractionCardHeader';
 import { useChatSessionBinding } from '@/modules/chat/hooks/useChatSessionBinding';
@@ -44,7 +45,7 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
     input: { questions: message.questions.map((question) => ({ question: question.question, options: question.options.map((label) => ({ label })) })) },
   }), [message.messageId, message.questions]);
   const busy = submittedMessage === message || message.status === 'submitting';
-  return <section className="pending-interaction-card async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
+  return <LiquidGlass variant="regular" className="pending-interaction-card async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
     <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
@@ -70,7 +71,7 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
       {!isSessionBound && <p role="alert" className="px-2 py-1 text-xs text-destructive">{t('input.routeSessionUnresolved')}</p>}
       {message.error && <p role="alert" className="px-2 py-1 text-xs text-destructive">{message.error}</p>}
     </div>
-  </section>;
+  </LiquidGlass>;
 }
 
 /** ComposerTranscriptOverlay places these independent question forms in its shared pending-interaction viewport. */

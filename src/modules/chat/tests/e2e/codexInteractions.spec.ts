@@ -90,7 +90,9 @@ test('real web entry steers one turn and restores asynchronous answers across re
   const starts = rpcCalls().filter((call) => call.method === 'turn/start');
   expect(starts[1].params.threadId).toBe(starts[0].params.threadId);
   expect(starts[1].params.input[0].text).toContain('<send_user_message_question_reply>');
-  await expect(page.getByText('Output label?\ncustom output label', { exact: true })).toBeVisible();
+  await expect(page.getByText('Output label?', { exact: true })).toBeVisible();
+  await expect(page.getByText('custom output label', { exact: true })).toBeVisible();
+  await page.screenshot({ path: 'tmp/transcript-question-reply-glisse.png' });
   expect(await page.locator('body').innerText()).not.toContain('<send_user_message_question_reply>');
   await secondTab.reload();
   await expect(secondTab.locator('[data-question-id]')).toHaveCount(0);

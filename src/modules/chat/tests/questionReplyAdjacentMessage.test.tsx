@@ -25,5 +25,5 @@ test('separates a plain question reply recorded as adjacent assistant and user m
   const answerBubble = document.querySelector('.transcript-user-bubble');
   assert.ok(answerBubble);
   assert.equal(answerBubble.querySelector('.rounded-xl'), null);
-  assert.ok(answerBubble.parentElement?.querySelector('.rounded-xl'));
+  assert.ok(answerBubble.parentElement?.querySelector('.transcript-question-card'));
 });

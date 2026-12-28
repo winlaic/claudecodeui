@@ -1,4 +1,4 @@
-/* Queue cards share question-card material; their status and actions keep their own semantics. */
+/* The queue and interaction cards share Glisse's regular glass with distinct, concise status hierarchy. */
 .composer-pending-card { --queue-accent: var(--primary); }
 
 /* Queue cards follow the composer frame instead of the wider transcript column. */
@@ -6,16 +6,26 @@
 
 .composer-pending-card[data-failed="true"] {
   --queue-accent: 0 67% 52%;
-  border-color: hsl(var(--queue-accent) / 0.22);
+  --lg-glass: color-mix(in srgb, var(--lg-destructive) 8%, var(--lg-glass));
+  border-color: color-mix(in srgb, var(--lg-destructive) 30%, var(--lg-edge));
 }
 
 .dark .composer-pending-card[data-failed="true"] { --queue-accent: 0 78% 74%; }
 
 .submission-queue-status { color: hsl(var(--queue-accent)); }
 
+.submission-queue-header {
+  min-height: 40px;
+  padding: 4px 8px 4px 12px;
+}
+
+.submission-queue-action.lg-button[data-icon="only"] {
+  border-radius: 50%;
+}
+
 .submission-queue-body {
-  border-top: 1px solid hsl(var(--queue-accent) / 0.1);
-  padding: 10px 14px 12px;
+  border-top: 1px solid var(--lg-edge);
+  padding: 10px 12px 12px;
 }
 
 .composer-pending-card[data-failed="true"] [role="status"] { color: hsl(var(--queue-accent) / 0.9); }

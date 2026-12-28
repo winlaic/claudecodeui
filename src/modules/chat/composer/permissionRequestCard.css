@@ -42,12 +42,10 @@
   padding: 0 14px 12px;
 }
 .permission-request-actions button {
-  height: 32px;
-  border-radius: 10px;
+  min-height: 40px;
+  border-radius: 20px;
   font-size: 12px;
 }
 .permission-request-actions .permission-request-deny {
-  border-color: hsl(var(--destructive) / 0.18);
-  background: hsl(var(--destructive) / 0.04);
-  color: hsl(var(--destructive));
+  --lg-tint: var(--lg-destructive);
 }
