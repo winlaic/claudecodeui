@@ -2376,5 +2376,5 @@ export type SessionNotificationRecord = SessionNotificationNotice & { sequence: 
 /** One authenticated newest-first notification history page. */
 export type SessionNotificationHistoryPage = { notifications: SessionNotificationRecord[]; total?: number; hasMore: boolean; nextCursor?: number };
 
-/** Workspace navigation renders this notification action beside, or grouped with, the current view. */
+/** Workspace navigation renders this action beside the current view; open tracks display intent even when the list is empty. */
 export type WorkspaceNotificationAction = { count: number; label: string; open: boolean; onToggle: () => void };

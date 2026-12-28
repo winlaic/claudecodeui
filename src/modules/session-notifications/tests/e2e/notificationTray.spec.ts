@@ -219,4 +219,13 @@ for (const width of [320, 390, 820, 1440]) for (const theme of ['light', 'dark']
   await expect(header.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
   await expect(tray).toHaveCount(0);
   await expect(page.getByText('All caught up', { exact: true })).toHaveCount(0);
+  const emptyBell = header.getByRole('button', { name: 'Notifications', exact: true });
+  await expect(emptyBell).toHaveAttribute('aria-pressed', String(autoExpand));
+  await emptyBell.click();
+  await expect(emptyBell).toHaveAttribute('aria-pressed', String(!autoExpand));
+  await expect(emptyBell.locator(autoExpand ? '.workspace-notification-outline' : '.workspace-notification-solid')).toHaveCSS('opacity', '1');
+  await expect(tray).toHaveCount(0);
+  await emptyBell.click();
+  await expect(emptyBell).toHaveAttribute('aria-pressed', String(autoExpand));
+  await expect(tray).toHaveCount(0);
 });

@@ -135,3 +135,33 @@ test('a fresh notice enters from the right in the unified tray, without a second
   expect(document.querySelector('[data-notification-id="run-103"]')?.classList.contains('is-transient')).toBe(true);
   expect(document.querySelector('.session-notifications')).toBeNull();
 });
+
+for (const autoExpand of [true, false]) test(`an empty tray can be toggled and controls the next notification (autoExpand=${autoExpand})`, async () => {
+  records = [];
+  requests.preferences.mockResolvedValue({ ok: true, json: async () => ({ success: true, preferences: { autoExpand } }) });
+  render(<SessionNotificationsProvider subscribe={subscribe} onOpen={vi.fn()}>
+    <NotificationTray>{action => <button data-notification-trigger aria-pressed={action.open} onClick={action.onToggle}>Notices</button>}</NotificationTray>
+  </SessionNotificationsProvider>);
+  await act(async () => {});
+  const bell = screen.getByRole('button', { name: 'Notices' });
+  expect(bell.getAttribute('aria-pressed')).toBe(String(autoExpand));
+  fireEvent.click(bell);
+  expect(bell.getAttribute('aria-pressed')).toBe(String(!autoExpand));
+  expect(screen.queryByRole('region')).toBeNull();
+  if (autoExpand) fireEvent.click(bell);
+  expect(bell.getAttribute('aria-pressed')).toBe('true');
+  records = [record(103)];
+  await act(async () => emit({ kind: 'session_notification', notice: records[0] }));
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+  records = [];
+  await act(async () => emit({ kind: 'notification_history_changed' }));
+  await waitFor(() => expect(screen.queryByRole('region')).toBeNull());
+  expect(bell.getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(bell);
+  records = [record(104)];
+  await act(async () => emit({ kind: 'session_notification', notice: records[0] }));
+  expect(bell.getAttribute('aria-pressed')).toBe('false');
+  expect(screen.queryByRole('region')).toBeNull();
+  fireEvent.click(bell);
+  await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+});

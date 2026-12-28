@@ -23,7 +23,9 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
   // Manual changes last only for this page load; initial visibility follows the saved preference.
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
   const expanded = manualOpen ?? actions?.autoExpand ?? true;
-  const open = (actions?.preferencesReady ?? true) && expanded && history.items.length > 0;
+  // The bell controls future arrivals too; an empty history hides only the panel, not the selected state.
+  const enabled = (actions?.preferencesReady ?? true) && expanded;
+  const open = enabled && history.items.length > 0;
   // Retain the cards only long enough for the closing animation.
   const [present, setPresent] = useState(false);
   // Only fresh live occurrences enter from the right; opening existing history does not replay arrivals.
@@ -69,7 +71,7 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
   }, [open]);
   useLayoutEffect(() => {
     root.current?.querySelectorAll<HTMLButtonElement>('[data-notification-trigger]').forEach(button => {
-      button.setAttribute('aria-expanded', String(open)); button.setAttribute('aria-controls', id);
+      button.setAttribute('aria-expanded', String(enabled)); button.setAttribute('aria-controls', id);
     });
   });
   useLayoutEffect(() => {
@@ -184,7 +186,7 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
     return () => { resize.disconnect(); observer.disconnect(); };
   }, [open, history.hasMore, history.loading, history.error, loadMore]);
   return <div ref={root} className="workspace-notifications" data-notifications-open={open || undefined}>
-    {children({ count: history.total, label: t('notifications.center.title'), open, onToggle: () => setManualOpen(!expanded) })}
+    {children({ count: history.total, label: t('notifications.center.title'), open: enabled, onToggle: () => setManualOpen(!expanded) })}
     {(open || present) && <div ref={panel} id={id} popover="manual" role="region" aria-label={t('notifications.center.title')}
       inert={!open} className="notification-tray" data-closing={!open || undefined}>
       <ScrollArea className="notification-tray-scroll">
