@@ -35,7 +35,7 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   // A submit remains disabled before its acknowledgement reaches this tab;
   // the backend reservation handles submissions from other tabs as well.
   const [submittedMessage, setSubmittedMessage] = useState<AsyncQuestionMessage | null>(null);
-  // Header navigation and the answer form share one active step, including direct jumps.
+  // Footer navigation and the answer form share one active step, including direct jumps.
   const [selectedStep, setSelectedStep] = useState(0);
   const currentStep = Math.min(selectedStep, Math.max(0, message.questions.length - 1));
   const navigationRef = useRef<HTMLElement>(null);
@@ -47,14 +47,17 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
       if (!current) return;
       const bounds = navigation.getBoundingClientRect();
       const button = current.getBoundingClientRect();
-      if (button.right > bounds.right) navigation.scrollLeft += button.right - bounds.right;
-      else if (button.left < bounds.left) navigation.scrollLeft += button.left - bounds.left;
+      const style = getComputedStyle(navigation);
+      const left = bounds.left + navigation.clientLeft + Number.parseFloat(style.paddingLeft);
+      const right = bounds.left + navigation.clientLeft + navigation.clientWidth - Number.parseFloat(style.paddingRight);
+      if (button.right > right) navigation.scrollLeft += Math.ceil(button.right - right);
+      else if (button.left < left) navigation.scrollLeft -= Math.ceil(left - button.left);
     };
     fit();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
     observer?.observe(navigation);
     return () => observer?.disconnect();
-  }, [currentStep, message.questions.length]);
+  }, [currentStep, message.questions.length, expanded]);
   // Restore once per keyed question card; later status updates cannot replace edits.
   const [answers, setAnswers] = useState(() => readAnswers(storageKey, message.answers ?? message.questions.map(() => '')));
   const onChange = useCallback((answers: string[]) => {
@@ -71,15 +74,6 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
     <Collapsible open={expanded}>
     <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
-      actions={message.questions.length > 1 && <nav ref={navigationRef} className="question-step-navigation" aria-label={t('asyncQuestions.navigation', { defaultValue: 'Questions' })}>
-        {message.questions.map((question, index) => {
-          const answered = Boolean(answers[index]?.trim());
-          const label = `${t('asyncQuestions.questionNumber', { number: index + 1, defaultValue: `Question ${index + 1}` })}: ${question.question} — ${t(answered ? 'asyncQuestions.answered' : 'asyncQuestions.unanswered', { defaultValue: answered ? 'Answered' : 'Unanswered' })}`;
-          return <button key={question.id} type="button" className="question-step-button" aria-label={label} title={label}
-            aria-current={index === currentStep ? 'step' : undefined} data-answered={answered}
-            onClick={() => { setSelectedStep(index); setExpansionMode('expanded'); }} />;
-        })}
-      </nav>}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <p id={titleId} className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-foreground">{message.questions[currentStep]?.question}</p>
@@ -89,6 +83,15 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
     <div className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
         <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers}
+          footerNavigation={message.questions.length > 1 && <nav ref={navigationRef} className="question-step-navigation" aria-label={t('asyncQuestions.navigation', { defaultValue: 'Questions' })}>
+            {message.questions.map((question, index) => {
+              const answered = Boolean(answers[index]?.trim());
+              const label = `${t('asyncQuestions.questionNumber', { number: index + 1, defaultValue: `Question ${index + 1}` })}: ${question.question} — ${t(answered ? 'asyncQuestions.answered' : 'asyncQuestions.unanswered', { defaultValue: answered ? 'Answered' : 'Unanswered' })}`;
+              return <button key={question.id} type="button" className="question-step-button" aria-label={label} title={label}
+                aria-current={index === currentStep ? 'step' : undefined} data-answered={answered}
+                onClick={() => setSelectedStep(index)} />;
+            })}
+          </nav>}
           step={currentStep} onStepChange={setSelectedStep} onDecision={(_id, decision) => {
           if (!decision.allow) return;
           if (busy || !isConnected || !isCurrentSession(message.sessionId)) return;

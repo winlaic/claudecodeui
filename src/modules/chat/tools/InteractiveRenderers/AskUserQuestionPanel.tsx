@@ -26,9 +26,10 @@ const wantsLabelLists = (context: unknown): boolean =>
 export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   /** Async cards keep editable answers separate from the composer and never focus themselves. */
   asyncAnswers?: { values: string[]; onChange(answers: string[]): void };
-  /** Async cards share their active step with the header navigation. */
+  /** Async cards share their active step with the footer navigation. */
   step?: number;
   onStepChange?: (step: number) => void;
+  footerNavigation?: React.ReactNode;
 }> = ({
   request,
   agentLabel,
@@ -36,13 +37,14 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   asyncAnswers,
   step,
   onStepChange,
+  footerNavigation,
 }) => {
   const { t } = useTranslation();
   const input = request.input as { questions?: Question[] } | undefined;
   const questions: Question[] = input?.questions ?? NO_QUESTIONS;
   const answersAsLabelLists = wantsLabelLists(request.context);
 
-  // Standalone provider forms own navigation; asynchronous cards control it from their header.
+  // Standalone provider forms own navigation; asynchronous cards control it from their footer.
   const [localStep, setLocalStep] = useState(0);
   const currentStep = Math.min(step ?? localStep, Math.max(0, questions.length - 1));
   const setCurrentStep = useCallback((next: number) => {
@@ -374,6 +376,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
         {/* Footer — compact */}
         <div className={asyncAnswers ? 'async-question-footer' : 'flex items-center justify-between gap-2 border-t border-gray-100 bg-gray-50/50 px-4 py-2 dark:border-gray-700/50 dark:bg-gray-800/50'}>
+          {footerNavigation}
           {!asyncAnswers && <button
             type="button"
             onClick={handleSkip}
@@ -385,7 +388,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
             <span className="ml-1 text-[9px] text-gray-300 dark:text-gray-600">Esc</span>
           </button>}
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {!isSingle && !isFirst && (
               <LiquidGlassButton type="button" size="md" variant="glass" className="async-question-secondary" onClick={() => setCurrentStep(currentStep - 1)}>
                 <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>

@@ -53,6 +53,14 @@ for (const theme of ['light', 'dark'] as const) test(`question navigation preser
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(350);
     await expect(steps.nth(2)).toBeInViewport({ ratio: 1 });
+    expect(await navigation.evaluate(element => {
+      const footer = element.closest('.async-question-footer')!;
+      const rect = element.getBoundingClientRect();
+      const back = footer.querySelector('.async-question-secondary')!.getBoundingClientRect();
+      const bounds = footer.getBoundingClientRect();
+      return Math.abs(rect.left - bounds.left - Number.parseFloat(getComputedStyle(footer).paddingLeft)) < 1
+        && rect.right <= back.left && Math.abs((rect.top + rect.bottom - back.top - back.bottom) / 2) < 1;
+    })).toBe(true);
     expect(await card.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: `tmp/question-navigation-${theme}-${width}.png` });
   }
@@ -62,6 +70,8 @@ for (const theme of ['light', 'dark'] as const) test(`question navigation preser
   await expect(steps.nth(0)).toHaveAttribute('data-answered', 'false');
   await card.getByRole('button', { name: 'Collapse', exact: true }).click();
   await expect(card.getByRole('textbox')).toBeHidden();
+  await expect(navigation).toBeHidden();
+  await card.getByRole('button', { name: 'Expand', exact: true }).click();
   await steps.nth(2).click();
   await expect(card.getByRole('textbox')).toHaveValue('Check the browser and unit tests');
   const many = { ...message, questions: Array.from({ length: 12 }, (_, index) => ({ id: `question-${index}`, question: `Question ${index + 1}`, options: [] })) };

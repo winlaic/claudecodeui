@@ -39,6 +39,7 @@ describe('asynchronous questions beside the real composer controls', () => {
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
     expect(steps[0].dataset.answered).toBe('false');
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
     fireEvent.click(steps[0]);
     expect(screen.getByRole('textbox')).toBeTruthy();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Revised first answer' } });
