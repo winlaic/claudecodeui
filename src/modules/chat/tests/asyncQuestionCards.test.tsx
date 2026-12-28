@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
@@ -15,6 +15,59 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('asynchronous questions beside the real composer controls', () => {
+  it('jumps between questions, tracks edited answers and submits them in question order', () => {
+    const sendMessage = vi.fn();
+    const group = message([]);
+    group.questions.push({ id: 'second', question: 'Second question?', options: ['Choice A', 'Choice B'] }, { id: 'third', question: 'Third question?', options: [] });
+    const view = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
+    const steps = within(screen.getByRole('navigation', { name: 'Questions' })).getAllByRole('button');
+    expect(steps[0].getAttribute('aria-current')).toBe('step');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'First answer' } });
+    expect(steps[0].dataset.answered).toBe('true');
+    fireEvent.click(steps[2]);
+    expect(steps[2].getAttribute('aria-current')).toBe('step');
+    expect(screen.getByRole('textbox', { name: 'Third question?' })).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Submit' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    expect(sendMessage).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Third answer' } });
+    fireEvent.click(steps[1]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Choice B' }));
+    expect(steps[1].dataset.answered).toBe('true');
+    fireEvent.click(steps[0]);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('First answer');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '   ' } });
+    expect(steps[0].dataset.answered).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+    fireEvent.click(steps[0]);
+    expect(screen.getByRole('textbox')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Revised first answer' } });
+    view.unmount();
+    render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
+    const restored = within(screen.getByRole('navigation', { name: 'Questions' })).getAllByRole('button');
+    expect(restored.every(button => button.dataset.answered === 'true')).toBe(true);
+    fireEvent.click(restored[1]);
+    expect((screen.getByRole('radio', { name: 'Choice B' }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
+    expect((screen.getByRole('radio', { name: 'Choice B' }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole('radio', { name: 'Choice B' }));
+    fireEvent.click(restored[2]);
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('Third answer');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(sendMessage.mock.calls[0][0].answers).toEqual(['Revised first answer', 'Choice B', 'Third answer']);
+  });
+
+  it('keeps navigation within range when the pending question list becomes shorter', () => {
+    const group = message([]);
+    group.questions.push({ id: 'second', question: 'Second question?', options: [] });
+    const props = { boundSessionId: 'question-session', sendMessage: vi.fn() };
+    const view = render(<AsyncQuestionCards {...props} questions={[group]} />);
+    fireEvent.click(within(screen.getByRole('navigation')).getAllByRole('button')[1]);
+    view.rerender(<AsyncQuestionCards {...props} questions={[{ ...group, questions: group.questions.slice(0, 1) }]} />);
+    expect(screen.getByRole('textbox', { name: 'Which approach?' })).toBeTruthy();
+    expect(screen.queryByRole('navigation')).toBeNull();
+  });
+
   it.each([
     { routeSessionId: 'next-session', boundSessionId: 'question-session' },
     { routeSessionId: 'next-session', boundSessionId: null },

@@ -25,25 +25,33 @@ const wantsLabelLists = (context: unknown): boolean =>
  */
 export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   /** Async cards keep editable answers separate from the composer and never focus themselves. */
-  asyncAnswers?: { initial: string[]; onChange(answers: string[]): void };
-  /** Async card heading follows the active question while the form advances. */
-  onCurrentQuestionChange?: (question: string, index: number, total: number) => void;
+  asyncAnswers?: { values: string[]; onChange(answers: string[]): void };
+  /** Async cards share their active step with the header navigation. */
+  step?: number;
+  onStepChange?: (step: number) => void;
 }> = ({
   request,
   agentLabel,
   onDecision,
   asyncAnswers,
-  onCurrentQuestionChange,
+  step,
+  onStepChange,
 }) => {
   const { t } = useTranslation();
   const input = request.input as { questions?: Question[] } | undefined;
   const questions: Question[] = input?.questions ?? NO_QUESTIONS;
   const answersAsLabelLists = wantsLabelLists(request.context);
 
-  const [currentStep, setCurrentStep] = useState(0);
+  // Standalone provider forms own navigation; asynchronous cards control it from their header.
+  const [localStep, setLocalStep] = useState(0);
+  const currentStep = Math.min(step ?? localStep, Math.max(0, questions.length - 1));
+  const setCurrentStep = useCallback((next: number) => {
+    if (onStepChange) onStepChange(next);
+    else setLocalStep(next);
+  }, [onStepChange]);
   const [selections, setSelections] = useState<Map<number, Set<string>>>(() => new Map());
-  // Keep editable answers mounted across collapse and initialize from saved drafts.
-  const [otherTexts, setOtherTexts] = useState<Map<number, string>>(() => new Map(asyncAnswers?.initial.map((answer, index) => [index, answer]) ?? []));
+  // Standalone forms retain custom answers; asynchronous cards own their persisted answer values.
+  const [otherTexts, setOtherTexts] = useState<Map<number, string>>(() => new Map());
   const [otherActive, setOtherActive] = useState<Map<number, boolean>>(() => new Map());
   const [mounted, setMounted] = useState(false);
 
@@ -69,11 +77,12 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   }, [otherActive, currentStep, asyncAnswers]);
 
   const setOtherText = useCallback((qIdx: number, text: string) => {
+    if (asyncAnswers) {
+      asyncAnswers.onChange(questions.map((_, index) => index === qIdx ? text : asyncAnswers.values[index] ?? ''));
+      return;
+    }
     const next = new Map(otherTexts).set(qIdx, text);
     setOtherTexts(next);
-    // Persist actual edits only. An untouched form in another tab must not
-    // overwrite a newer draft when history or submission status is refreshed.
-    asyncAnswers?.onChange(questions.map((_, index) => next.get(index) ?? ''));
   }, [otherTexts, questions, asyncAnswers]);
 
   const toggleOption = useCallback((qIdx: number, label: string, multiSelect: boolean) => {
@@ -129,7 +138,9 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
   const handleSubmit = useCallback(() => {
     if (asyncAnswers) {
-      onDecision(request.requestId, { allow: true, updatedInput: { answers: questions.map((_, index) => (otherTexts.get(index) ?? '').trim()) } });
+      const answers = questions.map((_, index) => (asyncAnswers.values[index] ?? '').trim());
+      if (answers.some(answer => !answer)) return;
+      onDecision(request.requestId, { allow: true, updatedInput: { answers } });
       return;
     }
     if (answersAsLabelLists) {
@@ -137,7 +148,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
       return;
     }
     onDecision(request.requestId, { allow: true, updatedInput: { ...input, answers: buildAnswers() } });
-  }, [onDecision, request.requestId, input, buildAnswers, buildLabelLists, answersAsLabelLists, asyncAnswers, questions, otherTexts]);
+  }, [onDecision, request.requestId, input, buildAnswers, buildLabelLists, answersAsLabelLists, asyncAnswers, questions]);
 
   // Claude carries on without answers; a dismissed OpenCode question is
   // rejected, which ends that turn as OpenCode's own Dismiss does.
@@ -180,7 +191,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
       e.preventDefault();
       const isLast = currentStep === questions.length - 1;
       if (isLast) handleSubmit();
-      else setCurrentStep(s => s + 1);
+      else setCurrentStep(currentStep + 1);
       return;
     }
 
@@ -191,11 +202,10 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
       handleSkip();
       return;
     }
-  }, [currentStep, questions, toggleOption, toggleOther, handleSubmit, handleSkip, asyncAnswers]);
+  }, [currentStep, questions, toggleOption, toggleOther, handleSubmit, handleSkip, asyncAnswers, setCurrentStep]);
 
   const total = questions.length;
   const q = questions[currentStep];
-  useEffect(() => { if (asyncAnswers && q) onCurrentQuestionChange?.(q.question, currentStep, total); }, [asyncAnswers, currentStep, onCurrentQuestionChange, q, total]);
   if (questions.length === 0) return null;
 
   const isSingle = total === 1;
@@ -213,7 +223,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
         {option.description && <span className="block text-xs leading-4 text-muted-foreground">{option.description}</span>}
       </span>
     </label>)}
-  </div> : <RadioGroup aria-label={q.question} className="async-question-options" value={Array.from(selected)[0] ?? null}
+  </div> : <RadioGroup aria-label={q.question} className="async-question-options" value={asyncAnswers ? asyncAnswers.values[currentStep] ?? null : Array.from(selected)[0] ?? null}
     onValueChange={value => toggleOption(currentStep, value, false)} items={q.options.map(option => ({ value: option.label, label: <span className="min-w-0 flex-1">
       <span className="block text-[13px] font-medium leading-5 text-foreground">{option.label}</span>
       {option.description && <span className="block text-xs leading-4 text-muted-foreground">{option.description}</span>}
@@ -338,14 +348,14 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
                   <textarea
                     ref={otherInputRef}
                     aria-label={q.question}
-                    value={otherTexts.get(currentStep) || ''}
+                    value={asyncAnswers ? asyncAnswers.values[currentStep] ?? '' : otherTexts.get(currentStep) || ''}
                     onChange={(e) => setOtherText(currentStep, e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         if (e.shiftKey) return;
                         e.preventDefault();
                         if (asyncAnswers || isLast) handleSubmit();
-                        else setCurrentStep(s => s + 1);
+                        else setCurrentStep(currentStep + 1);
                       }
                       // Prevent container keydown from firing
                       e.stopPropagation();
@@ -377,7 +387,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
           <div className="flex items-center gap-1.5">
             {!isSingle && !isFirst && (
-              <LiquidGlassButton type="button" size="md" variant="glass" className="async-question-secondary" onClick={() => setCurrentStep(s => s - 1)}>
+              <LiquidGlassButton type="button" size="md" variant="glass" className="async-question-secondary" onClick={() => setCurrentStep(currentStep - 1)}>
                 <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
@@ -387,12 +397,12 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
             {isLast ? (
               <LiquidGlassButton type="button" size="md" variant="filled" onClick={handleSubmit}
-                disabled={asyncAnswers ? questions.some((_, index) => !(otherTexts.get(index) ?? '').trim()) : !hasCurrentSelection && !Object.keys(buildAnswers()).length}>
+                disabled={asyncAnswers ? questions.some((_, index) => !(asyncAnswers.values[index] ?? '').trim()) : !hasCurrentSelection && !Object.keys(buildAnswers()).length}>
                 {asyncAnswers ? t('chat:asyncQuestions.submit', { defaultValue: 'Submit' }) : 'Submit'}
                 {!asyncAnswers && <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>}
               </LiquidGlassButton>
             ) : (
-              <LiquidGlassButton type="button" size="md" variant="filled" onClick={() => setCurrentStep(s => s + 1)}>
+              <LiquidGlassButton type="button" size="md" variant="filled" onClick={() => setCurrentStep(currentStep + 1)}>
                 Next
                 {!asyncAnswers && <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>}
               </LiquidGlassButton>

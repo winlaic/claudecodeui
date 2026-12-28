@@ -678,6 +678,10 @@
     "close": "关闭"
   },
   "asyncQuestions": {
+    "navigation": "题目导航",
+    "questionNumber": "第 {{number}} 题",
+    "answered": "已回答",
+    "unanswered": "未回答",
     "showAll": "显示待答问题（{{count}}）",
     "hideAll": "隐藏待答问题（{{count}}）",
     "pending": "{{count}} 道待答题",

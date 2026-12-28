@@ -1,6 +1,6 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CircleHelp } from 'lucide-react';
+import { Check, CircleHelp } from 'lucide-react';
 
 import { Collapsible, CollapsibleContent, LiquidGlass } from '@/shared/ui';
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
@@ -35,18 +35,34 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   // A submit remains disabled before its acknowledgement reaches this tab;
   // the backend reservation handles submissions from other tabs as well.
   const [submittedMessage, setSubmittedMessage] = useState<AsyncQuestionMessage | null>(null);
-  // The outer disclosure owns the question heading while the inner form advances between questions.
-  const [activeQuestion, setActiveQuestion] = useState({ question: message.questions[0]?.question ?? '', index: 0, total: message.questions.length });
-  const onCurrentQuestionChange = useCallback((question: string, index: number, total: number) => {
-    setActiveQuestion(previous => previous.question === question && previous.index === index && previous.total === total
-      ? previous : { question, index, total });
-  }, []);
+  // Header navigation and the answer form share one active step, including direct jumps.
+  const [selectedStep, setSelectedStep] = useState(0);
+  const currentStep = Math.min(selectedStep, Math.max(0, message.questions.length - 1));
+  const navigationRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const navigation = navigationRef.current;
+    if (!navigation) return;
+    const fit = () => {
+      const current = navigation.querySelector<HTMLElement>('[aria-current="step"]');
+      if (!current) return;
+      const bounds = navigation.getBoundingClientRect();
+      const button = current.getBoundingClientRect();
+      if (button.right > bounds.right) navigation.scrollLeft += button.right - bounds.right;
+      else if (button.left < bounds.left) navigation.scrollLeft += button.left - bounds.left;
+    };
+    fit();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(fit);
+    observer?.observe(navigation);
+    return () => observer?.disconnect();
+  }, [currentStep, message.questions.length]);
   // Restore once per keyed question card; later status updates cannot replace edits.
-  const [initial] = useState(() => readAnswers(storageKey, message.answers ?? message.questions.map(() => '')));
+  const [answers, setAnswers] = useState(() => readAnswers(storageKey, message.answers ?? message.questions.map(() => '')));
   const onChange = useCallback((answers: string[]) => {
+    setAnswers(answers);
+    // Persist edits only; an untouched tab must not overwrite another tab's newer draft.
     try { localStorage.setItem(storageKey, JSON.stringify(answers)); } catch { /* The mounted form still retains its answers. */ }
   }, [storageKey]);
-  const asyncAnswers = useMemo(() => ({ initial, onChange }), [initial, onChange]);
+  const asyncAnswers = useMemo(() => ({ values: answers, onChange }), [answers, onChange]);
   const request = useMemo<PendingPermissionRequest>(() => ({ requestId: message.messageId, toolName: 'AskUserQuestion',
     input: { questions: message.questions.map((question) => ({ question: question.question, options: question.options.map((label) => ({ label })) })) },
   }), [message.messageId, message.questions]);
@@ -55,17 +71,27 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
     <Collapsible open={expanded}>
     <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
+      actions={message.questions.length > 1 && <nav ref={navigationRef} className="question-step-navigation" aria-label={t('asyncQuestions.navigation', { defaultValue: 'Questions' })}>
+        {message.questions.map((question, index) => {
+          const answered = Boolean(answers[index]?.trim());
+          const label = `${t('asyncQuestions.questionNumber', { number: index + 1, defaultValue: `Question ${index + 1}` })}: ${question.question} — ${t(answered ? 'asyncQuestions.answered' : 'asyncQuestions.unanswered', { defaultValue: answered ? 'Answered' : 'Unanswered' })}`;
+          return <button key={question.id} type="button" className="question-step-button" aria-label={label} title={label}
+            aria-current={index === currentStep ? 'step' : undefined} data-answered={answered}
+            onClick={() => { setSelectedStep(index); setExpansionMode('expanded'); }}>
+            <span>{index + 1}</span>{answered && <Check className="question-step-check" aria-hidden />}
+          </button>;
+        })}
+      </nav>}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        <p id={titleId} className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-foreground">{activeQuestion.question}</p>
-        {activeQuestion.total > 1 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{activeQuestion.index + 1}/{activeQuestion.total}</span>}
+        <p id={titleId} className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-foreground">{message.questions[currentStep]?.question}</p>
       </div>
     </PendingInteractionCardHeader>
     <CollapsibleContent id={bodyId} className="async-question-reveal" aria-hidden={!expanded} inert={!expanded}>
     <div className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
         <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers}
-          onCurrentQuestionChange={onCurrentQuestionChange} onDecision={(_id, decision) => {
+          step={currentStep} onStepChange={setSelectedStep} onDecision={(_id, decision) => {
           if (!decision.allow) return;
           if (busy || !isConnected || !isCurrentSession(message.sessionId)) return;
           setSubmittedMessage(message);

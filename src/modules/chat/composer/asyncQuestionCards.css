@@ -66,6 +66,74 @@
   outline-offset: -2px;
 }
 
+.pending-interaction-card-heading {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+}
+
+.pending-interaction-card-heading > .async-question-card-header {
+  flex: 1;
+  min-width: 0;
+}
+
+.pending-interaction-card-heading > .async-question-card-action { margin-inline-end: 10px; }
+
+.question-step-navigation {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  gap: 4px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.question-step-button {
+  position: relative;
+  display: flex;
+  flex: 0 0 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--lg-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+}
+
+.question-step-button[aria-current='step'] {
+  border-color: color-mix(in srgb, var(--lg-fill) 45%, transparent);
+  background: color-mix(in srgb, var(--lg-fill) 12%, transparent);
+  color: var(--lg-fill);
+  font-weight: 600;
+}
+
+.question-step-button[data-answered='true'] { color: var(--lg-foreground); }
+
+.question-step-check {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  color: var(--lg-fill);
+  stroke-width: 3;
+}
+
+.question-step-button:focus-visible {
+  outline: 2px solid var(--lg-ring);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .question-step-button:hover { background: var(--lg-hover); }
+}
+
 .async-question-card-body {
   margin-top: 4px;
   max-height: min(24rem, 40dvh);
