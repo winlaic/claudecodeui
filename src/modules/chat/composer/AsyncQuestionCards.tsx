@@ -35,6 +35,12 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   // A submit remains disabled before its acknowledgement reaches this tab;
   // the backend reservation handles submissions from other tabs as well.
   const [submittedMessage, setSubmittedMessage] = useState<AsyncQuestionMessage | null>(null);
+  // The outer disclosure owns the question heading while the inner form advances between questions.
+  const [activeQuestion, setActiveQuestion] = useState({ question: message.questions[0]?.question ?? '', index: 0, total: message.questions.length });
+  const onCurrentQuestionChange = useCallback((question: string, index: number, total: number) => {
+    setActiveQuestion(previous => previous.question === question && previous.index === index && previous.total === total
+      ? previous : { question, index, total });
+  }, []);
   // Restore once per keyed question card; later status updates cannot replace edits.
   const [initial] = useState(() => readAnswers(storageKey, message.answers ?? message.questions.map(() => '')));
   const onChange = useCallback((answers: string[]) => {
@@ -50,15 +56,14 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
     <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
       <div className="min-w-0 flex-1">
-        <p id={titleId} className="text-xs font-medium text-foreground">
-          {t('asyncQuestions.pending', { count: message.questions.length, defaultValue: '{{count}} questions awaiting your answer' })}
-        </p>
-        {!expanded && <p className="truncate text-xs text-muted-foreground">{message.questions[0]?.question}</p>}
+        <p id={titleId} className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-foreground">{activeQuestion.question}</p>
+        {activeQuestion.total > 1 && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{activeQuestion.index + 1}/{activeQuestion.total}</span>}
       </div>
     </PendingInteractionCardHeader>
     <div id={bodyId} hidden={!expanded} className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
-        <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers} onDecision={(_id, decision) => {
+        <AskUserQuestionPanel request={request} agentLabel="Codex" asyncAnswers={asyncAnswers}
+          onCurrentQuestionChange={onCurrentQuestionChange} onDecision={(_id, decision) => {
           if (!decision.allow) return;
           if (busy || !isConnected || !isCurrentSession(message.sessionId)) return;
           setSubmittedMessage(message);

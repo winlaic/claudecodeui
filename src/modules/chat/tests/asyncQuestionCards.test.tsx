@@ -47,7 +47,7 @@ describe('asynchronous questions beside the real composer controls', () => {
     await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)); });
     expect(document.activeElement).toBe(draft);
     const answer = screen.getByRole('textbox', { name: 'Which approach?' });
-    fireEvent.click(screen.getByRole('button', { name: /Recommended/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Recommended/ }));
     expect((answer as HTMLInputElement).value).toBe('Recommended');
     expect(sendMessage).not.toHaveBeenCalled();
     fireEvent.change(answer, { target: { value: 'Recommended with my revision' } });
@@ -67,9 +67,11 @@ describe('asynchronous questions beside the real composer controls', () => {
     const group = message([]);
     group.questions.push({ id: 'second', question: 'Any constraints?', options: [] });
     const view = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
+    expect(view.container.querySelector('.async-question-card-header')?.textContent).toContain('Which approach?');
     expect(screen.queryByRole('button', { name: /Other/ })).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: 'Which approach?' }), { target: { value: 'My approach' } });
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(view.container.querySelector('.async-question-card-header')?.textContent).toContain('Any constraints?');
     fireEvent.change(screen.getByRole('textbox', { name: 'Any constraints?' }), { target: { value: 'Keep the architecture' } });
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
     expect(screen.queryByRole('textbox')).toBeNull();

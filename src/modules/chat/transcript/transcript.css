@@ -19,12 +19,17 @@
   }
 
   .transcript-question-card.lg-glass {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
     max-width: min(100%, 36rem);
     border: 1px solid color-mix(in srgb, hsl(var(--primary)) 28%, var(--lg-edge));
     border-radius: 18px;
     padding: 10px 12px;
     --lg-glass: color-mix(in srgb, hsl(var(--primary)) 8%, var(--glass-theme-tint));
   }
+
+  .transcript-question-icon { width: 16px; height: 16px; flex: none; margin-top: 2px; color: hsl(var(--primary)); }
 
   .transcript-disclosure {
     @apply relative min-w-0 rounded-lg border border-transparent transition-colors;

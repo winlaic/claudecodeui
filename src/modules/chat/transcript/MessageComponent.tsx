@@ -235,12 +235,11 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
                 <div className="flex flex-col items-end gap-1">
                   {questionReplies.map((reply, index) => (
                       <div key={`${reply.question}-${index}`} className="flex max-w-full flex-col items-end gap-1">
-                      <LiquidGlass variant="regular" className="transcript-question-card max-w-full text-left text-xs text-foreground">
-                        <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wide text-primary">
-                          <CircleHelp className="h-3.5 w-3.5" aria-hidden />
-                          <span>系统问题</span>
+                      <LiquidGlass variant="regular" className="transcript-question-card max-w-full text-left text-sm text-foreground">
+                        <CircleHelp className="transcript-question-icon" aria-hidden />
+                        <div dir="auto" className="min-w-0 flex-1 break-words">
+                          <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{reply.question}</Markdown>
                         </div>
-                        <Markdown breaks className="prose prose-xs max-w-none dark:prose-invert">{reply.question}</Markdown>
                       </LiquidGlass>
                       <div className="transcript-user-bubble">
                         <div dir="auto" className="break-words text-sm">

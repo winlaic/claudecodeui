@@ -45,9 +45,9 @@ test('real web entry steers one turn and restores asynchronous answers across re
   await expect(page.locator(`[data-question-id="text-question-${originalTurnId}"]`)).toBeVisible();
   // A newer text-only request may own auto expansion; disclose this request explicitly.
   if (!(await group.getByRole('textbox').isVisible())) await group.getByRole('button', { name: 'Expand', exact: true }).click();
-  await group.getByRole('button', { name: /Suggested B/ }).click();
+  await group.getByRole('radio', { name: 'Suggested B' }).click();
   await expect(group.getByRole('textbox', { name: 'Which approach?' })).toHaveValue('Suggested B');
-  await group.getByRole('button', { name: /Suggested A/ }).click();
+  await group.getByRole('radio', { name: 'Suggested A' }).click();
   await expect(group.getByRole('textbox', { name: 'Which approach?' })).toHaveValue('Suggested A');
   await group.getByRole('textbox', { name: 'Which approach?' }).fill('Suggested A with a custom revision');
   await group.getByRole('button', { name: /Next/ }).click();

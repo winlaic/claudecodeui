@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Checkbox, RadioGroup } from 'glisse';
 
 import type { PermissionPanelProps,Question } from '@/shared/types';
-import { cn } from '@/shared/utils';
+import { LiquidGlassButton } from '@/shared/ui';
 
 /** Stable fallback so the memoized handlers below are not invalidated on every
  *  render by a fresh `[]` literal when a request carries no questions. */
@@ -25,11 +26,14 @@ const wantsLabelLists = (context: unknown): boolean =>
 export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
   /** Async cards keep editable answers separate from the composer and never focus themselves. */
   asyncAnswers?: { initial: string[]; onChange(answers: string[]): void };
+  /** Async card heading follows the active question while the form advances. */
+  onCurrentQuestionChange?: (question: string, index: number, total: number) => void;
 }> = ({
   request,
   agentLabel,
   onDecision,
   asyncAnswers,
+  onCurrentQuestionChange,
 }) => {
   const { t } = useTranslation();
   const input = request.input as { questions?: Question[] } | undefined;
@@ -189,17 +193,31 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
     }
   }, [currentStep, questions, toggleOption, toggleOther, handleSubmit, handleSkip, asyncAnswers]);
 
+  const total = questions.length;
+  const q = questions[currentStep];
+  useEffect(() => { if (asyncAnswers && q) onCurrentQuestionChange?.(q.question, currentStep, total); }, [asyncAnswers, currentStep, onCurrentQuestionChange, q, total]);
   if (questions.length === 0) return null;
 
-  const total = questions.length;
   const isSingle = total === 1;
-  const q = questions[currentStep];
   const multi = q.multiSelect || false;
   const selected = selections.get(currentStep) || new Set<string>();
   const isOtherOn = otherActive.get(currentStep) || false;
   const isLast = currentStep === total - 1;
   const isFirst = currentStep === 0;
   const hasCurrentSelection = selected.size > 0 || (isOtherOn && (otherTexts.get(currentStep) || '').trim().length > 0);
+  const optionControls = multi ? <div className="async-question-options">
+    {q.options.map(option => <label key={option.label} className="async-question-checkbox" data-selected={selected.has(option.label) || undefined}>
+      <Checkbox checked={selected.has(option.label)} aria-label={option.label} onCheckedChange={() => toggleOption(currentStep, option.label, true)} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium leading-5 text-foreground">{option.label}</span>
+        {option.description && <span className="block text-xs leading-4 text-muted-foreground">{option.description}</span>}
+      </span>
+    </label>)}
+  </div> : <RadioGroup aria-label={q.question} className="async-question-options" value={Array.from(selected)[0] ?? null}
+    onValueChange={value => toggleOption(currentStep, value, false)} items={q.options.map(option => ({ value: option.label, label: <span className="min-w-0 flex-1">
+      <span className="block text-[13px] font-medium leading-5 text-foreground">{option.label}</span>
+      {option.description && <span className="block text-xs leading-4 text-muted-foreground">{option.description}</span>}
+    </span> }))} />;
 
   return (
     <div
@@ -250,7 +268,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
           </div>}
 
           {/* Progress dots (multi-question) */}
-          {!isSingle && (
+          {!asyncAnswers && !isSingle && (
             <div className="mb-2 flex items-center gap-1">
               {questions.map((_, i) => (
                 <button
@@ -270,68 +288,15 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
           )}
 
           {/* Question text */}
-          <p className="text-[14px] font-medium leading-snug text-gray-900 dark:text-gray-100">
-            {q.question}
-          </p>
+          {!asyncAnswers && <p className="text-[14px] font-medium leading-snug text-gray-900 dark:text-gray-100">{q.question}</p>}
           {multi && (
             <span className="text-[10px] text-gray-400 dark:text-gray-500">Select all that apply</span>
           )}
         </div>
 
         {/* Options — tight spacing */}
-        <div className="scrollbar-thin max-h-48 overflow-y-auto px-4 pb-2" role={multi ? 'group' : 'radiogroup'} aria-label={q.question}>
-          <div className="space-y-1">
-            {q.options.map((opt, optIdx) => {
-              const isSelected = selected.has(opt.label);
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => toggleOption(currentStep, opt.label, multi)}
-                  data-selected={isSelected}
-                  className={cn('group flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left transition-all duration-150', asyncAnswers ? 'async-question-option' : ['border',
-                    isSelected
-                      ? 'border-blue-300 bg-blue-50/80 ring-1 ring-blue-200/50 dark:border-blue-600 dark:bg-blue-900/25 dark:ring-blue-700/30'
-                      : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50/60 dark:border-gray-700/60 dark:hover:border-gray-600 dark:hover:bg-gray-700/40'
-                  ])}
-                >
-                  {/* Keyboard hint */}
-                  {!asyncAnswers && <kbd className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded font-mono text-[10px] transition-all duration-150 ${
-                    isSelected
-                      ? 'bg-blue-500 font-semibold text-white dark:bg-blue-500'
-                      : 'border border-gray-200 bg-gray-100 text-gray-400 group-hover:border-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-500 dark:group-hover:border-gray-600'
-                  }`}>
-                    {optIdx + 1}
-                  </kbd>}
-
-                  <div className="min-w-0 flex-1">
-                    <div className={`text-[13px] leading-tight transition-colors duration-150 ${
-                      isSelected
-                        ? 'font-medium text-gray-900 dark:text-gray-100'
-                        : 'text-gray-700 dark:text-gray-300'
-                    }`}>
-                      {opt.label}
-                    </div>
-                    {opt.description && (
-                      <div className={`text-[11px] leading-snug transition-colors duration-150 ${
-                        isSelected
-                          ? 'text-blue-600/70 dark:text-blue-300/70'
-                          : 'text-gray-400 dark:text-gray-500'
-                      }`}>
-                        {opt.description}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Selection check */}
-                  {isSelected && (
-                    <svg className="h-4 w-4 flex-shrink-0 text-blue-500 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2.5}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-                    </svg>
-                  )}
-                </button>
-              );
-            })}
+        <div className="scrollbar-thin max-h-48 overflow-y-auto px-3 pb-2" role={multi ? 'group' : undefined} aria-label={multi ? q.question : undefined}>
+          {optionControls}
 
             {/* "Other" option, unless the question offers its options only */}
             {q.custom !== false && !asyncAnswers && (
@@ -387,7 +352,7 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
                     }}
                     placeholder={t('chat:misc.typeAnswer')}
                     rows={asyncAnswers ? 2 : undefined}
-                    className={asyncAnswers ? 'async-question-answer w-full resize-y rounded-lg px-3 py-2 text-[13px] placeholder:text-muted-foreground' : 'w-full resize-y rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500'}
+                    className={asyncAnswers ? 'async-question-answer w-full resize-y rounded-xl px-3 py-2 text-sm placeholder:text-muted-foreground' : 'w-full resize-y rounded-lg border-0 bg-gray-50 px-3 py-1.5 text-[13px] text-gray-900 outline-none ring-1 ring-gray-200 transition-shadow duration-200 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-400 dark:bg-gray-900/60 dark:text-gray-100 dark:ring-gray-700 dark:placeholder:text-gray-600 dark:focus:ring-blue-500'}
                   />
                   {!asyncAnswers && <kbd className="absolute right-2 top-1/2 -translate-y-1/2 rounded border border-gray-200 bg-gray-100 px-1 py-0.5 font-mono text-[9px] text-gray-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600">
                     Enter
@@ -395,7 +360,6 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
                 </div>
               </div>
             )}
-          </div>
         </div>
 
         {/* Footer — compact */}
@@ -413,37 +377,25 @@ export const AskUserQuestionPanel: React.FC<PermissionPanelProps & {
 
           <div className="flex items-center gap-1.5">
             {!isSingle && !isFirst && (
-              <button
-                type="button"
-                onClick={() => setCurrentStep(s => s - 1)}
-                className="inline-flex items-center gap-0.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-gray-600 transition-all duration-150 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60"
-              >
+              <LiquidGlassButton type="button" size="md" variant="glass" className="async-question-secondary" onClick={() => setCurrentStep(s => s - 1)}>
                 <svg className="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
                 Back
-              </button>
+              </LiquidGlassButton>
             )}
 
             {isLast ? (
-              <button
-                type="button"
-                onClick={handleSubmit}
-                disabled={asyncAnswers ? questions.some((_, index) => !(otherTexts.get(index) ?? '').trim()) : !hasCurrentSelection && !Object.keys(buildAnswers()).length}
-                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-blue-500 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-30 disabled:shadow-none dark:from-blue-500 dark:to-blue-600"
-              >
+              <LiquidGlassButton type="button" size="md" variant="filled" onClick={handleSubmit}
+                disabled={asyncAnswers ? questions.some((_, index) => !(otherTexts.get(index) ?? '').trim()) : !hasCurrentSelection && !Object.keys(buildAnswers()).length}>
                 {asyncAnswers ? t('chat:asyncQuestions.submit', { defaultValue: 'Submit' }) : 'Submit'}
                 {!asyncAnswers && <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>}
-              </button>
+              </LiquidGlassButton>
             ) : (
-              <button
-                type="button"
-                onClick={() => setCurrentStep(s => s + 1)}
-                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-blue-600 to-blue-500 px-3.5 py-1.5 text-[11px] font-semibold text-white shadow-sm transition-all duration-200 hover:shadow-md dark:from-blue-500 dark:to-blue-600"
-              >
+              <LiquidGlassButton type="button" size="md" variant="filled" onClick={() => setCurrentStep(s => s + 1)}>
                 Next
                 {!asyncAnswers && <span className="ml-0.5 font-mono text-[9px] opacity-70">Enter</span>}
-              </button>
+              </LiquidGlassButton>
             )}
           </div>
         </div>
