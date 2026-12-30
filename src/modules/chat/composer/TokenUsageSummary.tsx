@@ -1,15 +1,57 @@
-import { memo, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Modal } from 'glisse';
 import { useTranslation } from 'react-i18next';
 
+import { api, readApiJson } from '@/shared/api';
 import { LiquidGlassButton, LiquidGlassSegmentedControl } from '@/shared/ui/LiquidGlass';
 
 type TokenUsageSummaryProps = {
   usage: Record<string, unknown> | null;
+  codex?: boolean;
+  running?: boolean;
 };
 
-const DISPLAY_KEY = 'chat.contextDisplay';
+type UsageWindow = { usedPercent: number; windowDurationMins: number | null; resetsAt: number | null };
+const DISPLAY_KEY = 'chat.usageDisplay';
+
+function preference(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function remember(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch { /* Keep the current selection in memory. */ }
+}
+
+function useCodexWindows(enabled: boolean, running: boolean, open: boolean) {
+  // Account limits are independent of the current conversation's token budget.
+  const [windows, setWindows] = useState<UsageWindow[]>([]);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let pending = false;
+    const refresh = async () => {
+      if (document.hidden || pending) return;
+      pending = true;
+      try {
+        const response = await api.providers.codexUsageWindows({ signal: controller.signal });
+        const { data } = await readApiJson<{ data: UsageWindow[] }>(response);
+        if (!controller.signal.aborted) setWindows(Array.isArray(data) ? data : []);
+      } catch {
+        if (!controller.signal.aborted) setWindows([]);
+      } finally { pending = false; }
+    };
+    void refresh();
+    const timer = setInterval(refresh, running || open ? 60_000 : 300_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [enabled, running, open]);
+  return enabled ? windows : [];
+}
 
 const formatTokenCount = (value: number) => {
   if (!Number.isFinite(value) || value <= 0) return '0';
@@ -62,31 +104,11 @@ function capsuleLiquidWidth(percent: number, capsuleHeight: number, capsuleWidth
   return ((low + high) / 2) / capsuleWidth;
 }
 
-/** Rendered by ChatComposer to show context occupancy and open its detailed usage panel. */
-function TokenUsageSummary({ usage }: TokenUsageSummaryProps) {
-  const { t } = useTranslation();
-  // The selected conversation's live snapshot stays local to the only control that opens this panel.
-  const [open, setOpen] = useState(false);
-  // The capsule preference is shared across conversations on this browser.
-  const [display, setDisplay] = useState(() => {
-    try { return localStorage.getItem(DISPLAY_KEY) === 'used' ? 'used' : 'remaining'; }
-    catch { return 'remaining'; }
-  });
-  const breakdown = usage?.breakdown && typeof usage.breakdown === 'object'
-    ? usage.breakdown as Record<string, unknown> : {};
-  const used = usage?.used != null ? readUsageNumber(usage.used) : readUsageNumber(usage?.inputTokens ?? breakdown.input) + readUsageNumber(usage?.outputTokens ?? breakdown.output);
-  const total = readUsageNumber(usage?.total);
-  const contextKnown = usage?.contextKnown !== false;
-  const known = contextKnown && total > 0;
-  const percent = known ? Math.min(100, Math.max(0, used / total * 100)) : 0;
-  const level = !known ? 0 : display === 'used' ? percent : 100 - percent;
-  const label = t(display === 'used' ? 'chat:misc.contextUsed' : 'chat:misc.contextRemaining');
-  const value = known ? `${Math.round(level)}%` : '—';
-  const hue = contextHue(used, total);
+function UsageCapsule({ label, value, level, hue, buttonTitle, onOpen }: {
+  label: string; value: string; level: number; hue: number; buttonTitle: string; onOpen: () => void;
+}) {
   const progressColor = `hsl(${hue} 96% 45% / .72)`;
   const liquidHaloColor = `hsl(${hue} 52% 40%)`;
-  const summary = `${contextKnown ? formatTokenCount(used) : '—'} / ${total > 0 ? formatTokenCount(total) : '—'}`;
-  const buttonTitle = t('chat:misc.contextUsageButton', { summary: `${label} ${value} · ${summary}` });
   const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const element = button.current;
@@ -100,17 +122,9 @@ function TokenUsageSummary({ usage }: TokenUsageSummaryProps) {
     observer.observe(element);
     return () => observer.disconnect();
   }, [level]);
-  const rows = [
-    { key: 'input', label: t('chat:misc.contextInput'), value: readUsageNumber(usage?.inputTokens ?? breakdown.input) },
-    { key: 'output', label: t('chat:misc.contextOutput'), value: readUsageNumber(usage?.outputTokens ?? breakdown.output) },
-    { key: 'cached', label: t('chat:misc.contextCached'), value: readUsageNumber(usage?.cachedInputTokens ?? breakdown.cachedInputTokens) },
-    { key: 'cacheWrite', label: t('chat:misc.contextCacheWrite'), value: readUsageNumber(usage?.cacheWriteInputTokens ?? breakdown.cacheWriteInputTokens) },
-    { key: 'reasoning', label: t('chat:misc.contextReasoning'), value: readUsageNumber(usage?.reasoningOutputTokens ?? breakdown.reasoningOutputTokens) },
-    { key: 'cumulative', label: t('chat:misc.contextCumulative'), value: readUsageNumber(usage?.cumulativeTokens) },
-  ].filter(row => row.value > 0);
 
-  return <>
-    <LiquidGlassButton ref={button} variant="glass" size="lg" type="button" onClick={() => setOpen(true)}
+  return (
+    <LiquidGlassButton ref={button} variant="glass" size="lg" type="button" onClick={onOpen}
       className="composer-toolbar-button composer-token-summary tabular-nums"
       style={{ '--context-hue': hue, '--context-progress': level / 100, '--context-color': progressColor, '--context-halo-color': liquidHaloColor } as CSSProperties}
       title={buttonTitle} aria-label={buttonTitle}>
@@ -126,9 +140,87 @@ function TokenUsageSummary({ usage }: TokenUsageSummaryProps) {
         </span>
       </span>
     </LiquidGlassButton>
+  );
+}
 
-    <Modal open={open} onOpenChange={setOpen} title={t('chat:misc.contextUsageTitle')} size="sm" className="composer-context-modal">
+/** Rendered by ChatComposer to show context occupancy and open its detailed usage panel. */
+function TokenUsageSummary({ usage, codex = false, running = false }: TokenUsageSummaryProps) {
+  const { t } = useTranslation();
+  // The selected conversation's live snapshot stays local to the only control that opens this panel.
+  const [open, setOpen] = useState(false);
+  // The capsule preference is shared across conversations on this browser.
+  const [display, setDisplay] = useState(() => {
+    const saved = preference(DISPLAY_KEY);
+    return saved === 'used' || saved === 'context' ? saved : 'remaining';
+  });
+  const windows = useCodexWindows(codex && (display !== 'context' || open), running, open);
+  const periods = windows.map((window, index) => {
+    const mins = window.windowDurationMins;
+    const name = mins === 10080 ? t('chat:misc.quotaWeekly')
+      : !mins ? t('chat:misc.quotaWindow', { number: index + 1 })
+      : mins % 60 === 0 ? t('chat:misc.quotaHours', { count: mins / 60 })
+      : t('chat:misc.quotaMinutes', { count: mins });
+    return { ...window, name, key: String(mins ?? `index-${index}`) };
+  }).sort((a, b) => (a.windowDurationMins ?? Infinity) - (b.windowDurationMins ?? Infinity));
+  const breakdown = usage?.breakdown && typeof usage.breakdown === 'object'
+    ? usage.breakdown as Record<string, unknown> : {};
+  const used = usage?.used != null ? readUsageNumber(usage.used) : readUsageNumber(usage?.inputTokens ?? breakdown.input) + readUsageNumber(usage?.outputTokens ?? breakdown.output);
+  const total = readUsageNumber(usage?.total);
+  const contextKnown = usage?.contextKnown !== false;
+  const known = contextKnown && total > 0;
+  const percent = known ? Math.min(100, Math.max(0, used / total * 100)) : 0;
+  const hue = contextHue(used, total);
+  const summary = `${contextKnown ? formatTokenCount(used) : '—'} / ${total > 0 ? formatTokenCount(total) : '—'}`;
+  const rows = [
+    { key: 'input', label: t('chat:misc.contextInput'), value: readUsageNumber(usage?.inputTokens ?? breakdown.input) },
+    { key: 'output', label: t('chat:misc.contextOutput'), value: readUsageNumber(usage?.outputTokens ?? breakdown.output) },
+    { key: 'cached', label: t('chat:misc.contextCached'), value: readUsageNumber(usage?.cachedInputTokens ?? breakdown.cachedInputTokens) },
+    { key: 'cacheWrite', label: t('chat:misc.contextCacheWrite'), value: readUsageNumber(usage?.cacheWriteInputTokens ?? breakdown.cacheWriteInputTokens) },
+    { key: 'reasoning', label: t('chat:misc.contextReasoning'), value: readUsageNumber(usage?.reasoningOutputTokens ?? breakdown.reasoningOutputTokens) },
+    { key: 'cumulative', label: t('chat:misc.contextCumulative'), value: readUsageNumber(usage?.cumulativeTokens) },
+  ].filter(row => row.value > 0);
+
+  return <>
+    {display === 'context' || !periods.length ? (
+      <UsageCapsule label={t('chat:misc.contextLabel')} value={summary} level={percent} hue={hue}
+        buttonTitle={t('chat:misc.contextUsageButton', { summary })} onOpen={() => setOpen(true)} />
+    ) : periods.map(item => {
+      const level = display === 'used' ? item.usedPercent : 100 - item.usedPercent;
+      const value = `${Math.round(level)}%`;
+      const label = t(display === 'used' ? 'chat:misc.contextUsed' : 'chat:misc.contextRemaining');
+      return <UsageCapsule key={item.key} label={periods.length > 1 ? `${item.name} ${label}` : label}
+        value={value} level={level} hue={contextHue(item.usedPercent, 100)}
+        buttonTitle={t('chat:misc.quotaButton', { window: item.name, label, value })} onOpen={() => setOpen(true)} />;
+    })}
+
+
+    <Modal open={open} onOpenChange={setOpen} title={t(codex ? 'chat:misc.usageTitle' : 'chat:misc.contextUsageTitle')} size="sm" className="composer-context-modal">
       <Modal.Body className="composer-context-modal-body">
+        {codex && <>
+          <div className="composer-context-display">
+            <span>{t('chat:misc.contextDisplay')}</span>
+            <LiquidGlassSegmentedControl size="md" aria-label={t('chat:misc.contextDisplay')} value={display}
+              items={[
+                { value: 'context', label: t('chat:misc.contextLabel') },
+                { value: 'remaining', label: t('chat:misc.accountRemaining') },
+                { value: 'used', label: t('chat:misc.accountUsed') },
+              ]}
+              onValueChange={next => { setDisplay(next); remember(DISPLAY_KEY, next); }} />
+          </div>
+          <section className="composer-quota" aria-label={t('chat:misc.accountUsage')}>
+            <strong>{t('chat:misc.accountUsage')}</strong>
+            {periods.length === 0 && <p className="composer-context-unavailable">{t('chat:misc.quotaUnavailable')}</p>}
+            {periods.map(item => (
+              <div className="composer-quota-row" key={item.key}>
+                <span>{item.name}</span>
+                <span>{item.resetsAt != null && t('chat:misc.quotaResets', { time: new Date(item.resetsAt * 1000).toLocaleString(undefined, {
+                  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                }) })}</span>
+                <strong>{t('chat:misc.contextRemaining')} {Math.round(100 - item.usedPercent)}%</strong>
+              </div>
+            ))}
+          </section>
+        </>}
         <section className="composer-context-overview" aria-label={t('chat:misc.contextLabel')}>
           <div className="composer-context-overview-line">
             <span>{t('chat:misc.contextLabel')}</span>
@@ -142,15 +234,6 @@ function TokenUsageSummary({ usage }: TokenUsageSummaryProps) {
           <div className="composer-context-percent">{known ? t('chat:misc.contextPercent', { percent: Math.round(percent) }) : '—'}</div>
         </section>
 
-        <div className="composer-context-display">
-          <span>{t('chat:misc.contextDisplay')}</span>
-          <LiquidGlassSegmentedControl size="md" aria-label={t('chat:misc.contextDisplay')} value={display}
-            items={[{ value: 'remaining', label: t('chat:misc.contextRemaining') }, { value: 'used', label: t('chat:misc.contextUsed') }]}
-            onValueChange={next => {
-              setDisplay(next);
-              try { localStorage.setItem(DISPLAY_KEY, next); } catch { /* Keep the current selection in memory. */ }
-            }} />
-        </div>
         <section className="composer-context-breakdown" aria-label={t('chat:misc.contextDetails')}>
           <div className="composer-context-row"><span>{t('chat:misc.contextTotal')}</span><strong>{contextKnown ? formatTokenCount(used) : '—'}</strong></div>
           {rows.map(row => <div className="composer-context-row" key={row.key}><span>{row.label}</span><strong>{formatTokenCount(row.value)}</strong></div>)}

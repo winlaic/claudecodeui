@@ -1,23 +1,47 @@
 import assert from 'node:assert/strict';
 
 import { fireEvent, render, waitFor } from '@testing-library/react';
-import { beforeEach, describe, it, vi } from 'vitest';
+import { describe, it, vi } from 'vitest';
 
+import { api } from '@/shared/api';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, options?: { summary?: string }) => options?.summary ?? key }),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 const shownCount = (used: number) => {
   const { getByRole, unmount } = render(<TokenUsageSummary usage={{ used }} />);
-  const text = getByRole('button').title.split(' · ').at(-1);
+  const text = getByRole('button').querySelector('.composer-token-content > span:last-child')?.textContent;
   unmount();
   return text;
 };
 
 describe('TokenUsageSummary count', () => {
-  beforeEach(() => localStorage.removeItem('chat.contextDisplay'));
+  it('shows both account windows in period order and persists the display mode', async () => {
+    const fetchUsage = vi.spyOn(api.providers, 'codexUsageWindows').mockImplementation(async () => new Response(JSON.stringify({
+      success: true, data: [{ usedPercent: 21, windowDurationMins: 10080 }, { usedPercent: 12, windowDurationMins: 300 }],
+    })));
+    try {
+      const view = render(<TokenUsageSummary codex usage={{ used: 46000, total: 200000 }} />);
+      await waitFor(() => assert.equal(view.getAllByRole('button').length, 2));
+      const [short, weekly] = view.getAllByRole('button');
+      assert.ok(short.textContent?.includes('88%'));
+      assert.ok(weekly.textContent?.includes('79%'));
+      fireEvent.click(short);
+      fireEvent.click(await view.findByRole('radio', { name: 'chat:misc.accountUsed' }));
+      assert.ok(short.textContent?.includes('12%'));
+      assert.ok(weekly.textContent?.includes('21%'));
+      view.unmount();
+      const next = render(<TokenUsageSummary codex usage={{ used: 100, total: 200 }} />);
+      await waitFor(() => assert.ok(next.getAllByRole('button')[1]?.textContent?.includes('21%')));
+      next.rerender(<TokenUsageSummary usage={{ used: 100, total: 200 }} />);
+      assert.ok(next.getByRole('button').textContent?.includes('100 / 200'));
+    } finally {
+      fetchUsage.mockRestore();
+      localStorage.removeItem('chat.usageDisplay');
+    }
+  });
 
   it('carries a count that rounds up into the next unit', () => {
     assert.equal(shownCount(9_949), '9.9k / —');
@@ -35,8 +59,8 @@ describe('TokenUsageSummary count', () => {
     const { getByRole } = render(<TokenUsageSummary usage={{ used: 693_000, total: 1_000_000 }} />);
     const button = getByRole('button');
     assert.equal(button.querySelector('svg'), null);
-    assert.equal(button.querySelector('.composer-token-content > span:last-child')?.textContent, '31%');
-    assert.equal(Number(button.style.getPropertyValue('--context-progress')).toFixed(3), '0.307');
+    assert.equal(button.querySelector('.composer-token-content > span:last-child')?.textContent, '693k / 1M');
+    assert.equal(button.style.getPropertyValue('--context-progress'), '0.693');
     assert.ok(button.querySelector('.composer-token-progress'), 'the color layer sits inside the glass button under its text');
     assert.equal(button.querySelector('.composer-token-meniscus'), null, 'the liquid surface stays sharp');
     assert.ok(button.querySelector('.composer-token-liquid-halo'), 'the liquid tint gets its own clipped text halo');
@@ -49,7 +73,7 @@ describe('TokenUsageSummary count', () => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: function (this: HTMLElement) { return this.classList.contains('composer-token-summary') ? 120 : 0; } });
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: function (this: HTMLElement) { return this.classList.contains('composer-token-summary') ? 40 : 0; } });
     try {
-      const { getByRole, unmount } = render(<TokenUsageSummary usage={{ used: 90, total: 100 }} />);
+      const { getByRole, unmount } = render(<TokenUsageSummary usage={{ used: 10, total: 100 }} />);
       const width = Number.parseFloat(getByRole('button').style.getPropertyValue('--liquid-width'));
       assert.ok(width > 10, 'the left rounded end needs more than 10% of the capsule width to hold 10% of its area');
       unmount();
@@ -61,7 +85,7 @@ describe('TokenUsageSummary count', () => {
     }
   });
 
-  it('fills less than half the capsule when most of the context has been used', () => {
+  it('keeps a 329k / 475k context visibly past the halfway point', () => {
     const clientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
     const clientHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: function (this: HTMLElement) { return this.classList.contains('composer-token-summary') ? 385 : 0; } });
@@ -69,7 +93,7 @@ describe('TokenUsageSummary count', () => {
     try {
       const { getByRole, unmount } = render(<TokenUsageSummary usage={{ used: 329_000, total: 475_000 }} />);
       const width = Number.parseFloat(getByRole('button').style.getPropertyValue('--liquid-width'));
-      assert.ok(width < 50 && width > 25, `${width}% liquid width should show remaining space`);
+      assert.ok(width > 50, `${width}% liquid width should be past halfway`);
       unmount();
     } finally {
       if (clientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', clientWidth);
@@ -90,27 +114,9 @@ describe('TokenUsageSummary count', () => {
     assert.equal(getByRole('button').style.getPropertyValue('--context-hue'), '60');
   });
 
-  it('displays unknown, empty and exhausted budgets and remembers the selected mode', async () => {
-    const { getByRole, rerender, unmount } = render(<TokenUsageSummary usage={null} />);
-    const displayed = () => getByRole('button').querySelector('.composer-token-content > span:last-child')?.textContent;
-    assert.equal(displayed(), '—');
-    rerender(<TokenUsageSummary usage={{ contextKnown: false, total: 100 }} />);
-    assert.equal(displayed(), '—');
-    rerender(<TokenUsageSummary usage={{ used: 0, total: 100 }} />);
-    assert.equal(displayed(), '100%');
-    rerender(<TokenUsageSummary usage={{ used: 120, total: 100 }} />);
-    assert.equal(displayed(), '0%');
-    fireEvent.click(getByRole('button'));
-    await waitFor(() => assert.ok(getByRole('dialog')));
-    fireEvent.click(getByRole('radio', { name: 'chat:misc.contextUsed' }));
-    unmount();
-    const next = render(<TokenUsageSummary usage={{ used: 10, total: 100 }} />);
-    assert.equal(next.getByRole('button').querySelector('.composer-token-content > span:last-child')?.textContent, '10%');
-  });
-
   it('opens a Glisse details panel with context percentage and token breakdown', async () => {
     const { getByRole, getByText } = render(<TokenUsageSummary usage={{ used: 200_000, total: 475_000, cumulativeTokens: 1_046_000_000, inputTokens: 170_000, outputTokens: 30_000 }} />);
-    assert.equal(getByRole('button').querySelector('.composer-token-content > span:last-child')?.textContent, '58%');
+    assert.equal(getByRole('button').querySelector('.composer-token-content > span:last-child')?.textContent, '200k / 475k');
     fireEvent.click(getByRole('button'));
     await waitFor(() => assert.ok(getByRole('dialog').querySelector('.composer-context-overview')));
     assert.equal(getByRole('progressbar').getAttribute('aria-valuenow'), '42');

@@ -12,6 +12,9 @@ test('native agents share a roster and context display follows the saved prefere
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.setViewportSize({ width: 1320, height: 850 });
+  await page.route('**/api/providers/codex/usage-windows', route => route.fulfill({ json: {
+    success: true, data: [{ usedPercent: 21, windowDurationMins: 10080, resetsAt: 1799199872 }],
+  } }));
   await page.goto('/session/e2e-main');
   const input = page.locator('[data-slot="composer-text-input"]');
   await input.fill('Review the implementation in parallel');
@@ -22,7 +25,7 @@ test('native agents share a roster and context display follows the saved prefere
   await expect(group.locator('.agent-line')).toHaveCount(3);
   await expect(group.locator('.agent-count')).toHaveText('1/3 done');
   await expect(page.locator('.agent-long')).toHaveText('2 agents running');
-  await expect(token).toContainText('77%');
+  await expect(token).toContainText('79%');
   await expect(token.locator('.composer-token-label').first()).toBeVisible();
   const trigger = page.locator('.composer-agent-trigger');
   await expect.poll(() => trigger.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
@@ -45,8 +48,10 @@ test('native agents share a roster and context display follows the saved prefere
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: 'Used', exact: true })).toBeVisible();
   await page.screenshot({ path: 'tmp/agent-usage.png', animations: 'disabled' });
+  await dialog.getByRole('radio', { name: 'Context', exact: true }).click();
+  await expect(token).toContainText('46k / 200k');
   await dialog.getByRole('radio', { name: 'Used', exact: true }).click();
-  await expect(token).toContainText('23%');
+  await expect(token).toContainText('21%');
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByText('Task interrupted')).toHaveCount(0);
@@ -72,4 +77,24 @@ test('native agents share a roster and context display follows the saved prefere
   await expect(group.locator('.agent-count')).toHaveText('已完成 3/3');
   await expect(group.locator('.agent-line')).toHaveCount(3);
   await expect(trigger).toHaveCount(0);
+  await page.route('**/api/providers/codex/usage-windows', route => route.fulfill({ json: {
+    success: true, data: [{ usedPercent: 21, windowDurationMins: 10080 }, { usedPercent: 7, windowDurationMins: 300 }],
+  } }));
+  await token.click();
+  await page.getByRole('radio', { name: '剩余额度' }).click();
+  await expect(token.last()).toContainText('79%');
+  await page.screenshot({ path: 'tmp/quota-dual-dialog.png', animations: 'disabled' });
+  // The completed-task notification also listens for Escape.
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(token).toHaveCount(2);
+  await expect(token.first()).toContainText('93%');
+  await expect(token.last()).toContainText('79%');
+  await expect(token.first().locator('.composer-token-label').first()).toHaveText('5 小时 剩余');
+  await expect(token.last().locator('.composer-token-label').first()).toHaveText('每周 剩余');
+  await page.screenshot({ path: 'tmp/quota-dual-wide.png', animations: 'disabled' });
+  await page.setViewportSize({ width: 360, height: 820 });
+  await expect(token.first().locator('.composer-token-label').first()).toBeHidden();
+  await expect.poll(async () => (await token.first().boundingBox())?.x ?? 999).toBeLessThan(32);
+  await page.screenshot({ path: 'tmp/quota-dual-mobile.png', animations: 'disabled' });
 });

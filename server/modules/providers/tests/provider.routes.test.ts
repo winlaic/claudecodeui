@@ -9,10 +9,11 @@ import test from 'node:test';
 import express, { type NextFunction, type Request, type Response } from 'express';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import providerRouter from '@/modules/providers/provider.routes.js';
 import { providerRegistry } from '@/modules/providers/provider.registry.js';
 import { asyncQuestionsService } from '@/modules/providers/services/async-questions.service.js';
-import type { IProvider, BackgroundTaskSummary, WorkflowAgentActivity } from '@/shared/index.js';
+import type { CodexAppServerConnection, IProvider, BackgroundTaskSummary, WorkflowAgentActivity } from '@/shared/index.js';
 import { AppError, IS_PLATFORM } from '@/shared/index.js';
 
 async function withProviderServer(
@@ -705,5 +706,22 @@ test('dismissal is scoped to the native thread and history, persists through rep
     assert.equal(asyncQuestionsService.claim(sid, 'two', 'first', ['answer'])?.status, 'submitting');
     assert.equal((await dismiss('two')).status, 409);
     assert.equal(record('two')?.status, 'submitting');
+  });
+});
+
+
+test('Codex usage route returns only actual account windows, without identity or billing metadata', async t => {
+  const weekly = { windowDurationMins: 10080, usedPercent: 21, resetsAt: 1799199872 };
+  const call = async (method: string) => {
+    assert.equal(method, 'account/rateLimits/read');
+    return { accountId: 'private', rateLimitsByLimitId: { codex: { primary: weekly, secondary: null, credits: { balance: 5 } } } };
+  };
+  t.mock.method(codexAppServer, 'withConnection', async (run: (connection: CodexAppServerConnection) => unknown) =>
+    run({ call } as unknown as CodexAppServerConnection));
+  await withProviderServer(async baseUrl => {
+    const response = await fetch(baseUrl + '/api/providers/codex/usage-windows');
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    const payload = await response.json() as { data: unknown };
+    assert.deepEqual(payload.data, [weekly]);
   });
 });

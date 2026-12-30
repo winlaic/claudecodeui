@@ -527,6 +527,7 @@ export const api = {
       pagination: SessionMessagesRequestOptions = {},
       options: ApiRequestOptions = {},
     ) => get(sessionMessagesUrl(sessionId, pagination), options),
+    codexUsageWindows: (options: ApiRequestOptions = {}) => get('/api/providers/codex/usage-windows', options),
     sessionTokenUsage: (sessionId: string) =>
       get(`/api/providers/sessions/${encodeURIComponent(sessionId)}/token-usage`),
     sessionActiveModel: (provider: string, sessionId: string, options: ApiRequestOptions = {}) =>

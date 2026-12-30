@@ -130,7 +130,7 @@ test('question pending: the input is gone but the token usage stays and opens th
   assert.equal(document.querySelector('[data-slot="prompt-input-textarea"]'), null, 'the input is replaced by the question');
   const buttons = tokenUsageButtons();
   assert.equal(buttons.length, 1, 'token usage is still on screen, once');
-  assert.ok(buttons[0].textContent?.includes('79%'), 'it shows the remaining context');
+  assert.ok(buttons[0].textContent?.includes('42k / 200k'), 'it preserves the context counts');
 
   fireEvent.click(buttons[0]);
 

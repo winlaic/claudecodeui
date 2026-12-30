@@ -35,8 +35,10 @@ import type { TurnInterruptResponse } from '../../../../../vendor/codex-app-serv
 import type { ReviewStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ReviewStartResponse.js';
 import type { ConfigReadResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ConfigReadResponse.js';
 import type { ThreadUnsubscribeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadUnsubscribeResponse.js';
+import type { GetAccountRateLimitsResponse } from '../../../../../vendor/codex-app-server-protocol/v2/GetAccountRateLimitsResponse.js';
 
 type ProtocolResponses = {
+  'account/rateLimits/read': GetAccountRateLimitsResponse;
   'model/list': ModelListResponse;
   'permissionProfile/list': PermissionProfileListResponse;
   'config/read': ConfigReadResponse;

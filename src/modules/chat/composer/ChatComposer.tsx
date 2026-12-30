@@ -86,6 +86,7 @@ type ChatComposerProps = {
   onDismissActionError?: () => void;
   /** Native background tasks have one composer popover instead of a floating transcript strip. */
   backgroundContext?: ComposerBackgroundContext;
+  showCodexUsage?: boolean;
   tokenBudget: Record<string, unknown> | null;
   slashCommandsCount: number;
   onToggleCommandMenu: () => void;
@@ -186,6 +187,7 @@ export default function ChatComposer({
   actionError,
   onDismissActionError,
   backgroundContext,
+  showCodexUsage,
   tokenBudget,
   slashCommandsCount,
   onToggleCommandMenu,
@@ -372,7 +374,7 @@ export default function ChatComposer({
           how much context is left, so the token usage stays reachable below it. */}
       {hasQuestionPanel && (
         <div className="mx-auto flex chat-content-width justify-end" style={{ container: 'composer-tools / inline-size' }}>
-          <TokenUsageSummary usage={tokenBudget} />
+          <TokenUsageSummary usage={tokenBudget} codex={showCodexUsage} running={isLoading} />
         </div>
       )}
 
@@ -431,7 +433,7 @@ export default function ChatComposer({
         >
           <PromptInputFooter className="composer-top-toolbar">
             <PromptInputTools className="composer-top-toolbar-tools min-w-0">
-              <TokenUsageSummary usage={tokenBudget} />
+              <TokenUsageSummary usage={tokenBudget} codex={showCodexUsage} running={isLoading} />
               {nativeControls && <PromptInputButton
                 tooltip={{ content: t('nativeCommands.compact') }}
                 aria-label={t('nativeCommands.compact')}

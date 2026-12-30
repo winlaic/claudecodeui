@@ -725,6 +725,7 @@ function ChatInterface({
             agentRevision,
             onRefresh: refreshSessionMetadata,
           } : undefined}
+          showCodexUsage={provider === 'codex'}
           tokenBudget={tokenBudget}
           isEditingSentMessage={Boolean(editingAnchorId)}
           onCancelEditMessage={cancelEditMessage}

@@ -16,6 +16,7 @@ import { providerCapabilitiesService } from '@/modules/providers/services/provid
 import { providerCliService } from '@/modules/providers/services/provider-cli.service.js';
 import { providerMcpService } from '@/modules/providers/services/mcp.service.js';
 import { providerModelsService } from '@/modules/providers/services/provider-models.service.js';
+import { readCodexUsageWindows } from '@/modules/providers/list/codex/codex-usage.provider.js';
 import { providerTokenUsageService } from '@/modules/providers/services/provider-token-usage.service.js';
 import { providerSkillsService } from '@/modules/providers/services/skills.service.js';
 import { sessionConversationsSearchService } from '@/modules/providers/services/session-conversations-search.service.js';
@@ -682,6 +683,14 @@ router.post(
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
     res.json(createApiSuccessResponse(await providerCliService.updateCli(provider)));
+  }),
+);
+
+router.get(
+  '/codex/usage-windows',
+  asyncHandler(async (_req: Request, res: Response) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(createApiSuccessResponse(await readCodexUsageWindows()));
   }),
 );
 
