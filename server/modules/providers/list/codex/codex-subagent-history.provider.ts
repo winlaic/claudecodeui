@@ -6,6 +6,12 @@ import { AppError, truncateSubagentActivity } from '@/shared/index.js';
 
 import type { ThreadItemsListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadItemsListResponse.js';
 
+// Both protocol generations identify a child in an item retained in the parent's history.
+function referencesChild(item: ThreadItemsListResponse['data'][number]['item'] | undefined, childId: string) {
+  return item?.type === 'subAgentActivity' ? item.agentThreadId === childId
+    : item?.type === 'collabAgentToolCall' && item.receiverThreadIds.includes(childId);
+}
+
 async function sourceThread(rpc: CodexProtocolClient, rootId: string, sourceId: string): Promise<string> {
   if (rootId === sourceId) return rootId;
   const lineage = new Set<string>(); let current: string | null = rootId;
@@ -18,7 +24,7 @@ async function sourceThread(rpc: CodexProtocolClient, rootId: string, sourceId: 
   let cursor: string | null = null;
   do {
     const page: ThreadItemsListResponse = await rpc.call('thread/items/list', { threadId: rootId, cursor, limit: 100 });
-    if (page.data.some((row) => row.item.type === 'collabAgentToolCall' && row.item.receiverThreadIds.includes(topChild))) return sourceId;
+    if (page.data.some((row) => referencesChild(row.item, topChild))) return sourceId;
     cursor = page.nextCursor;
   } while (cursor);
   throw new AppError('The spawning turn is no longer in the current history.', { code: 'SUBAGENT_OWNER_MISMATCH', statusCode: 409 });
@@ -39,7 +45,7 @@ export class CodexSubagentHistoryProvider implements IProviderSubagentHistory {
       const owner = await sourceThread(rpc, reference.nativeSessionId, anchor.sourceThreadId);
       const source = await rpc.call('thread/items/read', { threadId: owner, turnId: anchor.sourceTurnId, itemIds: [anchor.sourceItemId] });
       const item = source.data.find((entry) => entry.item.id === anchor.sourceItemId)?.item;
-      if (item?.type !== 'collabAgentToolCall' || !item.receiverThreadIds.includes(anchor.childThreadId)) throw new AppError('This child does not belong to the selected spawn.', { code: 'SUBAGENT_OWNER_MISMATCH', statusCode: 404 });
+      if (!referencesChild(item, anchor.childThreadId)) throw new AppError('This child does not belong to the selected spawn.', { code: 'SUBAGENT_OWNER_MISMATCH', statusCode: 404 });
       const child = (await rpc.call('thread/read', { threadId: anchor.childThreadId })).thread;
       let status: NativeSubagentHistoryPage['status'] = child.status.type === 'active' ? 'running' : 'stopped';
       if (child.historyMode === 'legacy') {

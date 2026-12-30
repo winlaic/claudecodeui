@@ -99,6 +99,10 @@ export const codexChildObserver = {
       if (!turn) { if (method.startsWith('item/')) entry.source.writer.send({ kind: 'history_refresh_required', sessionId }); return; }
       if ((method === 'item/started' || method === 'item/completed') && event.item) {
         trackCommand(connection, entry, childThreadId, event.item, event.item.startedAtMs);
+        if (event.item.type === 'subAgentActivity' && ['started', 'interacted'].includes(event.item.kind)) {
+          const nested = event.item.agentThreadId;
+          codexChildObserver.attach(connection, sessionId, parentThreadId, nested, `${event.item.id}_${nested}`, turn.source.sourceTurnId, turn.writer, turn.source.context, turn.source.currentVersion);
+        }
         if (event.item.type === 'collabAgentToolCall') for (const nested of event.item.receiverThreadIds ?? []) {
           codexChildObserver.attach(connection, sessionId, parentThreadId, nested, `${event.item.id}_${nested}`, turn.source.sourceTurnId, turn.writer, turn.source.context, turn.source.currentVersion, event.item.tool);
         }

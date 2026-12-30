@@ -30,7 +30,16 @@
   flex-shrink: 0;
   color: hsl(var(--muted-foreground));
 }
-.composer-token-summary { position: relative; isolation: isolate; padding-inline: 12px; }
+.composer-token-summary.lg-button { position: relative; isolation: isolate; width: max-content; min-width: 3.75rem; padding-inline: 13px; }
+.composer-token-content > span:last-child { color: hsl(var(--foreground)); font-weight: 550; }
+.composer-context-display { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.composer-agent-trigger.lg-button { transition-property: background-color, color, box-shadow, transform; width: max-content; max-width: none; color: #1769cf; white-space: nowrap; }
+:is([data-theme='dark'], .dark) .composer-agent-trigger.lg-button { color: #85bcff; }
+.composer-agent-trigger .agent-short { display: none; }
+@container composer-tools (width < 490px) {
+  .composer-agent-trigger .agent-long { display: none; }
+  .composer-agent-trigger .agent-short { display: inline; }
+}
 .composer-token-progress {
   position: absolute;
   inset: 0;
@@ -61,7 +70,7 @@
 }
 .composer-token-liquid-halo .composer-token-content,
 .composer-token-liquid-halo .composer-token-content > * { color: transparent; }
-.composer-token-label { display: none; color: hsl(var(--muted-foreground)); }
+.composer-token-label { display: none; font-weight: 400; color: hsl(var(--muted-foreground)); }
 .composer-context-modal { --lg-modal-width: 390px; }
 .composer-context-modal-body { display: grid; gap: 14px; padding: 14px; }
 .composer-context-overview { display: grid; gap: 8px; }
@@ -359,9 +368,7 @@
 }
 
 /* Compact labels according to the chat column, including when a sidebar is open. */
-@container composer (width < 900px) {
-  .composer-token-summary { min-width: 40px; }
-}
+
 
 @container composer-tools (min-width: 520px) { .composer-token-label { display: inline; } }
 

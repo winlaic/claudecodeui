@@ -110,6 +110,21 @@ export const codexThreadObserver = {
                 binding.tasks.set(id, { taskId: id, toolUseId: item.id, taskType: 'command', description: item.command, startedAt: item.startedAtMs ?? Date.now() });
               } else { release(binding, id); binding.tasks.delete(id); }
             }
+            if (item.type === 'subAgentActivity') {
+              const key = `agent:${item.agentThreadId}`;
+              if (item.kind === 'started' || item.kind === 'interacted') {
+                const toolId = `${item.id}_${item.agentThreadId}`;
+                codexChildObserver.attach(connection, binding.sessionId, binding.threadId, item.agentThreadId, toolId, turnId, binding.writer,
+                  { ...binding.context, historyVersion: events?.historyVersion }, () => binding.context.historyVersion);
+                if (item.kind === 'started') {
+                  retain(binding, connection, key);
+                  binding.tasks.set(key, { taskId: key, toolUseId: toolId, taskType: 'agent', description: item.agentPath, startedAt: item.startedAtMs ?? Date.now() });
+                }
+              } else {
+                release(binding, key);
+                binding.tasks.delete(key);
+              }
+            }
             if (item.type === 'collabAgentToolCall') for (const childId of item.receiverThreadIds ?? []) {
               codexChildObserver.attach(connection, binding.sessionId, binding.threadId, childId, `${item.id}_${childId}`, turnId, binding.writer, { ...binding.context, historyVersion: events?.historyVersion }, () => binding.context.historyVersion, item.tool);
             }

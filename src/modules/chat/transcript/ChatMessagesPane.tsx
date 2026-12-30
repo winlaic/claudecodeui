@@ -3,6 +3,7 @@ import { memo, useCallback, useMemo } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
 import type { ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptComment, TranscriptScrollController } from '@/shared/types';
+import { groupTurnAgents } from '@/modules/chat/utils/agentGroups';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
@@ -172,7 +173,7 @@ function ChatMessagesPane({
         collapsed.push(message);
       }
     }
-    return collapsed;
+    return groupTurnAgents(collapsed);
   }, [visibleMessages]);
   const groupedVisibleMessages = useMemo(
     () => groupConsecutiveTools(collapsedVisibleMessages, Boolean(showThinking)),

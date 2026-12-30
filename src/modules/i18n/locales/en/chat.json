@@ -1,4 +1,18 @@
 {
+  "agentGroup": {
+    "title_one": "{{count}} agent",
+    "title_other": "{{count}} agents",
+    "progress": "{{completed}}/{{total}} done",
+    "number": "Agent {{number}}",
+    "running": "Running",
+    "completed": "Done",
+    "failed": "Failed",
+    "stopped": "Stopped",
+    "empty": "No activity yet",
+    "active_one": "{{count}} agent running",
+    "active_other": "{{count}} agents running",
+    "ultra": "Use maximum reasoning and let Codex delegate suitable work to multiple agents in parallel."
+  },
   "transcriptSelection": {
     "quote": "Quote",
     "comment": "Add comment",
@@ -673,6 +687,9 @@
     "choiceSavedDefault": "Your choice becomes the default model for new chats.",
     "tokensUsed_one": "{{count}} token used",
     "tokensUsed_other": "{{count}} tokens used",
+    "contextRemaining": "Remaining",
+    "contextUsed": "Used",
+    "contextDisplay": "Capsule display",
     "contextLabel": "Context",
     "contextUsageTitle": "Context usage",
     "contextUsageButton": "Context usage: {{summary}}",

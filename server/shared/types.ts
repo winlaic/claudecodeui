@@ -800,6 +800,8 @@ export type SubagentActivity = {
  * it reported is `stopped`: no outcome exists and none is coming.
  */
 export type SubagentInfo = {
+  /** Native lifecycle event or collaboration operation. Only a new assignment can reopen a settled agent. */
+  action?: string;
   /** Native spawn ownership anchor for on-demand child history; absent for providers whose preview is already embedded. */
   nativeHistory?: NativeSubagentHistoryAnchor;
   /** Provider-native agent id — Claude `agentId`, Codex `agent_thread_id`. */

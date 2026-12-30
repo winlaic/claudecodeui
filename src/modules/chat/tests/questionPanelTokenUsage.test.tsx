@@ -1,4 +1,3 @@
-import type { ComposerEditorHandle } from '@/shared/types';
 import assert from 'node:assert/strict';
 
 import { createRef } from 'react';
@@ -6,6 +5,7 @@ import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import type { ComposerEditorHandle } from '@/shared/types';
 import '@/modules/i18n';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
@@ -58,7 +58,7 @@ const props = (overrides: Partial<Props>): Props => ({
   availableModelOptions: [],
   onSelectModel: () => undefined,
   modelsLoading: false,
-  tokenBudget: { used: 42_000 },
+  tokenBudget: { used: 42_000, total: 200_000 },
   slashCommandsCount: 0,
   onToggleCommandMenu: () => undefined,
   onSubmit: () => undefined,
@@ -130,9 +130,10 @@ test('question pending: the input is gone but the token usage stays and opens th
   assert.equal(document.querySelector('[data-slot="prompt-input-textarea"]'), null, 'the input is replaced by the question');
   const buttons = tokenUsageButtons();
   assert.equal(buttons.length, 1, 'token usage is still on screen, once');
-  assert.ok(buttons[0].textContent?.includes('42k'), 'it shows the used tokens');
+  assert.ok(buttons[0].textContent?.includes('79%'), 'it shows the remaining context');
 
   fireEvent.click(buttons[0]);
 
   assert.ok(await screen.findByRole('progressbar'), 'clicking it opens the context details');
+  assert.ok(screen.getByRole('dialog').textContent?.includes('42k'), 'the breakdown still shows used tokens');
 });

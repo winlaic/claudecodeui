@@ -4,6 +4,7 @@ import { Archive, Bot, BrainIcon, CircleHelp, ImageIcon, Info, LoaderCircle, Rot
 
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
+import { AgentGroup } from '@/modules/chat/tools/AgentGroup';
 import { ToolRenderer, ToolErrorDisplay, SubagentPanel, WorkflowPanel, getToolConfig, shouldHideToolResult } from '@/modules/chat/tools';
 import { LLMProviderLogo, LiquidGlass, Shimmer } from '@/shared/ui';
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
@@ -379,6 +380,8 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
                   selectedProject={selectedProject}
                 />
               </div>
+            ) : message.agentGroup ? (
+              <AgentGroup agents={message.agentGroup} onFileOpen={onFileOpen} createDiff={createDiff} selectedProject={selectedProject} />
             ) : message.isSubagentContainer ? (
               /* A spawned agent owns its whole card — header, timeline and
                  result — so it never goes through the tool input/result pair. */
@@ -577,4 +580,3 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
 });
 
 export default MessageComponent;
-

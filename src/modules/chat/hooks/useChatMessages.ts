@@ -4,6 +4,7 @@
  */
 
 import type { ChatMessage, LiveTaskStatus, NormalizedMessage, SubagentActivity } from '@/shared/types';
+import { mergeAgentUpdates } from '@/modules/chat/utils/agentGroups';
 import { formatUsageLimitText } from '@/modules/chat/utils/chatFormatting';
 import { hasVisibleText } from '@/shared/utils';
 
@@ -612,5 +613,5 @@ export function normalizedToChatMessages(messages: NormalizedMessage[]): ChatMes
     });
   }
 
-  return converted;
+  return mergeAgentUpdates(converted);
 }

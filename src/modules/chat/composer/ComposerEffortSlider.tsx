@@ -34,6 +34,7 @@ export function ComposerEffortSlider({ levels, saved, current, currentLabel, def
   const last = levels.length - 1;
   const index = Math.min(last, preview ?? savedIndex);
   const level = levels[index];
+  const description = level.value === 'ultra' ? t('agentGroup.ultra') : level.description;
   const pending = current !== saved;
   const reset = levels.find(item => item.value === defaultLevel);
   const resetLabel = t('composer.resetEffort', { effort: reset?.label ?? t('composer.effortDefault') });
@@ -55,14 +56,14 @@ export function ComposerEffortSlider({ levels, saved, current, currentLabel, def
           <span className="composer-menu-heading">{t('composer.reasoning')}</span>
           <span className="composer-effort-values">
             {pending && <span data-current="true" title={t('composer.currentTurn')}>{currentLabel}</span>}
-            <span data-pending={pending || undefined} title={level.description}>{level.label}</span>
+            <span data-pending={pending || undefined} title={description}>{level.label}</span>
           </span>
           <button type="button" className="lg-menu-item composer-effort-reset" aria-label={resetLabel} title={resetLabel}
             disabled={saved === (reset?.value ?? DEFAULT_EFFORT_VALUE)} onClick={() => onSelect(DEFAULT_EFFORT_VALUE)}>
             <RotateCcw aria-hidden="true" />
           </button>
         </div>
-        <div className="composer-effort-rail" title={level.description}>
+        <div className="composer-effort-rail" title={description}>
           <div className="composer-effort-track" aria-hidden="true">
             <span className="composer-effort-fill" style={{ width: `${last ? 100 * index / last : 0}%` }} />
             {levels.map((item, i) => <span key={item.value} className="composer-effort-stop" data-filled={i < index || undefined} />)}

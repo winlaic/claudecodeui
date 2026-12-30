@@ -1,4 +1,16 @@
 {
+  "agentGroup": {
+    "title": "{{count}} 个 Agent",
+    "progress": "已完成 {{completed}}/{{total}}",
+    "number": "Agent {{number}}",
+    "running": "运行中",
+    "completed": "已完成",
+    "failed": "失败",
+    "stopped": "已停止",
+    "empty": "暂无执行记录",
+    "active": "{{count}} 个 Agent 运行中",
+    "ultra": "使用最高推理强度，并允许 Codex 自主调度多个 Agent 并行处理任务。"
+  },
   "transcriptSelection": {
     "quote": "引用",
     "comment": "添加评论",
@@ -679,6 +691,9 @@
     "choiceSavedDefault": "您的选择将作为新对话的默认模型。",
     "tokensUsed_one": "已使用 {{count}} 个 Token",
     "tokensUsed_other": "已使用 {{count}} 个 Token",
+    "contextRemaining": "剩余",
+    "contextUsed": "已用",
+    "contextDisplay": "胶囊显示",
     "contextLabel": "上下文",
     "contextUsageTitle": "上下文用量",
     "contextUsageButton": "上下文用量：{{summary}}",

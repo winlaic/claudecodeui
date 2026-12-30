@@ -10,6 +10,7 @@ test('child history validates the exact spawn and retained lineage, pages by nat
   const connection = { async call(method: string, input: AnyRecord) {
     calls.push({ method, input });
     if (method === 'thread/read') return { thread: { id: input.threadId, historyMode: 'paginated', forkedFromId: null, parentThreadId: input.threadId === 'nested-source' ? 'root' : null, status: { type: 'idle' } } };
+    if (method === 'thread/items/read' && input.itemIds.includes('activity-item')) return { data: [{ turnId: 'spawn-turn', item: { id: 'activity-item', type: 'subAgentActivity', agentThreadId: 'child' } }] };
     if (method === 'thread/items/read') return { data: [{ turnId: 'spawn-turn', item: { id: 'spawn-item', type: 'collabAgentToolCall', receiverThreadIds: ['child'] } }] };
     if (method === 'thread/turns/list') return { data: [{ id: 'child-turn', status: latestStatus }], nextCursor: null };
     if (input.threadId === 'root') return { data: retainedSpawn ? [{ turnId: 'spawn-turn', item: { type: 'collabAgentToolCall', receiverThreadIds: ['nested-source'] } }] : [], nextCursor: null };
@@ -19,6 +20,9 @@ test('child history validates the exact spawn and retained lineage, pages by nat
   const provider = new CodexSubagentHistoryProvider();
   const reference = { nativeSessionId: 'root', projectPath: '.' };
   const anchor = { sourceThreadId: 'root', sourceTurnId: 'spawn-turn', sourceItemId: 'spawn-item', childThreadId: 'child' };
+  const activity = { ...anchor, sourceItemId: 'activity-item' };
+  assert.equal((await provider.readPage(reference, activity)).activity[0].id, 'latest-output');
+  await assert.rejects(provider.readPage(reference, { ...activity, childThreadId: 'other' }), { code: 'SUBAGENT_OWNER_MISMATCH' });
   const first = await provider.readPage(reference, anchor);
   assert.equal(first.status, 'completed'); assert.equal(first.cursor, 'native-next'); assert.equal(first.activity[0].id, 'latest-output');
   const next = await provider.readPage(reference, anchor, first.cursor!);

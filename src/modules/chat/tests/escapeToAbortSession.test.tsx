@@ -104,6 +104,11 @@ describe('Escape to stop the running turn', () => {
     }
     expect(onAbortSession).not.toHaveBeenCalled();
 
+    const dialog = appendElement('dialog', { open: '' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onAbortSession).not.toHaveBeenCalled();
+    dialog.removeAttribute('open');
+
     // With every layer closed, the next Escape reaches the turn again.
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onAbortSession).toHaveBeenCalledTimes(1);

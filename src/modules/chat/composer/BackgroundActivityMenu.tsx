@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
-import { Activity, X, RefreshCw } from 'lucide-react';
+import { Activity, X, RefreshCw, UsersRound } from 'lucide-react';
 
 import { LiquidGlassButton as Button } from '@/shared/ui/LiquidGlass';
 import type { ComposerBackgroundContext } from '@/shared/types';
@@ -19,13 +19,29 @@ export function BackgroundActivityMenu({ context }: { context: ComposerBackgroun
   const { triggerRef, menuRef, anchor, updateAnchor } = useComposerMenuAnchor(isOpen, close, 384);
   const native = useNativeBackgroundActivities(context.sessionId, context.available, isOpen, context.onRefresh);
   const count = native.activities.filter((activity) => activity.status === 'running').length;
+  const agentCount = native.activities.filter(activity => activity.kind === 'agent' && activity.status === 'running').length;
+  const { refresh } = native;
+  useEffect(() => {
+    if (!context.agentRevision) return;
+    // Coalesce sibling events emitted together, including start/completion pairs.
+    const timer = setTimeout(() => void refresh(true), 180);
+    return () => clearTimeout(timer);
+  }, [context.agentRevision, refresh]);
   const title = t('backgroundActivities.title');
 
   return <>
-    <Button variant="glass" size="lg" icon={<><Activity />{count > 0 && <span data-glass-halo="off" aria-label={t('backgroundActivities.runningCount', { count })}
-      className="composer-count-badge">{count}</span>}</>} ref={triggerRef} type="button" aria-label={title} title={title} aria-haspopup="dialog" aria-expanded={isOpen}
+    <Button variant="glass" size="lg" icon={agentCount ? undefined : <><Activity />{count > 0 && <span data-glass-halo="off" aria-label={t('backgroundActivities.runningCount', { count })}
+      className="composer-count-badge">{count}</span>}</>} ref={triggerRef} type="button" aria-label={title}
+      aria-description={agentCount ? t('agentGroup.active', { count: agentCount }) : undefined}
+      title={agentCount ? t('agentGroup.active', { count: agentCount }) : title} aria-haspopup="dialog" aria-expanded={isOpen}
       disabled={!context.sessionId} onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
-      className="composer-toolbar-button relative flex items-center justify-center" />
+      className={`composer-toolbar-button relative flex items-center justify-center ${agentCount ? 'composer-agent-trigger' : ''}`}>
+      {agentCount > 0 && <span className="inline-flex items-center gap-1.5">
+        <UsersRound aria-hidden="true" size={16} />
+        <span className="agent-long">{t('agentGroup.active', { count: agentCount })}</span>
+        <span className="agent-short">{agentCount}</span>
+      </span>}
+    </Button>
     {isOpen && anchor && createPortal(
       <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={title} role="dialog">
         <div className="flex items-center justify-between gap-3 border-b border-border/50 px-3 py-2.5">

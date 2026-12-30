@@ -371,7 +371,7 @@ export default function ChatComposer({
       {/* The question panel replaces the input, but how to answer often depends on
           how much context is left, so the token usage stays reachable below it. */}
       {hasQuestionPanel && (
-        <div className="mx-auto flex chat-content-width justify-end">
+        <div className="mx-auto flex chat-content-width justify-end" style={{ container: 'composer-tools / inline-size' }}>
           <TokenUsageSummary usage={tokenBudget} />
         </div>
       )}

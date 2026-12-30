@@ -388,6 +388,8 @@ export type CompactionInfo = {
 export type BackgroundTaskStatus = 'running' | 'completed' | 'failed' | 'stopped';
 
 export type SubagentInfo = {
+  /** Native lifecycle event or collaboration operation. Only a new assignment can reopen a settled agent. */
+  action?: string;
   /** Native spawn ownership for on-demand child history. */
   nativeHistory?: NativeSubagentHistoryAnchor;
   id: string;
@@ -457,6 +459,8 @@ export type ChatMessage = {
   subagent?: SubagentInfo;
   /** What that agent did, in order. Empty while the agent is still starting up. */
   subagentActivity?: SubagentActivity[];
+  /** Visible native child rows grouped at the first assignment in their parent turn. */
+  agentGroup?: ChatMessage[];
   /** The workflow run this row launched, as the backend read it on the last history load. */
   workflow?: WorkflowInfo;
   /** The latest live word on the background task this row launched, while the run is in flight. */
@@ -2248,6 +2252,8 @@ export type NativeComposerControls = {
 };
 /** Native background popover context passed from the chat coordinator to the composer. */
 export type ComposerBackgroundContext = {
+  /** Changes in visible agent activity trigger an immediate native refresh between polls. */
+  agentRevision?: string;
   sessionId: string | null;
   available: boolean;
   onRefresh: () => Promise<void>;

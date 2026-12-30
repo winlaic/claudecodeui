@@ -173,6 +173,8 @@ function ChatInterface({
     sessionStore,
   });
   const codexInteractions = useCodexInteractions(selectedSession?.id ?? currentSessionId);
+  const agentRevision = useMemo(() => chatMessages.filter(message => message.subagent?.nativeHistory)
+    .map(message => [message.toolId, message.subagent?.status, message.taskStatus?.status].join(':')).join('|'), [chatMessages]);
   const observedUserMessageIds = useMemo(() => getSessionMessages(selectedSession?.id ?? currentSessionId ?? '')
     .filter((message) => message.kind === 'text' && message.role === 'user').map((message) => message.id),
   [chatMessages, selectedSession?.id, currentSessionId, getSessionMessages]);
@@ -720,6 +722,7 @@ function ChatInterface({
           backgroundContext={sessionMetadata.data?.capabilities.activities.supported ? {
             sessionId: selectedSession?.id ?? routeSessionId ?? currentSessionId ?? null,
             available: sessionMetadata.data.capabilities.activities.available,
+            agentRevision,
             onRefresh: refreshSessionMetadata,
           } : undefined}
           tokenBudget={tokenBudget}

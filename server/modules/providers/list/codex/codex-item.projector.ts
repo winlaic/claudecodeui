@@ -87,13 +87,26 @@ export function projectCodexItem(item: ThreadItem, context: {
       raw.itemType = 'web_search';
       raw.query = item.action && 'query' in item.action ? item.action.query : '';
       break;
+    case 'subAgentActivity': {
+      const id = item.agentThreadId;
+      const name = item.agentPath?.split('/').filter(Boolean).at(-1);
+      const toolId = `${item.id}_${id}`;
+      return [createNormalizedMessage({
+        id: toolId, sessionId: context.sessionId, provider: 'codex', timestamp,
+        kind: 'tool_use', toolName: 'Task', toolId, toolInput: {},
+        subagent: { id, action: item.kind, name, model: item.model ?? undefined,
+          nativeHistory: { sourceThreadId: context.threadId, sourceTurnId: context.turnId, sourceItemId: item.id, childThreadId: id },
+          status: item.kind === 'completed' ? 'completed' : item.kind === 'interrupted' ? 'stopped' : 'running' },
+        turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata,
+      })];
+    }
     case 'collabAgentToolCall': {
       const agents = item.receiverThreadIds.map((id) => ({ id, state: item.agentsStates[id] }));
       return agents.map(({ id, state }) => createNormalizedMessage({
         id: `${item.id}_${id}`, sessionId: context.sessionId, provider: 'codex', timestamp,
         kind: 'tool_use', toolName: 'Task', toolId: `${item.id}_${id}`,
-        toolInput: { description: item.prompt || item.tool, prompt: item.prompt },
-        subagent: { id, nativeHistory: { sourceThreadId: context.threadId, sourceTurnId: context.turnId, sourceItemId: item.id, childThreadId: id }, description: item.prompt || item.tool, model: item.model ?? undefined,
+        toolInput: { description: item.prompt, prompt: item.prompt },
+        subagent: { id, action: item.tool, nativeHistory: { sourceThreadId: context.threadId, sourceTurnId: context.turnId, sourceItemId: item.id, childThreadId: id }, description: item.prompt || undefined, model: item.model ?? undefined,
           status: state?.status === 'completed' ? 'completed' : state?.status === 'errored' ? 'failed' : state && ['interrupted', 'shutdown', 'notFound'].includes(state.status) ? 'stopped' : 'running' },
         turnId: context.turnId, threadId: context.threadId, nativeItemId: item.id, providerMetadata: metadata,
       }));

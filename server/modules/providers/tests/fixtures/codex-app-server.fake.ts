@@ -17,6 +17,7 @@ let finishTimer: ReturnType<typeof setTimeout> | null = null;
 const save = () => fs.writeFileSync(statePath, JSON.stringify(state));
 const readIndex = (): AnyRecord => JSON.parse(fs.readFileSync(path.join(root, 'thread-index.json'), 'utf8'));
 const thread = (id: string): AnyRecord | null => {
+  if (state.children?.[id]) return state.children[id];
   const indexed = readIndex()[id];
   if (!indexed) return null;
   return { ...indexed, historyMode: 'paginated', forkedFromId: indexed.forkedFromId ?? null, parentThreadId: null,
@@ -69,6 +70,36 @@ function startTurn(params: AnyRecord, reply: (result: AnyRecord) => void): void 
     notify('turn/started', { turn });
     userItem(params);
     const text = params.input[0].text;
+    if (text === 'Review the implementation in parallel') {
+      state.children = {};
+      const names = ['Atlas', 'Orion', 'Nova'];
+      const prompts = ['Check the API contract', 'Review the layout at narrow widths', 'Verify the session history'];
+      for (const [i, name] of names.entries()) {
+        const id = 'child-' + i;
+        state.children[id] = { id, name, parentThreadId: state.id, historyMode: 'paginated',
+          status: { type: i ? 'active' : 'idle' }, turns: [{ id: 'work-' + i, status: i ? 'inProgress' : 'completed',
+            items: [{ type: 'agentMessage', id: 'output-' + i, text: i ? 'Checking the implementation' : 'The API contract is compatible.' }] }] };
+        addItem({ type: 'collabAgentToolCall', id: 'spawn-' + i, tool: 'spawnAgent', receiverThreadIds: [id],
+          prompt: prompts[i], agentsStates: { [id]: { status: 'running' } } });
+        addItem({ type: 'subAgentActivity', id: 'start-' + i, kind: 'started', agentThreadId: id, agentPath: '/root/' + name, model: 'GPT-6.3 Astra' });
+      }
+      addItem({ type: 'subAgentActivity', id: 'completed-0', kind: 'completed', agentThreadId: 'child-0', agentPath: '/root/Atlas' });
+      addItem({ type: 'collabAgentToolCall', id: 'wait-all', tool: 'wait', receiverThreadIds: Object.keys(state.children),
+        agentsStates: { 'child-0': { status: 'completed' }, 'child-1': { status: 'running' }, 'child-2': { status: 'running' } } });
+      notify('thread/tokenUsage/updated', { turnId: turn.id, tokenUsage: { modelContextWindow: 200000, last: { totalTokens: 46000, inputTokens: 45000, outputTokens: 1000 } } });
+      finishTimer = setInterval(() => {
+        if (active?.id !== turn.id || !fs.existsSync(path.join(root, 'complete-turn', turn.id))) return;
+        if (finishTimer) clearInterval(finishTimer);
+        for (const id of ['child-1', 'child-2']) {
+          const child = state.children[id];
+          child.status.type = 'idle';
+          child.turns[0].status = 'completed';
+          addItem({ type: 'subAgentActivity', id: 'done-' + id, kind: 'completed', agentThreadId: id, agentPath: '/root/' + child.name });
+        }
+        finish('Review complete');
+      }, 100);
+      return;
+    }
     if (text === 'artifact-link-fixture') {
       finish(`[Download APK](<${path.join(state.cwd, 'release.apk')}>)\n\n[Renamed binary](<${path.join(state.cwd, 'renamed.txt')}>)`);
       return;
@@ -154,7 +185,7 @@ reader.on('line', (line) => {
     const ids = params.includedThreadIds ?? Object.keys(readIndex());
     reply({ data: params.archived ? [] : ids.map(thread).filter(Boolean), nextCursor: null }); return;
   }
-  if (message.method === 'thread/loaded/list') { reply({ data: [state.id], nextCursor: null }); return; }
+  if (message.method === 'thread/loaded/list') { reply({ data: [state.id, ...Object.keys(state.children ?? {})], nextCursor: null }); return; }
   if (message.method === 'thread/backgroundTerminals/list') { reply({ data: [], nextCursor: null }); return; }
   if (message.method === 'thread/turns/list') { reply(paginate(thread(params.threadId)?.turns ?? [], params)); return; }
   if (message.method === 'thread/items/list' || message.method === 'thread/items/read') {

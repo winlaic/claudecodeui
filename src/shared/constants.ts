@@ -302,7 +302,7 @@ export const PROVIDER_PERMISSION_PREFERENCE_KEYS: Record<LLMProvider, UserPrefer
  * with `document.querySelector` and step aside while one is open, so dismissing
  * the layer is all that Escape does.
  */
-export const ESCAPE_LAYER_SELECTOR = '[data-escape-layer], [aria-modal="true"], [role="menu"]';
+export const ESCAPE_LAYER_SELECTOR = '[data-escape-layer], dialog[open], [aria-modal="true"], [role="menu"]';
 
 // ---------------------------
 
