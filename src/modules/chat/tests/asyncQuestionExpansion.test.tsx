@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
+import { clearQuestionVisibility } from '@/modules/chat/hooks/useQuestionVisibility';
 import type { AsyncQuestionMessage } from '@/shared/types';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key }) }));
@@ -19,7 +20,7 @@ const controls = (id: string) => within(card(id));
 const panel = (questions: AsyncQuestionMessage[], sendMessage = vi.fn()) =>
   <AsyncQuestionCards questions={questions} boundSessionId="session" sendMessage={sendMessage} />;
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); clearQuestionVisibility(); });
 
 describe('pending question disclosure preferences', () => {
   it('automatically expands the newest request even when history arrives out of order', () => {
@@ -78,12 +79,12 @@ describe('pending question disclosure preferences', () => {
     expect(card('older').dataset.expansionMode).toBe('collapsed');
   });
 
-  it('keeps the form and draft when explicitly collapsed without a redundant close action', () => {
+  it('keeps the form and draft when collapsed independently of permanent dismissal', () => {
     const sendMessage = vi.fn();
     render(panel([older, latest], sendMessage));
     const input = screen.getByRole('textbox');
     fireEvent.change(input, { target: { value: 'Saved answer' } });
-    expect(controls('latest').queryByRole('button', { name: /Answer later|Close/ })).toBeNull();
+    expect(controls('latest').getByRole('button', { name: 'Dismiss question' })).toBeTruthy();
     fireEvent.click(controls('latest').getByRole('button', { name: 'Collapse' }));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(card('latest').dataset.expansionMode).toBe('collapsed');

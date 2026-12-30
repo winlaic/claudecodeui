@@ -506,6 +506,8 @@ export const api = {
       del(`/api/providers/${provider}/models/${recordId}`),
     setCustomModelsOnly: (provider: string, enabled: boolean) =>
       put(`/api/providers/${provider}/models/custom-only`, { enabled }),
+    dismissAsyncQuestion: (sessionId: string, threadId: string, messageId: string, historyVersion: number) =>
+      post(`/api/providers/sessions/${encodeURIComponent(sessionId)}/async-questions/${encodeURIComponent(messageId)}/dismiss`, { threadId, historyVersion }),
     dismissSideQuestion: (sessionId: string, sideQuestionId: string) =>
       del(
         `/api/providers/sessions/${encodeURIComponent(sessionId)}/side-questions/${encodeURIComponent(sideQuestionId)}`,

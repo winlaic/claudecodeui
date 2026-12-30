@@ -104,9 +104,11 @@ test('stale preview and concurrent mutation cannot write native history', async 
 test('revert revokes removed questions and restores an unanswered surviving question', async (t) => fixture(t, async () => {
   const common = { sessionId: 'app-history', threadId: 'native-history', historyVersion: 0, createdAt: new Date().toISOString(), questions: [{ id: 'q', question: 'Choose', options: [] }] };
   asyncQuestionsDb.record({ ...common, messageId: 'surviving', sourceTurnId: 'a', answerSourceTurnId: 'c', status: 'answered', answers: ['yes'] });
+  asyncQuestionsDb.record({ ...common, messageId: 'dismissed', sourceTurnId: 'a', status: 'dismissed' });
   asyncQuestionsDb.record({ ...common, messageId: 'removed', sourceTurnId: 'b', status: 'pending' });
   await service.execute(await request());
   assert.equal(asyncQuestionsDb.get('app-history', 'native-history', 'removed')!.status, 'revoked');
+  assert.equal(asyncQuestionsDb.get('app-history', 'native-history', 'dismissed')!.status, 'dismissed');
   const surviving = asyncQuestionsDb.get('app-history', 'native-history', 'surviving')!;
   assert.equal(surviving.status, 'pending'); assert.equal(surviving.answers, undefined); assert.equal(surviving.historyVersion, 1);
 }));

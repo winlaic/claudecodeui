@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, test, vi } from 'vitest';
 
 import { ComposerTranscriptOverlay } from '@/modules/chat/composer/ComposerTranscriptOverlay';
+import { clearQuestionVisibility } from '@/modules/chat/hooks/useQuestionVisibility';
 import type { AsyncQuestionMessage, PendingPermissionRequest } from '@/shared/types';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, options?: { defaultValue?: string; count?: number }) =>
@@ -11,7 +12,7 @@ const question: AsyncQuestionMessage = { sessionId: 'session', threadId: 'thread
 const approval = (requestId: string): PendingPermissionRequest => ({ requestId, toolName: 'Bash', context: { rememberable: false }, input: {
   command: 'python - <<\'PY\'\nif True:\n    print("preserve indentation")\nPY', reason: `Approve ${requestId}`, cwd: '/project',
 } });
-afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); clearQuestionVisibility(); localStorage.clear(); vi.clearAllMocks(); vi.restoreAllMocks(); });
 const decisions = vi.fn();
 function panel(requests = [approval('older'), approval('latest')]) {
   return <ComposerTranscriptOverlay questions={[question]} showJump onJump={vi.fn()} sendMessage={vi.fn()} boundSessionId="session" isConnected

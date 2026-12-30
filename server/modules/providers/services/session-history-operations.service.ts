@@ -92,6 +92,11 @@ function commitApplied(operation: SessionHistoryOperation, after: ProviderHistor
     sessionStateDb.update(operation.sessionId, { ...state, historyVersion: next.historyVersion });
     for (const question of asyncQuestionsDb.list(operation.sessionId)) {
       if (question.threadId !== after.nativeSessionId) continue;
+      // Dismissing a card is a UI decision independent of which answer turns survive a revert.
+      if (question.status === 'dismissed') {
+        asyncQuestionsDb.update({ ...question, historyVersion: next.historyVersion });
+        continue;
+      }
       const sourceRetained = question.sourceTurnId && after.turnIds.includes(question.sourceTurnId);
       const answerRetained = question.answerSourceTurnId && after.turnIds.includes(question.answerSourceTurnId);
       asyncQuestionsDb.update({ ...question, historyVersion: next.historyVersion,

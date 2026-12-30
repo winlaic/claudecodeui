@@ -18,6 +18,7 @@ export const asyncQuestionsDb = {
   },
   record(message: AsyncQuestionMessage): void {
     const existing = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
+    if (existing?.status === 'dismissed') return;
     if (existing && existing.historyVersion === message.historyVersion && message.sourceTurnId && !existing.sourceTurnId) {
       asyncQuestionsDb.update({ ...existing, sourceTurnId: message.sourceTurnId, status: existing.status === 'revoked' ? 'pending' : existing.status }); return;
     }
@@ -28,6 +29,19 @@ export const asyncQuestionsDb = {
   update(message: AsyncQuestionMessage): void {
     getConnection().prepare('UPDATE async_question_messages SET payload = ? WHERE session_id = ? AND thread_id = ? AND message_id = ?')
       .run(JSON.stringify(message), message.sessionId, message.threadId, message.messageId);
+  },
+  /** Serialize dismissal with answer claims. A retry returns the persisted dismissal unchanged. */
+  dismiss(sessionId: string, threadId: string, messageId: string, historyVersion: number): AsyncQuestionMessage | undefined {
+    return getConnection().transaction(() => {
+      const current = asyncQuestionsDb.get(sessionId, threadId, messageId);
+      if (!current || (current.historyVersion ?? 0) !== historyVersion) return undefined;
+      if (current.status === 'dismissed') return current;
+      if (current.status !== 'pending') return undefined;
+      const next: AsyncQuestionMessage = { ...current, status: 'dismissed', revision: (current.revision ?? 0) + 1,
+        answers: undefined, submissionId: undefined, error: undefined, needsHistoryRebuild: false };
+      asyncQuestionsDb.update(next);
+      return next;
+    })();
   },
   claim(sessionId: string, threadId: string, messageId: string, submissionId: string, answers: string[]): AsyncQuestionMessage | undefined {
     return getConnection().transaction(() => {

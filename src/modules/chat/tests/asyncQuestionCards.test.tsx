@@ -2,6 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AsyncQuestionCards } from '@/modules/chat/composer/AsyncQuestionCards';
+import { api } from '@/shared/api';
+import { clearQuestionVisibility } from '@/modules/chat/hooks/useQuestionVisibility';
 import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
 import type { AsyncQuestionMessage } from '@/shared/types';
 
@@ -11,7 +13,7 @@ const message = (options: string[] = ['Recommended', 'Alternative']): AsyncQuest
   questions: [{ id: JSON.stringify(['request_user_input_async', 'message-1', 0]), question: 'Which approach?', options }],
 });
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); clearQuestionVisibility(); });
 afterEach(() => vi.restoreAllMocks());
 
 describe('asynchronous questions beside the real composer controls', () => {
@@ -131,6 +133,7 @@ describe('asynchronous questions beside the real composer controls', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
     expect(screen.queryByRole('textbox')).toBeNull();
     view.unmount();
+    clearQuestionVisibility(); // A full page reload drops temporary disclosure but preserves drafts.
     const restored = render(<AsyncQuestionCards boundSessionId="question-session" questions={[group]} sendMessage={sendMessage} />);
     expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('My approach');
     fireEvent.click(screen.getByRole('button', { name: /Next/ }));
@@ -189,4 +192,25 @@ describe('asynchronous questions beside the real composer controls', () => {
     codexInteractionsStore.replaceQuestions(group.sessionId, [group]);
     expect(codexInteractionsStore.snapshot(group.sessionId).questions).toEqual([]);
   });
+});
+
+it('keeps a collapsed card and draft on failed dismissal and permits retry without sending an answer', async () => {
+  const group = { ...message(), sessionId: 'dismiss-test' };
+  const sendMessage = vi.fn();
+  const dismiss = vi.spyOn(api.providers, 'dismissAsyncQuestion').mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ success: true, data: { ...group, status: 'dismissed', revision: 1 } })));
+  render(<AsyncQuestionCards questions={[group]} boundSessionId={group.sessionId} sendMessage={sendMessage} />);
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'unsent' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+  const close = screen.getByRole('button', { name: 'Dismiss question' });
+  fireEvent.click(close);
+  expect((await screen.findByRole('alert')).textContent).toContain('try again');
+  expect(screen.queryByRole('textbox')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
+  expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('unsent');
+  fireEvent.click(close);
+  await waitFor(() => expect(codexInteractionsStore.snapshot(group.sessionId).questions[0]?.status).toBe('dismissed'));
+  expect(dismiss).toHaveBeenCalledWith(group.sessionId, group.threadId, group.messageId, 0);
+  expect(sendMessage).not.toHaveBeenCalled();
+  expect(localStorage.getItem(`codex-question-answers:${group.sessionId}:${group.threadId}:${group.messageId}`)).toBeNull();
 });

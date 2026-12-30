@@ -681,3 +681,29 @@ test('the activity snapshot restores idle pending questions without counting the
     assert.ok(!payload.data.sessions.some(session => session.sessionId === 'idle-question-status'));
   });
 });
+
+test('dismissal is scoped to the native thread and history, persists through replay and cannot race an answer', async () => {
+  await withProviderServer(async (baseUrl, workspacePath) => {
+    const sid = 'dismiss-question';
+    sessionsDb.createAppSession(sid, 'codex', workspacePath);
+    sessionsDb.assignProviderSessionId(sid, 'thread');
+    const record = (id: string) => asyncQuestionsService.record(sid, 'thread', id, [{ title: 'Question' }]);
+    record('one');
+    const dismiss = (message: string, threadId = 'thread', historyVersion = 0) =>
+      fetch(`${baseUrl}/api/providers/sessions/${sid}/async-questions/${message}/dismiss`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ threadId, historyVersion }),
+      });
+    assert.equal((await dismiss('one', 'thread', -1)).status, 400);
+    assert.equal((await dismiss('one', 'other')).status, 409);
+    assert.equal((await dismiss('one', 'thread', 1)).status, 409);
+    assert.equal((await dismiss('one')).status, 200);
+    assert.equal((await dismiss('one')).status, 200);
+    assert.equal(record('one')?.status, 'dismissed');
+    assert.equal(asyncQuestionsService.claim(sid, 'one', 'late', ['answer']), undefined);
+    assert.equal(asyncQuestionsService.listPending().some(item => item.sessionId === sid), false);
+    record('two');
+    assert.equal(asyncQuestionsService.claim(sid, 'two', 'first', ['answer'])?.status, 'submitting');
+    assert.equal((await dismiss('two')).status, 409);
+    assert.equal(record('two')?.status, 'submitting');
+  });
+});

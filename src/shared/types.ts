@@ -991,7 +991,8 @@ export type AsyncQuestionMessage = {
   sourceTurnId?: string;
   answerSourceTurnId?: string;
   historyVersion?: number;
-  status: 'pending' | 'submitting' | 'answered' | 'revoked';
+  /** Dismissed cards remain in history to prevent replay without supplying an answer. */
+  status: 'pending' | 'submitting' | 'answered' | 'revoked' | 'dismissed';
   submissionId?: string;
   answers?: string[];
   error?: string;

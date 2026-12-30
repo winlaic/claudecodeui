@@ -928,7 +928,8 @@ export type AsyncQuestionMessage = {
   needsHistoryRebuild?: boolean;
   historyVersion?: number;
   questions: Array<{ id: string; question: string; options: string[] }>;
-  status: 'pending' | 'submitting' | 'answered' | 'revoked';
+  /** Dismissed cards remain in history to prevent replay without supplying an answer. */
+  status: 'pending' | 'submitting' | 'answered' | 'revoked' | 'dismissed';
   submissionId?: string;
   answers?: string[];
   error?: string;

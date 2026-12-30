@@ -3,6 +3,7 @@ import { isInaccessible } from '@testing-library/dom';
 import { beforeEach, expect, test, vi } from 'vitest';
 
 import { ComposerTranscriptOverlay } from '@/modules/chat/composer/ComposerTranscriptOverlay';
+import { clearQuestionVisibility } from '@/modules/chat/hooks/useQuestionVisibility';
 import type { AsyncQuestionMessage } from '@/shared/types';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? _key }) }));
@@ -14,7 +15,7 @@ const overlay = (questions: AsyncQuestionMessage[], showJump = false, sessionId 
   <ComposerTranscriptOverlay key={sessionId} questions={questions} showJump={showJump} onJump={vi.fn()}
     sendMessage={vi.fn()} boundSessionId={sessionId} isConnected />;
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-question-id="${id}"]`)!;
-beforeEach(() => localStorage.clear());
+beforeEach(() => { localStorage.clear(); clearQuestionVisibility(); });
 
 test('counts unanswered question items, including submitting groups, and omits retired requests', () => {
   render(overlay([question('older', 2), { ...question('latest'), status: 'submitting' },
@@ -77,4 +78,18 @@ test('a different conversation starts with its own visible question stack', () =
   view.rerender(overlay([{ ...question('latest'), sessionId: 'other' }], false, 'other'));
   expect(screen.getByRole('button', { name: /Hide unanswered/ })).toBeTruthy();
   expect(isInaccessible(within(card('latest')).getByRole('textbox'))).toBe(false);
+});
+
+test('returning to a conversation restores its temporary visibility and disclosure', () => {
+  const group = { ...question('remember'), sessionId: 'remember-A' };
+  const view = render(overlay([group], false, group.sessionId));
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse' }));
+  fireEvent.click(screen.getByRole('button', { name: /Hide unanswered/ }));
+  view.rerender(overlay([{ ...group, sessionId: 'remember-B' }], false, 'remember-B'));
+  expect(screen.getByRole('textbox')).toBeTruthy();
+  view.rerender(overlay([group], false, group.sessionId));
+  expect(isInaccessible(card('remember'))).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: /Show unanswered/ }));
+  expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy();
+  expect(screen.queryByRole('textbox')).toBeNull();
 });

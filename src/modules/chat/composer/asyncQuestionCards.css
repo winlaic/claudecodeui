@@ -48,6 +48,27 @@
   transition: background-color 150ms, color 150ms;
 }
 
+.async-question-card .pending-interaction-card-disclosure {
+  min-width: 0;
+  flex: 1;
+  padding-inline-end: 0;
+}
+
+.async-question-dismiss {
+  width: 40px;
+  height: 40px;
+  margin-inline-end: 4px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.async-question-dismiss:disabled { opacity: .4; cursor: default; }
+.async-question-dismiss:hover:not(:disabled) {
+  background: hsl(var(--muted-foreground) / .1);
+  color: hsl(var(--foreground));
+}
+
 .pending-interaction-card-disclosure {
   border: 0;
   background: transparent;
@@ -61,6 +82,7 @@
   color: hsl(var(--foreground));
 }
 
+.async-question-dismiss:focus-visible,
 .pending-interaction-card-disclosure:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: -2px;

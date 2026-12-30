@@ -1,7 +1,10 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { CircleHelp } from 'lucide-react';
+import { CircleHelp, X } from 'lucide-react';
 
+import { api, readApiJson } from '@/shared/api';
+import { codexInteractionsStore } from '@/modules/chat/hooks/useCodexInteractions';
+import { useQuestionVisibility } from '@/modules/chat/hooks/useQuestionVisibility';
 import { Collapsible, CollapsibleContent, LiquidGlass } from '@/shared/ui';
 import { AskUserQuestionPanel } from '@/modules/chat/tools/InteractiveRenderers/AskUserQuestionPanel';
 import { PendingInteractionCardHeader } from '@/modules/chat/composer/PendingInteractionCardHeader';
@@ -30,7 +33,10 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   const titleId = useId();
   const storageKey = `codex-question-answers:${message.sessionId}:${message.threadId}:${message.messageId}`;
   // Only the disclosure button overrides the latest-question rule.
-  const [expansionMode, setExpansionMode] = useState<PendingCardExpansionMode>('auto');
+  const [visible, setVisible] = useQuestionVisibility(message.sessionId, message.threadId, message.messageId);
+  const expansionMode: PendingCardExpansionMode = visible === undefined ? 'auto' : visible ? 'expanded' : 'collapsed';
+  // Keep the card and its draft available for retry if the server cannot record the dismissal.
+  const [dismissal, setDismissal] = useState<'idle' | 'saving' | 'failed'>('idle');
   const expanded = expansionMode === 'expanded' || (expansionMode === 'auto' && isLatest);
   // A submit remains disabled before its acknowledgement reaches this tab;
   // the backend reservation handles submissions from other tabs as well.
@@ -69,16 +75,40 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
   const request = useMemo<PendingPermissionRequest>(() => ({ requestId: message.messageId, toolName: 'AskUserQuestion',
     input: { questions: message.questions.map((question) => ({ question: question.question, options: question.options.map((label) => ({ label })) })) },
   }), [message.messageId, message.questions]);
-  const busy = submittedMessage === message || message.status === 'submitting';
+  const submitting = submittedMessage === message || message.status === 'submitting';
+  const busy = submitting || dismissal === 'saving';
+  const dismissLabel = message.questions.length > 1
+    ? t('asyncQuestions.dismissGroup', { defaultValue: 'Dismiss question group' })
+    : t('asyncQuestions.dismiss', { defaultValue: 'Dismiss question' });
+  const dismiss = async () => {
+    if (busy || !isCurrentSession(message.sessionId)) return;
+    setDismissal('saving');
+    try {
+      const { data } = await readApiJson<{ data: AsyncQuestionMessage }>(await api.providers.dismissAsyncQuestion(
+        message.sessionId, message.threadId, message.messageId, message.historyVersion ?? 0,
+      ));
+      codexInteractionsStore.upsert(data);
+      try { localStorage.removeItem(storageKey); } catch { /* The server has already retired this card. */ }
+    } catch {
+      setDismissal('failed');
+    }
+  };
   return <LiquidGlass variant="regular" className="pending-interaction-card async-question-card" data-question-id={message.messageId} data-question-thread-id={message.threadId}
     data-expansion-mode={expansionMode} aria-labelledby={titleId}>
     <Collapsible open={expanded}>
-    <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setExpansionMode(expanded ? 'collapsed' : 'expanded')}
+    <PendingInteractionCardHeader expanded={expanded} bodyId={bodyId} onToggle={() => setVisible(!expanded)}
+      action={<button type="button" className="async-question-card-action async-question-dismiss"
+        aria-label={dismissLabel} title={dismissLabel} disabled={busy || !isSessionBound} onClick={dismiss}>
+        <X className="h-4 w-4" aria-hidden />
+      </button>}
       icon={<CircleHelp className="h-4 w-4 shrink-0 text-primary" aria-hidden />}>
       <div className="flex min-w-0 flex-1 items-start gap-3">
         <p id={titleId} className="min-w-0 flex-1 text-[13px] font-medium leading-5 text-foreground">{message.questions[currentStep]?.question}</p>
       </div>
     </PendingInteractionCardHeader>
+    {dismissal === 'failed' && <p role="alert" className="px-3 pb-2 text-xs text-destructive">
+      {t('asyncQuestions.dismissFailed', { defaultValue: 'Could not dismiss this card. Please try again.' })}
+    </p>}
     <CollapsibleContent id={bodyId} className="async-question-reveal" aria-hidden={!expanded} inert={!expanded}>
     <div className="async-question-card-body">
       <fieldset disabled={busy || !isConnected || !isSessionBound}>
@@ -100,7 +130,7 @@ function QuestionCard({ message, isLatest, sendMessage, isConnected, isSessionBo
             submissionId: createClientMessageId(), historyVersion: message.historyVersion ?? 0, answers: (decision.updatedInput as { answers: string[] }).answers });
         }} />
       </fieldset>
-      {busy && <p role="status" className="px-2 py-1 text-xs text-muted-foreground">{t('asyncQuestions.submitting', { defaultValue: 'Checking submission…' })}</p>}
+      {submitting && <p role="status" className="px-2 py-1 text-xs text-muted-foreground">{t('asyncQuestions.submitting', { defaultValue: 'Checking submission…' })}</p>}
       {!isConnected && <p role="alert" className="px-2 py-1 text-xs text-destructive">{t('asyncQuestions.disconnected', { defaultValue: 'Disconnected. Your answers are saved; reconnect before submitting.' })}</p>}
       {!isSessionBound && <p role="alert" className="px-2 py-1 text-xs text-destructive">{t('input.routeSessionUnresolved')}</p>}
       {message.error && <p role="alert" className="px-2 py-1 text-xs text-destructive">{message.error}</p>}

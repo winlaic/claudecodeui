@@ -447,7 +447,7 @@ export const isSkillCommand = (command: SlashCommand): boolean =>
 //----------------- PENDING ASYNC QUESTIONS ------------
 /** Question cards and their visibility control share the same unresolved requests, including submissions awaiting acknowledgement. */
 export function getPendingAsyncQuestions(questions: readonly AsyncQuestionMessage[]): AsyncQuestionMessage[] {
-  return questions.filter(question => question.status !== 'answered' && question.status !== 'revoked');
+  return questions.filter(question => question.status === 'pending' || question.status === 'submitting');
 }
 
 /** Cards and their floating viewport select the same newest request; callers first exclude retired questions. Equal timestamps retain list order. */

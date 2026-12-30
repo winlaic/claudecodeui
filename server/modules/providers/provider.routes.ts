@@ -1055,6 +1055,20 @@ router.get(
   }),
 );
 
+router.post(
+  '/sessions/:sessionId/async-questions/:messageId/dismiss',
+  asyncHandler(async (req: Request, res: Response) => {
+    const sessionId = parseSessionId(req.params.sessionId);
+    const messageId = readPathParam(req.params.messageId, 'messageId');
+    const { threadId, historyVersion } = req.body ?? {};
+    if (!messageId.trim() || typeof threadId !== 'string' || !threadId.trim() || !Number.isSafeInteger(historyVersion) || historyVersion < 0) {
+      throw new AppError('Invalid question identity.', { code: 'INVALID_QUESTION', statusCode: 400 });
+    }
+    const question = asyncQuestionsService.dismiss(sessionId, threadId, messageId, historyVersion);
+    res.json(createApiSuccessResponse(question));
+  }),
+);
+
 // Declared before the generic `/sessions/:sessionId` routes below, like every
 // other session-specific route in this file.
 router.delete(

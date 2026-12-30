@@ -15,7 +15,8 @@ function update(sessionId: string, next: SessionInteractions): void {
 }
 
 function preserveCurrent(current: AsyncQuestionMessage | undefined, incoming: AsyncQuestionMessage): boolean {
-  if (!current) return false;
+  if (!current || current.threadId !== incoming.threadId) return false;
+  if (current.status === 'dismissed' && incoming.status !== 'dismissed') return true;
   const epoch = (current.historyVersion ?? 0) - (incoming.historyVersion ?? 0);
   if (epoch !== 0) return epoch > 0;
   if ((current.revision ?? 0) > (incoming.revision ?? 0)) return true;

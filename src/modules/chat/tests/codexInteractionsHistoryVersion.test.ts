@@ -60,3 +60,11 @@ it('replay and stale HTTP snapshots cannot undo a claim, but a newer refusal all
   store.upsert({ ...question(sid, 1, 'submitting'), revision: 1 });
   expect(store.snapshot(sid).questions[0].status).toBe('pending');
 });
+
+it('does not reopen a dismissed card on late events, history pages or reply errors', () => {
+  const sid = 'dismissed';
+  store.upsert({ ...question(sid, 0, 'dismissed'), revision: 1 });
+  store.upsert({ ...question(sid, 0, 'pending'), revision: 1, error: 'late error' });
+  store.replaceQuestions(sid, [question(sid, 0, 'pending')]);
+  expect(store.snapshot(sid).questions[0].status).toBe('dismissed');
+});

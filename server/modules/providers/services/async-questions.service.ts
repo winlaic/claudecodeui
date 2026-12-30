@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
-import { notificationHistoryService } from '@/modules/notifications/index.js';
 
 import { asyncQuestionsDb, sessionsDb, sessionStateDb } from '@/modules/database/index.js';
+import { notificationHistoryService } from '@/modules/notifications/index.js';
 import { AsyncQuestionHistoryRecovery } from '@/modules/providers/services/async-question-history-recovery.service.js';
 import type { AsyncQuestionMessage } from '@/shared/index.js';
 import { AppError } from '@/shared/index.js';
@@ -13,7 +13,7 @@ import type { ThreadItemsListResponse } from '../../../../vendor/codex-app-serve
 const listeners = new Set<(message: AsyncQuestionMessage) => void>();
 
 function needsHistoryRecovery(sessionId: string, messages: AsyncQuestionMessage[]): boolean {
-  return messages.some((message) => message.status === 'submitting' || !message.sourceTurnId || (message.status === 'answered' && !message.answerSourceTurnId))
+  return messages.some((message) => message.status === 'submitting' || (!message.sourceTurnId && message.status !== 'dismissed') || (message.status === 'answered' && !message.answerSourceTurnId))
     || asyncQuestionsDb.list(sessionId).some((message) => message.needsHistoryRebuild);
 }
 
@@ -97,7 +97,7 @@ export const asyncQuestionsService = {
         for (const reply of replies) if (!known.has(reply.questionItemId)) unmatched(reply.questionItemId, match[0]);
       }
       for (const message of messages) {
-        if (message.status === 'answered' && message.answerSourceTurnId) continue;
+        if (message.status === 'dismissed' || (message.status === 'answered' && message.answerSourceTurnId)) continue;
         if (!message.questions.every((question) => replies.some((reply) => reply.questionItemId === question.id && typeof reply.answer === 'string'))) continue;
         const next: AsyncQuestionMessage = { ...message, revision: (message.revision ?? 0) + 1, status: 'answered', answerSourceTurnId: sourceTurnId, answers: message.questions.map((question) => replies.find((reply) => reply.questionItemId === question.id)!.answer), error: undefined };
         asyncQuestionsDb.update(next);
@@ -116,6 +116,17 @@ export const asyncQuestionsService = {
     });
     return asyncQuestionsDb.get(sessionId, threadId, messageId);
   },
+  /** Dismiss one non-blocking group without steering, starting a turn or writing a synthetic reply. */
+  dismiss(sessionId: string, threadId: string, messageId: string, historyVersion: number): AsyncQuestionMessage {
+    const session = sessionsDb.getSessionById(sessionId);
+    if (session?.provider !== 'codex' || session.provider_session_id !== threadId || sessionStateDb.get(sessionId).historyVersion !== historyVersion) {
+      throw new AppError('The question no longer belongs to this conversation.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
+    }
+    const dismissed = asyncQuestionsDb.dismiss(sessionId, threadId, messageId, historyVersion);
+    if (!dismissed) throw new AppError('The question is no longer pending.', { code: 'QUESTION_NOT_PENDING', statusCode: 409 });
+    asyncQuestionsService.publish(dismissed);
+    return dismissed;
+  },
   claim(sessionId: string, messageId: string, submissionId: string, answers: unknown, expectedHistoryVersion = 0): AsyncQuestionMessage | undefined {
     const session = sessionsDb.getSessionById(sessionId);
     const current = asyncQuestionsDb.get(sessionId, session?.provider_session_id ?? '', messageId);
@@ -132,7 +143,7 @@ export const asyncQuestionsService = {
   },
   settle(message: AsyncQuestionMessage, status: AsyncQuestionMessage['status'], error?: string): void {
     const current = asyncQuestionsDb.get(message.sessionId, message.threadId, message.messageId);
-    if (!current || current.submissionId !== message.submissionId || current.status === 'answered' || current.status === 'revoked' || current.historyVersion !== message.historyVersion) return;
+    if (!current || current.submissionId !== message.submissionId || current.status === 'answered' || current.status === 'dismissed' || current.status === 'revoked' || current.historyVersion !== message.historyVersion) return;
     const next = { ...current, revision: (current.revision ?? 0) + 1, status, error };
     asyncQuestionsDb.update(next);
     asyncQuestionsService.publish(next);
@@ -152,7 +163,7 @@ export const asyncQuestionsService = {
     return `<send_user_message_question_reply>\n${JSON.stringify(replies)}\n</send_user_message_question_reply>`;
   },
   publish(message: AsyncQuestionMessage): void {
-    if (message.status === 'answered' || message.status === 'revoked') notificationHistoryService.resolve(`question:${message.sessionId}:${message.messageId}`);
+    if (message.status === 'answered' || message.status === 'dismissed' || message.status === 'revoked') notificationHistoryService.resolve(`question:${message.sessionId}:${message.messageId}`);
     for (const listener of listeners) listener(message);
   },
 };
