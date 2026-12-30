@@ -16,7 +16,8 @@ it('the closed trigger counts running native tasks, and its bounded popover togg
   vi.spyOn(api.sessionActivities, 'read').mockImplementation(async () => response(activities));
   render(<BackgroundActivityMenu context={{ sessionId: 'session-a', available: true, onRefresh: vi.fn().mockResolvedValue(undefined) }} />);
   const trigger = screen.getByRole('button', { name: 'Background activity' });
-  await waitFor(() => expect(trigger.querySelector('.agent-long')?.textContent).toBe('40 agents running'));
+  await waitFor(() => expect(trigger.querySelector('.composer-count-badge')?.textContent).toBe('40'));
+  expect(trigger.getAttribute('data-icon')).toBe('only');
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(trigger);
   const popover = screen.getByRole('dialog', { name: 'Background activity' });
@@ -36,7 +37,7 @@ it('ending a native task waits for confirmation and refreshes the running count'
   const onRefresh = vi.fn().mockResolvedValue(undefined);
   render(<BackgroundActivityMenu context={{ sessionId: 'session-a', available: true, onRefresh }} />);
   const trigger = screen.getByRole('button', { name: 'Background activity' });
-  await waitFor(() => expect(trigger.querySelector('.agent-long')?.textContent).toBe('1 agent running'));
+  await waitFor(() => expect(trigger.querySelector('.composer-count-badge')?.textContent).toBe('1'));
   fireEvent.click(trigger); fireEvent.click(screen.getByRole('button', { name: 'End task: Agent one' }));
   await waitFor(() => expect(onRefresh).toHaveBeenCalledOnce());
   expect(stop).toHaveBeenCalledWith('session-a', 'one');

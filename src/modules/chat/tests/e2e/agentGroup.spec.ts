@@ -20,15 +20,17 @@ test('native agents share a roster and context display follows the saved prefere
   await input.fill('Review the implementation in parallel');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   const group = page.locator('.agent-group');
-  const token = page.locator('.composer-token-summary');
+  const token = page.locator('.composer-token-summary:not([inert])');
   await expect(group).toHaveCount(1);
   await expect(group.locator('.agent-line')).toHaveCount(3);
   await expect(group.locator('.agent-count')).toHaveText('1/3 done');
-  await expect(page.locator('.agent-long')).toHaveText('2 agents running');
+  const trigger = page.locator('.composer-top-toolbar-tools [aria-haspopup="dialog"]').filter({ has: page.locator('.composer-count-badge') });
+  await expect(trigger).toHaveAttribute('title', '2 agents running');
+  await expect(trigger).toHaveAttribute('data-icon', 'only');
+  await expect(trigger).toHaveText('2');
   await expect(token).toContainText('79%');
   await expect(token.locator('.composer-token-label').first()).toBeVisible();
-  const trigger = page.locator('.composer-agent-trigger');
-  await expect.poll(() => trigger.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  expect(await trigger.evaluate(node => node.clientWidth === node.clientHeight)).toBe(true);
   await page.screenshot({ path: 'tmp/agent-wide.png' });
 
   await group.getByRole('button', { name: /Atlas/ }).click();
@@ -40,13 +42,15 @@ test('native agents share a roster and context display follows the saved prefere
   await expect(token.locator('.composer-token-label').first()).toBeHidden();
   await expect.poll(async () => (await group.boundingBox())?.x ?? 999).toBeLessThan(32);
   await page.screenshot({ path: 'tmp/agent-phone.png', animations: 'disabled' });
-  await page.locator('.composer-agent-trigger').click();
+  await trigger.click();
   await expect(page.getByRole('dialog').getByText('Orion')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await token.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: 'Used', exact: true })).toBeVisible();
+  await expect(dialog.locator('.composer-quota [role="progressbar"]')).toHaveCount(1);
+  await expect(dialog.getByRole('progressbar', { name: 'Weekly' })).toHaveAttribute('aria-valuenow', '79');
   await page.screenshot({ path: 'tmp/agent-usage.png', animations: 'disabled' });
   await dialog.getByRole('radio', { name: 'Context', exact: true }).click();
   await expect(token).toContainText('46k / 200k');
@@ -61,13 +65,12 @@ test('native agents share a roster and context display follows the saved prefere
   await page.reload();
   await expect(token.locator('.composer-token-label').first()).toHaveText('已用');
   await expect(group.locator('.agent-line')).toHaveCount(3);
-  await expect(page.locator('.agent-short')).toHaveText('2');
+  await expect(trigger).toHaveText('2');
   await page.screenshot({ path: 'tmp/agent-zh.png', animations: 'disabled' });
   await page.setViewportSize({ width: 1280, height: 850 });
   await expect(token.locator('.composer-token-label').first()).toBeVisible();
   await expect.poll(() => group.evaluate(node => node.getBoundingClientRect().width)).toBeGreaterThan(650);
-  await expect.poll(() => trigger.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-  await expect.poll(() => trigger.evaluate(node => node.querySelector('.agent-long')!.getBoundingClientRect().right <= node.getBoundingClientRect().right - 8)).toBe(true);
+  expect(await trigger.evaluate(node => node.clientWidth === node.clientHeight)).toBe(true);
   await page.screenshot({ path: 'tmp/agent-zh-wide.png' });
   await expect(page.getByText('Task interrupted')).toHaveCount(0);
   const { root } = JSON.parse(fs.readFileSync('tmp/codex-e2e/current.json', 'utf8'));
@@ -78,23 +81,23 @@ test('native agents share a roster and context display follows the saved prefere
   await expect(group.locator('.agent-line')).toHaveCount(3);
   await expect(trigger).toHaveCount(0);
   await page.route('**/api/providers/codex/usage-windows', route => route.fulfill({ json: {
-    success: true, data: [{ usedPercent: 21, windowDurationMins: 10080 }, { usedPercent: 7, windowDurationMins: 300 }],
+    success: true, data: [{ usedPercent: 21, windowDurationMins: 10080, resetsAt: 1799199872 }, { usedPercent: 7, windowDurationMins: 300, resetsAt: 1798660800 }],
   } }));
   await token.click();
   await page.getByRole('radio', { name: '剩余额度' }).click();
-  await expect(token.last()).toContainText('79%');
+  await expect(dialog.getByRole('progressbar', { name: '5 小时' })).toHaveAttribute('aria-valuenow', '93');
+  await expect(dialog.getByRole('progressbar', { name: '每周' })).toHaveAttribute('aria-valuenow', '79');
+  await expect(token).toContainText('93%');
   await page.screenshot({ path: 'tmp/quota-dual-dialog.png', animations: 'disabled' });
   // The completed-task notification also listens for Escape.
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(token).toHaveCount(2);
-  await expect(token.first()).toContainText('93%');
-  await expect(token.last()).toContainText('79%');
-  await expect(token.first().locator('.composer-token-label').first()).toHaveText('5 小时 剩余');
-  await expect(token.last().locator('.composer-token-label').first()).toHaveText('每周 剩余');
+  await expect(token).toHaveCount(1);
+  await expect(token).toHaveAttribute('title', /5 小时/);
+  await expect(token.locator('.composer-token-label').first()).toHaveText('剩余');
   await page.screenshot({ path: 'tmp/quota-dual-wide.png', animations: 'disabled' });
   await page.setViewportSize({ width: 360, height: 820 });
-  await expect(token.first().locator('.composer-token-label').first()).toBeHidden();
-  await expect.poll(async () => (await token.first().boundingBox())?.x ?? 999).toBeLessThan(32);
+  await expect(token.locator('.composer-token-label').first()).toBeHidden();
+  await expect.poll(async () => (await token.boundingBox())?.x ?? 999).toBeLessThan(32);
   await page.screenshot({ path: 'tmp/quota-dual-mobile.png', animations: 'disabled' });
 });

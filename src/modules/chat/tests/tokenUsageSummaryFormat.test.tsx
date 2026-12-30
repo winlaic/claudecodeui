@@ -18,28 +18,43 @@ const shownCount = (used: number) => {
 };
 
 describe('TokenUsageSummary count', () => {
-  it('shows both account windows in period order and persists the display mode', async () => {
+  it('prefers one five-hour capsule, shows both remaining balances in details and remembers the mode', async () => {
     const fetchUsage = vi.spyOn(api.providers, 'codexUsageWindows').mockImplementation(async () => new Response(JSON.stringify({
       success: true, data: [{ usedPercent: 21, windowDurationMins: 10080 }, { usedPercent: 12, windowDurationMins: 300 }],
     })));
     try {
       const view = render(<TokenUsageSummary codex usage={{ used: 46000, total: 200000 }} />);
-      await waitFor(() => assert.equal(view.getAllByRole('button').length, 2));
-      const [short, weekly] = view.getAllByRole('button');
-      assert.ok(short.textContent?.includes('88%'));
-      assert.ok(weekly.textContent?.includes('79%'));
-      fireEvent.click(short);
-      fireEvent.click(await view.findByRole('radio', { name: 'chat:misc.accountUsed' }));
-      assert.ok(short.textContent?.includes('12%'));
-      assert.ok(weekly.textContent?.includes('21%'));
+      const button = view.getByRole('button');
+      await waitFor(() => assert.ok(button.textContent?.includes('88%')));
+      assert.equal(view.getAllByRole('button').length, 1);
+      fireEvent.click(button);
+      const short = await view.findByRole('progressbar', { name: 'chat:misc.quotaHours' });
+      const weekly = view.getByRole('progressbar', { name: 'chat:misc.quotaWeekly' });
+      assert.equal(short.getAttribute('aria-valuenow'), '88');
+      assert.equal(weekly.getAttribute('aria-valuenow'), '79');
+      fireEvent.click(view.getByRole('radio', { name: 'chat:misc.accountUsed' }));
+      assert.ok(button.textContent?.includes('12%'));
+      assert.equal(short.getAttribute('aria-valuenow'), '88');
       view.unmount();
       const next = render(<TokenUsageSummary codex usage={{ used: 100, total: 200 }} />);
-      await waitFor(() => assert.ok(next.getAllByRole('button')[1]?.textContent?.includes('21%')));
+      await waitFor(() => assert.ok(next.getByRole('button').textContent?.includes('12%')));
       next.rerender(<TokenUsageSummary usage={{ used: 100, total: 200 }} />);
       assert.ok(next.getByRole('button').textContent?.includes('100 / 200'));
     } finally {
       fetchUsage.mockRestore();
       localStorage.removeItem('chat.usageDisplay');
+    }
+  });
+
+  it('shows a depleted five-hour quota even when weekly quota remains', async () => {
+    const fetchUsage = vi.spyOn(api.providers, 'codexUsageWindows').mockImplementation(async () => new Response(JSON.stringify({
+      success: true, data: [{ usedPercent: 12, windowDurationMins: 10080 }, { usedPercent: 100, windowDurationMins: 300 }],
+    })));
+    try {
+      const view = render(<TokenUsageSummary codex usage={null} />);
+      await waitFor(() => assert.equal(view.getByRole('button').querySelector('.composer-token-content > span:last-child')?.textContent, '0%'));
+    } finally {
+      fetchUsage.mockRestore();
     }
   });
 

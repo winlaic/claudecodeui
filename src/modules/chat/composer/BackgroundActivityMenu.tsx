@@ -1,4 +1,4 @@
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Activity, X, RefreshCw, UsersRound } from 'lucide-react';
@@ -30,18 +30,17 @@ export function BackgroundActivityMenu({ context }: { context: ComposerBackgroun
   const title = t('backgroundActivities.title');
 
   return <>
-    <Button variant="glass" size="lg" icon={agentCount ? undefined : <><Activity />{count > 0 && <span data-glass-halo="off" aria-label={t('backgroundActivities.runningCount', { count })}
-      className="composer-count-badge">{count}</span>}</>} ref={triggerRef} type="button" aria-label={title}
-      aria-description={agentCount ? t('agentGroup.active', { count: agentCount }) : undefined}
+    {/* Keep the button childless. Even false makes Glisse reserve space for a label. */}
+    <Button variant="glass" size="lg" ref={triggerRef} type="button"
+      icon={<>
+        {agentCount ? <UsersRound /> : <Activity />}
+        {count > 0 && <span data-glass-halo="off" aria-label={t('backgroundActivities.runningCount', { count })}
+          className="composer-count-badge">{count}</span>}
+      </>}
+      aria-label={title} aria-description={count ? t('backgroundActivities.runningCount', { count }) : undefined}
       title={agentCount ? t('agentGroup.active', { count: agentCount }) : title} aria-haspopup="dialog" aria-expanded={isOpen}
       disabled={!context.sessionId} onClick={() => { updateAnchor(); setIsOpen((current) => !current); }}
-      className={`composer-toolbar-button relative flex items-center justify-center ${agentCount ? 'composer-agent-trigger' : ''}`}>
-      {agentCount > 0 && <span className="inline-flex items-center gap-1.5">
-        <UsersRound aria-hidden="true" size={16} />
-        <span className="agent-long">{t('agentGroup.active', { count: agentCount })}</span>
-        <span className="agent-short">{agentCount}</span>
-      </span>}
-    </Button>
+      className="composer-toolbar-button relative flex items-center justify-center" />
     {isOpen && anchor && createPortal(
       <ComposerMenuSurface anchor={anchor} menuRef={menuRef} ariaLabel={title} role="dialog">
         <div className="flex items-center justify-between gap-3 border-b border-border/50 px-3 py-2.5">

@@ -108,8 +108,12 @@ for (const touch of [false, true]) test(`outside menu dismissal consumes the fir
     });
   }
   const commandsBadge = page.getByRole('button', { name: 'Show all commands', exact: true }).locator('.composer-count-badge');
-  const activityBadge = page.getByRole('button', { name: 'Background activity', exact: true }).locator('.composer-count-badge');
+  const activity = page.getByRole('button', { name: 'Background activity', exact: true });
+  const activityBadge = activity.locator('.composer-count-badge');
   await expect(activityBadge).toBeVisible();
+  await expect(activity).toHaveAttribute('data-icon', 'only');
+  await expect(activity).toHaveCSS('width', '40px');
+  await expect(activity).toHaveCSS('height', '40px');
   for (const theme of ['light', 'dark']) {
     await page.evaluate(theme => {
       document.documentElement.dataset.theme = theme;

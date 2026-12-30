@@ -162,6 +162,10 @@ function TokenUsageSummary({ usage, codex = false, running = false }: TokenUsage
       : t('chat:misc.quotaMinutes', { count: mins });
     return { ...window, name, key: String(mins ?? `index-${index}`) };
   }).sort((a, b) => (a.windowDurationMins ?? Infinity) - (b.windowDurationMins ?? Infinity));
+  // Codex can return these in either order. A fully spent five-hour window still takes priority.
+  const quota = periods.find(item => item.windowDurationMins === 300)
+    ?? periods.find(item => item.windowDurationMins === 10080)
+    ?? periods[0];
   const breakdown = usage?.breakdown && typeof usage.breakdown === 'object'
     ? usage.breakdown as Record<string, unknown> : {};
   const used = usage?.used != null ? readUsageNumber(usage.used) : readUsageNumber(usage?.inputTokens ?? breakdown.input) + readUsageNumber(usage?.outputTokens ?? breakdown.output);
@@ -180,19 +184,19 @@ function TokenUsageSummary({ usage, codex = false, running = false }: TokenUsage
     { key: 'cumulative', label: t('chat:misc.contextCumulative'), value: readUsageNumber(usage?.cumulativeTokens) },
   ].filter(row => row.value > 0);
 
-  return <>
-    {display === 'context' || !periods.length ? (
-      <UsageCapsule label={t('chat:misc.contextLabel')} value={summary} level={percent} hue={hue}
-        buttonTitle={t('chat:misc.contextUsageButton', { summary })} onOpen={() => setOpen(true)} />
-    ) : periods.map(item => {
-      const level = display === 'used' ? item.usedPercent : 100 - item.usedPercent;
-      const value = `${Math.round(level)}%`;
-      const label = t(display === 'used' ? 'chat:misc.contextUsed' : 'chat:misc.contextRemaining');
-      return <UsageCapsule key={item.key} label={periods.length > 1 ? `${item.name} ${label}` : label}
-        value={value} level={level} hue={contextHue(item.usedPercent, 100)}
-        buttonTitle={t('chat:misc.quotaButton', { window: item.name, label, value })} onOpen={() => setOpen(true)} />;
-    })}
+  const showQuota = display !== 'context' && quota != null;
+  const level = showQuota ? (display === 'used' ? quota.usedPercent : 100 - quota.usedPercent) : percent;
+  const value = showQuota ? `${Math.round(level)}%` : summary;
+  const label = showQuota
+    ? t(display === 'used' ? 'chat:misc.contextUsed' : 'chat:misc.contextRemaining')
+    : t('chat:misc.contextLabel');
+  const buttonTitle = showQuota
+    ? t('chat:misc.quotaButton', { window: quota.name, label, value })
+    : t('chat:misc.contextUsageButton', { summary });
 
+  return <>
+    <UsageCapsule label={label} value={value} level={level} hue={showQuota ? contextHue(quota.usedPercent, 100) : hue}
+      buttonTitle={buttonTitle} onOpen={() => setOpen(true)} />
 
     <Modal open={open} onOpenChange={setOpen} title={t(codex ? 'chat:misc.usageTitle' : 'chat:misc.contextUsageTitle')} size="sm" className="composer-context-modal">
       <Modal.Body className="composer-context-modal-body">
@@ -210,15 +214,25 @@ function TokenUsageSummary({ usage, codex = false, running = false }: TokenUsage
           <section className="composer-quota" aria-label={t('chat:misc.accountUsage')}>
             <strong>{t('chat:misc.accountUsage')}</strong>
             {periods.length === 0 && <p className="composer-context-unavailable">{t('chat:misc.quotaUnavailable')}</p>}
-            {periods.map(item => (
-              <div className="composer-quota-row" key={item.key}>
-                <span>{item.name}</span>
-                <span>{item.resetsAt != null && t('chat:misc.quotaResets', { time: new Date(item.resetsAt * 1000).toLocaleString(undefined, {
-                  month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
-                }) })}</span>
-                <strong>{t('chat:misc.contextRemaining')} {Math.round(100 - item.usedPercent)}%</strong>
-              </div>
-            ))}
+            {periods.map(item => {
+              const remaining = 100 - item.usedPercent;
+              const remainingText = `${t('chat:misc.contextRemaining')} ${Math.round(remaining)}%`;
+              return <div className="composer-quota-row" key={item.key}>
+                <div className="composer-quota-heading">
+                  <span>{item.name}</span>
+                  <strong>{remainingText}</strong>
+                </div>
+                <div className="composer-quota-track" role="progressbar" aria-label={item.name}
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={remaining} aria-valuetext={remainingText}>
+                  <span style={{ width: `${remaining}%` }} />
+                </div>
+                {item.resetsAt != null && <span className="composer-quota-reset">
+                  {t('chat:misc.quotaResets', { time: new Date(item.resetsAt * 1000).toLocaleString(undefined, {
+                    month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
+                  }) })}
+                </span>}
+              </div>;
+            })}
           </section>
         </>}
         <section className="composer-context-overview" aria-label={t('chat:misc.contextLabel')}>
