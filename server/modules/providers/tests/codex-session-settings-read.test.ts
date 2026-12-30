@@ -146,7 +146,7 @@ test('observed turn permissions remain frozen through changes, reverting and com
 test('cold reads recover the last owned turn separately from future settings, including after a restart', async (t) => {
   const harness = await connectionHarness(t);
   await fs.appendFile(harness.filePath, [
-    { type: 'turn_context', payload: { turn_id: 'turn-old', approval_policy: 'on-request', sandbox_policy: { type: 'workspace-write' } } },
+    { type: 'turn_context', payload: { turn_id: 'turn-old', effort: 'high', approval_policy: 'on-request', sandbox_policy: { type: 'workspace-write' } } },
     { type: 'event_msg', payload: { type: 'thread_settings_applied', thread_id: reference.nativeSessionId,
       thread_settings: { approval_policy: 'never', active_permission_profile: { id: ':danger-full-access' } } } },
   ].map(row => JSON.stringify(row)).join('\n') + '\n');
@@ -154,6 +154,7 @@ test('cold reads recover the last owned turn separately from future settings, in
   let metadata = await codexSessionMetadata.read(reference);
   assert.equal(metadata.settings.permissions, ':danger-full-access');
   assert.equal(metadata.lastTurn?.settings.permissions, ':workspace');
+  assert.equal(metadata.lastTurn?.settings.effort, 'high');
   assert.equal(metadata.lastTurn?.settings.approvalPolicy, 'on-request');
   await fs.appendFile(harness.filePath, JSON.stringify({ type: 'turn_context', payload: { turn_id: 'turn-new', approval_policy: 'never', sandbox_policy: { type: 'danger-full-access' } } }) + '\n');
   metadata = await codexSessionMetadata.read(reference);

@@ -167,8 +167,150 @@
 .composer-controls-label { display: flex; min-width: 0; align-items: baseline; gap: 6px; white-space: nowrap; }
 .composer-controls-label > .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .composer-controls-effort { flex: none; color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 400; }
-.composer-controls-model-entry { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 16px; }
-.composer-controls-model-entry > .truncate { color: hsl(var(--muted-foreground)); }
+.composer-controls-menu-trigger .lg-menu-card { width: min(20rem, var(--app-menu-max-width, calc(100vw - 16px))); }
+.composer-controls-menu-trigger .lg-menu-item { flex-shrink: 0; }
+.composer-controls-menu-trigger .lg-menu-item:has(.composer-menu-heading, .composer-menu-footnote) {
+  min-height: 0;
+  padding-block: 4px;
+  opacity: 1;
+}
+.composer-menu-heading,
+.composer-controls-model-entry > small { color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 400; }
+.composer-menu-heading, .composer-menu-footnote { padding-inline: 6px; }
+.composer-controls-model-entry {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 6px;
+}
+.composer-controls-model-entry > span { flex-shrink: 0; margin-inline-end: auto; }
+.composer-controls-model-entry > small { text-align: end; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.composer-controls-model-entry > svg { flex: none; height: 14px; width: 14px; color: hsl(var(--muted-foreground)); }
+:dir(rtl) .composer-controls-model-entry > svg { transform: scaleX(-1); }
+/* Keep the slider in the normal menu flow while Glisse handles navigation between rows. */
+.composer-controls-menu-trigger .lg-menu-item:has(.composer-effort-anchor) { display: none; }
+.composer-effort {
+  --effort-blue: #0785fa;
+  --effort-thumb: 26px;
+  padding: 0 14px 2px;
+  color: var(--lg-foreground);
+}
+.composer-effort-header {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(32px, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.composer-effort-header .composer-menu-heading { padding-inline: 4px 0; }
+.composer-effort-values {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  justify-content: center;
+  color: #006acc;
+}
+.composer-effort-values > span { text-align: center; overflow-wrap: break-word; }
+.composer-effort-header:has([data-current]) {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  padding-inline-end: 34px;
+}
+.composer-effort-header:has([data-current]) .composer-effort-reset { position: absolute; inset-inline-end: 0; top: 0; }
+.composer-effort-header:has([data-current]) .composer-menu-heading { flex: 1 0 auto; }
+.composer-effort-header:has([data-current]) .composer-effort-values { max-width: 100%; flex-wrap: wrap; }
+.composer-effort-values :is([data-current], [data-pending]) {
+  color: var(--lg-foreground);
+  padding: 3px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.composer-effort-values [data-current] { box-shadow: inset 0 0 0 1px hsl(var(--muted-foreground) / .55); }
+.composer-effort-values [data-pending] { background: var(--lg-selection); }
+.composer-effort .composer-effort-reset {
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  margin-inline-start: auto;
+  justify-content: center;
+  color: hsl(var(--muted-foreground));
+}
+.composer-effort-reset svg { width: 16px; height: 16px; }
+.composer-effort-rail { position: relative; display: flex; align-items: center; height: 40px; }
+.composer-effort-track {
+  position: absolute;
+  inset-inline: calc(var(--effort-thumb) / 2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 22px;
+  pointer-events: none;
+}
+.composer-effort-track::before, .composer-effort-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0 -11px;
+  border-radius: 99px;
+  background: hsl(var(--muted-foreground) / .16);
+  box-shadow: inset 0 0 0 1px hsl(var(--muted-foreground) / .08);
+}
+.composer-effort-fill { position: absolute; inset-block: 0; inset-inline-start: 0; }
+.composer-effort-fill::before { background: var(--effort-blue); }
+.composer-effort-stop {
+  position: relative;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  margin-inline: -2px;
+  background: hsl(var(--muted-foreground) / .48);
+}
+.composer-effort-stop[data-filled] { background: rgb(255 255 255 / .48); }
+.composer-controls-menu-trigger .composer-effort .lg-menu-item.composer-effort-input {
+  position: relative;
+  display: block;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 40px;
+  background: transparent;
+  appearance: none;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.composer-effort-input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--effort-thumb);
+  height: var(--effort-thumb);
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .22), 0 0 0 1px rgb(0 0 0 / .04);
+}
+.composer-effort-input::-moz-range-thumb {
+  width: var(--effort-thumb);
+  height: var(--effort-thumb);
+  border: none;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px rgb(0 0 0 / .22);
+}
+.composer-effort .composer-effort-input:focus-visible { outline: 2px solid var(--effort-blue); }
+.composer-controls-menu-trigger .lg-menu-content:has(.composer-effort:hover) .lg-menu-plate { visibility: hidden; }
+.composer-effort-input:active::-webkit-slider-thumb { transform: scale(1.08); }
+.composer-effort-input:active::-moz-range-thumb { transform: scale(1.08); }
+.dark .composer-effort-values { color: #65b7ff; }
+@media (forced-colors: active) {
+  .composer-controls-menu-trigger .composer-effort .lg-menu-item.composer-effort-input { appearance: auto; }
+  .composer-effort-track { display: none; }
+}
 @container composer-input (max-width: 250px) { .composer-controls-effort { display: none; } }
 .composer-picker-name {
   min-width: 0;
@@ -194,9 +336,10 @@
   align-items: center;
   gap: .65rem;
 }
+.lg-menu-card[data-scrubbing] .lg-menu-item:has(.composer-controls-menu-option[data-pending='true']),
 .lg-menu-item:has(.composer-controls-menu-option[data-pending='true']),
 .lg-menu-item:has(.composer-picker-option[data-pending='true']) {
-  background: hsl(var(--muted) / .75);
+  background: var(--lg-selection);
   border-radius: 8px;
 }
 .lg-menu-item:has(.composer-controls-menu-option[data-current='true']),

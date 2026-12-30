@@ -102,7 +102,7 @@ test('real Codex keeps active permissions frozen through future edits and restor
     reference = { ...reference, nativeSessionId: thread.id };
     firstTurn = (await rpc.call('turn/start', { threadId: thread.id, input: [{ type: 'text', text: 'native-test-permissions-hold', text_elements: [] }] })).turn.id;
     await waitForNative(() => fixture.inputs.some(input => input.marker === 'native-test-permissions-hold'));
-    codexSessionMetadata.rememberResume(connection, await rpc.call('thread/resume', { threadId: thread.id, excludeTurns: true }));
+    codexSessionMetadata.rememberThread(connection, await rpc.call('thread/resume', { threadId: thread.id, excludeTurns: true }));
   });
   await codexSessionMetadata.updateSettings(reference, { permissions: ':danger-full-access', approvalPolicy: 'never' });
   let native = await codexSessionMetadata.read(reference);
@@ -115,7 +115,7 @@ test('real Codex keeps active permissions frozen through future edits and restor
   assert.equal(native.lastTurn?.settings.approvalPolicy, 'on-request');
   assert.equal(native.settings.approvalPolicy, 'never');
   await fixture.run(async (rpc, connection) => {
-    codexSessionMetadata.rememberResume(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
+    codexSessionMetadata.rememberThread(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
     const completed = new Set<string>();
     const stop = connection.onNotification((method, raw) => { if (method === 'turn/completed') completed.add((raw as AnyRecord).turn.id); });
     const next = await rpc.call('turn/start', { threadId: reference.nativeSessionId, input: [{ type: 'text', text: 'native-test-permissions-next', text_elements: [] }] });

@@ -75,3 +75,21 @@ test('a fresh gesture or cancellation releases an unfinished selection guard wit
   fireEvent.click(target, { detail: 1 });
   expect(click).toHaveBeenCalledTimes(2);
 });
+
+test('embedded controls receive their native click while the menu remains open', () => {
+  const card = document.createElement('div');
+  card.className = 'lg-menu-card';
+  const button = document.createElement('button');
+  button.dataset.menuControl = '';
+  card.append(button);
+  document.body.append(card);
+  const cleanup = listenForOutsideMenuPress(() => [card], vi.fn());
+  const click = vi.fn();
+  button.addEventListener('click', click);
+  const up = new MouseEvent('pointerup', { bubbles: true, button: 0 });
+  Object.defineProperty(up, 'isPrimary', { value: true });
+  button.dispatchEvent(up);
+  fireEvent.click(button, { detail: 1 });
+  expect(click).toHaveBeenCalledOnce();
+  cleanup();
+});

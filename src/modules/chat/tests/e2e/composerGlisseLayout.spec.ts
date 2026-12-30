@@ -106,7 +106,7 @@ test('composer controls sit inside the input, text wraps above them, and Glisse 
     await expect(menu.locator('.lg-menu-content')).toHaveCSS('filter', 'none');
     const iconSlots = await menu.locator('.lg-menu-icon:empty').evaluateAll(elements => elements.map(element => getComputedStyle(element).display));
     expect(iconSlots.every(display => display === 'none')).toBe(true);
-    await expect(menu.getByRole('menuitem', { name: 'Permission Mode' })).toBeVisible();
+    await expect(menu.getByRole('slider', { name: 'Reasoning effort' })).toBeVisible();
     await expect(menu.locator('.composer-controls-menu-option[title]').first()).toHaveAttribute('title', /.+/);
     const selected = menu.locator('.composer-controls-menu-option[data-selected="true"]');
     await expect(selected).not.toHaveCount(0);
@@ -118,14 +118,14 @@ test('composer controls sit inside the input, text wraps above them, and Glisse 
     const selectionColor = await selectedRow.evaluate(element => getComputedStyle(element).backgroundColor);
     await selectedRow.hover();
     await expect(selectedRow).toHaveCSS('background-color', selectionColor);
-    await menu.getByRole('menuitem', { name: 'Permission Mode' }).hover();
+    await menu.getByRole('slider', { name: 'Reasoning effort' }).hover();
     await expect(selectedRow).toHaveCSS('background-color', selectionColor);
     await page.screenshot({ path: `tmp/composer-input-menu-hover-${width}-${theme}.png` });
     const bounds = await menu.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
     await page.screenshot({ path: `tmp/composer-input-menu-${width}-${theme}.png` });
-    const modelEntry = menu.getByRole('menuitem', { name: /^Model/ });
+    const modelEntry = menu.getByRole('menuitem', { name: /^Model settings/ });
     if (await modelEntry.count()) {
       await modelEntry.click();
       const modelSubmenu = page.getByRole('menu', { name: 'Select model, approval policy and reasoning effort' });

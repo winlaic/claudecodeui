@@ -2228,10 +2228,8 @@ export type ProviderSessionSettings = { model?: string | null; effort?: string |
 /** Native controls shared by the chat coordinator and composer; settings refer to subsequent turns, compaction to the current thread. */
 export type NativeComposerControls = {
   settings: ProviderSessionSettings;
-  /** Policy frozen in the last started turn; settings.approvalPolicy is the saved next-turn choice. */
-  activeApprovalPolicy?: ProviderSessionSettings['approvalPolicy'];
-  /** Reviewer used by the running turn, before saved next-turn settings take effect. */
-  activeApprovalsReviewer?: ProviderSessionSettings['approvalsReviewer'];
+  /** Immutable snapshot for the running turn only. Absent while idle or waiting for its metadata. */
+  runningSettings?: ProviderSessionSettings;
   settingsDisabled: boolean;
   /** Distinguishes initial hydration, read failures and unavailable native modes from an effective selection. */
   settingsStatus?: 'loading' | 'ready' | 'error' | 'unavailable';

@@ -34,6 +34,8 @@ test('native composer choices apply to the first turn and later sends preserve i
   assert.ok(nativeId);
   const reference = { nativeSessionId: nativeId!, projectPath: fixture.project };
   const initial = await codexSessionMetadata.read(reference);
+  assert.equal(initial.lastTurn?.settings.serviceTier, 'flex');
+  assert.equal(initial.lastTurn?.settings.mode, 'plan');
   assert.equal(initial.settings.mode, 'plan');
   assert.equal(initial.settings.approvalPolicy, 'untrusted');
   assert.equal(initial.settings.serviceTier, 'flex');

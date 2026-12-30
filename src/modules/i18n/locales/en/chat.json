@@ -322,7 +322,7 @@
     "permissionModePending": "Next turn",
     "permissionModeSaveFailed": "Could not save permission settings. Restored the last saved choice.",
     "permissionModeLabel": "Permission Mode",
-    "reasoning": "Reasoning",
+    "reasoning": "Reasoning effort",
     "model": "Model",
     "effortDefault": "Default",
     "loadingModels": "Loading models…",
@@ -344,6 +344,25 @@
       "status": "Show system status and version information"
     },
     "codexModelMenu": "Select model, approval policy and reasoning effort",
+    "modelSettings": "Model settings",
+    "modelMenuBack": "Back to settings",
+    "approval": "Approval",
+    "reviewer": "Reviewer",
+    "currentTurn": "Current turn",
+    "settingsNextTurn": "{{settings}} will take effect on the next turn.",
+    "settingsSeparator": " and ",
+    "resetEffort": "Reset reasoning effort to {{effort}}",
+    "efforts": {
+      "none": "None",
+      "minimal": "Minimal",
+      "low": "Low",
+      "medium": "Medium",
+      "high": "High",
+      "xhigh": "Extra high",
+      "max": "Max",
+      "ultra": "Ultra",
+      "persistent": "Persistent"
+    },
     "approvalPolicy": "Approval policy",
     "refreshModels": "Refresh available models",
     "refreshingModels": "Refreshing models…",
@@ -384,7 +403,7 @@
     "fastMode": "Fast mode",
     "defaultServiceTier": "Default ({{tier}})",
     "serviceTiers": {
-      "default": "Standard (default)",
+      "default": "Standard",
       "priority": "Priority",
       "flex": "Flex"
     },

@@ -16,6 +16,7 @@ import { codexPermissionGateway } from '@/modules/providers/list/codex/codex-mai
 import type { AnyRecord, CodexAppServerConnection, ProviderNativeRunRequest, ProviderRuntimeContext, ProviderRuntimeWriter, SideQuestionOutcome, SideQuestionRequest, SideQuestionSink } from '@/shared/index.js';
 import { AppError, createCompleteMessage, createNormalizedMessage } from '@/shared/index.js';
 
+import type { ThreadStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadStartResponse.js';
 import type { ThreadResumeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadResumeResponse.js';
 
 type ActiveRun = {
@@ -74,7 +75,7 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
         ...(composerSettings?.approvalsReviewer ? { approvalsReviewer: composerSettings.approvalsReviewer } : {}),
         ...(composerSettings?.serviceTier !== undefined ? { serviceTier: composerSettings.serviceTier } : {}),
       }) as AnyRecord;
-      if (providerSessionId) codexSessionMetadata.rememberResume(connection, result as ThreadResumeResponse);
+      codexSessionMetadata.rememberThread(connection, result as ThreadResumeResponse | ThreadStartResponse, composerSettings?.mode);
       context.nativeEventWriter?.send({ kind: 'session_metadata', sessionId });
       threadId = result.thread?.id;
       if (!threadId) throw new Error('Codex returned no thread ID.');

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test.afterEach(async ({ page }) => {
-  const trigger = page.getByRole('button', { name: 'Select model, approval policy and reasoning effort', exact: true });
+  const trigger = page.locator('.composer-controls-menu-trigger > button');
   if (await trigger.getAttribute('aria-expanded') === 'true') await trigger.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0);
   const deny = page.getByRole('button', { name: 'Deny', exact: true });
@@ -19,7 +19,7 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
   const headers = { Authorization: `Bearer ${account.token}` };
   await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers });
   const settingsUrl = 'http://127.0.0.1:3088/api/providers/sessions/e2e-main/settings';
-  expect((await request.put(settingsUrl, { headers, data: { model: 'test-model', approvalPolicy: 'never', approvalsReviewer: 'user', serviceTier: null } })).ok()).toBe(true);
+  expect((await request.put(settingsUrl, { headers, data: { model: 'test-model', effort: 'medium', approvalPolicy: 'never', approvalsReviewer: 'user', serviceTier: null } })).ok()).toBe(true);
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.setViewportSize({ width, height: 900 });
@@ -29,9 +29,12 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
   const menu = page.getByRole('button', { name: 'Select model, approval policy and reasoning effort', exact: true });
   await expect(menu).toBeVisible();
   await menu.click();
-  await expect(page.getByRole('menuitem', { name: /^Fast mode/ })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: /^Fast mode/ }).locator('[title="1.5x usage"]')).toHaveCount(1);
-  await expect(page.getByRole('menuitem', { name: /^Flex/ })).toHaveCount(0);
+  const row = (name: RegExp) => page.getByRole('menuitem', { name });
+  await expect(row(/^Test model/)).toBeVisible();
+  const slider = page.getByRole('slider', { name: 'Reasoning effort' });
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Medium');
+  await expect(row(/^Approval /)).toContainText('Never ask · Ask for approval');
+  await expect(row(/^Service tier /)).toContainText('Standard');
   await expect(page.getByRole('menu')).not.toHaveAttribute('data-morphing');
   await page.screenshot({ path: `tmp/codex-settings-${width}.png`, animations: 'disabled' });
   if (await page.locator('.session-notification-close').count()) {
@@ -40,13 +43,13 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
     for (const close of await page.locator('.session-notification-close').all()) if (await close.isVisible()) await close.click();
     await menu.click();
   }
-  await page.getByRole('menuitem', { name: /^Model/ }).click();
+  await page.getByRole('menuitem', { name: /^Model settings/ }).click();
   await expect(page.getByRole('menu')).not.toHaveAttribute('data-morphing');
   // The expanded card can cover its trigger; keyboard activation exercises the same close path.
   await menu.press('Enter');
   await expect(menu).toContainText('Test model');
   await menu.click();
-  await page.getByRole('menuitem', { name: /^Model/ }).click();
+  await page.getByRole('menuitem', { name: /^Model settings/ }).click();
   const refresh = page.getByRole('menuitem', { name: 'Refresh available models', exact: true });
   await expect(page.getByRole('menu')).not.toHaveAttribute('data-morphing');
   expect(await refresh.evaluate(element => element.nextElementSibling?.textContent)).toBe('Manage models');
@@ -56,19 +59,27 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
   expect((await refreshed).ok()).toBe(true);
   await expect(menu).toContainText('Test model');
   await menu.click();
-  await page.getByRole('menuitem', { name: /^Approve for me/ }).click();
+  await row(/^Approval /).click();
+  await row(/^Approve for me/).click();
   const readSettings = async () => (await (await request.get('http://127.0.0.1:3088/api/providers/sessions/e2e-main/metadata', { headers })).json()).data.native.settings;
   await expect.poll(async () => (await readSettings()).approvalsReviewer).toBe('auto_review');
-  expect((await readSettings()).approvalPolicy).toBe('on-request');
+  expect((await readSettings()).approvalPolicy).toBe('never');
   await menu.click();
+  await row(/^Approval /).click();
+  await row(/^On request/).click();
+  await expect.poll(async () => (await readSettings()).approvalPolicy).toBe('on-request');
+  await menu.click();
+  await row(/^Service tier /).click();
+  await expect(row(/^Fast mode/).locator('[title="1.5x usage"]')).toHaveCount(1);
+  await expect(row(/^Flex/)).toHaveCount(0);
   await page.getByRole('menuitem', { name: /^Fast mode/ }).click();
   await expect.poll(async () => (await readSettings()).serviceTier).toBe('priority');
   await page.reload();
   await editor.fill('An unsent draft\nkeeps the composer expanded while inspecting settings.');
   await menu.click();
-  await expect(page.getByRole('menuitem', { name: /^Approve for me/ }).locator('[data-selected="true"]')).toHaveCount(1);
-  await expect(page.getByRole('menuitem', { name: /^Fast mode/ }).locator('[data-selected="true"]')).toHaveCount(1);
-  await page.getByRole('menuitem', { name: /^Model/ }).click();
+  await expect(row(/^Approval /)).toContainText('On request · Approve for me');
+  await expect(row(/^Service tier /)).toContainText('Fast mode');
+  await page.getByRole('menuitem', { name: /^Model settings/ }).click();
   await page.getByRole('menuitem', { name: 'Manage models', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Manage models', exact: true });
   await expect(library.getByText('From Codex', { exact: true })).toBeVisible();
@@ -80,9 +91,27 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
   await expect(deny).toBeVisible();
   await editor.fill('Keep this draft\nwhile updating next-turn settings.');
   await menu.click();
-  await page.getByRole('menuitem', { name: /^Never ask/ }).click();
+  await expect(page.getByRole('menu')).not.toHaveAttribute('data-morphing');
+  await slider.press('End');
+  await expect.poll(async () => (await readSettings()).effort).toBe('persistent');
+  await expect(menu).toContainText('Medium');
+  await expect(page.locator('.composer-effort-values [data-current]')).toHaveText('Medium');
+  await expect(page.locator('.composer-effort-values [data-pending]')).toHaveText('Persistent');
+  await page.screenshot({ path: `tmp/codex-slider-pending-${width}.png`, animations: 'disabled' });
+  await expect(page.getByText('Reasoning effort will take effect on the next turn.')).toBeVisible();
+  await row(/^Service tier /).click();
+  await row(/^Standard/).click();
+  await expect.poll(async () => (await readSettings()).serviceTier).toBeNull();
+  await menu.click();
+  await row(/^Service tier /).click();
+  await expect(row(/^Fast mode/).locator('[data-current="true"]')).toHaveCount(1);
+  await expect(row(/^Standard/).locator('[data-pending="true"]')).toHaveCount(1);
+  await row(/^Back to settings/).click();
+  await row(/^Approval /).click();
+  await row(/^Never ask/).click();
   await expect.poll(async () => (await readSettings()).approvalPolicy).toBe('never');
   await menu.click();
+  await row(/^Approval /).click();
   const active = page.getByRole('menuitem', { name: /^On request/ });
   const future = page.getByRole('menuitem', { name: /^Never ask/ });
   await expect(active.locator('[data-current="true"]')).toHaveCount(1);
@@ -90,7 +119,7 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
   expect(await active.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe('none');
   await expect(future.locator('[data-pending="true"]')).toHaveCount(1);
   expect(await future.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
-  const notice = page.getByRole('status').filter({ hasText: 'The mode change will take effect on the next turn.' }).last();
+  const notice = page.getByRole('status').filter({ hasText: 'Approval policy will take effect on the next turn.' }).last();
   await expect(notice).toBeVisible();
   expect(await notice.evaluate(element => getComputedStyle(element).fontSize)).toBe('11px');
   await expect(page.getByRole('menu')).not.toHaveAttribute('data-morphing');
@@ -98,4 +127,71 @@ for (const width of [390, 1200]) test(`discovered Codex tiers and reviewers pers
   await menu.press('Enter');
   await expect(page.getByRole('menu')).toHaveCount(0);
   await deny.click();
+  await expect(menu).toContainText('Persistent');
+  await menu.click();
+  await expect(page.getByRole('menu').locator('[data-pending], [data-current], .composer-menu-footnote')).toHaveCount(0);
+});
+
+test('a long Chinese model list scrolls to the model-specific effort choices and summary links', async ({ page, context, request }) => {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('/api/auth/register', { data: credentials })).json();
+  const headers = { Authorization: `Bearer ${account.token}` };
+  await request.post('/api/user/complete-onboarding', { headers });
+  await request.put('/api/providers/sessions/e2e-main/settings', { headers, data: {
+    model: 'test-model', effort: 'medium', approvalPolicy: 'never', approvalsReviewer: 'auto_review', serviceTier: null,
+  } });
+  await context.addInitScript(token => {
+    localStorage.setItem('auth-token', token);
+    localStorage.setItem('user-preferences', JSON.stringify({ userLanguage: 'zh-CN' }));
+  }, account.token);
+  await page.route('**/api/user/preferences', route => route.fulfill({ json: { preferences: { userLanguage: 'zh-CN' } } }));
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.route('**/api/providers/codex/models', async route => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const model = json.data.models.OPTIONS[0];
+    model.label = 'GPT 6.3 Astra';
+    model.effort.values = ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].map(value => ({ value }));
+    for (let n = 1; n <= 10; n++) json.data.models.OPTIONS.push({ ...model, label: 'Model ' + n, value: 'test-' + n });
+    await route.fulfill({ response, json });
+  });
+  await page.setViewportSize({ width: 360, height: 680 });
+  await page.goto('/session/e2e-main');
+  await page.locator('[data-slot="composer-text-input"]').fill('草稿\n测试');
+  const trigger = page.locator('.composer-controls-menu-trigger > button');
+  await expect(trigger).toContainText('GPT 6.3 Astra');
+  await trigger.click();
+  const menu = page.getByRole('menu');
+  await expect(menu).not.toHaveAttribute('data-morphing');
+  const box = (await menu.boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(680);
+  const tier = menu.getByRole('menuitem', { name: '服务档位 标准' });
+  await tier.scrollIntoViewIfNeeded();
+  await expect(tier).toBeInViewport();
+  await expect(menu.getByRole('menuitem', { name: '审批 不请求确认 · 帮我审批' })).toBeInViewport();
+  const slider = menu.getByRole('slider', { name: '推理强度' });
+  await expect(slider).toBeInViewport();
+  await expect(slider).toHaveAttribute('aria-valuetext', '中');
+  await expect(menu.locator('.composer-effort-stop')).toHaveCount(6);
+  const writes: string[] = [];
+  page.on('request', request => { if (request.url().endsWith('/active-effort')) writes.push(request.postDataJSON().effort); });
+  const bounds = (await slider.boundingBox())!;
+  await page.mouse.move(bounds.x + 13 + (bounds.width - 26) / 5, bounds.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x + bounds.width - 12, bounds.y + 20, { steps: 12 });
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Ultra');
+  await page.mouse.move(bounds.x + 13 + (bounds.width - 26) * 2 / 5, bounds.y + 20);
+  await expect(slider).toHaveAttribute('aria-valuetext', '高');
+  await page.screenshot({ path: 'tmp/codex-menu-cn.png', animations: 'disabled' });
+  expect(writes).toEqual([]);
+  await page.mouse.up();
+  await expect.poll(() => writes).toEqual(['high']);
+  await menu.getByRole('button', { name: '恢复默认推理强度（中）' }).click();
+  await expect.poll(() => writes).toEqual(['high', 'default']);
+  await expect(slider).toHaveAttribute('aria-valuetext', '中');
+  await tier.click();
+  await expect(menu.getByRole('menuitem', { name: '快速模式' })).toBeVisible();
 });

@@ -5,7 +5,8 @@ import { readObjectRecord } from '@/shared/index.js';
 function projectSettings(snapshot: AnyRecord): ProviderSessionSettings {
   const collaboration = readObjectRecord(snapshot.collaboration_mode);
   const mode = collaboration?.mode;
-  const effort = snapshot.reasoning_effort ?? readObjectRecord(collaboration?.settings)?.reasoning_effort;
+  // Native turn_context uses effort, while thread_settings_applied uses reasoning_effort.
+  const effort = snapshot.effort ?? snapshot.reasoning_effort ?? readObjectRecord(collaboration?.settings)?.reasoning_effort;
   const approvalPolicy = snapshot.approval_policy;
   const reviewer = snapshot.approvals_reviewer;
   const sandbox = readObjectRecord(snapshot.sandbox_policy)?.type;

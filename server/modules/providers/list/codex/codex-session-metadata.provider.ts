@@ -4,6 +4,7 @@ import { codexPersistedSettingsReader } from '@/modules/providers/list/codex/cod
 import type { IProviderSessionMetadata, CodexAppServerConnection, ProviderHistoryReference, ProviderSessionMetadata, ProviderSessionSettings, ProviderPermissionProfile, ProviderSubmissionReceipt } from '@/shared/index.js';
 import { AppError } from '@/shared/index.js';
 
+import type { ThreadStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadStartResponse.js';
 import type { ThreadResumeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadResumeResponse.js';
 import type { ReasoningEffort } from '../../../../../vendor/codex-app-server-protocol/ReasoningEffort.js';
 import type { ThreadSettingsUpdatedNotification } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadSettingsUpdatedNotification.js';
@@ -68,14 +69,16 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
       lastTurn: this.lastTurns.get(connection)?.get(threadId) ?? persisted.lastTurn };
   }
 
-  /** Resume results expose settings even when the asynchronous update notification has not arrived. */
-  rememberResume(connection: CodexAppServerConnection, result: ThreadResumeResponse): void {
+  /** Seed before turn/started, including new threads where turn_context omits the service tier and default mode. */
+  rememberThread(connection: CodexAppServerConnection, result: ThreadResumeResponse | ThreadStartResponse, firstMode: ProviderSessionSettings['mode'] = 'default'): void {
     this.observe(connection);
     this.observed.get(connection)!.set(result.thread.id, {
       model: result.model, effort: result.reasoningEffort, serviceTier: result.serviceTier,
       approvalPolicy: typeof result.approvalPolicy === 'string' ? result.approvalPolicy : undefined,
       approvalsReviewer: result.approvalsReviewer,
-      mode: result.collaborationMode?.mode === 'plan' ? 'plan' : result.collaborationMode ? 'default' : undefined,
+      mode: 'collaborationMode' in result
+        ? result.collaborationMode?.mode === 'plan' ? 'plan' : result.collaborationMode ? 'default' : undefined
+        : firstMode,
       permissions: result.activePermissionProfile?.id,
     });
   }
@@ -131,7 +134,7 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
     await codexAppServer.withConnection(async (connection) => {
       this.observe(connection);
       const rpc = new CodexProtocolClient(connection);
-      this.rememberResume(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
+      this.rememberThread(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
       const mode = settings.mode ?? this.observed.get(connection)?.get(reference.nativeSessionId)?.mode;
       if (settings.effort === null && !mode) throw new AppError('Load the native collaboration mode before resetting reasoning effort.', { code: 'SETTINGS_NOT_KNOWN', statusCode: 409 });
       await rpc.call('thread/settings/update', { threadId: reference.nativeSessionId,
@@ -143,7 +146,7 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
           reasoning_effort: (settings.effort === undefined ? this.observed.get(connection)?.get(reference.nativeSessionId)?.effort : settings.effort) as ReasoningEffort ?? null, developer_instructions: null,
         } } } : {}),
       }, onSubmitted);
-      this.rememberResume(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
+      this.rememberThread(connection, await rpc.call('thread/resume', { threadId: reference.nativeSessionId, excludeTurns: true }));
     });
   }
   permissionModeSettings(permissionMode: string): ProviderSessionSettings {

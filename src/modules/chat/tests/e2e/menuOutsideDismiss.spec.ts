@@ -87,10 +87,10 @@ for (const touch of [false, true]) test(`outside menu dismissal consumes the fir
         await expect(menu).toBeVisible();
         await expect(menu).not.toHaveAttribute('data-morphing');
         if (name === 'Select model, approval policy and reasoning effort') {
-          await menu.getByRole('menuitem', { name: /^Model/ }).click({ timeout: 10_000 });
+          await menu.getByRole('menuitem', { name: /^Model settings/ }).click({ timeout: 10_000 });
           await expect(menu.getByRole('menuitem', { name: 'Back to settings', exact: true })).toBeVisible();
           await menu.getByRole('menuitem', { name: 'Back to settings', exact: true }).click();
-          await expect(menu.getByRole('menuitem', { name: /^Model/ })).toBeVisible();
+          await expect(menu.getByRole('menuitem', { name: /^Model settings/ })).toBeVisible();
           await press();
           await expect(menu).toHaveCount(0);
           await expect(target).toHaveAttribute('data-presses', '1');

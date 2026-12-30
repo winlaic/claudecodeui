@@ -278,8 +278,9 @@ function ChatInterface({
     metadataError: sessionMetadata.error,
     onRefresh: refreshSessionMetadata,
     isRunning: isProcessing,
+    turnId: codexInteractions.turnId,
   });
-  const lastTurnPermission = provider === 'codex' && isProcessing ? sessionMetadata.data?.native?.lastTurn?.settings : undefined;
+  const lastTurnPermission = nativeComposer.controls?.runningSettings;
   const effectivePermissionMode = lastTurnPermission?.approvalPolicy
     ? lastTurnPermission.approvalPolicy !== 'never' ? 'default'
       : lastTurnPermission.permissions === ':danger-full-access' ? 'bypassPermissions' : 'acceptEdits'

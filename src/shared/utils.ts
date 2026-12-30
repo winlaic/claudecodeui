@@ -40,6 +40,8 @@ export function listenForOutsideMenuPress(getInside: () => readonly (Node | null
   };
   const select = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+    // Embedded native controls keep the card open and need the browser's click after pointerup.
+    if (event.target.closest('[data-menu-control]')) return;
     const card = event.target.closest('.lg-menu-card, .lg-context-menu-card');
     if (card && getInside()?.some(node => node?.contains(card))) consumeMenuGesture(true);
   };

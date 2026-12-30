@@ -1,10 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, Settings2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { MenuEntry } from 'glisse';
 
+import { ComposerEffortSlider } from '@/modules/chat/composer/ComposerEffortSlider';
 import { LiquidGlassMenu as Menu } from '@/shared/ui/LiquidGlass';
-import type { NativeComposerControls, PermissionMode, ProviderModelOption } from '@/shared/types';
+import type { NativeComposerControls, PermissionMode, ProviderModelOption, ProviderSessionSettings } from '@/shared/types';
 import { DEFAULT_EFFORT_VALUE } from '@/shared/constants';
 
 type EffortOption = NonNullable<ProviderModelOption['effort']>['values'][number];
@@ -33,10 +34,31 @@ const NATIVE_MODES = ['default', 'plan'] as const;
 const APPROVAL_POLICIES = ['on-request', 'untrusted', 'never'] as const;
 const APPROVAL_REVIEWERS = ['auto_review', 'user'] as const;
 
-function optionLabel(label: string, description?: string, selected = false, pending = false, current = false) {
-  return <span className="composer-controls-menu-option" title={description} data-selected={selected || undefined} data-pending={pending || undefined} data-current={current || undefined}>
+type MenuPage = 'main' | 'settings' | 'approval' | 'tier';
+type ChoiceValue = string | null;
+
+function selection(saved: ChoiceValue | undefined, running?: ChoiceValue) {
+  const current = running === undefined ? saved : running;
+  const changed = saved !== undefined && current !== saved;
+  return { current, changed, saved };
+}
+
+function optionLabel(label: string, description?: string, state?: ReturnType<typeof selection>, value?: ChoiceValue) {
+  const selected = state && state.current === value;
+  return <span className="composer-controls-menu-option" title={description} data-selected={selected || undefined}
+    data-current={(state?.changed && selected) || undefined} data-pending={(state?.changed && state.saved === value) || undefined}>
     <span className="min-w-0 flex-1 truncate">{label}</span>
   </span>;
+}
+
+function reviewer(value: ProviderSessionSettings['approvalsReviewer']) {
+  return value === 'guardian_subagent' ? 'auto_review' : value;
+}
+
+function submenu(label: string, onSelect: () => void, summary?: string): MenuEntry {
+  return { label: <span className="composer-controls-model-entry">
+    <span>{label}</span>{summary && <small>{summary}</small>}<ChevronRight aria-hidden="true" />
+  </span>, onSelect };
 }
 
 /** ChatComposer exposes model, reasoning, plan mode and permissions through Glisse's input menu. */
@@ -47,143 +69,163 @@ function ComposerModelMenu({
   nativeControls,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
-  // The model list is a separate Glisse Menu page, so it does not lengthen the mode and permission list.
-  const [showModelSubmenu, setShowModelSubmenu] = useState(false);
+  // Only explicit navigation reopens Glisse. Null restores the first page after dismissal.
+  const [page, navigate] = useState<MenuPage | null>(null);
   // Retain a failed explicit refresh notice until the next retry, while keeping the working catalog selectable.
   const [refreshError, setRefreshError] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const reopenPage = useRef(false);
-  const defaultEffortLabel = t('composer.effortDefault', { defaultValue: 'Default' });
-  const effortValues = useMemo<EffortOption[]>(
-    () => (effortOptions.length > 0 ? [{ value: DEFAULT_EFFORT_VALUE }, ...effortOptions] : []),
-    [effortOptions],
-  );
-  const modelOption = modelOptions.find(option => option.value === model);
-  const modelLabel = modelOption?.label || model || t('composer.model', { defaultValue: 'Model' });
-  const effortLabel = effort === DEFAULT_EFFORT_VALUE ? defaultEffortLabel : effort;
-  const hasModelPicker = modelOptions.length > 0 || modelsLoading || Boolean(onManageModels);
-  const menuLabel = t(nativeControls ? 'composer.codexModelMenu' : 'composer.modelMenu', {
-    defaultValue: 'Select model, mode and permissions',
-  });
-
-  useEffect(() => {
-    if (!showModelSubmenu) return;
-    const closeSubmenu = (event: Event) => {
-      if (event.type === 'keydown' && (event as KeyboardEvent).key === 'Escape') setShowModelSubmenu(false);
-      else if (event.type === 'pointerdown' && !root.current?.contains(event.target as Node)) setShowModelSubmenu(false);
-    };
-    document.addEventListener('keydown', closeSubmenu);
-    document.addEventListener('pointerdown', closeSubmenu, true);
-    return () => {
-      document.removeEventListener('keydown', closeSubmenu);
-      document.removeEventListener('pointerdown', closeSubmenu, true);
-    };
-  }, [showModelSubmenu]);
   useLayoutEffect(() => {
-    if (!reopenPage.current) return;
-    reopenPage.current = false;
+    if (!page) return;
     root.current?.querySelector<HTMLButtonElement>('.lg-menu > button')?.click();
-  }, [showModelSubmenu]);
+  }, [page]);
 
-  const modelItems: MenuEntry[] = [{ label: optionLabel(t('composer.modelMenuBack', { defaultValue: 'Back to settings' })),
-    icon: <ChevronLeft />, onSelect: () => { reopenPage.current = true; setShowModelSubmenu(false); } }];
-  if (effortValues.length > 0) {
-    modelItems.push('separator', { label: t('composer.reasoning', { defaultValue: 'Reasoning' }), disabled: true });
-    for (const option of effortValues) modelItems.push({
-      label: optionLabel(option.value === DEFAULT_EFFORT_VALUE ? defaultEffortLabel : option.value, option.description, option.value === effort),
-      onSelect: () => { setShowModelSubmenu(false); onSelectEffort(option.value); },
-    });
-  }
-  if (hasModelPicker) {
-    modelItems.push('separator', { label: t('composer.model', { defaultValue: 'Model' }), disabled: true });
-    if (modelsLoading && modelOptions.length === 0) modelItems.push({ label: t('composer.loadingModels', { defaultValue: 'Loading models…' }), disabled: true });
-    for (const option of modelOptions) modelItems.push({
-      label: optionLabel(option.label || option.value, undefined, option.value === model),
-      onSelect: () => { setShowModelSubmenu(false); onSelectModel(option.value); },
-    });
-    if (onRefreshModels || onManageModels) modelItems.push('separator');
-    if (refreshError) modelItems.push({ label: <small role="alert" className="composer-menu-footnote">{t('composer.modelRefreshFailed')}</small>, disabled: true });
-    if (onRefreshModels) modelItems.push({ label: t(modelsLoading ? 'composer.refreshingModels' : 'composer.refreshModels'), disabled: modelsLoading,
-      onSelect: () => { setRefreshError(false); void Promise.resolve(onRefreshModels()).catch(() => setRefreshError(true)); } });
-    if (onManageModels) modelItems.push({ label: t('providerSelection.manageModels'), icon: <Settings2 />,
-      onSelect: () => { setShowModelSubmenu(false); onManageModels(); } });
-  }
-
+  const saved = nativeControls?.settings;
+  const running = nativeControls?.runningSettings;
+  const modelState = selection(model, running?.model ?? undefined);
+  const modelOption = modelOptions.find(option => option.value === model);
+  const activeModel = modelOptions.find(option => option.value === modelState.current);
+  const modelLabel = activeModel?.label || modelState.current || t('composer.model');
+  const defaultEffort = effortOptions.find(item => item.value === modelOption?.effort?.default)?.value;
+  const resolveEffort = (value: string | null, fallback?: string) =>
+    !value || value === DEFAULT_EFFORT_VALUE ? fallback || DEFAULT_EFFORT_VALUE : value;
+  const effortState = selection(resolveEffort(effort, defaultEffort),
+    running?.effort === undefined ? undefined : resolveEffort(running.effort, activeModel?.effort?.default));
+  const effortName = (value: string) => value === DEFAULT_EFFORT_VALUE ? t('composer.effortDefault')
+    : t(`composer.efforts.${value}`, { defaultValue: value });
+  const effortLabel = effortName(effortState.current ?? DEFAULT_EFFORT_VALUE);
+  const mode = selection(saved?.mode, running?.mode);
+  const permission = selection(pendingPermissionMode ?? permissionMode, permissionMode);
+  const policy = selection(saved?.approvalPolicy, running?.approvalPolicy);
+  const who = selection(reviewer(saved?.approvalsReviewer), reviewer(running?.approvalsReviewer));
+  const tier = selection(saved?.serviceTier ?? null, running?.serviceTier);
+  const tiers = modelOption?.serviceTiers ?? [];
+  const tierName = (id: string | null) => {
+    if (id === 'priority' || id === 'fast') return t('composer.fastMode');
+    if (id) return tiers.find(item => item.id === id)?.name ?? id;
+    const defaultTier = tiers.find(item => item.id === modelOption?.defaultServiceTier);
+    return defaultTier ? t('composer.defaultServiceTier', { tier: defaultTier.name }) : t('composer.serviceTiers.default');
+  };
+  const approvalSummary = [
+    saved?.approvalPolicy && t(`composer.approvalPolicies.${saved.approvalPolicy}`),
+    who.saved && t(`composer.approvalReviewers.${who.saved}`),
+  ].filter(Boolean).join(' · ') || t('composer.settingsUnknown');
+  const hasSettings = Boolean(onRefreshModels || onManageModels || nativeControls);
+  const menuLabel = t(nativeControls ? 'composer.codexModelMenu' : 'composer.modelMenu');
   const items: MenuEntry[] = [];
-  if (showModelSubmenu) items.push(...modelItems);
-  else {
-    if (hasModelPicker) items.push({ label: <span className="composer-controls-model-entry"><span>{t('composer.model', { defaultValue: 'Model' })}</span><span className="truncate">{modelLabel}</span></span>, icon: <Settings2 />,
-      onSelect: () => { reopenPage.current = true; setShowModelSubmenu(true); } });
+  const section = (label?: string) => {
+    if (items.length) items.push('separator');
+    if (label) items.push({ label: <small className="composer-menu-heading">{label}</small>, disabled: true });
+  };
+  const notice = (...changes: (string | false)[]) => {
+    const labels = changes.filter(Boolean);
+    if (labels.length) items.push({
+      label: <small role="status" className="composer-menu-footnote">{t('composer.settingsNextTurn', {
+        settings: labels.join(t('composer.settingsSeparator')),
+      })}</small>, disabled: true,
+    });
+  };
+  const approval = () => {
     if (nativeControls) {
-      items.push('separator', { label: t('composer.conversationMode'), disabled: true });
-      if (nativeControls.settingsStatus === 'error') items.push({
-        label: nativeControls.settingsReadError || t('composer.conversationModeReadFailed', { defaultValue: 'Could not load mode' }), disabled: true,
+      section(t('composer.approvalPolicy'));
+      for (const value of APPROVAL_POLICIES) items.push({
+        label: optionLabel(t(`composer.approvalPolicies.${value}`), t(`composer.approvalPolicyDescriptions.${value}`), policy, value),
+        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectApprovalPolicy(value),
       });
-      for (const mode of NATIVE_MODES) items.push({
-        label: optionLabel(t(`composer.conversationModes.${mode}`), t(`composer.conversationModeDescriptions.${mode}`), nativeControls.settings.mode === mode),
-        disabled: nativeControls.settingsDisabled,
-        onSelect: () => nativeControls.onSelectMode(mode),
+      notice(policy.changed && t('composer.approvalPolicy'));
+      section(t('composer.approvalsReviewer'));
+      for (const value of APPROVAL_REVIEWERS) items.push({
+        label: optionLabel(t(`composer.approvalReviewers.${value}`), t(`composer.approvalReviewerDescriptions.${value}`), who, value),
+        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectApprovalsReviewer(value),
       });
+      notice(who.changed && t('composer.reviewer'));
     }
-    if (availablePermissionModes.length > 0) {
-      if (items.length > 0) items.push('separator');
-      const hasPendingPermission = Boolean(pendingPermissionMode && pendingPermissionMode !== permissionMode);
+    if (availablePermissionModes.length) {
+      section(t('composer.permissionModeLabel'));
       if (permissionModeError) items.push({ label: permissionModeError, disabled: true });
-      items.push({ label: t('composer.permissionModeLabel', { defaultValue: 'Permission Mode' }), disabled: true });
-      for (const mode of availablePermissionModes) {
-        const modeLabel = t(`codex.modes.${mode}`, { defaultValue: mode });
-        const pending = pendingPermissionMode !== permissionMode && mode === pendingPermissionMode;
-        items.push({
-          label: optionLabel(modeLabel, pending ? t('composer.permissionModePending') : t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined,
-            mode === permissionMode, pending, hasPendingPermission && mode === permissionMode),
-          disabled: permissionControlsDisabled, onSelect: () => onSelectPermissionMode(mode),
-        });
+      for (const value of availablePermissionModes) items.push({
+        label: optionLabel(t(`codex.modes.${value}`, { defaultValue: value }), t(`codex.descriptions.${value}`, { defaultValue: '' }), permission, value),
+        disabled: permissionControlsDisabled || nativeControls?.settingsDisabled, onSelect: () => onSelectPermissionMode(value),
+      });
+      notice(permission.changed && t('composer.permissionModeLabel'));
+    }
+  };
+
+  if (page && page !== 'main') items.push({
+    label: t('composer.modelMenuBack'), icon: <ChevronLeft />, onSelect: () => navigate('main'),
+  });
+  if (page === 'settings') {
+    if (nativeControls) {
+      section(t('composer.conversationMode'));
+      if (nativeControls.settingsStatus === 'error') items.push({
+        label: nativeControls.settingsReadError || t('composer.conversationModeReadFailed'), disabled: true,
+      });
+      for (const value of NATIVE_MODES) items.push({
+        label: optionLabel(t(`composer.conversationModes.${value}`), t(`composer.conversationModeDescriptions.${value}`), mode, value),
+        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectMode(value),
+      });
+      notice(mode.changed && t('composer.conversationMode'));
+    }
+    if (onRefreshModels || onManageModels) section();
+    if (refreshError) items.push({ label: <small role="alert" className="composer-menu-footnote">{t('composer.modelRefreshFailed')}</small>, disabled: true });
+    if (onRefreshModels) items.push({
+      label: t(modelsLoading ? 'composer.refreshingModels' : 'composer.refreshModels'), disabled: modelsLoading,
+      onSelect: () => { setRefreshError(false); void Promise.resolve(onRefreshModels()).catch(() => setRefreshError(true)); },
+    });
+    if (onManageModels) items.push({ label: t('providerSelection.manageModels'), onSelect: onManageModels });
+  } else if (page === 'approval') {
+    approval();
+  } else if (page === 'tier' && nativeControls) {
+    section(t('composer.serviceTier'));
+    items.push({
+      label: optionLabel(tierName(null), t('composer.serviceTierDescriptions.default'), tier, null),
+      disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectServiceTier(null),
+    });
+    for (const item of tiers) items.push({
+      label: optionLabel(tierName(item.id), item.description, tier, item.id),
+      disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectServiceTier(item.id),
+    });
+    // Keep previous or externally configured choices visible without offering them for the new model.
+    for (const id of new Set([tier.current, tier.saved])) {
+      if (id && !tiers.some(item => item.id === id)) items.push({
+        label: optionLabel(t('composer.currentServiceTier', { tier: tierName(id) }), undefined, tier, id), disabled: true,
+      });
+    }
+    notice(tier.changed && t('composer.serviceTier'));
+  } else {
+    if (modelOptions.length || modelsLoading || hasSettings) {
+      section(t('composer.model'));
+      if (modelsLoading && !modelOptions.length) items.push({ label: t('composer.loadingModels'), disabled: true });
+      for (const option of modelOptions) items.push({
+        label: optionLabel(option.label || option.value, option.description, modelState, option.value),
+        onSelect: () => onSelectModel(option.value),
+      });
+      for (const id of new Set([modelState.current, modelState.saved])) {
+        if (id && !modelOptions.some(item => item.value === id)) items.push({ label: optionLabel(id, undefined, modelState, id), disabled: true });
       }
-      if (hasPendingPermission) items.push({ label: <small role="status" className="composer-menu-footnote">{t('composer.permissionModeNextTurn')}</small>, disabled: true });
+      if (hasSettings) items.push(submenu(t('composer.modelSettings'), () => navigate('settings')));
+      notice(modelState.changed && t('composer.model'), mode.changed && t('composer.conversationMode'));
+    }
+    if (effortOptions.length) {
+      section();
+      const values: EffortOption[] = defaultEffort ? effortOptions : [{ value: DEFAULT_EFFORT_VALUE }, ...effortOptions];
+      items.push({ disabled: true, label: <ComposerEffortSlider
+        key={model}
+        levels={values.map(item => ({ ...item, label: effortName(item.value) }))}
+        current={effortState.current ?? DEFAULT_EFFORT_VALUE} currentLabel={effortLabel}
+        saved={effortState.saved ?? DEFAULT_EFFORT_VALUE} defaultLevel={defaultEffort} onSelect={onSelectEffort} /> });
+      notice(effortState.changed && t('composer.reasoning'));
+    } else if (effortState.changed) {
+      section(t('composer.reasoning'));
+      items.push({ disabled: true, label: optionLabel(effortLabel, undefined, effortState, effortState.current) });
+      notice(t('composer.reasoning'));
     }
     if (nativeControls) {
-      items.push('separator');
-      items.push({ label: t('composer.approvalsReviewer'), disabled: true });
-      const currentReviewer = nativeControls.activeApprovalsReviewer ?? nativeControls.settings.approvalsReviewer;
-      const reviewer = currentReviewer === 'guardian_subagent' ? 'auto_review' : currentReviewer;
-      const hasPendingReviewer = Boolean(nativeControls.activeApprovalsReviewer && nativeControls.settings.approvalsReviewer !== nativeControls.activeApprovalsReviewer);
-      for (const choice of APPROVAL_REVIEWERS) {
-        const pending = Boolean(nativeControls.activeApprovalsReviewer && nativeControls.settings.approvalsReviewer !== nativeControls.activeApprovalsReviewer
-          && nativeControls.settings.approvalsReviewer === choice);
-        items.push({ label: optionLabel(t(`composer.approvalReviewers.${choice}`), t(`composer.approvalReviewerDescriptions.${choice}`),
-          reviewer === choice && (nativeControls.activeApprovalPolicy ?? nativeControls.settings.approvalPolicy) !== 'never', pending, hasPendingReviewer && reviewer === choice),
-        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectApprovalsReviewer(choice) });
-      }
-      if (hasPendingReviewer) items.push({ label: <small role="status" className="composer-menu-footnote">{t('composer.permissionModeNextTurn')}</small>, disabled: true });
-      items.push('separator');
-      const hasPendingPolicy = Boolean(nativeControls.activeApprovalPolicy && nativeControls.settings.approvalPolicy !== nativeControls.activeApprovalPolicy);
-      items.push({ label: t('composer.approvalPolicy'), disabled: true });
-      for (const policy of APPROVAL_POLICIES) {
-        const pending = Boolean(nativeControls.activeApprovalPolicy && nativeControls.settings.approvalPolicy !== nativeControls.activeApprovalPolicy
-          && nativeControls.settings.approvalPolicy === policy);
-        items.push({ label: optionLabel(t(`composer.approvalPolicies.${policy}`), t(`composer.approvalPolicyDescriptions.${policy}`),
-          (nativeControls.activeApprovalPolicy ?? nativeControls.settings.approvalPolicy) === policy, pending, hasPendingPolicy && nativeControls.activeApprovalPolicy === policy),
-        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectApprovalPolicy(policy) });
-      }
-      if (hasPendingPolicy) items.push({ label: <small role="status" className="composer-menu-footnote">{t('composer.permissionModeNextTurn')}</small>, disabled: true });
-      items.push('separator', { label: t('composer.serviceTier'), disabled: true });
-      const selectedModel = modelOptions.find((option) => option.value === model);
-      const tiers = selectedModel?.serviceTiers ?? [];
-      const defaultTier = tiers.find((tier) => tier.id === selectedModel?.defaultServiceTier);
-      items.push({
-        label: optionLabel(defaultTier ? t('composer.defaultServiceTier', { tier: defaultTier.name }) : t('composer.serviceTiers.default'),
-          t('composer.serviceTierDescriptions.default'), nativeControls.settings.serviceTier === null),
-        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectServiceTier(null),
-      });
-      for (const tier of tiers) items.push({
-        label: optionLabel(tier.id === 'priority' || tier.id === 'fast' ? t('composer.fastMode') : tier.name,
-          tier.description, nativeControls.settings.serviceTier === tier.id),
-        disabled: nativeControls.settingsDisabled, onSelect: () => nativeControls.onSelectServiceTier(tier.id),
-      });
-      // Preserve externally configured tiers without advertising unsupported choices for this model.
-      if (nativeControls.settings.serviceTier && !tiers.some((tier) => tier.id === nativeControls.settings.serviceTier)) items.push({
-        label: t('composer.currentServiceTier', { tier: nativeControls.settings.serviceTier }), disabled: true,
-      });
+      section();
+      items.push(submenu(t('composer.approval'), () => navigate('approval'), approvalSummary));
+      items.push(submenu(t('composer.serviceTier'), () => navigate('tier'), tierName(saved?.serviceTier ?? null)));
+      notice((policy.changed || who.changed || permission.changed) && t('composer.approval'), tier.changed && t('composer.serviceTier'));
+    } else if (availablePermissionModes.length) {
+      approval();
     }
   }
 
@@ -210,19 +252,16 @@ function ComposerModelMenu({
     const observer = new ResizeObserver(measure);
     for (const element of [layout, attachment, trailing, ...trailing.children]) observer.observe(element);
     return () => observer.disconnect();
-  }, [modelLabel, effortLabel, items.length, showModelSubmenu]);
+  }, [modelLabel, effortLabel, items.length, page]);
 
   if (items.length === 0) return null;
   const modelAndEffort = <span className="composer-controls-label">
-    <span className="truncate">{modelLabel}</span>{effortValues.length > 0 && <span className="composer-controls-effort">{effortLabel}</span>}
+    <span className="truncate">{modelLabel}</span>{(effortOptions.length > 0 || effortState.changed) && <span className="composer-controls-effort">{effortLabel}</span>}
   </span>;
-  const menuIcon = showModelSubmenu
-    ? <><ChevronLeft aria-hidden="true" /><span>{t('composer.model', { defaultValue: 'Model' })}</span></>
-    : modelAndEffort;
   return <div ref={root} className="composer-controls-menu">
-    <Menu key={showModelSubmenu ? 'model-submenu' : 'settings-menu'} className="composer-controls-menu-trigger" align="end"
-      onOpenChange={(open) => { if (!open && !reopenPage.current) setShowModelSubmenu(false); }}
-      aria-label={menuLabel} icon={menuIcon} items={items} />
+    <Menu key={page ?? 'main'} className="composer-controls-menu-trigger" align="end"
+      onOpenChange={(open) => { if (!open) navigate(null); }}
+      aria-label={menuLabel} icon={modelAndEffort} items={items} />
   </div>;
 }
 

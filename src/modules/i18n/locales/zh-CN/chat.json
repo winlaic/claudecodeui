@@ -446,6 +446,25 @@
       "status": "显示系统状态与版本信息"
     },
     "codexModelMenu": "选择模型、审批策略和推理强度",
+    "modelSettings": "模型设置",
+    "modelMenuBack": "返回上一级",
+    "approval": "审批",
+    "reviewer": "审批人",
+    "currentTurn": "本轮使用",
+    "settingsNextTurn": "{{settings}}将在下一轮对话生效",
+    "settingsSeparator": "、",
+    "resetEffort": "恢复默认推理强度（{{effort}}）",
+    "efforts": {
+      "none": "无",
+      "minimal": "最低",
+      "low": "低",
+      "medium": "中",
+      "high": "高",
+      "xhigh": "极高",
+      "max": "Max",
+      "ultra": "Ultra",
+      "persistent": "持续"
+    },
     "approvalPolicy": "审批策略",
     "refreshModels": "刷新可用模型",
     "refreshingModels": "正在刷新模型…",
@@ -486,7 +505,7 @@
     "fastMode": "快速模式",
     "defaultServiceTier": "默认（{{tier}}）",
     "serviceTiers": {
-      "default": "标准（默认）",
+      "default": "标准",
       "priority": "Priority（优先）",
       "flex": "Flex（弹性）"
     },
