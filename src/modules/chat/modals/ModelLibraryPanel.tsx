@@ -241,7 +241,7 @@ export default function ModelLibraryPanel({
             <div>
               <p className="text-base font-semibold tracking-tight text-foreground">Model library</p>
               <p className="text-xs leading-5 text-muted-foreground">
-                Add model IDs supported by your provider. Built-in models stay locked.
+                Add model IDs supported by your provider.
               </p>
             </div>
           </div>
@@ -492,8 +492,7 @@ export default function ModelLibraryPanel({
           <section>
             <div className="mb-2 flex items-center justify-between gap-3 px-1">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">Built-in models</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">Maintained by CloudCLI and read-only</p>
+                <p className="text-xs font-semibold text-foreground">From {PROVIDER_LABELS[selectedProvider]}</p>
               </div>
               {!builtInModelsHidden && (
                 <Badge variant="secondary" className="rounded-full text-[10px]">{predefinedModels.length}</Badge>

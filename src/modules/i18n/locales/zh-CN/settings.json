@@ -653,7 +653,7 @@
       "modes": {
         "default": {
           "title": "默认",
-          "description": "在工作区沙箱内运行命令。Codex 决定何时需要批准；此非交互式集成无法批准请求。"
+          "description": "在工作区沙箱内运行命令。需要审批时，根据会话设置交由你或自动审核处理。"
         },
         "acceptEdits": {
           "title": "接受编辑",
@@ -666,7 +666,7 @@
       },
       "technicalDetails": "技术详情",
       "technicalInfo": {
-        "default": "sandboxMode=workspace-write, approvalPolicy=on-request. 在工作区沙箱内运行命令。Codex 决定何时需要批准；此非交互式集成无法批准请求。",
+        "default": "sandboxMode=workspace-write, approvalPolicy=on-request。在工作区沙箱内运行，审批请求由会话的审批人设置决定如何处理。",
         "acceptEdits": "sandboxMode=workspace-write, approvalPolicy=never。所有命令在项目目录内自动执行。",
         "bypassPermissions": "sandboxMode=danger-full-access, approvalPolicy=never。完全系统访问权限，仅在可信环境中使用。",
         "overrideNote": "您可以使用聊天界面中的模式按钮按会话覆盖此设置。"

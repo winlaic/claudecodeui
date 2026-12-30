@@ -61,15 +61,17 @@ async function executeCodexRun(command: string, options: AnyRecord, writer: Prov
         ...(!request || !providerSessionId ? { cwd, ...(context.applyModelSelection !== false || !providerSessionId ? { model } : {}) } : {}),
         ...((!request || !providerSessionId) && !(!providerSessionId && options.nativeStartupSettings?.permissions) && (!providerSessionId || context.applyPermissionMode !== false) ? {
           sandbox: bypass ? 'danger-full-access' : 'workspace-write',
-          approvalPolicy: bypass || options.permissionMode === 'acceptEdits' ? 'never' : 'on-request', approvalsReviewer: 'user',
+          approvalPolicy: bypass || options.permissionMode === 'acceptEdits' ? 'never' : 'on-request',
         } : {}),
         ...((!request || !providerSessionId) && effort && (!providerSessionId || context.applyEffortSelection !== false) ? { config: { model_reasoning_effort: effort } } : {}),
         ...(!providerSessionId && options.nativeStartupSettings ? { model: options.nativeStartupSettings.model ?? model,
           modelProvider: options.nativeStartupSettings.modelProvider, permissions: options.nativeStartupSettings.permissions,
           approvalPolicy: options.nativeStartupSettings.approvalPolicy, serviceTier: options.nativeStartupSettings.serviceTier,
+          approvalsReviewer: options.nativeStartupSettings.approvalsReviewer,
           ...(options.nativeStartupSettings.effort ? { config: { model_reasoning_effort: options.nativeStartupSettings.effort } } : {}),
         } : {}),
         ...(composerSettings?.approvalPolicy ? { approvalPolicy: composerSettings.approvalPolicy } : {}),
+        ...(composerSettings?.approvalsReviewer ? { approvalsReviewer: composerSettings.approvalsReviewer } : {}),
         ...(composerSettings?.serviceTier !== undefined ? { serviceTier: composerSettings.serviceTier } : {}),
       }) as AnyRecord;
       if (providerSessionId) codexSessionMetadata.rememberResume(connection, result as ThreadResumeResponse);

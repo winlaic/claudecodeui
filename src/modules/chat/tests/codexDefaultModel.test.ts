@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
+import { api } from '@/shared/api';
 import type { ProviderModelsDefinition } from '@/shared/types';
 
 /**
@@ -70,7 +71,34 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.resetModules();
+});
+
+test('an open chat refreshes models on a timer and on focus, then cleans up polling', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const reads = vi.spyOn(api.providers, 'models');
+  codexCatalog = CODEX_CATALOG;
+  const { result, unmount } = await renderCodexProviderState();
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  assert.equal(result.current.providerModelCatalog.codex?.DEFAULT, CODEX_CATALOG.DEFAULT);
+  codexCatalog = { OPTIONS: [{ value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' }], DEFAULT: 'gpt-6.3-astra' };
+  await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+  assert.equal(result.current.providerModelCatalog.codex?.DEFAULT, 'gpt-6.3-astra');
+  codexCatalog = CODEX_CATALOG;
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  assert.equal(result.current.providerModelCatalog.codex?.DEFAULT, CODEX_CATALOG.DEFAULT);
+  await act(async () => { await result.current.refreshProviderModels(); });
+  assert.ok(reads.mock.calls.some(([provider, refresh]) => provider === 'codex' && refresh === true));
+  unmount();
+  const readsBeforeCleanup = reads.mock.calls.length;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    window.dispatchEvent(new Event('focus'));
+  });
+  assert.equal(reads.mock.calls.length, readsBeforeCleanup);
 });
 
 test('a new browser starts Codex chats on the catalog default before the catalog loads', async () => {

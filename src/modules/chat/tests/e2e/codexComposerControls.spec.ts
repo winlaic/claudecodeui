@@ -84,8 +84,8 @@ test('native settings and compaction integrate with existing composer controls a
   await page.getByRole('menuitemradio', { name: /^Plan/ }).click();
   await expect(mode).toHaveAccessibleName('Conversation mode: Plan');
   await model.click();
-  await page.getByRole('menuitemradio', { name: /^Flex/ }).click();
-  await expect.poll(() => rpcCalls().some((call) => call.method === 'thread/settings/update' && call.params.serviceTier === 'flex')).toBe(true);
+  await page.getByRole('menuitemradio', { name: /^Fast mode/ }).click();
+  await expect.poll(() => rpcCalls().some((call) => call.method === 'thread/settings/update' && call.params.serviceTier === 'priority')).toBe(true);
   const plan = rpcCalls().find((call) => call.method === 'thread/settings/update' && call.params.collaborationMode?.mode === 'plan')!;
   expect(plan.params.permissions).toBeUndefined();
   expect(plan.params.approvalPolicy).toBeUndefined();

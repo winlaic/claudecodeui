@@ -16,10 +16,11 @@ function settingsPayload(value: unknown): ProviderSessionSettings {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new AppError('Settings must be an object.', { code: 'INVALID_SETTINGS', statusCode: 400 });
   const body = value as Record<string, unknown>;
   for (const [key, field] of Object.entries(body)) {
-    if (!['model', 'effort', 'serviceTier', 'approvalPolicy', 'mode', 'permissions'].includes(key) || (field !== null && (typeof field !== 'string' || field.length > 160))) throw new AppError('Invalid session setting.', { code: 'INVALID_SETTINGS', statusCode: 400 });
+    if (!['model', 'effort', 'serviceTier', 'approvalPolicy', 'approvalsReviewer', 'mode', 'permissions'].includes(key) || (field !== null && (typeof field !== 'string' || field.length > 160))) throw new AppError('Invalid session setting.', { code: 'INVALID_SETTINGS', statusCode: 400 });
   }
   if (body.mode !== undefined && !['default', 'plan'].includes(String(body.mode))) throw new AppError('Invalid collaboration mode.', { code: 'INVALID_MODE', statusCode: 400 });
   if (body.approvalPolicy !== undefined && !['never', 'on-request', 'untrusted'].includes(String(body.approvalPolicy))) throw new AppError('Invalid approval policy.', { code: 'INVALID_POLICY', statusCode: 400 });
+  if (body.approvalsReviewer !== undefined && !['user', 'auto_review', 'guardian_subagent'].includes(String(body.approvalsReviewer))) throw new AppError('Invalid approvals reviewer.', { code: 'INVALID_REVIEWER', statusCode: 400 });
   return body as ProviderSessionSettings;
 }
 

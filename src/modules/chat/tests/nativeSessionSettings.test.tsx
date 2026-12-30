@@ -33,6 +33,8 @@ it('native composer settings write only the selected field and hydrate from nati
   expect(update).toHaveBeenLastCalledWith('session-a', { mode: 'plan' });
   await act(async () => hook.result.current.controls!.onSelectServiceTier(null));
   expect(update).toHaveBeenLastCalledWith('session-a', { serviceTier: null });
+  await act(async () => hook.result.current.controls!.onSelectApprovalsReviewer('auto_review'));
+  expect(update).toHaveBeenLastCalledWith('session-a', { approvalsReviewer: 'auto_review', approvalPolicy: 'on-request' });
   expect(hook.result.current.startupSettings).toBeUndefined();
 });
 
@@ -57,6 +59,21 @@ it('new conversation choices are startup settings, scoped to that draft and neve
   hook.rerender({ draftScope: 'new-1', sessionId: 'session-a' });
   expect(hook.result.current.startupSettings).toBeUndefined();
   expect(hook.result.current.controls!.settings.mode).toBeUndefined();
+});
+
+it('reviewer choices re-enable requests after Never ask and remain scoped to a new draft', () => {
+  const hook = renderHook(() => useNativeComposerControls({ provider: 'codex', sessionId: null, draftScope: 'reviewer-draft', snapshot: null, onRefresh: vi.fn() }));
+  act(() => hook.result.current.controls!.onSelectApprovalPolicy('never'));
+  act(() => hook.result.current.controls!.onSelectApprovalsReviewer('auto_review'));
+  expect(hook.result.current.startupSettings).toEqual({ approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' });
+});
+
+it('an unsupported current tier is shown as existing state without an actionable Flex option', () => {
+  render(<ComposerModelMenu model="test-model" modelOptions={[{ value: 'test-model', label: 'Test', serviceTiers: [] }]} effort="default" effortOptions={[]}
+    onSelectModel={vi.fn()} onSelectEffort={vi.fn()} modelsLoading={false} nativeControls={controls({ serviceTier: 'flex' })} />);
+  fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
+  expect(screen.queryByRole('menuitem', { name: /^Flex/ })).toBeNull();
+  expect(screen.getByRole('menuitem', { name: 'Current service tier: flex' }).hasAttribute('disabled')).toBe(true);
 });
 
 it('compaction uses the current history revision and cannot be submitted twice while its receipt is pending', async () => {
@@ -108,12 +125,35 @@ it('metadata read failures stay with their conversation and a refresh recovers t
   expect(hook.result.current.error).toBeNull();
 });
 
-const controls = (settings: ProviderSessionSettings): NativeComposerControls => ({ settings, settingsDisabled: false, onSelectApprovalPolicy: vi.fn(), onSelectMode: vi.fn(), onSelectServiceTier: vi.fn(), canCompact: true, onCompact: vi.fn() });
+const controls = (settings: ProviderSessionSettings): NativeComposerControls => ({ settings, settingsDisabled: false, onSelectApprovalPolicy: vi.fn(), onSelectApprovalsReviewer: vi.fn(), onSelectMode: vi.fn(), onSelectServiceTier: vi.fn(), canCompact: true, onCompact: vi.fn() });
+
+it('closing the model submenu with its trigger restores the current model label', async () => {
+  render(<ComposerModelMenu model="test-model" modelOptions={[{ value: 'test-model', label: 'Test model' }]} effort="default" effortOptions={[]}
+    onSelectModel={vi.fn()} onSelectEffort={vi.fn()} modelsLoading={false} />);
+  const trigger = screen.getByRole('button', { name: /Select model/ });
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Model/ }));
+  await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Back to settings' })).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
+  await waitFor(() => expect(screen.getByRole('button', { name: /Select model/ }).textContent).toBe('Test model'));
+});
+
+it('the refresh action sits immediately above management and invokes a native refresh', async () => {
+  const refresh = vi.fn().mockResolvedValue(undefined);
+  render(<ComposerModelMenu model="test-model" modelOptions={[{ value: 'test-model', label: 'Test model' }]} effort="default" effortOptions={[]}
+    onSelectModel={vi.fn()} onSelectEffort={vi.fn()} modelsLoading={false} onRefreshModels={refresh} onManageModels={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Model/ }));
+  const action = await screen.findByRole('menuitem', { name: 'Refresh available models' });
+  expect(action.nextElementSibling?.textContent).toBe('Manage models');
+  fireEvent.click(action);
+  expect(refresh).toHaveBeenCalledOnce();
+});
 
 it('the existing model menu exposes approval policy alongside reasoning and retains its model picker', () => {
   const native = controls({ approvalPolicy: 'on-request' });
   const onSelectEffort = vi.fn(); const onSelectModel = vi.fn();
-  render(<ComposerModelMenu model="test-model" modelOptions={[{ value: 'test-model', label: 'Test model' }]} effort="high" effortOptions={[{ value: 'high' }]} onSelectModel={onSelectModel} onSelectEffort={onSelectEffort} modelsLoading={false}
+  render(<ComposerModelMenu model="test-model" modelOptions={[{ value: 'test-model', label: 'Test model', serviceTiers: [{ id: 'priority', name: 'Fast', description: '1.5x usage' }] }]} effort="high" effortOptions={[{ value: 'high' }]} onSelectModel={onSelectModel} onSelectEffort={onSelectEffort} modelsLoading={false}
     permissionMode="default" availablePermissionModes={['default']} onSelectPermissionMode={vi.fn()} providerLabel="Codex" nativeControls={native} />);
   const open = () => fireEvent.click(screen.getByRole('button', { name: 'Select model, approval policy and reasoning effort' }));
   open();
@@ -128,10 +168,16 @@ it('the existing model menu exposes approval policy alongside reasoning and reta
   expect(onSelectEffort).toHaveBeenCalledWith('high');
   open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Model/ })); fireEvent.click(screen.getByRole('menuitem', { name: /^Test model/ }));
   expect(onSelectModel).toHaveBeenCalledWith('test-model');
-  open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Priority/ }));
+  open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Fast mode/ }));
   expect(native.onSelectServiceTier).toHaveBeenCalledWith('priority');
   open(); fireEvent.click(screen.getByRole('menuitem', { name: /^Standard/ }));
   expect(native.onSelectServiceTier).toHaveBeenCalledWith(null);
+  open();
+  expect(screen.queryByRole('menuitem', { name: /^Flex/ })).toBeNull();
+  expect(screen.queryByText('1.5x usage')).toBeNull();
+  expect(screen.getByRole('menuitem', { name: /^Fast mode/ }).querySelector('[title="1.5x usage"]')).not.toBeNull();
+  fireEvent.click(screen.getByRole('menuitem', { name: /^Approve for me/ }));
+  expect(native.onSelectApprovalsReviewer).toHaveBeenCalledWith('auto_review');
 });
 
 it('model management stays at the menu bottom, even when the catalog is empty', async () => {
@@ -147,16 +193,19 @@ it('model management stays at the menu bottom, even when the catalog is empty', 
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 });
 
-it('permission menus keep the current check separate from the outlined future choice and remove it on revert', () => {
+it('permission menus outline the active choice, fill the next choice and place the notice last', () => {
   const props = { permissionMode: 'default' as const, permissionModes: ['default', 'acceptEdits', 'bypassPermissions'] as const,
     providerLabel: 'Codex', onSelectPermissionMode: vi.fn() };
   const view = render(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} pendingPermissionMode="bypassPermissions" />);
   fireEvent.click(screen.getByRole('button', { name: /^Default Mode:/ }));
   expect(screen.getByRole('menuitem', { name: /^Default Mode/ }).querySelector('[data-selected="true"]')).not.toBeNull();
+  expect(screen.getByRole('menuitem', { name: /^Default Mode/ }).querySelector('[data-current="true"]')).not.toBeNull();
   const pending = screen.getByRole('menuitem', { name: /^Bypass Permissions/ });
   expect(pending.querySelector('[data-selected="true"]')).toBeNull();
   expect(pending.querySelector('[data-pending="true"]')).not.toBeNull();
   expect(screen.getByRole('status').textContent).toBe('The mode change will take effect on the next turn.');
+  expect(screen.getByRole('status').tagName).toBe('SMALL');
+  expect(screen.getByRole('menu').lastElementChild?.contains(screen.getByRole('status'))).toBe(true);
   view.rerender(<ComposerPermissionMenu {...props} permissionModes={[...props.permissionModes]} pendingPermissionMode="acceptEdits" />);
   expect(screen.getByRole('menuitem', { name: /^Accept Edits/ }).querySelector('[data-pending="true"]')).not.toBeNull();
   expect(screen.getByRole('menuitem', { name: /^Bypass Permissions/ }).querySelector('[data-pending="true"]')).toBeNull();
@@ -182,7 +231,7 @@ it('native approval policy keeps the last started turn separate from future sett
   expect(hook.result.current.controls!.activeApprovalPolicy).toBe('never');
 });
 
-it('the native approval menu checks the current policy, outlines the future one, then removes pending styling when applied', () => {
+it('the native approval menu separates active and next-turn styling and moves its notice below the choices', () => {
   const native = { ...controls({ approvalPolicy: 'never' }), activeApprovalPolicy: 'on-request' as const };
   const props = { model: 'test', modelOptions: [], effort: 'default', effortOptions: [], modelsLoading: false,
     onSelectModel: vi.fn(), onSelectEffort: vi.fn(), permissionMode: 'default' as const,
@@ -190,8 +239,11 @@ it('the native approval menu checks the current policy, outlines the future one,
   const view = render(<ComposerModelMenu {...props} nativeControls={native} />);
   fireEvent.click(screen.getByRole('button', { name: /Select model/ }));
   expect(screen.getByRole('menuitem', { name: /^On request/ }).querySelector('[data-selected="true"]')).not.toBeNull();
+  expect(screen.getByRole('menuitem', { name: /^On request/ }).querySelector('[data-current="true"]')).not.toBeNull();
   const pending = screen.getByRole('menuitem', { name: /^Never ask/ }).querySelector('[data-pending="true"]');
   expect(pending).not.toBeNull();
+  expect(screen.getByRole('status').tagName).toBe('SMALL');
+  expect(screen.getByRole('menuitem', { name: /^Never ask/ }).compareDocumentPosition(screen.getByRole('status')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByRole('menuitem', { name: /^Never ask/ }).querySelector('[data-selected="true"]')).toBeNull();
   view.rerender(<ComposerModelMenu {...props} nativeControls={{ ...native, activeApprovalPolicy: 'never' }} />);
   expect(screen.queryByRole('status')).toBeNull();

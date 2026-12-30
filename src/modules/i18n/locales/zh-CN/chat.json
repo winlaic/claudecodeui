@@ -447,6 +447,18 @@
     },
     "codexModelMenu": "选择模型、审批策略和推理强度",
     "approvalPolicy": "审批策略",
+    "refreshModels": "刷新可用模型",
+    "refreshingModels": "正在刷新模型…",
+    "modelRefreshFailed": "刷新失败，已保留上次的模型列表。",
+    "approvalsReviewer": "由谁审批",
+    "approvalReviewers": {
+      "auto_review": "帮我审批",
+      "user": "由我审批"
+    },
+    "approvalReviewerDescriptions": {
+      "auto_review": "由独立 AI 审核审批请求，保留当前权限边界。",
+      "user": "需要审批时，由你确认是否允许。"
+    },
     "settingsUnknown": "未知",
     "approvalPolicies": {
       "on-request": "按需确认",
@@ -471,6 +483,8 @@
       "plan": "先分析并制定计划。"
     },
     "serviceTier": "服务档位",
+    "fastMode": "快速模式",
+    "defaultServiceTier": "默认（{{tier}}）",
     "serviceTiers": {
       "default": "标准（默认）",
       "priority": "Priority（优先）",

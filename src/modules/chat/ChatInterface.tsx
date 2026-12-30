@@ -195,6 +195,7 @@ function ChatInterface({
     cyclePermissionMode,
     providerModelCatalog,
     providerModelsLoading,
+    refreshProviderModels,
     providerModelActions,
     selectProviderModel,
     seedSessionSelection,
@@ -710,6 +711,7 @@ function ChatInterface({
           availableModelOptions={currentProviderModelOptions}
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
+          onRefreshModels={refreshProviderModels}
           onManageModels={openModelLibrary}
           permissionModeError={permissionModeError ? t('composer.permissionModeSaveFailed') : null}
           permissionControlsDisabled={nativeComposer.controls?.settingsDisabled}

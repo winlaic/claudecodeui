@@ -632,10 +632,10 @@ export class OpenCodeProviderModels implements IProviderModels {
     return this.cachedModelReferences.references;
   }
 
-  async getSupportedModels(): Promise<ProviderModelsDefinition> {
+  async getSupportedModels(refresh = false): Promise<ProviderModelsDefinition> {
     const [connectedProviderIds, modelReferences] = await Promise.all([
       readConnectedOpenCodeProviderIds(),
-      this.readModelReferences(),
+      refresh ? this.refreshModelReferences() : this.readModelReferences(),
     ]);
     const discovered = createDiscoveredOpenCodeModels(modelReferences, connectedProviderIds);
     if (discovered) {

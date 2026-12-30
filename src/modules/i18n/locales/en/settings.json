@@ -656,7 +656,7 @@
       "modes": {
         "default": {
           "title": "Default",
-          "description": "Runs commands within the workspace sandbox. Codex decides when approval is needed; requests cannot be approved in this non-interactive integration."
+          "description": "Runs commands within the workspace sandbox. Approval requests go to you or automatic review according to the conversation settings."
         },
         "acceptEdits": {
           "title": "Accept Edits",
@@ -669,7 +669,7 @@
       },
       "technicalDetails": "Technical details",
       "technicalInfo": {
-        "default": "sandboxMode=workspace-write, approvalPolicy=on-request. Runs commands within the workspace sandbox. Codex decides when approval is needed; requests cannot be approved in this non-interactive integration.",
+        "default": "sandboxMode=workspace-write, approvalPolicy=on-request. Runs commands within the workspace sandbox; the conversation's reviewer setting determines how approval requests are handled.",
         "acceptEdits": "sandboxMode=workspace-write, approvalPolicy=never. All commands auto-execute within project directory.",
         "bypassPermissions": "sandboxMode=danger-full-access, approvalPolicy=never. Full system access, use only in trusted environments.",
         "overrideNote": "You can override this per-session using the mode button in the chat interface."

@@ -5,15 +5,16 @@ import type { ComposerMenuAnchor } from '@/shared/types';
 
 import '@/modules/chat/composer/composerMenuSurface.css';
 
-/** Chat's Glisse pickers share a readable option label and pending outline. */
-export function ComposerPickerOption({ label, description, selected, pending }: {
+/** Chat's Glisse pickers distinguish the active turn from the saved next-turn choice. */
+export function ComposerPickerOption({ label, description, selected, pending, current }: {
   label: ReactNode;
   description?: ReactNode;
   selected?: boolean;
   pending?: boolean;
+  current?: boolean;
 }) {
   return <span className="composer-picker-option" title={typeof description === 'string' ? description : undefined}
-    data-selected={selected || undefined} data-pending={pending || undefined}>
+    data-selected={selected || undefined} data-pending={pending || undefined} data-current={current || undefined}>
     <span className="min-w-0 flex-1">{label}</span>
   </span>;
 }

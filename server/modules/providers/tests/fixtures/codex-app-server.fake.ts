@@ -10,6 +10,7 @@ const statePath = path.join(root, 'thread.json');
 const historyPath = process.env.CODEX_E2E_HISTORY_PATH!;
 const state: AnyRecord = JSON.parse(fs.readFileSync(statePath, 'utf8'));
 state.settings ??= { model: 'test-model', effort: 'medium', approvalPolicy: 'never', mode: 'default', permissions: ':workspace', serviceTier: null };
+state.settings.approvalsReviewer ??= 'user';
 const connectionId = randomUUID();
 let active: AnyRecord | null = null;
 let finishTimer: ReturnType<typeof setTimeout> | null = null;
@@ -135,6 +136,11 @@ reader.on('line', (line) => {
     }
   }
   if (message.method === 'initialize') { reply({ userAgent: 'Codex browser fixture' }); return; }
+  if (message.method === 'model/list') {
+    reply({ data: [{ id: 'test-model', model: 'test-model', displayName: 'Test model', description: 'Discovered model', hidden: false, isDefault: true,
+      supportedReasoningEfforts: [{ reasoningEffort: 'medium', description: 'Balanced' }, { reasoningEffort: 'persistent', description: 'Long-running work' }], defaultReasoningEffort: 'medium',
+      serviceTiers: [{ id: 'priority', name: 'Fast', description: '1.5x usage' }], defaultServiceTier: null }], nextCursor: null }); return;
+  }
   if (message.method === 'thread/read') {
     const saved = thread(params.threadId);
     if (!saved) { send({ id: message.id, error: { code: -32600, message: 'thread not found' } }); return; }
@@ -164,19 +170,21 @@ reader.on('line', (line) => {
   if (message.method === 'thread/start' || message.method === 'thread/resume') {
     if (params.model) state.settings.model = params.model;
     if (params.approvalPolicy) state.settings.approvalPolicy = params.approvalPolicy;
+    if (params.approvalsReviewer) state.settings.approvalsReviewer = params.approvalsReviewer;
+    if (params.serviceTier !== undefined) state.settings.serviceTier = params.serviceTier;
     if (params.config?.model_reasoning_effort) state.settings.effort = params.config.model_reasoning_effort;
     if (params.permissions) state.settings.permissions = params.permissions;
     save();
     reply({ thread: { ...thread(params.threadId ?? state.id), turns: params.excludeTurns ? [] : state.turns }, model: state.settings.model, modelProvider: 'fixture',
-      reasoningEffort: state.settings.effort, approvalPolicy: state.settings.approvalPolicy, serviceTier: state.settings.serviceTier,
+      reasoningEffort: state.settings.effort, approvalPolicy: state.settings.approvalPolicy, approvalsReviewer: state.settings.approvalsReviewer, serviceTier: state.settings.serviceTier,
       activePermissionProfile: { id: state.settings.permissions }, collaborationMode: { mode: state.settings.mode, settings: { model: state.settings.model, reasoning_effort: state.settings.effort, developer_instructions: null } } }); return;
   }
   if (message.method === 'thread/settings/update') {
-    for (const field of ['model', 'effort', 'approvalPolicy', 'serviceTier', 'permissions']) if (params[field] !== undefined) state.settings[field] = params[field];
+    for (const field of ['model', 'effort', 'approvalPolicy', 'approvalsReviewer', 'serviceTier', 'permissions']) if (params[field] !== undefined) state.settings[field] = params[field];
     if (params.collaborationMode) state.settings.mode = params.collaborationMode.mode;
     save(); reply({});
     notify('thread/settings/updated', { threadId: params.threadId, threadSettings: { model: state.settings.model, effort: state.settings.effort,
-      approvalPolicy: state.settings.approvalPolicy, serviceTier: state.settings.serviceTier, activePermissionProfile: { id: state.settings.permissions },
+      approvalPolicy: state.settings.approvalPolicy, approvalsReviewer: state.settings.approvalsReviewer, serviceTier: state.settings.serviceTier, activePermissionProfile: { id: state.settings.permissions },
       collaborationMode: { mode: state.settings.mode, settings: { model: state.settings.model, reasoning_effort: state.settings.effort, developer_instructions: null } } } }); return;
   }
   if (message.method === 'thread/compact/start') {

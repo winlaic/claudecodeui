@@ -7,6 +7,7 @@ function projectSettings(snapshot: AnyRecord): ProviderSessionSettings {
   const mode = collaboration?.mode;
   const effort = snapshot.reasoning_effort ?? readObjectRecord(collaboration?.settings)?.reasoning_effort;
   const approvalPolicy = snapshot.approval_policy;
+  const reviewer = snapshot.approvals_reviewer;
   const sandbox = readObjectRecord(snapshot.sandbox_policy)?.type;
   const permissions = readObjectRecord(snapshot.active_permission_profile)?.id
     ?? (sandbox === 'danger-full-access' ? ':danger-full-access' : sandbox === 'workspace-write' ? ':workspace' : undefined);
@@ -16,6 +17,7 @@ function projectSettings(snapshot: AnyRecord): ProviderSessionSettings {
     serviceTier: typeof snapshot.service_tier === 'string' ? snapshot.service_tier : null,
     mode: mode === 'default' || mode === 'plan' ? mode : undefined,
     approvalPolicy: approvalPolicy === 'never' || approvalPolicy === 'on-request' || approvalPolicy === 'untrusted' ? approvalPolicy : undefined,
+    approvalsReviewer: reviewer === 'user' || reviewer === 'auto_review' || reviewer === 'guardian_subagent' ? reviewer : undefined,
     permissions: typeof permissions === 'string' ? permissions : undefined,
   };
 }

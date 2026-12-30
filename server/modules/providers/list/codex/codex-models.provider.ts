@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import TOML from '@iarna/toml';
 
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
 import type { IProviderModels } from '@/shared/interfaces.js';
 import type {
   ProviderCurrentActiveModel,
@@ -15,7 +16,7 @@ import {
   readOptionalString,
 } from '@/shared/utils.js';
 
-/** Curated Codex catalog shipped as immutable CloudCLI defaults. */
+/** Curated Codex catalog used only until native model discovery succeeds. */
 export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
   // Chats run the bundled `@openai/codex` CLI (or the user's own Codex when it
   // is newer), which takes model metadata from its own bundled catalog
@@ -164,11 +165,64 @@ export const CODEX_PREDEFINED_MODELS: ProviderModelsDefinition = {
 };
 
 const CODEX_CONFIG_PATH = path.join(os.homedir(), '.codex', 'config.toml');
+const CODEX_MODELS_CACHE_TTL_MS = 5 * 60_000;
+const CODEX_MODELS_RETRY_MS = 30_000;
 
-/** Provider registry model adapter for Codex predefined models and active config. */
+/** Provider registry model adapter: native catalog, last successful discovery, then curated fallback. */
 export class CodexProviderModels implements IProviderModels {
-  async getSupportedModels(): Promise<ProviderModelsDefinition> {
-    return CODEX_PREDEFINED_MODELS;
+  /** Retains the last complete native catalog across transient discovery failures. */
+  private discoveredModels: ProviderModelsDefinition | null = null;
+  /** Bounds native process launches while permitting short retries after failures. */
+  private refreshAt = 0;
+  /** Concurrent catalog consumers share one native discovery operation. */
+  private pendingModels: Promise<ProviderModelsDefinition> | null = null;
+
+  /** Registry uses native discovery; tests inject catalogs and a clock without network or user credentials. */
+  constructor(
+    private readonly readModels = () => codexAppServer.listModels(),
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  async getSupportedModels(refresh = false): Promise<ProviderModelsDefinition> {
+    if (!refresh && this.now() < this.refreshAt) return this.discoveredModels ?? CODEX_PREDEFINED_MODELS;
+    this.pendingModels ??= this.refreshModels().finally(() => { this.pendingModels = null; });
+    return this.pendingModels;
+  }
+
+  private async refreshModels(): Promise<ProviderModelsDefinition> {
+    try {
+      const seen = new Set<string>();
+      const models = (await this.readModels()).filter((model) => {
+        if (model.hidden || !model.model?.trim() || seen.has(model.model)) return false;
+        seen.add(model.model);
+        return true;
+      });
+      if (models.length === 0) throw new Error('Codex returned no visible models.');
+      this.discoveredModels = {
+        OPTIONS: models.map((model) => ({
+          value: model.model,
+          label: model.displayName || model.model,
+          description: model.description,
+          serviceTiers: model.serviceTiers,
+          defaultServiceTier: model.defaultServiceTier,
+          ...(model.supportedReasoningEfforts.length > 0 ? {
+            effort: {
+              default: model.defaultReasoningEffort,
+              values: model.supportedReasoningEfforts.map((effort) => ({
+                value: effort.reasoningEffort,
+                description: effort.description,
+              })),
+            },
+          } : {}),
+        })),
+        DEFAULT: (models.find((model) => model.isDefault) ?? models[0]).model,
+      };
+      this.refreshAt = this.now() + CODEX_MODELS_CACHE_TTL_MS;
+    } catch {
+      // Failed or empty discovery must never overwrite a working dynamic catalog.
+      this.refreshAt = this.now() + CODEX_MODELS_RETRY_MS;
+    }
+    return this.discoveredModels ?? CODEX_PREDEFINED_MODELS;
   }
 
   async getCurrentActiveModel(): Promise<ProviderCurrentActiveModel> {

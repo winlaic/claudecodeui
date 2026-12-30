@@ -6,9 +6,119 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { CODEX_PREDEFINED_MODELS } from '@/modules/providers/list/codex/codex-models.provider.js';
+import { CODEX_PREDEFINED_MODELS, CodexProviderModels } from '@/modules/providers/list/codex/codex-models.provider.js';
+import { codexAppServer } from '@/modules/providers/list/codex/codex-app-server.client.js';
+import { CodexConnectionService } from '@/modules/providers/list/codex/codex-connection.service.js';
+import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
+import type { CodexAppServerConnection } from '@/shared/index.js';
 
 const require = createRequire(import.meta.url);
+
+const nativeModel = (model = 'gpt-6.3-astra', overrides: Partial<Awaited<ReturnType<typeof codexAppServer.listModels>>[number]> = {}): Awaited<ReturnType<typeof codexAppServer.listModels>>[number] => ({
+  id: `picker-${model}`, model, displayName: model, description: 'Native catalog description',
+  hidden: false, isDefault: true,
+  supportedReasoningEfforts: [{ reasoningEffort: 'persistent', description: 'Keep working' }],
+  defaultReasoningEffort: 'persistent', upgrade: null, upgradeInfo: null, availabilityNux: null,
+  modelSpecialty: null, inputModalities: ['text'], supportsPersonality: false,
+  multiAgentVersion: null, additionalSpeedTiers: [], serviceTiers: [], defaultServiceTier: null,
+  availableAccessPrograms: null, ...overrides,
+});
+
+test('native catalog replaces static options and preserves model ids, defaults and new effort levels', async () => {
+  const adapter = new CodexProviderModels(async () => [
+    nativeModel('visible', { isDefault: false, supportedReasoningEfforts: [] }),
+    nativeModel('gpt-6.3-astra', { serviceTiers: [{ id: 'priority', name: 'Fast', description: '1.5x usage' }], defaultServiceTier: 'priority' }), nativeModel(), nativeModel('hidden', { hidden: true }),
+  ]);
+  const catalog = await adapter.getSupportedModels();
+  assert.deepEqual(catalog.OPTIONS.map((option) => option.value), ['visible', 'gpt-6.3-astra']);
+  assert.equal(catalog.DEFAULT, 'gpt-6.3-astra');
+  assert.deepEqual(catalog.OPTIONS[1].serviceTiers, [{ id: 'priority', name: 'Fast', description: '1.5x usage' }]);
+  assert.equal(catalog.OPTIONS[1].defaultServiceTier, 'priority');
+  assert.equal(catalog.OPTIONS[0].effort, undefined);
+  assert.deepEqual(catalog.OPTIONS[1].effort, {
+    default: 'persistent', values: [{ value: 'persistent', description: 'Keep working' }],
+  });
+});
+
+test('concurrent discovery is shared and expired catalogs refresh automatically', async () => {
+  let now = 0;
+  let calls = 0;
+  const adapter = new CodexProviderModels(async () => { calls++; return [nativeModel(`generation-${calls}`, { isDefault: false })]; }, () => now);
+  const [first, concurrent] = await Promise.all([adapter.getSupportedModels(), adapter.getSupportedModels()]);
+  assert.equal(calls, 1);
+  assert.deepEqual(first, concurrent);
+  assert.equal(first.DEFAULT, 'generation-1');
+  now = 299_999;
+  await adapter.getSupportedModels();
+  assert.equal(calls, 1);
+  now = 300_000;
+  assert.equal((await adapter.getSupportedModels()).DEFAULT, 'generation-2');
+  assert.equal(calls, 2);
+});
+
+test('errors and empty discovery keep the last successful catalog and retry after 30 seconds', async () => {
+  let now = 0;
+  let calls = 0;
+  const adapter = new CodexProviderModels(async () => {
+    calls++;
+    if (calls === 2) throw new Error('offline');
+    return calls === 3 ? [] : [nativeModel(`generation-${calls}`)];
+  }, () => now);
+  const initial = await adapter.getSupportedModels();
+  now = 300_000;
+  assert.deepEqual(await adapter.getSupportedModels(), initial);
+  now += 29_999;
+  await adapter.getSupportedModels();
+  assert.equal(calls, 2);
+  now++;
+  assert.deepEqual(await adapter.getSupportedModels(), initial);
+  now += 30_000;
+  assert.equal((await adapter.getSupportedModels()).DEFAULT, 'generation-4');
+});
+
+test('explicit refresh bypasses the fresh cache while retaining the last successful catalog on failure', async () => {
+  let calls = 0;
+  const adapter = new CodexProviderModels(async () => {
+    if (++calls === 3) throw new Error('offline');
+    return [nativeModel(`generation-${calls}`)];
+  }, () => 0);
+  assert.equal((await adapter.getSupportedModels()).DEFAULT, 'generation-1');
+  assert.equal((await adapter.getSupportedModels()).DEFAULT, 'generation-1');
+  assert.equal((await adapter.getSupportedModels(true)).DEFAULT, 'generation-2');
+  assert.equal((await adapter.getSupportedModels(true)).DEFAULT, 'generation-2');
+  assert.equal(calls, 3);
+});
+
+test('static fallback is used only before discovery succeeds and is replaced on recovery', async () => {
+  for (const failure of [async () => [], async () => { throw new Error('timeout'); }]) {
+    let now = 0;
+    let calls = 0;
+    const adapter = new CodexProviderModels(async () => ++calls === 1 ? failure() : [nativeModel()], () => now);
+    assert.deepEqual(await adapter.getSupportedModels(), CODEX_PREDEFINED_MODELS);
+    now = 30_000;
+    assert.equal((await adapter.getSupportedModels()).DEFAULT, 'gpt-6.3-astra');
+  }
+});
+
+test('native discovery reads all pages on a disposable connection and rejects cursor loops', async (t) => {
+  t.mock.method(codexAppServer, 'resolveCommand', () => ({ command: 'unused', args: [], env: {} }));
+  t.mock.method(CodexConnectionService.prototype, 'withConnection', async (...[_launch, run, signal, owner]: Parameters<CodexConnectionService['withConnection']>) => {
+    assert.ok(signal);
+    assert.equal(owner, undefined);
+    return run({} as CodexAppServerConnection);
+  });
+  const cursors: unknown[] = [];
+  t.mock.method(CodexProtocolClient.prototype, 'call', async (method: string, params: { includeHidden?: boolean; cursor?: string }) => {
+    assert.equal(method, 'model/list');
+    assert.equal(params.includeHidden, false);
+    cursors.push(params.cursor);
+    return { data: [nativeModel(params.cursor ? 'page-2' : 'page-1')], nextCursor: params.cursor ? null : 'next' };
+  });
+  assert.deepEqual((await codexAppServer.listModels()).map((model) => model.model), ['page-1', 'page-2']);
+  assert.deepEqual(cursors, [undefined, 'next']);
+  t.mock.method(CodexProtocolClient.prototype, 'call', async () => ({ data: [nativeModel()], nextCursor: 'loop' }));
+  await assert.rejects(codexAppServer.listModels(), /repeated.*cursor/);
+});
 
 const findCodexModel = (value: string) =>
   CODEX_PREDEFINED_MODELS.OPTIONS.find((option) => option.value === value);

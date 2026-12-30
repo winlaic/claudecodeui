@@ -24,7 +24,7 @@ test('real native settings survive cold connections and metadata hydration prese
       const { turn } = await rpc.call('turn/start', { threadId: nativeId, input: [{ type: 'text', text: 'native-test-settings-seed', text_elements: [] }] });
       await waitForNative(() => completed.has(turn.id));
     } finally { stop(); }
-    await rpc.call('thread/settings/update', { threadId: nativeId, approvalPolicy: 'untrusted', serviceTier: 'flex',
+    await rpc.call('thread/settings/update', { threadId: nativeId, approvalPolicy: 'untrusted', approvalsReviewer: 'auto_review', serviceTier: 'priority',
       collaborationMode: { mode: 'plan', settings: { model: 'gpt-5.5', reasoning_effort: 'high', developer_instructions: null } },
     });
   });
@@ -33,7 +33,8 @@ test('real native settings survive cold connections and metadata hydration prese
   const plan = await codexSessionMetadata.read(reference);
   assert.equal(plan.settings.mode, 'plan');
   assert.equal(plan.settings.approvalPolicy, 'untrusted');
-  assert.equal(plan.settings.serviceTier, 'flex');
+  assert.equal(plan.settings.serviceTier, 'priority');
+  assert.equal(plan.settings.approvalsReviewer, 'auto_review');
   assert.equal(plan.settings.effort, 'high');
   assert.equal(plan.settingsKnown, true);
   assert.equal(fixture.inputs.length, 1, 'metadata hydration must not submit a model request');

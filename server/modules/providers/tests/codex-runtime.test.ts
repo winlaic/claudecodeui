@@ -169,13 +169,14 @@ test('a new native thread applies composer approval and plan choices without cha
   const harness = connectionHarness();
   t.mock.method(codexAppServer, 'withConnection', async (run: ConnectionRun) => run(harness.connection));
   const run = codexRuntime.run('Plan this task', { sessionId: 'new-app-session', permissionMode: 'default',
-    nativeSessionSettings: { approvalPolicy: 'untrusted', mode: 'plan', serviceTier: 'flex' },
+    nativeSessionSettings: { approvalPolicy: 'untrusted', approvalsReviewer: 'auto_review', mode: 'plan', serviceTier: 'priority' },
   }, { send() {} }, { ...context, resolveProviderSessionId: () => null });
   await waitFor(() => harness.calls.some((call) => call.method === 'turn/start'));
   const start = harness.calls.find((call) => call.method === 'thread/start')!;
   assert.equal(start.params.approvalPolicy, 'untrusted');
   assert.equal(start.params.sandbox, 'workspace-write');
-  assert.equal(start.params.serviceTier, 'flex');
+  assert.equal(start.params.serviceTier, 'priority');
+  assert.equal(start.params.approvalsReviewer, 'auto_review');
   const turn = harness.calls.find((call) => call.method === 'turn/start')!;
   assert.deepEqual(turn.params.collaborationMode, { mode: 'plan', settings: { model: 'test-model', reasoning_effort: null, developer_instructions: null } });
   harness.complete(); await run;
@@ -189,6 +190,7 @@ test('resuming an existing thread preserves its native settings instead of reapp
   }, { send() {} }, { ...context, applyPermissionMode: false });
   await waitFor(() => harness.calls.some((call) => call.method === 'turn/start'));
   assert.equal(harness.calls.find((call) => call.method === 'thread/resume')!.params.approvalPolicy, undefined);
+  assert.equal(harness.calls.find((call) => call.method === 'thread/resume')!.params.approvalsReviewer, undefined);
   assert.equal(harness.calls.find((call) => call.method === 'turn/start')!.params.collaborationMode, undefined);
   harness.complete(); await run;
 });

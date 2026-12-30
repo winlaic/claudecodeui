@@ -16,7 +16,7 @@ async function connectionHarness(t: TestContext) {
   t.after(() => fs.rm(root, { recursive: true, force: true }));
   const filePath = path.join(root, 'rollout.jsonl');
   const persisted = (mode: string) => ({ type: 'event_msg', payload: { type: 'thread_settings_applied', thread_id: reference.nativeSessionId,
-    thread_settings: { model: 'test-model', reasoning_effort: 'high', approval_policy: 'untrusted', service_tier: 'flex',
+    thread_settings: { model: 'test-model', reasoning_effort: 'high', approval_policy: 'untrusted', approvals_reviewer: 'auto_review', service_tier: 'flex',
       collaboration_mode: { mode }, active_permission_profile: { id: ':workspace' } } } });
   await fs.writeFile(filePath, [
     { type: 'session_meta', payload: { id: reference.nativeSessionId } }, persisted('plan'),
@@ -54,6 +54,7 @@ test('cold metadata reads recover persisted settings without resuming or mutatin
   const metadata = await codexSessionMetadata.read(reference);
   assert.equal(metadata.settings.mode, 'plan');
   assert.equal(metadata.settings.approvalPolicy, 'untrusted');
+  assert.equal(metadata.settings.approvalsReviewer, 'auto_review');
   assert.equal(metadata.settings.permissions, ':workspace');
   assert.equal(metadata.settingsKnown, true);
   assert.ok(harness.calls.every((call) => call.method === 'thread/read' || call.method === 'thread/list'));
@@ -124,7 +125,7 @@ test('observed turn permissions remain frozen through changes, reverting and com
   const harness = await connectionHarness(t);
   t.mock.method(codexAppServer, 'withConnection', async (run: (connection: CodexAppServerConnection) => Promise<unknown>) => run(harness.connection));
   await codexSessionMetadata.read(reference);
-  const original = { mode: 'default', approvalPolicy: 'on-request', permissions: ':workspace' } as const;
+  const original = { mode: 'default', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', permissions: ':workspace' } as const;
   harness.notify(original);
   harness.startTurn('turn-one');
   harness.notify({ ...original, permissions: ':danger-full-access', approvalPolicy: 'never' });

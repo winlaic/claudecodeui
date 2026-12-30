@@ -79,6 +79,10 @@ export type ProviderModelOption = {
   recordId?: number;
   /** True for user-created rows; false for immutable CloudCLI defaults. */
   isCustom?: boolean;
+  /** Native per-model service choices; absent means discovery has no tier metadata. */
+  serviceTiers?: { id: string; name: string; description: string }[];
+  /** Native default tier, with null representing standard processing. */
+  defaultServiceTier?: string | null;
   effort?: {
     default?: string;
     values: {
@@ -2061,6 +2065,8 @@ export type ProviderSessionSettings = {
   effort?: string | null;
   serviceTier?: string | null;
   approvalPolicy?: 'never' | 'on-request' | 'untrusted';
+  /** Native reviewer routing; the legacy guardian name is preserved when reading older threads. */
+  approvalsReviewer?: 'user' | 'auto_review' | 'guardian_subagent';
   mode?: 'default' | 'plan';
   /** Native named permission profile, obtained from the provider's current project-scoped catalog. */
   permissions?: string | null;

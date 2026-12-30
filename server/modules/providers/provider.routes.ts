@@ -689,7 +689,8 @@ router.get(
   '/:provider/models',
   asyncHandler(async (req: Request, res: Response) => {
     const provider = parseProvider(req.params.provider);
-    const models = await providerModelsService.getProviderModels(provider);
+    if (req.query.refresh !== undefined && req.query.refresh !== 'true' && req.query.refresh !== 'false') throw new AppError('Invalid model refresh flag.', { code: 'INVALID_REFRESH', statusCode: 400 });
+    const models = await providerModelsService.getProviderModels(provider, req.query.refresh === 'true');
     res.json(createApiSuccessResponse({ provider, models }));
   }),
 );

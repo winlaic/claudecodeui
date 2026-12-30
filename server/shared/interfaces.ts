@@ -193,9 +193,9 @@ export interface IProviderFork {
  */
 export interface IProviderModels {
   /**
-   * Returns the curated predefined catalog owned by this provider adapter.
+   * Returns the adapter catalog; refresh bypasses discovery caches when supported.
    */
-  getSupportedModels(): Promise<ProviderModelsDefinition>;
+  getSupportedModels(refresh?: boolean): Promise<ProviderModelsDefinition>;
 
   /**
    * Reads the model the provider itself believes one session is running with.

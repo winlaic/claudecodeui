@@ -14,7 +14,7 @@ const FALLBACK_PROVIDER_EFFORT_VALUES: Partial<Record<LLMProvider, readonly stri
   // Superset used only before the model catalog loads. Per-model metadata
   // narrows this once available; including the GPT-5.6 tiers here prevents a
   // valid Max/Ultra selection from being reset during catalog hydration.
-  codex: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
+  codex: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent'],
   opencode: ['none', 'low', 'medium', 'high', 'xhigh', 'max'],
 };
 
@@ -249,7 +249,7 @@ export function useChatProviderState({
     localStorage.setItem(`${targetProvider}-effort`, effort);
   }, []);
 
-  const loadProviderModels = useCallback(async () => {
+  const loadProviderModels = useCallback(async (refresh = false, targetProvider?: LLMProvider) => {
     const requestId = providerModelsRequestIdRef.current + 1;
     providerModelsRequestIdRef.current = requestId;
     setProviderModelsLoading(true);
@@ -258,11 +258,12 @@ export function useChatProviderState({
       // Each provider lands in the catalog as soon as it answers, so a slow
       // one (OpenCode shells out to its CLI) cannot hold back the others.
       await Promise.all(
-        PROVIDERS.map(async (p) => {
+        (targetProvider ? [targetProvider] : PROVIDERS).map(async (p) => {
           try {
-            const response = await api.providers.models(p);
+            const response = await api.providers.models(p, refresh);
             const body = (await response.json()) as ProviderModelsApiResponse;
             const models = body.success ? body.data?.models : undefined;
+            if (refresh && !models) throw new Error('Unable to refresh models.');
             if (!models || providerModelsRequestIdRef.current !== requestId) {
               return;
             }
@@ -270,6 +271,7 @@ export function useChatProviderState({
             setProviderModelCatalog((previous) => ({ ...previous, [p]: models }));
           } catch (error) {
             console.error(`Error loading ${p} models:`, error);
+            if (refresh) throw error;
           }
         }),
       );
@@ -282,6 +284,18 @@ export function useChatProviderState({
 
   useEffect(() => {
     void loadProviderModels();
+    // Long-lived chats discover newly released models without a page reload.
+    const refreshVisibleModels = () => {
+      if (document.visibilityState === 'visible') void loadProviderModels();
+    };
+    const timer = window.setInterval(refreshVisibleModels, 5 * 60_000);
+    window.addEventListener('focus', refreshVisibleModels);
+    document.addEventListener('visibilitychange', refreshVisibleModels);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refreshVisibleModels);
+      document.removeEventListener('visibilitychange', refreshVisibleModels);
+    };
   }, [loadProviderModels]);
 
   useEffect(() => {
@@ -1298,6 +1312,7 @@ export function useChatProviderState({
     cyclePermissionMode,
     providerModelCatalog,
     providerModelsLoading,
+    refreshProviderModels: () => loadProviderModels(true, provider),
     providerModelActions,
     selectProviderModel,
     selectProviderEffort,

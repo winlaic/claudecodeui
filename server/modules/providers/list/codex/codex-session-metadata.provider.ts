@@ -42,6 +42,7 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
       settings.set(notification.threadId, {
         model: native.model, effort: native.effort, serviceTier: native.serviceTier,
         approvalPolicy: typeof native.approvalPolicy === 'string' ? native.approvalPolicy : undefined,
+        approvalsReviewer: native.approvalsReviewer,
         mode: native.collaborationMode.mode === 'plan' ? 'plan' : 'default',
         permissions: native.activePermissionProfile?.id,
       });
@@ -73,6 +74,7 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
     this.observed.get(connection)!.set(result.thread.id, {
       model: result.model, effort: result.reasoningEffort, serviceTier: result.serviceTier,
       approvalPolicy: typeof result.approvalPolicy === 'string' ? result.approvalPolicy : undefined,
+      approvalsReviewer: result.approvalsReviewer,
       mode: result.collaborationMode?.mode === 'plan' ? 'plan' : result.collaborationMode ? 'default' : undefined,
       permissions: result.activePermissionProfile?.id,
     });
@@ -135,6 +137,7 @@ class CodexSessionMetadata implements IProviderSessionMetadata {
       await rpc.call('thread/settings/update', { threadId: reference.nativeSessionId,
         permissions: settings.permissions,
         model: settings.model, effort: settings.effort as ReasoningEffort | undefined, serviceTier: settings.serviceTier, approvalPolicy: settings.approvalPolicy,
+        approvalsReviewer: settings.approvalsReviewer,
         ...(settings.mode || settings.effort === null ? { collaborationMode: { mode: mode!, settings: {
           model: settings.model ?? this.observed.get(connection)?.get(reference.nativeSessionId)?.model ?? (await rpc.call('thread/read', { threadId: reference.nativeSessionId })).thread.model!,
           reasoning_effort: (settings.effort === undefined ? this.observed.get(connection)?.get(reference.nativeSessionId)?.effort : settings.effort) as ReasoningEffort ?? null, developer_instructions: null,

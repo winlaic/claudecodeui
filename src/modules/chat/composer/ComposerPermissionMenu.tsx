@@ -109,13 +109,13 @@ function ComposerPermissionMenu({
     })} title={t('input.clickToChangeMode')}
     icon={<><ActiveIcon /><span data-slot="permission-mode-label" className="composer-picker-name composer-picker-name--permission">{activeModeLabel}</span></>}
     items={[
-      ...(hasPending ? [{ label: <span role="status">{t('composer.permissionModeNextTurn')}</span>, disabled: true }] : []),
       ...(error ? [{ label: <span role="alert">{error}</span>, disabled: true }] : []),
       ...permissionModes.map(mode => {
         const ModeIcon = getAppearance(mode).icon;
         return {
           icon: <ModeIcon />,
           label: <ComposerPickerOption label={modeLabel(mode)} selected={mode === permissionMode}
+            current={hasPending && mode === permissionMode}
             pending={hasPending && mode === pendingPermissionMode}
             description={hasPending && mode === pendingPermissionMode ? t('composer.permissionModePending')
               : t(`codex.descriptions.${mode}`, { defaultValue: '' }) || undefined} />,
@@ -124,6 +124,7 @@ function ComposerPermissionMenu({
       }),
       'separator',
       { label: t('composer.permissionCycleHint', { defaultValue: 'Press Tab in the message box to switch modes' }), disabled: true },
+      ...(hasPending ? [{ label: <small role="status" className="composer-menu-footnote">{t('composer.permissionModeNextTurn')}</small>, disabled: true }] : []),
     ]} />;
 }
 

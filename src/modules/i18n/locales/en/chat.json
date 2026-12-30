@@ -345,6 +345,18 @@
     },
     "codexModelMenu": "Select model, approval policy and reasoning effort",
     "approvalPolicy": "Approval policy",
+    "refreshModels": "Refresh available models",
+    "refreshingModels": "Refreshing models…",
+    "modelRefreshFailed": "Refresh failed. The previous model list is still available.",
+    "approvalsReviewer": "Who reviews approvals",
+    "approvalReviewers": {
+      "auto_review": "Approve for me",
+      "user": "Ask for approval"
+    },
+    "approvalReviewerDescriptions": {
+      "auto_review": "A separate AI reviews approval requests within the current permission boundary.",
+      "user": "Review approval requests yourself."
+    },
     "settingsUnknown": "Unknown",
     "approvalPolicies": {
       "on-request": "On request",
@@ -369,6 +381,8 @@
       "plan": "Analyze the task and prepare a plan first."
     },
     "serviceTier": "Service tier",
+    "fastMode": "Fast mode",
+    "defaultServiceTier": "Default ({{tier}})",
     "serviceTiers": {
       "default": "Standard (default)",
       "priority": "Priority",

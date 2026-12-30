@@ -2,6 +2,7 @@ import type { CodexAppServerConnection, ProviderSubmissionReceipt } from '@/shar
 
 import type { ClientRequest } from '../../../../../vendor/codex-app-server-protocol/ClientRequest.js';
 import type { InitializeResponse } from '../../../../../vendor/codex-app-server-protocol/InitializeResponse.js';
+import type { ModelListResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ModelListResponse.js';
 import type { ThreadStartResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadStartResponse.js';
 import type { ThreadResumeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadResumeResponse.js';
 import type { ThreadReadResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadReadResponse.js';
@@ -36,6 +37,7 @@ import type { ConfigReadResponse } from '../../../../../vendor/codex-app-server-
 import type { ThreadUnsubscribeResponse } from '../../../../../vendor/codex-app-server-protocol/v2/ThreadUnsubscribeResponse.js';
 
 type ProtocolResponses = {
+  'model/list': ModelListResponse;
   'permissionProfile/list': PermissionProfileListResponse;
   'config/read': ConfigReadResponse;
   'thread/unsubscribe': ThreadUnsubscribeResponse;

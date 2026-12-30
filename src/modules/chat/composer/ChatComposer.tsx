@@ -70,6 +70,7 @@ type ChatComposerProps = {
   availableModelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  onRefreshModels?: () => void | Promise<void>;
   onManageModels?: () => void;
   /** Failed permission saves are shown inside their menu, without a floating notice. */
   permissionModeError?: string | null;
@@ -175,6 +176,7 @@ export default function ChatComposer({
   availableModelOptions,
   onSelectModel,
   modelsLoading,
+  onRefreshModels,
   onManageModels,
   permissionModeError,
   permissionControlsDisabled,
@@ -515,6 +517,7 @@ export default function ChatComposer({
                 modelOptions={availableModelOptions}
                 onSelectModel={onSelectModel}
                 modelsLoading={modelsLoading}
+                onRefreshModels={onRefreshModels}
                 onManageModels={onManageModels}
                 permissionMode={permissionMode}
                 pendingPermissionMode={pendingPermissionMode}

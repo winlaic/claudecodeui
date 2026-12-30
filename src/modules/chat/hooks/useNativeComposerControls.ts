@@ -62,10 +62,13 @@ export function useNativeComposerControls({ provider, sessionId, draftScope, sna
     controls: {
       settings: sessionId ? snapshot?.native?.settings ?? {} : { mode: 'default', ...startupSettings },
       activeApprovalPolicy: sessionId ? (isRunning ? snapshot?.native?.lastTurn?.settings.approvalPolicy : undefined) ?? snapshot?.native?.settings.approvalPolicy : startupSettings?.approvalPolicy,
+      activeApprovalsReviewer: sessionId ? (isRunning ? snapshot?.native?.lastTurn?.settings.approvalsReviewer : undefined) ?? snapshot?.native?.settings.approvalsReviewer : startupSettings?.approvalsReviewer,
       settingsDisabled: pending || Boolean(sessionId && !snapshot?.capabilities.metadata.available),
       settingsStatus: !sessionId ? 'ready' : metadataError ? 'error' : !snapshot ? 'loading' : snapshot.native?.settings.mode ? 'ready' : 'unavailable',
       settingsReadError: sessionId ? metadataError ?? undefined : undefined,
       onSelectApprovalPolicy: (approvalPolicy) => updateSettings({ approvalPolicy }),
+      // Reviewer choices require approval requests to be enabled, including after Never ask was selected.
+      onSelectApprovalsReviewer: (approvalsReviewer) => updateSettings({ approvalsReviewer, approvalPolicy: 'on-request' }),
       onSelectMode: (mode) => updateSettings({ mode }),
       onSelectServiceTier: (serviceTier) => updateSettings({ serviceTier }),
       canCompact: !pending && Boolean(sessionId && snapshot?.capabilities.nativeRuns.available),

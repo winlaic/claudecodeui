@@ -31,6 +31,10 @@ export type ProviderModelOption = {
   description?: string;
   recordId?: number;
   isCustom?: boolean;
+  /** Native service choices for this model; absent catalogs cannot advertise extra tiers. */
+  serviceTiers?: { id: string; name: string; description: string }[];
+  /** Default native tier; null represents standard processing. */
+  defaultServiceTier?: string | null;
   effort?: {
     default?: string;
     values: {
@@ -2220,18 +2224,21 @@ export type SessionHistoryConfirmation = { sessionId: string; kind: SessionHisto
 
 //----------------- NATIVE SESSION METADATA ------------
 /** Future-turn choices exposed through the provider-neutral session settings API. */
-export type ProviderSessionSettings = { model?: string | null; effort?: string | null; serviceTier?: string | null; approvalPolicy?: 'never' | 'on-request' | 'untrusted'; mode?: 'default' | 'plan'; permissions?: string | null };
+export type ProviderSessionSettings = { model?: string | null; effort?: string | null; serviceTier?: string | null; approvalPolicy?: 'never' | 'on-request' | 'untrusted'; approvalsReviewer?: 'user' | 'auto_review' | 'guardian_subagent'; mode?: 'default' | 'plan'; permissions?: string | null };
 /** Native controls shared by the chat coordinator and composer; settings refer to subsequent turns, compaction to the current thread. */
 export type NativeComposerControls = {
   settings: ProviderSessionSettings;
   /** Policy frozen in the last started turn; settings.approvalPolicy is the saved next-turn choice. */
   activeApprovalPolicy?: ProviderSessionSettings['approvalPolicy'];
+  /** Reviewer used by the running turn, before saved next-turn settings take effect. */
+  activeApprovalsReviewer?: ProviderSessionSettings['approvalsReviewer'];
   settingsDisabled: boolean;
   /** Distinguishes initial hydration, read failures and unavailable native modes from an effective selection. */
   settingsStatus?: 'loading' | 'ready' | 'error' | 'unavailable';
   /** Native metadata read failure shown with the mode status, independently of mutation errors. */
   settingsReadError?: string;
   onSelectApprovalPolicy: (policy: NonNullable<ProviderSessionSettings['approvalPolicy']>) => void;
+  onSelectApprovalsReviewer: (reviewer: 'user' | 'auto_review') => void;
   onSelectMode: (mode: NonNullable<ProviderSessionSettings['mode']>) => void;
   onSelectServiceTier: (tier: string | null) => void;
   canCompact: boolean;

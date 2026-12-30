@@ -42,6 +42,25 @@ async function withAppServer<T>(
 
 /** Used by Codex runtime and sessions providers for bidirectional chat, forks, edits and side questions. */
 export const codexAppServer = {
+  /** Model discovery uses a disposable process so refreshes reload native catalogs and never cancel chat connections. */
+  async listModels() {
+    return withAppServer(async (connection) => {
+      const client = new CodexProtocolClient(connection);
+      const models = [];
+      const seenCursors = new Set<string>();
+      let cursor: string | undefined;
+      do {
+        const page = await client.call('model/list', { cursor, limit: 100, includeHidden: false });
+        models.push(...page.data);
+        cursor = page.nextCursor ?? undefined;
+        if (cursor) {
+          if (seenCursors.has(cursor)) throw new Error('Codex repeated a model catalog cursor.');
+          seenCursors.add(cursor);
+        }
+      } while (cursor);
+      return models;
+    }, AbortSignal.timeout(15_000));
+  },
   /** Official migration owns the native store only after all account tasks and writes are idle. */
   withMaintenance<T>(run: () => Promise<T>): Promise<T> { return connections.withMaintenance(codexAppServer.resolveCommand(), run); },
   /** Native mutation adapters query private late-response receipts without repeating requests. */
