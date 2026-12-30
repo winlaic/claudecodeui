@@ -53,6 +53,7 @@ const kindForMime = (mime: string): PreviewKind | null => {
   return null;
 };
 
+/** Used by the editor and workspace file-link resolver to retain supported media previews. */
 export const getPreviewKind = (filename: string): PreviewKind | null => {
   const mime = EXTENSION_MIME[extensionOf(filename)];
   return mime ? kindForMime(mime) : null;

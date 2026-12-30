@@ -103,11 +103,12 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
         // Read through readApiJson so the API's own explanation reaches the
         // pane — a directory, a path outside the project root, a missing file.
         // The bare status showed all of those as an opaque "403 Forbidden".
-        const data = await readApiJson<{ content: string }>(response);
+        const data = await readApiJson<{ content: string; isBinary?: boolean }>(response);
         if (isStaleLoad()) {
           return;
         }
-        applyLoadedContent(data.content);
+        setIsBinary(Boolean(data.isBinary));
+        applyLoadedContent(data.isBinary ? '' : data.content);
       } catch (error) {
         if (isStaleLoad()) {
           return;
@@ -128,7 +129,7 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
   const handleSave = useCallback(async () => {
     // Preview-only and binary files have no editable text buffer; never write
     // them back (e.g. via Cmd/Ctrl+S) or we'd corrupt the file on disk.
-    if (previewKind || isBinaryFile(fileName)) {
+    if (loading || previewKind || isBinary || isBinaryFile(fileName)) {
       return;
     }
 
@@ -181,7 +182,7 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
         setSaving(false);
       }
     }
-  }, [content, filePath, fileProjectId, previewKind, fileName]);
+  }, [content, filePath, fileProjectId, previewKind, fileName, isBinary, loading]);
 
   const handleDownload = useCallback(() => {
     downloadBlob(new Blob([content], { type: 'text/plain' }), file.name);

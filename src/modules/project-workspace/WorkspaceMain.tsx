@@ -172,7 +172,7 @@ function WorkspaceMain({
                 routeSessionId={routeSessionId}
                 ws={ws}
                 sendMessage={sendMessage}
-                onFileOpen={handleFileOpen}
+                onFileOpen={resolvedFileOpen}
                 onNavigateToSession={onNavigateToSession}
                 onSessionEstablished={onSessionEstablished}
                 onShowSettings={onShowSettings}
@@ -190,7 +190,7 @@ function WorkspaceMain({
             <div className="h-full overflow-hidden">
               <ModuleLoadingBoundary><FileTree
                 selectedProject={selectedProject}
-                onFileOpen={handleFileOpen}
+                onFileOpen={resolvedFileOpen}
                 revealDirectory={revealDirectory}
               /></ModuleLoadingBoundary>
             </div>
@@ -212,7 +212,7 @@ function WorkspaceMain({
               <ModuleLoadingBoundary><GitPanel
                 selectedProject={selectedProject}
                 isMobile={isMobile}
-                onFileOpen={handleFileOpen}
+                onFileOpen={resolvedFileOpen}
                 onProjectSelect={onProjectSelect}
                 onProjectsRefresh={onProjectsRefresh}
               /></ModuleLoadingBoundary>

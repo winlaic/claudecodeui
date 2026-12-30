@@ -16,6 +16,7 @@ function createFakeServices(overrides: Partial<FileTreeServices> = {}): FileTree
 
   return {
     browseWorkspace: unexpectedOperation,
+    inspectFile: unexpectedOperation,
     createWorkspaceFolder: unexpectedOperation,
     readTextFile: unexpectedOperation,
     readImageFile: unexpectedOperation,

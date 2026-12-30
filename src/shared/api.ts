@@ -371,6 +371,8 @@ export const api = {
   },
 
   // Workspace file tree
+  inspectFile: (projectId: string, filePath: string) =>
+    get(`/api/file-tree/projects/${projectId}/files/metadata${query({ path: filePath })}`),
   readFile: (projectId: string, filePath: string) =>
     get(`/api/file-tree/projects/${projectId}/file${query({ filePath })}`),
   // Raw bytes for a workspace file. The endpoint requires the auth header, so

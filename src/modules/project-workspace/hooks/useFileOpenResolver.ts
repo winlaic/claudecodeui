@@ -1,6 +1,8 @@
 import { useCallback, useRef } from 'react';
 
-import { api } from '@/shared/api';
+import { api, readApiJson } from '@/shared/api';
+import { downloadBlob } from '@/shared/utils';
+import { getPreviewKind } from '@/modules/code-editor';
 import type { Project } from '@/shared/types';
 
 type FileNode = {
@@ -100,6 +102,26 @@ export function useFileOpenResolver(
     return filesPromise;
   }, [projectId]);
 
+  const openResolvedFile = useCallback(async (path: string, diffInfo?: any, line?: number | null) => {
+    // Diff payloads already contain text; retain their existing comparison behavior.
+    if (!projectId || diffInfo) { onFileOpen(path, diffInfo, line); return; }
+    try {
+      const metadata = await readApiJson<{ kind: 'text' | 'download' }>(await api.inspectFile(projectId, path));
+      if (metadata.kind === 'download' && !getPreviewKind(path)) {
+        const response = await api.readFileBlob(projectId, path);
+        if (!response.ok) throw new Error(`Download failed (${response.status})`);
+        downloadBlob(await response.blob(), normalize(path).split('/').pop() || 'download');
+        return;
+      }
+      onFileOpen(path, diffInfo, line);
+    } catch (error) {
+      // The editor displays authenticated read errors and has its own binary
+      // guard; inspection failure must not initiate a blind download.
+      console.error('Unable to open workspace file:', error);
+      onFileOpen(path, diffInfo, line);
+    }
+  }, [projectId, onFileOpen]);
+
   return useCallback(
     (filePath: string, diffInfo?: any, line?: number | null) => {
       // Normalized once and used for every outcome: a reference picked up from
@@ -112,14 +134,14 @@ export function useFileOpenResolver(
       // project's own `NOTES.md`. A path that exists is unaffected; one that no
       // longer does now reports that instead of opening a same-named file.
       if (isAbsoluteRef(ref)) {
-        onFileOpen(ref, diffInfo, line);
+        void openResolvedFile(ref, diffInfo, line);
         return;
       }
       void loadFiles().then((files) => {
         const match = findBestMatch(files, ref);
-        onFileOpen(match ?? ref, diffInfo, line);
+        void openResolvedFile(match ?? ref, diffInfo, line);
       });
     },
-    [loadFiles, onFileOpen],
+    [loadFiles, openResolvedFile],
   );
 }

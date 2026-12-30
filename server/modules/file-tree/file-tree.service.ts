@@ -1,6 +1,7 @@
 import path from 'node:path';
 
 import ignore from 'ignore';
+import { isBinaryContent, isKnownBinaryFile } from '../../../shared/fileContent.js';
 
 import type {
   FileTreeDirectoryEntry,
@@ -42,6 +43,8 @@ const COMMON_WORKSPACE_DIRECTORY_NAMES = [
 // broad workspace (for example, a user's home directory) cannot exhaust the
 // server heap before the browser has a chance to switch to a narrower project.
 const MAXIMUM_FILE_TREE_ENTRIES = 10_000;
+const MAXIMUM_EDITABLE_FILE_BYTES = 2 * 1024 * 1024;
+const FILE_INSPECTION_BYTES = 8192;
 
 type FileTreeEntryFilter = (entryPath: string, isDirectory: boolean) => boolean;
 
@@ -391,6 +394,20 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
     throw createFileTreeError('Path is outside the allowed workspace', 403, 'PATH_OUTSIDE_PROJECT');
   }
 
+  async function inspectResolvedFile(resolvedPath: string) {
+    const metadata = await fileSystem.stat(resolvedPath);
+    if (metadata.isDirectory()) throw createFileTreeError('Path is a directory, not a file', 400, 'NOT_A_FILE');
+    const contentType = dependencies.resolveMimeType(resolvedPath);
+    let binary = isKnownBinaryFile(resolvedPath) || metadata.size > MAXIMUM_EDITABLE_FILE_BYTES;
+    if (!binary) {
+      const chunks: Buffer[] = [];
+      // Stream range bounds disk I/O and memory even for unknown or misleading extensions.
+      for await (const chunk of fileSystem.createReadStream(resolvedPath, { start: 0, end: FILE_INSPECTION_BYTES - 1 })) chunks.push(Buffer.from(chunk));
+      binary = isBinaryContent(Buffer.concat(chunks));
+    }
+    return { kind: binary ? 'download' as const : 'text' as const, size: metadata.size, contentType };
+  }
+
   async function cleanupTemporaryFiles(files: FileTreeUploadedFile[]): Promise<void> {
     await Promise.all(files.map(async (file) => {
       try {
@@ -490,11 +507,33 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
       return { success: true, path: targetPath };
     },
 
+    async inspectFile(projectId, filePath) {
+      const projectRoot = await resolveProjectRoot(projectId);
+      const resolvedPath = await resolveReadablePath(projectRoot, filePath);
+      try { return await inspectResolvedFile(resolvedPath); }
+      catch (error) {
+        if (error instanceof AppError) throw error;
+        mapFileSystemError(error, {
+          ENOENT: { message: 'File not found', statusCode: 404 },
+          EACCES: { message: 'Permission denied', statusCode: 403 },
+        });
+      }
+    },
+
     async readTextFile(projectId, filePath) {
       const projectRoot = await resolveProjectRoot(projectId);
       const resolvedPath = await resolveReadablePath(projectRoot, filePath);
       try {
-        const content = await fileSystem.readTextFile(resolvedPath);
+        const inspection = await inspectResolvedFile(resolvedPath);
+        if (inspection.kind === 'download') return { content: '', path: resolvedPath, isBinary: true };
+        const chunks: Buffer[] = [];
+        // A second bounded read handles growth after stat without allocating an unlimited file.
+        for await (const chunk of fileSystem.createReadStream(resolvedPath, { start: 0, end: MAXIMUM_EDITABLE_FILE_BYTES })) chunks.push(Buffer.from(chunk));
+        const bytes = Buffer.concat(chunks);
+        if (bytes.length > MAXIMUM_EDITABLE_FILE_BYTES || isBinaryContent(bytes)) return { content: '', path: resolvedPath, isBinary: true };
+        let content: string;
+        try { content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); }
+        catch { return { content: '', path: resolvedPath, isBinary: true }; }
         return { content, path: resolvedPath };
       } catch (error) {
         mapFileSystemError(error, {

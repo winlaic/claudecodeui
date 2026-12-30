@@ -1728,7 +1728,7 @@ export type FileTreeFileSystem = {
   removeDirectory(directoryPath: string): Promise<void>;
   unlink(filePath: string): Promise<void>;
   copyFile(sourcePath: string, destinationPath: string): Promise<void>;
-  createReadStream(filePath: string): Readable;
+  createReadStream(filePath: string, options?: { start: number; end: number }): Readable;
 };
 
 /**
@@ -1812,7 +1812,9 @@ export type FileTreeServices = {
     suggestions: Array<{ path: string; name: string; type: 'directory' | 'file' }>;
   }>;
   createWorkspaceFolder(folderPath: string): Promise<{ success: true; path: string }>;
-  readTextFile(projectId: string, filePath: string): Promise<{ content: string; path: string }>;
+  /** Bounded inspection uses the same read-root authorization as original-byte downloads. */
+  inspectFile(projectId: string, filePath: string): Promise<{ kind: 'text' | 'download'; size: number; contentType: string }>;
+  readTextFile(projectId: string, filePath: string): Promise<{ content: string; path: string; isBinary?: boolean }>;
   openFile(projectId: string, filePath: string): Promise<{ contentType: string; stream: Readable }>;
   readImageFile(projectId: string, filePath: string): Promise<{ content: Buffer; contentType: string; sourceKey: string }>;
   saveTextFile(projectId: string, filePath: string, content: string): Promise<{

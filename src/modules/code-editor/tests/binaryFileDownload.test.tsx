@@ -31,6 +31,7 @@ vi.mock('@/shared/context/ThemeContext', () => ({
 }));
 
 const { default: CodeEditor } = await import('@/modules/code-editor/CodeEditor');
+const { api } = await import('@/shared/api');
 
 const file: CodeEditorFile = {
   name: '보고서 résumé.docx',
@@ -66,6 +67,15 @@ const renderViewer = () => render(<CodeEditor file={file} onClose={vi.fn()} />);
 // The header icon comes first in the DOM; the labelled button in the body last.
 const findDownloadButtons = () => screen.findAllByRole('button', { name: 'Download original file' });
 const findBodyDownloadButton = async () => (await findDownloadButtons()).at(-1)!;
+
+test('a binary identified by the server cannot be saved as text despite an unknown extension', async () => {
+  vi.mocked(api.readFile).mockResolvedValue({ json: async () => ({ content: '', isBinary: true }) } as Response);
+  render(<CodeEditor file={{ name: 'artifact.unknown', path: '/repo/artifact.unknown', projectId: 'p1' }} onClose={vi.fn()} />);
+  await findBodyDownloadButton();
+  fireEvent.keyDown(document, { key: 's', ctrlKey: true });
+  assert.equal(vi.mocked(api.saveFile).mock.calls.length, 0);
+  assert.equal(document.querySelector('.cm-editor'), null);
+});
 
 test('the binary viewer downloads the original bytes under the original name', async () => {
   renderViewer();

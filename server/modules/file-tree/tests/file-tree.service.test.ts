@@ -355,6 +355,7 @@ test('readTextFile rejects traversal before invoking the filesystem adapter', as
 test('readTextFile reports a directory as a client error, not a 500', async () => {
   const projectRoot = path.resolve('file-tree-test-project');
   const fileSystem = createFakeFileSystem({
+    stat: async () => createStats(true, 0o755),
     readTextFile: async () => {
       const error = new Error('EISDIR: illegal operation on a directory, read');
       (error as NodeJS.ErrnoException).code = 'EISDIR';
@@ -366,7 +367,7 @@ test('readTextFile reports a directory as a client error, not a 500', async () =
   await assert.rejects(
     service.readTextFile('project-1', 'decisions'),
     (error: unknown) => error instanceof AppError
-      && error.code === 'EISDIR'
+      && error.code === 'NOT_A_FILE'
       && error.statusCode === 400
       && error.message === 'Path is a directory, not a file',
   );
@@ -426,7 +427,7 @@ function createRealFileSystemService(projectRoot: string, workspaceRoot = projec
       },
       unlink: (filePath) => fsPromises.unlink(filePath),
       copyFile: (source, destination) => fsPromises.copyFile(source, destination),
-      createReadStream: (filePath) => createReadStream(filePath),
+      createReadStream: (filePath, options) => createReadStream(filePath, options),
     },
     projects: { getProjectPathById: async () => projectRoot },
     workspace: {
@@ -439,6 +440,34 @@ function createRealFileSystemService(projectRoot: string, workspaceRoot = projec
     logger: { error: () => undefined },
   });
 }
+
+test('file inspection distinguishes packages, renamed binaries, UTF-8 text and large artifacts without decoding binaries', async () => {
+  const root = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'file-classification-'));
+  try {
+    const service = createRealFileSystemService(root);
+    const cases = [
+      ['release.apk', Buffer.from('PK\x03\x04'), 'download'],
+      ['renamed.txt', Buffer.from('PK\x03\x04'), 'download'],
+      ['unknown.custom', Buffer.from([0xff, 0xfe, 0x01]), 'download'],
+      ['README', Buffer.from('你好，UTF-8 text\n'), 'text'],
+      ['source.ts', Buffer.from('export const value = 42;\n'), 'text'],
+      ['bom.txt', Buffer.from('\ufeffhello\r\n'), 'text'],
+      ['large.log', Buffer.alloc(2 * 1024 * 1024 + 1, 65), 'download'],
+      ['late-invalid.txt', Buffer.concat([Buffer.alloc(9000, 65), Buffer.from([0xff])]), 'text'],
+    ] as const;
+    for (const [name, bytes, kind] of cases) {
+      await fsPromises.writeFile(path.join(root, name), bytes);
+      assert.equal((await service.inspectFile('project-1', name)).kind, kind);
+      const result = await service.readTextFile('project-1', name);
+      if (kind === 'download' || name === 'late-invalid.txt') {
+        assert.equal(result.isBinary, true);
+        assert.equal(result.content, '');
+      } else assert.equal(result.content, bytes.toString('utf8'));
+    }
+    await assert.rejects(service.inspectFile('project-1', '../escape.apk'), { statusCode: 403 });
+    await assert.rejects(service.inspectFile('project-1', 'missing.apk'), { statusCode: 404 });
+  } finally { await fsPromises.rm(root, { recursive: true, force: true }); }
+});
 
 test('shallow mention browsing returns files, follows safe directory symlinks, and confines absolute traversal to the workspace path', async () => {
   const workspaceRoot = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'file-tree-mention-'));

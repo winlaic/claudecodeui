@@ -69,6 +69,10 @@ function startTurn(params: AnyRecord, reply: (result: AnyRecord) => void): void 
     notify('turn/started', { turn });
     userItem(params);
     const text = params.input[0].text;
+    if (text === 'artifact-link-fixture') {
+      finish(`[Download APK](<${path.join(state.cwd, 'release.apk')}>)\n\n[Renamed binary](<${path.join(state.cwd, 'renamed.txt')}>)`);
+      return;
+    }
     if (text.includes('approval')) {
       send({ id: 'native-approval-rpc', method: 'item/commandExecution/requestApproval', params: { threadId: state.id, turnId: turn.id, itemId: 'command-approval', command: 'echo approval-test', reason: 'Explicit approval fixture' } });
       return;
