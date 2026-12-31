@@ -4,6 +4,53 @@ import test from 'node:test';
 import { codexThreadObserver } from '@/modules/providers/list/codex/codex-thread-observer.service.js';
 import type { AnyRecord, CodexAppServerConnection, ProviderRuntimeContext } from '@/shared/index.js';
 
+test('a child reporting to the root cannot capture the next turn or its steered inputs', async () => {
+  const handlers = new Set<(method: string, params: unknown) => void>();
+  const exits = new Set<() => void>();
+  const resumed: string[] = [];
+  const messages: AnyRecord[] = [];
+  const connection: CodexAppServerConnection = {
+    async call(method, params) {
+      if (method === 'thread/resume') {
+        const { threadId } = params as { threadId: string };
+        resumed.push(threadId);
+        return { thread: { id: threadId, historyMode: 'paginated', status: { type: 'idle' } } };
+      }
+      return { data: [], nextCursor: null };
+    },
+    onNotification(handler) { handlers.add(handler); return () => handlers.delete(handler); },
+    onExit(handler) { const stop = () => handler('closed'); exits.add(stop); return () => exits.delete(stop); },
+    onRequest: () => () => {}, respond() {}, reject() {},
+  };
+  const context: ProviderRuntimeContext = { historyVersion: 0, resolveProviderSessionId: () => 'main', resolveResumeModel: async () => undefined,
+    getProviderModels: async () => ({ OPTIONS: [], DEFAULT: '' }), normalizeMessage: () => [], isProviderInstalled: async () => true };
+  const notify = (threadId: string, method: string, params: AnyRecord) => {
+    for (const handler of handlers) handler(method, { threadId, ...params });
+  };
+  const item = (threadId: string, turnId: string, item: AnyRecord) => notify(threadId, 'item/completed', { turnId, item });
+  codexThreadObserver.bind(connection, 'agent-app', 'main', { send: value => messages.push(value as AnyRecord) }, context);
+  try {
+    notify('main', 'turn/started', { turn: { id: 'first' } });
+    item('main', 'first', { type: 'subAgentActivity', id: 'spawn', kind: 'started', agentThreadId: 'child', agentPath: '/root/child' });
+    notify('child', 'turn/started', { turn: { id: 'work' } });
+    item('child', 'work', { type: 'agentMessage', id: 'child-answer', text: 'Report' });
+    item('child', 'work', { type: 'subAgentActivity', id: 'report', kind: 'interacted', agentThreadId: 'main', agentPath: '/root' });
+    await new Promise(resolve => setImmediate(resolve));
+    notify('child', 'turn/completed', { turn: { id: 'work', status: 'completed' } });
+    notify('main', 'turn/completed', { turn: { id: 'first', status: 'completed' } });
+    notify('main', 'turn/started', { turn: { id: 'second' } });
+    item('main', 'second', { type: 'userMessage', id: 'input', clientId: 'send', content: [{ type: 'text', text: 'Next' }] });
+    item('main', 'second', { type: 'agentMessage', id: 'answer', text: 'Working' });
+    item('main', 'second', { type: 'userMessage', id: 'extra', clientId: 'steer', content: [{ type: 'text', text: 'More' }] });
+    assert.deepEqual(messages.filter(row => row.kind === 'text').map(row => [row.id, row.parentToolUseId]), [
+      ['child-answer', 'spawn_child'], ['send', undefined], ['answer', undefined], ['steer', undefined],
+    ]);
+    assert.deepEqual(resumed, ['child']);
+  } finally {
+    for (const exit of exits) exit();
+  }
+});
+
 test('persistent observer pins background work and retains the source epoch for late items', () => {
   const handlers = new Set<(method: string, params: unknown) => void>();
   let exit!: () => void;

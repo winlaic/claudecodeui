@@ -44,6 +44,10 @@ export const codexChildObserver = {
     return [...children.get(connection)?.values() ?? []].filter((child) => child.rootThreadId === rootThreadId).flatMap((child) => [...child.commands.values()].map((entry) => entry.summary));
   },
   attach(connection: CodexAppServerConnection, sessionId: string, parentThreadId: string, childThreadId: string, toolId: string, sourceTurnId: string, writer: ProviderRuntimeWriter, context: ProviderRuntimeContext, currentVersion: () => number | undefined = () => context.historyVersion, tool?: CollabAgentTool): void {
+    // Nested observers pass the original root down unchanged. A child can report
+    // back to that root via "interacted"; observing it again would tag every
+    // subsequent main-thread item as output of the spawning tool.
+    if (childThreadId === parentThreadId) return;
     if (tool && !['spawnAgent', 'resumeAgent', 'followupTask', 'sendInput'].includes(tool)) return;
     let entries = children.get(connection);
     if (!entries) {

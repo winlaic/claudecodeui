@@ -466,6 +466,10 @@ export function useSessionStore() {
     const index = realtime.findIndex(message => message.id === normalizedMessage.id
       && (!normalizedMessage.nativeItemId || (message.threadId === normalizedMessage.threadId && message.turnId === normalizedMessage.turnId)));
     const previous = realtime[index];
+    // Older servers could replay a main-thread item through a child observer.
+    // Keep the direct copy and never append the same text delta a second time.
+    if (previous && !previous.parentToolUseId && normalizedMessage.parentToolUseId
+      && normalizedMessage.nativeItemId && previous.nativeItemId === normalizedMessage.nativeItemId) return;
     if (msg.itemDelta && previous?.seq !== undefined && msg.seq !== undefined && previous.seq >= msg.seq) return;
     const next = foldCodexDelta(previous, normalizedMessage);
     let updated = [...realtime];

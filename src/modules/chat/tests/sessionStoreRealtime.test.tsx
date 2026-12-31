@@ -9,6 +9,24 @@ function message(id: string, content: string, role: 'assistant' | 'user' = 'assi
 }
 
 describe('native item snapshots in realtime history', () => {
+  it('keeps main-thread rows visible when a child observer repeats the same native item', () => {
+    const { result } = renderHook(() => useSessionStore());
+    const input = { ...message('input', 'Next', 'user'), threadId: 'main', turnId: 'second', nativeItemId: 'user-item' };
+    const answer = { ...message('answer', 'Working'), threadId: 'main', turnId: 'second', nativeItemId: 'answer', itemDelta: true };
+    const child = { ...message('child-answer', 'Report'), threadId: 'child', turnId: 'work', nativeItemId: 'child-answer', parentToolUseId: 'spawn' };
+    act(() => {
+      const send = (row: NormalizedMessage) => result.current.appendRealtime('session', row);
+      send(input);
+      send({ ...input, parentToolUseId: 'spawn' });
+      send(answer);
+      send({ ...answer, parentToolUseId: 'spawn' });
+      send(child);
+    });
+    expect(result.current.getMessages('session').map(row => [row.content, row.parentToolUseId])).toEqual([
+      ['Next', undefined], ['Working', undefined], ['Report', 'spawn'],
+    ]);
+  });
+
   it('rejects frames with unusable IDs before subsequent user and assistant rows reconcile', () => {
     const { result } = renderHook(() => useSessionStore());
     act(() => {
