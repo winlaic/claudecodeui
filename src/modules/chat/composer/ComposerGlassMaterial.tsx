@@ -9,14 +9,14 @@ type ComposerGlassMaterialProps = {
 };
 
 /** ChatComposer keeps its running light on the same Glisse surface as the editor. */
-export function ComposerGlassMaterial({ showRunLight, activityKey }: ComposerGlassMaterialProps) {
+export function ComposerGlassMaterial({ showRunLight = false, activityKey }: ComposerGlassMaterialProps) {
   return (
     <Glass data-composer-glass aria-hidden="true" className="composer-glass-material">
-      {showRunLight && (
-        <span className="composer-run-light" ref={observeAnimationVisibility}>
-          <span key={activityKey} />
-        </span>
-      )}
+      {/* Keep the rim mounted so it can fade out or reverse mid-transition. */}
+      <span className="composer-run-light" data-active={showRunLight}
+        ref={showRunLight ? observeAnimationVisibility : undefined}>
+        {showRunLight && <span key={activityKey} />}
+      </span>
     </Glass>
   );
 }

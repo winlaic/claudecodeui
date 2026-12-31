@@ -102,7 +102,14 @@ test.describe('running composer appearance', () => {
     const light = page.locator('[data-composer-glass] .composer-run-light');
     const glint = light.locator('span');
     await editor.fill('Check the glass rim');
-    await expect(light).toHaveCount(0);
+    await expect(light).toBeHidden();
+    const transitions = await light.evaluateHandle(el => {
+      const events: string[] = [];
+      el.addEventListener('transitionend', event => {
+        if (event.target === el) events.push(el.dataset.active + ':' + (event as TransitionEvent).propertyName);
+      });
+      return events;
+    });
     await page.getByRole('button', { name: 'Send', exact: true }).tap();
     await expect(light).toBeVisible();
     await expect(light).toHaveCSS('pointer-events', 'none');
@@ -134,10 +141,16 @@ test.describe('running composer appearance', () => {
     await checkPosition();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(light).toBeVisible();
+    await expect(light).toHaveCSS('transition-property', 'none');
     await expect(glint).toHaveCSS('animation-name', 'none');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await editor.fill('');
     await page.getByRole('button', { name: 'Stop', exact: true }).tap();
-    await expect(light).toHaveCount(0);
+    await expect(light).toBeHidden();
+    await expect(glint).toHaveCount(0);
+    await expect.poll(() => transitions.jsonValue()).toEqual(expect.arrayContaining([
+      'true:opacity', 'true:transform', 'false:opacity', 'false:transform',
+    ]));
   });
 
   test('the default composer skips the glow and only visible sidebar indicators animate', async ({ page, context, request }) => {
@@ -188,7 +201,7 @@ test.describe('running composer appearance', () => {
       await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
       const glow = page.locator('.composer-run-glow');
       await expect(glow).toHaveAttribute('data-active', 'true');
-      await expect(form.locator('.composer-run-light')).toHaveCount(0);
+      await expect(form.locator('.composer-run-light')).toBeHidden();
       await expect.poll(() => glow.evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.99);
       const canvas = await glow.evaluate(element => {
         const rect = element.getBoundingClientRect();
