@@ -22,6 +22,30 @@ async function enableNativeViewportPressure(page: Page) {
   });
 }
 
+test('opening the drawer by touch releases the composer without losing the draft', async ({ page, context, request }) => {
+  await signIn(request, context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.goto(`${prefix}/session/e2e-main`);
+  const editor = page.locator('[data-slot="composer-text-input"]');
+  const sidebar = page.locator('.sidebar-material');
+  await editor.tap();
+  await page.keyboard.insertText('保留草稿');
+  await page.setViewportSize({ width: 390, height: 520 });
+  await expect(editor).toBeFocused();
+  await page.getByRole('button', { name: 'Open menu', exact: true }).tap();
+  await expect(sidebar).toBeVisible();
+  await expect(editor).not.toBeFocused();
+  await expect(page.locator('.composer-input-layout')).toHaveAttribute('data-expanded', 'false');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Close sidebar', exact: true }).tap({ position: { x: 380, y: 200 } });
+  await expect(sidebar).toBeHidden();
+  await expect(editor).not.toBeFocused();
+  await expect(editor).toHaveText('保留草稿');
+  await editor.tap();
+  await expect(editor).toBeFocused();
+});
+
 for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 }, { width: 1024, height: 1366 }]) {
   for (const mode of ['visual', 'layout']) test(`workspace header gestures stay put with a ${mode} keyboard at ${viewport.width}x${viewport.height}`, async ({ page, context, request }) => {
     await signIn(request, context);
