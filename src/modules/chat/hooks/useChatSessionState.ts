@@ -953,6 +953,7 @@ export function useChatSessionState({
     visibleMessageCount,
     visibleMessages,
     loadEarlierMessages,
+    refillHistory,
     revealMessage,
     loadFullTranscript,
     createDiff,

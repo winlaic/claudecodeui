@@ -346,6 +346,18 @@ export type ChatImage = {
   nativeSource?: { turnId: string; itemId: string };
 } & ChatAttachment;
 
+/** Ordered lightbox controls shared by the gallery header and touch gestures. */
+export type ImageGalleryNavigation = {
+  index: number;
+  count: number;
+  hasEarlier?: boolean;
+  seeking?: boolean;
+  previousSrc?: string;
+  nextSrc?: string;
+  onChange: (index: number) => void;
+  onLocate: () => void;
+};
+
 /** One stored memory an assistant reply drew on, naming the file and line range read plus what was taken from it, shown as a footnote under the reply so a memory-derived claim stays traceable. */
 export type MemoryCitation = {
   /** File and line range that was read, e.g. `MEMORY.md:137-142`. */

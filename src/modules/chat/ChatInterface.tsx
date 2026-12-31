@@ -148,6 +148,7 @@ function ChatInterface({
     visibleMessageCount,
     visibleMessages,
     loadEarlierMessages,
+    refillHistory,
     loadFullTranscript,
     createDiff,
     scrollContainerRef,
@@ -679,6 +680,7 @@ function ChatInterface({
               onEditMessage={supportsMessageEditing && Boolean(sessionMetadata.data) && !isProcessing ? beginEditMessage : undefined}
               onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
               onLoadFullTranscript={loadFullTranscript}
+              loadImageHistoryPage={refillHistory}
             />
           </TranscriptSessionContext.Provider>
         </MarkdownWorkspaceContext.Provider>

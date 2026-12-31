@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
 import { ImageOff } from 'lucide-react';
 
 import { api } from '@/shared/api';
 import type { ImageVariant } from '@/shared/api';
 import { useMarkdownWorkspaceProjectId } from '@/modules/chat/context/MarkdownWorkspaceContext';
-import { ImageLightbox } from '@/shared/ui/ImageLightbox';
+import { TranscriptImageButton } from '@/modules/chat/transcript/TranscriptImageGallery';
 
 type MarkdownImageProps = {
   node?: unknown;
@@ -113,11 +112,9 @@ function useMarkdownImageSrc(src: string, projectId: string | null): {
  * Markdown component overrides.
  */
 export function MarkdownImage({ node: _node, src, alt, title }: MarkdownImageProps) {
-  const { t } = useTranslation();
   const projectId = useMarkdownWorkspaceProjectId();
   const source = src ?? '';
   const { src: resolved, failed, loadVariant } = useMarkdownImageSrc(source, projectId);
-  const [expanded, setExpanded] = useState(false);
 
   if (!source) {
     return null;
@@ -142,22 +139,16 @@ export function MarkdownImage({ node: _node, src, alt, title }: MarkdownImagePro
   }
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => setExpanded(true)}
-        aria-label={t('chat:misc.expandImage', { name: label })}
-        className="my-2 block max-w-full overflow-hidden rounded-xl border border-border/50 bg-muted/30 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/60"
-      >
-        <img
-          src={resolved}
-          alt={alt ?? ''}
-          title={title}
-          loading="lazy"
-          className="block max-h-96 max-w-full cursor-zoom-in object-contain"
-        />
-      </button>
-      {expanded && <ImageLightbox src={resolved} alt={label} loadVariant={loadVariant} onClose={() => setExpanded(false)} />}
-    </>
+    <TranscriptImageButton src={resolved} alt={label} loadVariant={loadVariant}
+      className="my-2 block max-w-full overflow-hidden rounded-xl border border-border/50 bg-muted/30 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/60"
+    >
+      <img
+        src={resolved}
+        alt={alt ?? ''}
+        title={title}
+        loading="lazy"
+        className="block max-h-96 max-w-full cursor-zoom-in object-contain"
+      />
+    </TranscriptImageButton>
   );
 }

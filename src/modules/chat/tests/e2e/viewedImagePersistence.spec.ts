@@ -2,11 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
 import { expect, test } from '@playwright/test';
 
-type FixtureThread = { id: string; path: string; turns?: Array<{ id: string; status: string; items: Array<{ type: string; id: string; path?: string }> }> };
+test.use({ hasTouch: true });
 
-for (const width of [390, 1280]) test(`Codex records display viewed images without another persistent copy at ${width}px`, async ({ page, request, context }) => {
+type FixtureThread = { id: string; path: string; turns?: Array<{ id: string; status: string; items: Array<{ type: string; id: string; content?: Array<{ type: string; path: string }>; path?: string }> }> };
+
+for (const width of [390, 1280]) test(`gallery navigates Codex records and repeated attachments without another persistent copy at ${width}px`, async ({ page, request, context }) => {
   const { root } = JSON.parse(await readFile('tmp/codex-e2e/current.json', 'utf8')) as { root: string };
   const indexPath = path.join(root, 'thread-index.json');
   const index = JSON.parse(await readFile(indexPath, 'utf8')) as Record<string, FixtureThread>;
@@ -18,12 +21,20 @@ for (const width of [390, 1280]) test(`Codex records display viewed images witho
   const saved = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="160"><rect width="320" height="160" fill="#dbe5ef"/><text x="24" y="88" font-family="sans-serif" fill="#334155">Codex recorded image</text></svg>';
   const itemId = randomUUID();
   const callId = randomUUID();
+  const attachment = path.join(root, '.cloudcli', 'assets', 'gallery.svg');
+  await mkdir(path.dirname(attachment), { recursive: true });
+  await writeFile(attachment, saved.replace('Codex recorded image', 'User image'));
   const originalAssets = await readdir(path.join(root, '.cloudcli', 'assets')).catch(() => []);
   await mkdir(directory, { recursive: true });
   // The on-disk screenshot has already been overwritten. The native record
   // must win, including before the source file is deleted.
   await writeFile(source, saved.replace('width="320"', 'width="640"'));
   target.turns = [{ id: 'image-turn', status: 'completed', items: [
+    { type: 'userMessage', id: randomUUID(), content: [{ type: 'localImage', path: attachment }, { type: 'localImage', path: attachment }] },
+    // Place both copies beyond the initial lazy-render window on a narrow viewport.
+    ...Array.from({ length: width === 390 ? 36 : 0 }, (_, i) => ({
+      type: 'agentMessage', id: randomUUID(), text: `Step ${i} \n\n${'More content in this conversation. '.repeat(10)}`,
+    })),
     { type: 'imageView', id: itemId, path: pathToFileURL(source).href },
     { type: 'imageView', id: randomUUID(), path: pathToFileURL(path.join(directory, 'missing.png')).href },
   ] }];
@@ -53,8 +64,45 @@ for (const width of [390, 1280]) test(`Codex records display viewed images witho
     await page.reload();
     await expect(image).toBeVisible();
     await expect.poll(() => image.evaluate(element => (element as HTMLImageElement).naturalWidth)).toBe(320);
+    const thumbnails = page.getByRole('button', { name: 'Expand gallery.svg', exact: true });
+    if (width === 390) await expect(page.locator('[data-row-mounted="false"]').first()).toBeAttached();
+    else await expect(thumbnails).toHaveCount(2);
     await image.click();
     await expect(page.getByRole('dialog', { name: '查看截图.svg' })).toBeVisible();
+    const viewer = page.getByRole('dialog');
+    await expect(viewer.getByText(width === 390 ? '1 / 1' : '3 / 3')).toBeVisible();
+    // Allow the opening transform to settle before sending physical touch coordinates.
+    await page.waitForTimeout(500);
+    const cdp = await context.newCDPSession(page);
+    const swipe = async (direction: number) => {
+      const x = width / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 450 }] });
+      for (const delta of [25, 55, 90, 120]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + direction * delta, y: 450 }] });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    try {
+      await viewer.getByRole('button', { name: 'Zoom in' }).tap();
+      await swipe(-1);
+      await expect(viewer.getByText(width === 390 ? '1 / 1' : '3 / 3')).toBeVisible();
+      await viewer.getByRole('button', { name: 'Fit image' }).tap();
+      await swipe(-1);
+      await expect(viewer.getByText('2 / 3')).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'gallery.svg' })).toBeVisible();
+      await swipe(1);
+      await expect(viewer.getByText('3 / 3')).toBeVisible();
+      await viewer.getByRole('button', { name: 'Previous image' }).tap();
+      await page.keyboard.press('ArrowLeft');
+      await expect(viewer.getByText('1 / 3')).toBeVisible();
+      await expect(viewer.getByRole('button', { name: 'Previous image' })).toBeDisabled();
+      await page.keyboard.press('ArrowRight');
+      await viewer.getByRole('button', { name: 'Locate in chat' }).tap();
+      await expect(viewer).toHaveCount(0);
+      await expect(thumbnails.nth(1)).toBeFocused();
+      await expect(thumbnails.nth(1)).toBeInViewport();
+    } finally { await cdp.detach(); }
+    await image.click();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: '查看截图.svg' })).toHaveCount(0);
     expect(await readdir(path.join(root, '.cloudcli', 'assets')).catch(() => [])).toEqual(originalAssets);
@@ -63,6 +111,7 @@ for (const width of [390, 1280]) test(`Codex records display viewed images witho
     current[target.id].turns = originalTurns;
     await writeFile(indexPath, JSON.stringify(current));
     await appendFile(target.path, '\n');
+    await rm(attachment, { force: true });
     await rm(directory, { recursive: true, force: true });
   }
 });

@@ -8,6 +8,7 @@ import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { groupConsecutiveTools, isToolGroupItem } from '@/modules/chat/utils/toolGrouping';
 import { useLazyRowObserver } from '@/modules/chat/hooks/useLazyRowObserver';
 import { hasVisibleText } from '@/shared/utils';
+import { TranscriptImageGallery } from '@/modules/chat/transcript/TranscriptImageGallery';
 import { TranscriptScrollBoundary } from '@/modules/chat/transcript/TranscriptScrollBoundary';
 import { useTranscriptScrollGestures } from '@/modules/chat/hooks/useTranscriptScrollGestures';
 import LazyMessageRow from '@/modules/chat/transcript/LazyMessageRow';
@@ -72,6 +73,8 @@ type ChatMessagesPaneProps = {
   onEditMessage?: (message: ChatMessage) => void;
   /** Branches the conversation into a new session ending at a message. */
   onForkFromMessage?: (message: ChatMessage) => void;
+  /** Extends the current transcript only when gallery navigation reaches earlier history. */
+  loadImageHistoryPage?: (container: HTMLDivElement) => Promise<boolean>;
   /** Fetches the whole transcript for an export, which otherwise only sees the loaded page. */
   onLoadFullTranscript?: () => Promise<ChatMessage[]>;
   onQuoteSelected?: (quote: string) => void;
@@ -140,6 +143,7 @@ function ChatMessagesPane({
   onRevertFromMessage,
   onForkFromMessage,
   onLoadFullTranscript,
+  loadImageHistoryPage,
   onQuoteSelected,
   onCommentAdded,
   onCommentRemoved,
@@ -215,7 +219,21 @@ function ChatMessagesPane({
     [messageKeyMap],
   );
 
+  const getImageRows = useCallback(() => {
+    const rows = new Map<string, ChatMessage>();
+    for (const item of groupedVisibleMessages) {
+      if (!isToolGroupItem(item) && item.images?.length && (item.type === 'user' || item.isTaskNotification)) {
+        rows.set(getMessageKey(item), item);
+      }
+    }
+    return rows;
+  }, [getMessageKey, groupedVisibleMessages]);
+
   return (
+    <TranscriptImageGallery containerRef={scrollContainerRef} viewKey={viewKey} active={isActive}
+      loadPage={hasMoreMessages || chatMessages.length > visibleMessageCount ? loadImageHistoryPage : undefined}
+      loadingPage={isLoadingMoreMessages}
+      projectId={selectedProject.projectId} navigateTo={scrollController.navigateTo} getImageRows={getImageRows}>
     <TranscriptScrollBoundary controller={scrollController} containerRef={scrollContainerRef}
       viewKey={viewKey}
       active={isActive} ready={!isLoadingSessionMessages && chatMessages.length > 0}>
@@ -383,6 +401,7 @@ function ChatMessagesPane({
     {chatMessages.length > 0 && <HistoryLoadingStatus containerRef={scrollContainerRef} isLoading={isActive && isLoadingMoreMessages} />}
     </div>
     </TranscriptScrollBoundary>
+    </TranscriptImageGallery>
   );
 }
 
