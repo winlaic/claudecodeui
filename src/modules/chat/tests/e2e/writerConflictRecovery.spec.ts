@@ -37,6 +37,7 @@ for (const width of [390, 1440]) test(`writer confirmation preserves a newer dra
   await editor.fill(prompt);
   await editor.press('Enter');
   const inspect = page.getByRole('button', { name: 'Session in use' });
+  await page.getByRole('button', { name: 'Failed message options' }).click();
   await expect(inspect).toBeVisible();
   const pending = await page.evaluate(() => JSON.parse(localStorage.getItem('cloudcli:pending-inputs') ?? '[]')[0]);
   await editor.fill('keep this newer draft');

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import PendingInputCard from '@/modules/chat/composer/PendingInputCard';
@@ -15,7 +15,13 @@ const writer = { pid: 99, executable: '/Applications/ChatGPT.app/codex', started
 const response = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { headers: { 'Content-Type': 'application/json' } });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-test.each(['sending', 'queued', 'accepted', 'restoring', 'discarding', 'failed', 'blocked'] as const)(
+function expandFailure() {
+  const toggle = screen.getByRole('button', { name: 'submissionQueue.failureActions', expanded: false });
+  fireEvent.click(toggle);
+  return toggle;
+}
+
+test.each(['sending', 'queued', 'accepted', 'restoring', 'discarding', 'failed', 'blocked', 'unknown'] as const)(
   'a %s message behind the queue head shows only a neutral user bubble', status => {
     const view = render(<PendingInputCard input={{ ...input, status }} providerLabel="Codex" canSubmit={false}
       onRetryInput={vi.fn()} onRestoreInput={vi.fn()} onDiscardInput={vi.fn()} onRetryWriterConflict={vi.fn()} />);
@@ -23,17 +29,48 @@ test.each(['sending', 'queued', 'accepted', 'restoring', 'discarding', 'failed',
     expect(view.container.querySelector('[data-failed="true"], .submission-queue-feedback, button')).toBeNull();
   });
 
-test('only a rejected head shows retry, withdrawal and discard in order; discard needs no confirmation', () => {
+test.each(['failed', 'blocked'] as const)('a %s queue head reveals its reason and controls only on demand', status => {
   const confirm = vi.spyOn(window, 'confirm');
   const discard = vi.fn();
-  const view = render(<PendingInputCard input={{ ...input, writerThreadId: undefined, error: 'network failure' }} providerLabel="Codex"
+  const view = render(<PendingInputCard input={{ ...input, status, writerThreadId: undefined, error: 'network failure' }} providerLabel="Codex"
     onRetryInput={vi.fn()} onRestoreInput={vi.fn()} onDiscardInput={discard} />);
+  const toggle = view.getByRole('button');
+  expect(toggle.getAttribute('aria-label')).toBe('submissionQueue.failureActions');
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(toggle.classList.contains('lg-glass')).toBe(false);
+  const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
+  expect(panel.hasAttribute('inert')).toBe(true);
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(panel.hasAttribute('inert')).toBe(false);
+  expect(view.getByRole('status').textContent).toBe('network failure');
   expect(view.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
-    'submissionQueue.retry', 'submissionQueue.withdraw', 'submissionQueue.discard',
+    'submissionQueue.failureActions', 'submissionQueue.retry', 'submissionQueue.withdraw', 'submissionQueue.discard',
   ]);
+  fireEvent.click(toggle);
+  expect(panel.hasAttribute('inert')).toBe(true);
+  expect(view.getAllByRole('button')).toEqual([toggle]);
+  expect(discard).not.toHaveBeenCalled();
+  expandFailure();
   fireEvent.click(view.getByRole('button', { name: 'submissionQueue.discard' }));
   expect(discard).toHaveBeenCalledTimes(1);
   expect(confirm).not.toHaveBeenCalled();
+});
+
+test('a retry that fails again starts collapsed even for the same message', () => {
+  const retry = vi.fn();
+  const renderInput = (status: PendingChatInput['status']) => (
+    <PendingInputCard input={{ ...input, status }} providerLabel="Codex" onRetryInput={retry} />
+  );
+  const view = render(renderInput('failed'));
+  expandFailure();
+  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.retry' }));
+  expect(retry).toHaveBeenCalledExactlyOnceWith(input);
+  view.rerender(renderInput('sending'));
+  expect(view.queryByRole('button')).toBeNull();
+  view.rerender(renderInput('failed'));
+  expect(view.getByRole('button', { name: 'submissionQueue.failureActions', expanded: false })).toBeTruthy();
+  expect(view.queryByRole('button', { name: 'submissionQueue.retry' })).toBeNull();
 });
 
 test('an unconfirmed input offers only a receipt check, without failure styling', () => {
@@ -50,6 +87,7 @@ test('writer identity is fetched only on request; cancel never terminates or res
   const preview = vi.spyOn(api.sessionWriterRecovery, 'preview').mockResolvedValue(response({ token: 'token', threadId: 'thread', writer }));
   const retry = vi.fn();
   const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={retry} />);
+  expandFailure();
   expect(preview).not.toHaveBeenCalled();
   fireEvent.click(view.getByRole('button', { name: 'submissionQueue.sessionInUse' }));
   await waitFor(() => expect(view.getByText(writer.executable)).toBeTruthy());
@@ -62,8 +100,9 @@ test('writer identity is fetched only on request; cancel never terminates or res
 
 test('the occupied session opens a preview and absent callbacks leave no disabled controls', () => {
   const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={vi.fn()} />);
+  const toggle = expandFailure();
   const inspect = view.getByRole('button', { name: 'submissionQueue.sessionInUse', description: 'submissionQueue.writerOccupied' });
-  expect(view.getAllByRole('button')).toEqual([inspect]);
+  expect(view.getAllByRole('button')).toEqual([toggle, inspect]);
   expect(view.container.querySelector('.transcript-user-bubble')!.contains(inspect)).toBe(false);
   expect(inspect.getAttribute('aria-haspopup')).toBe('dialog');
   expect(inspect.hasAttribute('data-destructive')).toBe(false);
@@ -71,9 +110,10 @@ test('the occupied session opens a preview and absent callbacks leave no disable
 
 test('a read-only conflict explains the failure without offering writer recovery', () => {
   const view = render(<PendingInputCard input={input} providerLabel="Codex" canSubmit={false} isHead onRetryWriterConflict={vi.fn()} />);
+  const toggle = expandFailure();
   expect(view.getByRole('status').textContent).toBe('submissionQueue.writerOccupied');
   expect(view.getByRole('status').classList.contains('sr-only')).toBe(false);
-  expect(view.queryByRole('button')).toBeNull();
+  expect(view.getAllByRole('button')).toEqual([toggle]);
 });
 
 test('second confirmation is single flight and passes only the original input plus server-issued token', async () => {
@@ -81,6 +121,7 @@ test('second confirmation is single flight and passes only the original input pl
   let finish!: () => void;
   const retry = vi.fn(() => new Promise<void>(resolve => { finish = resolve; }));
   const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={retry} />);
+  expandFailure();
   fireEvent.click(view.getByRole('button', { name: 'submissionQueue.sessionInUse' }));
   const confirm = await view.findByRole('button', { name: 'writerRecovery.confirm' });
   fireEvent.click(confirm); fireEvent.click(confirm);
@@ -94,6 +135,7 @@ test('failed confirmation invalidates the old preview and retains the original m
   vi.spyOn(api.sessionWriterRecovery, 'preview').mockResolvedValue(response({ token: 'token', threadId: 'thread', writer }));
   const retry = vi.fn().mockRejectedValue(new Error('writer changed'));
   const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={retry} />);
+  expandFailure();
   fireEvent.click(view.getByRole('button', { name: 'submissionQueue.sessionInUse' }));
   fireEvent.click(await view.findByRole('button', { name: 'writerRecovery.confirm' }));
   await waitFor(() => expect(view.getByRole('alert').textContent).toBe('writer changed'));
@@ -105,6 +147,7 @@ test('failed confirmation invalidates the old preview and retains the original m
 test('a changed native thread offers no termination action', async () => {
   vi.spyOn(api.sessionWriterRecovery, 'preview').mockResolvedValue(response({ token: 'token', threadId: 'replacement', writer }));
   const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={vi.fn()} />);
+  expandFailure();
   fireEvent.click(view.getByRole('button', { name: 'submissionQueue.sessionInUse' }));
   await waitFor(() => expect(view.getByRole('alert').textContent).toBe('writerRecovery.threadChanged'));
   expect(view.queryByRole('button', { name: 'writerRecovery.confirm' })).toBeNull();

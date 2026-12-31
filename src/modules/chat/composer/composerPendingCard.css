@@ -18,6 +18,85 @@
   --queue-warning: #ffca75;
 }
 
+/* The wrench occupies only the left gutter. Its hit area follows the space left by
+   the widest bubble (85% of the content column), keeping the bubble itself centered. */
+.composer-pending-card[data-failed="true"] { container-type: inline-size; }
+.composer-pending-card[data-failed="true"] .submission-queue-body { position: relative; }
+
+.submission-queue-wrench {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: min(40px, calc(7.5cqi + 0.5rem));
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+}
+
+.submission-queue-wrench:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -4px;
+}
+
+/* A grid track follows the natural height of wrapped errors and reverses mid-transition. */
+.submission-queue-recovery {
+  display: grid;
+  grid-template-rows: 0fr;
+  max-width: 100%;
+  visibility: hidden;
+}
+
+.submission-queue-recovery[aria-hidden="false"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+
+.submission-queue-recovery-body {
+  display: flow-root;
+  min-height: 0;
+  min-width: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .submission-queue-wrench svg { transition: transform 220ms cubic-bezier(.22, 1, .36, 1); }
+  .submission-queue-wrench[aria-expanded="true"] svg { transform: rotate(30deg); }
+  .submission-queue-wrench:active svg { transform: scale(0.85); }
+
+  .submission-queue-recovery {
+    transition: grid-template-rows 180ms ease-in-out, visibility 0s linear 180ms;
+  }
+
+  .submission-queue-recovery[aria-hidden="false"] {
+    transition: grid-template-rows 260ms cubic-bezier(.22, 1, .36, 1);
+  }
+
+  .submission-queue-recovery :is(.submission-queue-reason, .lg-button) {
+    opacity: 0;
+    translate: 0 4px;
+    transition: opacity 100ms ease-out, translate 140ms ease-out, background-color 200ms ease;
+  }
+
+  .submission-queue-actions > :nth-child(1) { --reveal-delay: 38ms; }
+  .submission-queue-actions > :nth-child(2) { --reveal-delay: 58ms; }
+  .submission-queue-actions > :nth-child(3) { --reveal-delay: 78ms; }
+
+  .submission-queue-recovery[aria-hidden="false"] :is(.submission-queue-reason, .lg-button) {
+    opacity: 1;
+    translate: 0 0;
+    transition: opacity 150ms ease-out var(--reveal-delay, 18ms),
+      translate 180ms ease-out var(--reveal-delay, 18ms), background-color 200ms ease;
+  }
+}
+
 /* The composer floats over history while the reader scrolls back. Give the translucent
    bubble a solid backing without putting a sheet over the rest of the transcript. */
 .submission-queue-body {

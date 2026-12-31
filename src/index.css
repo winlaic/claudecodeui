@@ -574,8 +574,8 @@
     opacity: 1 !important;
   }
 
-  /* Glisse owns touch states; inheriting backgrounds or transforms duplicates row highlights and moves action targets. */
-  button:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
+  /* Controls with their own touch feedback must not inherit a parent background or transform. */
+  button:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action, .submission-queue-wrench):hover,
   [role="button"]:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
   .cursor-pointer:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,
   a:not(.lg-glass, [data-lg-sidebar-row], .lg-sidebar-menu-action):hover,

@@ -41,6 +41,7 @@
     "withdraw": "Withdraw to composer",
     "discard": "Discard queued message",
     "sessionInUse": "Session in use",
+    "failureActions": "Failed message options",
     "checkReceipt": "Check the original receipt before retrying",
     "waitForReceipt": "Wait until the submission status is confirmed",
     "disconnected": "Disconnected. This message is preserved; retry when the connection returns.",

@@ -20,7 +20,7 @@ type PendingInputCardProps = {
   onRetryWriterConflict?: (input: PendingChatInput, token: string) => Promise<void>;
 };
 
-/** Only the blocking input needs visible recovery controls. Later messages retain their queue order. */
+/** Chat queues expose recovery only for the blocking input, leaving later messages in order. */
 export default function PendingInputCard({
   input, transitionId, canSubmit = true, isHead = canSubmit,
   onRetryInput, onRestoreInput, onDiscardInput, onRetryWriterConflict,
@@ -41,7 +41,8 @@ export default function PendingInputCard({
   const status = rejected ? 'failed' : input.status === 'queued' && !canSubmit ? 'waiting' : input.status;
   const retryLabel = t(uncertain ? 'submissionQueue.checkReceipt' : 'submissionQueue.retry');
   return <>
-    <QueuedMessageCard content={input.content} status={input.status} failed={failed}
+    {/* A fresh failure starts closed, even when a retry preserves the message ID. */}
+    <QueuedMessageCard key={failed ? input.messageId : undefined} content={input.content} status={input.status} failed={failed}
       description={t('submissionQueue.' + status)} transitionId={transitionId ?? input.messageId}
       attachmentCount={input.uploadedAttachments.length || input.attachments.length}
       onSend={input.delivery === 'queue' && input.status === 'queued' ? retry : undefined}

@@ -34,9 +34,13 @@ for (const width of [820, 1440]) test(`a writer conflict preserves its input and
   await expect(pending).toContainText('Submitting');
   await expect(page.locator('[data-message-timestamp]').filter({ hasText: 'failed_prompt' })).toHaveCount(0);
   await input.fill('new draft');
+  const wrench = page.getByRole('button', { name: 'Failed message options' });
+  await wrench.click();
   await expect(page.getByRole('button', { name: 'Session in use' })).toBeVisible();
   await expect.poll(readEditorText).toBe('new draft');
   await page.reload();
+  await expect(wrench).toHaveAttribute('aria-expanded', 'false');
+  await wrench.click();
   await expect(page.getByRole('button', { name: 'Session in use' })).toBeVisible();
   await expect.poll(readEditorText).toBe('new draft');
   await page.getByRole('button', { name: 'Withdraw to composer' }).click();
