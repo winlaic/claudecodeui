@@ -18,7 +18,7 @@
   position: absolute;
   inset: -1px 0 auto;
   margin-inline: auto;
-  width: clamp(76px, 26%, 136px);
+  width: clamp(96px, 34%, 176px);
   height: 3px;
   border-radius: 50%;
   color: var(--lg-fill, #0088ff);
