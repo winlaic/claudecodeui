@@ -151,6 +151,7 @@ function WorkspaceMain({
 
   return (
     <ScrollOverlayLayout className="h-full" overlayHeader={activeTab === 'chat'} header={<WorkspaceHeader
+        sidebarDrawer={isMobile}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         selectedProject={selectedProject}

@@ -241,15 +241,102 @@
 .sidebar-session-navigation.lg-sidebar-menu-button .sidebar-session-title { flex: 1; min-width: 0; }
 .sidebar-session-row .sidebar-session-indicator { position: absolute; inset-inline-end: 8px; top: 50%; display: flex; align-items: center; justify-content: flex-end; width: 56px; transform: translateY(-50%); }
 .sidebar-session-row .sidebar-session-options { z-index: 1; opacity: 0; pointer-events: none; }
-.sidebar-session-row .sidebar-session-actions { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; }
-.sidebar-session-row:is(:hover, :focus-within, :has([aria-expanded='true']), [data-session-editing='true']) :is(.sidebar-session-actions, .sidebar-session-options) { opacity: 1; pointer-events: auto; }
-.sidebar-session-row:is(:hover, :focus-within, :has([aria-expanded='true']), [data-session-editing='true']):not([data-session-selecting='true']) .sidebar-session-indicator { opacity: 0; }
+.sidebar-swipe-delete { display: none; }
+.sidebar-session-clip { display: contents; }
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-session-row:is(:hover, :focus-within, :has([aria-expanded='true'])) .sidebar-session-options { opacity: 1; pointer-events: auto; }
+  .sidebar-session-row:is(:hover, :focus-within, :has([aria-expanded='true'])):not([data-session-selecting='true']) .sidebar-session-indicator { opacity: 0; }
+}
+.sidebar-session-row[data-session-editing='true'] .sidebar-session-options { opacity: 1; pointer-events: auto; }
+.sidebar-session-row[data-session-editing='true'] .sidebar-session-indicator { opacity: 0; }
 .sidebar-session-row[data-session-editing='true'] .sidebar-session-options { inset-inline-start: 8px; }
 .sidebar-session-row[data-session-editing='true'] .sidebar-session-options input { min-width: 0; width: 100%; }
 .sidebar-session-surface[data-session-selected='true'] .sidebar-session-title { font-weight: 500; }
-@media (hover: none) {
-  .sidebar-session-row :is(.sidebar-session-options, .sidebar-session-actions) { opacity: 1; pointer-events: auto; }
-  .sidebar-session-row:not([data-session-selecting='true']) .sidebar-session-indicator { opacity: 0; }
+@media (hover: none), (pointer: coarse) {
+  .sidebar-session-row {
+    --session-offset: 0px;
+    --session-progress: 0;
+    --session-action-size: 44px;
+    --session-motion: 220ms cubic-bezier(.2,.8,.24,1);
+    --pin-progress: 0;
+    --actions-progress: 0;
+  }
+  .sidebar-session-row[data-swipe='pin'] { --pin-progress: var(--session-progress); }
+  .sidebar-session-row[data-swipe='actions'] { --actions-progress: var(--session-progress); }
+  .sidebar-session-row .sidebar-session-spinner { color: hsl(var(--foreground) / .9); }
+  /* Clip only the moving card. The menu must be able to extend outside the row. */
+  .sidebar-session-clip { display: block; overflow: clip; border-radius: 8px; }
+  .sidebar-session-row .sidebar-session-navigation {
+    min-height: 40px;
+    padding-inline-end: 58px;
+    translate: var(--session-offset) 0;
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    transition: translate var(--session-motion);
+  }
+  .sidebar-session-row[data-swipe] .sidebar-session-navigation:not([data-session-selected='true']) {
+    --sidebar-row-opacity: .45;
+  }
+  .sidebar-session-row:not([data-session-editing='true']) .sidebar-session-options {
+    inset: 0;
+    translate: none;
+    transform: none;
+    justify-content: flex-end;
+    gap: 0;
+    opacity: 1;
+    pointer-events: none;
+    transition: none;
+  }
+  .sidebar-session-options > .lg-sidebar-menu-action { margin-right: auto; --action-color: #087ff5; --action-progress: var(--pin-progress); }
+  .sidebar-session-options .sidebar-action-menu { --action-color: #838993; --lg-control-size: var(--session-action-size); }
+  .sidebar-session-options .sidebar-swipe-delete { --action-color: #f04440; display: grid; place-items: center; }
+  .sidebar-session-options > .lg-sidebar-menu-action,
+  .sidebar-session-options .sidebar-action-menu > .lg-button.lg-glass,
+  .sidebar-session-options .sidebar-swipe-delete {
+    width: var(--session-action-size);
+    height: var(--session-action-size);
+    flex: none;
+    color: white;
+    --glass-text-halo-color: var(--action-color);
+    --glass-content-halo: none;
+    --glass-text-halo: none;
+    background: var(--action-color);
+    background-clip: padding-box;
+    border: 4px solid transparent;
+    border-radius: 50%;
+    padding: 0;
+    opacity: var(--action-progress, var(--actions-progress));
+    scale: calc(.67 + .33 * var(--action-progress, var(--actions-progress)));
+    transition: scale var(--session-motion), opacity 140ms;
+  }
+  .sidebar-session-options > .lg-sidebar-menu-action svg { width: 18px; height: 18px; }
+  .sidebar-session-options > .lg-sidebar-menu-action[aria-pressed=true] .lucide-pin { display: none; }
+  .sidebar-session-options > .lg-sidebar-menu-action[aria-pressed=true] .lucide-pin-off { display: block; }
+  .sidebar-session-row[data-swipe='pin'] .sidebar-session-options > .lg-sidebar-menu-action,
+  .sidebar-session-row[data-swipe='actions'] .sidebar-session-options :is(.sidebar-action-menu, .sidebar-swipe-delete) { pointer-events: auto; }
+  /* Keyboard users can reach either action with Tab, including on touch laptops. */
+  .sidebar-session-row:not([data-swipe]):has(.sidebar-session-options > .lg-sidebar-menu-action:focus-visible) {
+    --pin-progress: 1;
+    --session-offset: var(--session-action-size);
+  }
+  .sidebar-session-row:not([data-swipe]):has(.sidebar-action-menu > button:focus-visible, .sidebar-swipe-delete:focus-visible) {
+    --actions-progress: 1;
+    --session-offset: calc(-2 * var(--session-action-size));
+  }
+  .sidebar-session-row[data-swiping] { --session-motion: 0ms; }
+  .sidebar-session-row[data-swiping] .sidebar-session-navigation { transition: none; }
+  /* During a drag, reveal only the strip the moving card has actually vacated. */
+  .sidebar-session-row[data-swiping][data-swipe='actions'] .sidebar-session-options {
+    clip-path: inset(0 0 0 calc(100% + var(--session-offset)));
+  }
+  .sidebar-session-row[data-swiping][data-swipe='pin'] .sidebar-session-options {
+    clip-path: inset(0 calc(100% - var(--session-offset)) 0 0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-session-row .sidebar-session-navigation,
+    .sidebar-session-row .sidebar-session-options button { transition: none; }
+  }
 }
 
 /* Cache the filtered icons together while Glisse's native grid clips the list. */

@@ -149,7 +149,7 @@ function SidebarSessionItem({
     <div className="sidebar-session-row group relative" data-session-editing={isEditing} data-session-selecting={isSelecting}>
       <span id={status.statusId} role="status" className="sr-only">{status.statusLabel}</span>
 
-      <div>
+      <div className="sidebar-session-clip">
         <SidebarMenuButton render={<a href={appPath(`/session/${session.id}`)} />} isActive={isSelected}
           {...holdHandlers}
           role={isSelecting ? 'checkbox' : undefined}
@@ -199,28 +199,28 @@ function SidebarSessionItem({
             <span className="sidebar-session-meta sr-only"><SidebarSessionAgent provider={session.__provider} background={hasBackgroundWork} t={t} /></span>
           </div>
         </SidebarMenuButton>
-
-        {!isSelecting && (
-          <SessionOptions
-            className="sidebar-session-options absolute right-2 top-1/2 -translate-y-1/2 transform transition-all duration-200"
-            sessionId={session.id}
-            sessionName={sessionView.sessionName}
-            provider={session.__provider}
-            projectId={project.projectId}
-            isProcessing={isProcessing}
-            isEditing={isEditing}
-            renameDraft={renameDraft}
-            onRenameDraftChange={onRenameDraftChange}
-            onStartEditingSession={onStartEditingSession}
-            onCancelEditingSession={onCancelEditingSession}
-            onSaveEditingSession={onSaveEditingSession}
-            onArchiveSession={onArchiveSession}
-            onDeleteSession={onDeleteSession}
-            onFork={onForkSession ? () => onForkSession(session) : undefined}
-            t={t}
-          />
-        )}
       </div>
+
+      {!isSelecting && (
+        <SessionOptions
+          className="sidebar-session-options absolute right-2 top-1/2 -translate-y-1/2 transform transition-all duration-200"
+          sessionId={session.id}
+          sessionName={sessionView.sessionName}
+          provider={session.__provider}
+          projectId={project.projectId}
+          isProcessing={isProcessing}
+          isEditing={isEditing}
+          renameDraft={renameDraft}
+          onRenameDraftChange={onRenameDraftChange}
+          onStartEditingSession={onStartEditingSession}
+          onCancelEditingSession={onCancelEditingSession}
+          onSaveEditingSession={onSaveEditingSession}
+          onArchiveSession={onArchiveSession}
+          onDeleteSession={onDeleteSession}
+          onFork={onForkSession ? () => onForkSession(session) : undefined}
+          t={t}
+        />
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sideba
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
 import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
 import { useProjectPresentationScroll } from '@/modules/sidebar/hooks/useProjectPresentationScroll';
+import { useSessionSwipe } from '@/modules/sidebar/hooks/useSessionSwipe';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 import SidebarPinnedSessions from '@/modules/sidebar/SidebarPinnedSessions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
@@ -173,6 +174,7 @@ export default function SidebarContent({
   t,
 }: SidebarContentProps) {
   const projectViewport = useProjectPresentationScroll(createdProjectId, presentationRevision);
+  useSessionSwipe(projectViewport);
   // Keep each project's disclosure choice while the archive is filtered or reloaded.
   const [collapsedArchiveProjects, setCollapsedArchiveProjects] = useState(() => new Set<string>());
   const archiveId = useId();

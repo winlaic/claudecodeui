@@ -165,6 +165,16 @@ export default function SessionOptions({
           onOpenChange={setOptionsOpen}
           items={items}
         />
+        {canDelete && !isProcessing && (
+          <button type="button" className="sidebar-swipe-delete"
+            aria-label={`${t('sessions.deleteSession', 'Delete session')}: ${sessionName}`}
+            onClick={event => {
+              event.stopPropagation();
+              onDeleteSession(sessionId, sessionName);
+            }}>
+            <Trash2 size={18} aria-hidden />
+          </button>
+        )}
         </>
       )}
     </div>

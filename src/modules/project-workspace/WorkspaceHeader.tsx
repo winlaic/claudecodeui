@@ -14,6 +14,7 @@ type WorkspaceHeaderProps = {
   selectedSession: ProjectSession | null;
   shouldShowTasksTab: boolean;
   shouldShowBrowserTab: boolean;
+  sidebarDrawer?: boolean;
   onMenuClick: () => void;
   /** Persists a new title for a session; resolves false when the backend refuses it. */
   onRenameSession: (sessionId: string, summary: string) => Promise<boolean>;
@@ -27,6 +28,7 @@ export default function WorkspaceHeader({
   selectedSession,
   shouldShowTasksTab,
   shouldShowBrowserTab,
+  sidebarDrawer,
   onMenuClick,
   onRenameSession,
 }: WorkspaceHeaderProps) {
@@ -41,6 +43,8 @@ export default function WorkspaceHeader({
   return (
     <header className="liquid-header pwa-header-safe workspace-header flex-shrink-0 border-b border-border/60 px-3 py-1.5 sm:px-4 sm:py-2">
       <div className="flex min-w-0 items-center gap-3">
+        {/* A narrow mouse window also uses the drawer, with no docked sidebar trigger. */}
+        {sidebarDrawer && <MobileMenuButton onMenuClick={onMenuClick} />}
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-[min(34%,24rem)] sm:flex-[1_1_18rem]">
           <WorkspaceTitle
             activeTab={activeTab}

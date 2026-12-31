@@ -21,6 +21,7 @@ export default function WorkspaceStateView({ mode, isMobile, onMenuClick }: Work
     <div className="flex h-full flex-col">
       <div className={compactDevice ? 'workspace-header workspace-header-mobile' : 'workspace-header pwa-header-safe flex h-14 shrink-0 items-center border-b border-border/50 px-3'}>
         {compactDevice && <div data-workspace-top-controls><MobileMenuButton onMenuClick={onMenuClick} /></div>}
+        {!compactDevice && isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
       </div>
 
       {isLoading ? (

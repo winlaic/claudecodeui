@@ -1,6 +1,8 @@
 import { devices, expect, test } from '@playwright/test';
 import sharp from 'sharp';
 
+import { swipeSession } from '@/modules/sidebar/tests/e2e/swipeSession';
+
 test.use({ ...devices['Pixel 7'], viewport: { width: 390, height: 900 } });
 
 test('phone project disclosure reuses rows and keeps its animation and menus', async ({ page, request, context }) => {
@@ -46,6 +48,7 @@ test('phone project disclosure reuses rows and keeps its animation and menus', a
   expect(await row.evaluate((node, previous) => node === previous, handle)).toBe(true);
   await expect(content).not.toHaveAttribute('inert');
   await expect.poll(() => content.evaluate(node => node.parentElement!.getAnimations().length)).toBe(0);
+  await swipeSession(row.locator('.sidebar-session-row'), 'actions');
   await row.getByRole('button', { name: 'Session options for Performance conversation 0', exact: true }).tap();
   const menu = page.getByRole('menu');
   await expect(menu).not.toHaveAttribute('data-morphing');
