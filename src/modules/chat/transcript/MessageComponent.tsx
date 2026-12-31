@@ -10,6 +10,7 @@ import { LLMProviderLogo, LiquidGlass, Shimmer } from '@/shared/ui';
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/modules/chat/transcript/Reasoning';
 import ChatMessageImages from '@/modules/chat/transcript/ChatMessageImages';
 import ChatMessageFiles from '@/modules/chat/transcript/ChatMessageFiles';
+import { UserMessageBubble } from '@/modules/chat/transcript/UserMessageBubble';
 import { Markdown } from '@/modules/chat/transcript/Markdown';
 import StreamingMarkdown from '@/modules/chat/transcript/StreamingMarkdown';
 import MessageCopyControl from '@/modules/chat/transcript/MessageCopyControl';
@@ -219,7 +220,7 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
       className={`chat-message ${message.type} ${isGrouped ? 'grouped' : ''} ${message.type === 'user' ? 'flex justify-end' : ''}`}
     >
       {message.type === 'user' ? (
-        <div className="flex w-full min-w-0 justify-end sm:w-auto sm:max-w-[85%] md:max-w-[78%] lg:max-w-[72%]">
+        <div className="transcript-user-column flex w-full justify-end sm:w-auto">
           <div ref={userMotionRef} className="group flex min-w-0 max-w-full flex-col items-end gap-1">
             {message.images && message.images.length > 0 && (
               <ChatMessageImages
@@ -242,20 +243,12 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
                           <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{reply.question}</Markdown>
                         </div>
                       </LiquidGlass>
-                      <div className="transcript-user-bubble">
-                        <div dir="auto" className="break-words text-sm">
-                          <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{reply.answer}</Markdown>
-                        </div>
-                      </div>
+                      <UserMessageBubble>{reply.answer}</UserMessageBubble>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="transcript-user-bubble">
-                  <div dir="auto" className="break-words text-sm">
-                    <Markdown breaks className="prose prose-sm max-w-none dark:prose-invert">{message.content}</Markdown>
-                  </div>
-                </div>
+                <UserMessageBubble>{message.content}</UserMessageBubble>
               )}
                 <div className="flex items-center justify-end gap-1 px-3 text-[11px] text-muted-foreground/70">
                   {onEditMessage && messageHistoryAnchor && (

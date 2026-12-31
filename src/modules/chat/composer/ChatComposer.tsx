@@ -305,6 +305,7 @@ export default function ChatComposer({
   const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0 || transcriptComments.length > 0);
   const canQueueDraft = isLoading && hasAnyInput;
   const canSteerDraft = canQueueDraft && supportsSteering && !input.trimStart().startsWith('/');
+  const queueHead = pendingInputs.find(input => input.status !== 'accepted');
   return (
     <div className="chat-composer-shell relative flex-shrink-0 px-4 pb-3 pt-0 sm:pb-4 md:pb-6">
       {interactiveRequests.length > 0 && (
@@ -344,22 +345,23 @@ export default function ChatComposer({
         </div>
       )}
 
-      {pendingInputs.map((input) => (
-        <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel}
-          canSubmit={pendingInputs.find(candidate => candidate.status !== 'accepted')?.messageId === input.messageId}
-          onRetryWriterConflict={onRetryWriterConflict} onRestoreInput={onRestorePendingInput} onRetryInput={onRetryPendingInput} onDiscardInput={onDiscardPendingInput} />
-      ))}
-
-      {queuedDraft && (
-        <QueuedMessageCard
-          transitionId={queuedDraft.clientId}
-          content={queuedDraft.content}
-          attachmentCount={
-            queuedDraft.uploadedAttachments?.length ?? queuedDraft.attachments.length
-          }
-          onEdit={onEditQueuedDraft}
-          onDelete={onDeleteQueuedDraft}
-        />
+      {(pendingInputs.length > 0 || queuedDraft) && (
+        <div className="submission-queue">
+          {pendingInputs.map((input) => (
+            <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel}
+              canSubmit={input === queueHead} onRetryInput={input.status === 'queued' ? undefined : onRetryPendingInput}
+              onRetryWriterConflict={onRetryWriterConflict} onRestoreInput={onRestorePendingInput} onDiscardInput={onDiscardPendingInput} />
+          ))}
+          {queuedDraft && (
+            <QueuedMessageCard
+              transitionId={queuedDraft.clientId}
+              content={queuedDraft.content}
+              attachmentCount={queuedDraft.uploadedAttachments?.length ?? queuedDraft.attachments.length}
+              onEdit={onEditQueuedDraft}
+              onDelete={onDeleteQueuedDraft}
+            />
+          )}
+        </div>
       )}
 
       {/* The question panel replaces the input, but how to answer often depends on

@@ -15,7 +15,15 @@ const writer = { pid: 99, executable: '/Applications/ChatGPT.app/codex', started
 const response = (data: unknown) => new Response(JSON.stringify({ success: true, data }), { headers: { 'Content-Type': 'application/json' } });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-test('ordinary cards keep retry, withdrawal and discard in order; discard needs no confirmation', () => {
+test.each(['sending', 'queued', 'accepted', 'restoring', 'discarding', 'failed', 'blocked'] as const)(
+  'a %s message behind the queue head shows only a neutral user bubble', status => {
+    const view = render(<PendingInputCard input={{ ...input, status }} providerLabel="Codex" canSubmit={false}
+      onRetryInput={vi.fn()} onRestoreInput={vi.fn()} onDiscardInput={vi.fn()} onRetryWriterConflict={vi.fn()} />);
+    expect(view.container.querySelector('.transcript-user-bubble')?.textContent).toBe(input.content);
+    expect(view.container.querySelector('[data-failed="true"], .submission-queue-feedback, button')).toBeNull();
+  });
+
+test('only a rejected head shows retry, withdrawal and discard in order; discard needs no confirmation', () => {
   const confirm = vi.spyOn(window, 'confirm');
   const discard = vi.fn();
   const view = render(<PendingInputCard input={{ ...input, writerThreadId: undefined, error: 'network failure' }} providerLabel="Codex"
@@ -28,13 +36,14 @@ test('ordinary cards keep retry, withdrawal and discard in order; discard needs 
   expect(confirm).not.toHaveBeenCalled();
 });
 
-test('an unconfirmed input cannot be withdrawn or discarded', () => {
-  const restore = vi.fn(); const discard = vi.fn();
-  const view = render(<PendingInputCard input={{ ...input, status: 'unknown' }} providerLabel="Codex" onRestoreInput={restore} onDiscardInput={discard} />);
-  expect(view.getByRole('button', { name: 'submissionQueue.withdraw' }).hasAttribute('disabled')).toBe(true);
-  expect(view.getByRole('button', { name: 'submissionQueue.discard' }).hasAttribute('disabled')).toBe(true);
-  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.discard' }));
-  expect(restore).not.toHaveBeenCalled(); expect(discard).not.toHaveBeenCalled();
+test('an unconfirmed input offers only a receipt check, without failure styling', () => {
+  const check = vi.fn();
+  const view = render(<PendingInputCard input={{ ...input, status: 'unknown' }} providerLabel="Codex" onRetryInput={check}
+    onRestoreInput={vi.fn()} onDiscardInput={vi.fn()} onRetryWriterConflict={vi.fn()} />);
+  expect(view.container.querySelector('[data-failed="true"]')).toBeNull();
+  expect(view.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.checkReceipt' }));
+  expect(check).toHaveBeenCalledOnce();
 });
 
 test('writer identity is fetched only on request; cancel never terminates or resends', async () => {
@@ -51,13 +60,12 @@ test('writer identity is fetched only on request; cancel never terminates or res
   expect(retry).not.toHaveBeenCalled();
 });
 
-test('conflict repair is a separate body action while the header keeps three permanent controls', () => {
+test('conflict repair is separate from the message and absent callbacks leave no disabled controls', () => {
   const view = render(<PendingInputCard input={input} providerLabel="Codex" onRetryWriterConflict={vi.fn()} />);
   const repair = view.getByRole('button', { name: 'submissionQueue.repair' });
-  const header = view.container.querySelector('.submission-queue-header')!;
-  expect(header.querySelectorAll('button')).toHaveLength(3);
-  expect(header.contains(repair)).toBe(false);
-  expect(view.container.querySelector('.submission-queue-body')!.lastElementChild).toBe(repair);
+  expect(view.getAllByRole('button')).toEqual([repair]);
+  expect(view.container.querySelector('.transcript-user-bubble')!.contains(repair)).toBe(false);
+  expect(view.container.querySelector('.submission-queue-feedback')!.lastElementChild).toBe(repair);
 });
 
 test('second confirmation is single flight and passes only the original input plus server-issued token', async () => {

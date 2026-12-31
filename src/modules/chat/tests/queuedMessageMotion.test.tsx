@@ -31,6 +31,25 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
 
+test('the same user bubble stays visible before the first frame and travels without a fade', async () => {
+  function Bubble({ pending }: { pending: boolean }) {
+    const source = useQueuedMessageSource(pending ? 'input' : undefined);
+    const target = useQueuedMessageTarget(pending ? undefined : 'input');
+    return <div ref={pending ? source : target} className="transcript-user-bubble">my prompt</div>;
+  }
+  const view = render(<QueuedMessageMotionProvider scope="A"><Bubble key="pending" pending /></QueuedMessageMotionProvider>);
+  view.rerender(<QueuedMessageMotionProvider scope="A"><Bubble key="sent" pending={false} /></QueuedMessageMotionProvider>);
+  const overlay = document.querySelector('[data-queued-message-flight]')!;
+  expect(overlay.textContent).toBe('my prompt');
+  expect(overlay.getAttribute('aria-hidden')).toBe('true');
+  act(() => vi.advanceTimersByTime(32));
+  expect(animations).toHaveLength(1);
+  expect(animations[0].frames[0]).toHaveProperty('transform');
+  expect(overlay.childElementCount).toBe(1);
+  await act(async () => finishes[0]());
+  expect(view.container.querySelector<HTMLElement>('.transcript-user-bubble')!.style.opacity).toBe('');
+});
+
 test('a consumed card morphs into its paired bubble without moving transcript layout', async () => {
   const view = render(<View />);
   view.rerender(<View source={false} target="local_input" />);

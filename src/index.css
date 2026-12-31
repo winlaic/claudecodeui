@@ -512,10 +512,6 @@
     @apply justify-end;
   }
 
-  .chat-message.user > div {
-    @apply max-w-[85%];
-  }
-
   /* Session name truncation on mobile */
   .session-name-mobile {
     @apply truncate;
@@ -682,15 +678,15 @@
   }
 
   /* Force wrap long URLs and code */
-  .chat-message pre,
-  .chat-message code {
+  :is(.chat-message, .transcript-user-bubble) pre,
+  :is(.chat-message, .transcript-user-bubble) code {
     white-space: pre-wrap !important;
     word-break: break-all;
     overflow-wrap: break-word;
   }
 
   /* Prevent horizontal scroll in chat area */
-  .chat-message * {
+  :is(.chat-message, .transcript-user-bubble) * {
     max-width: 100%;
     box-sizing: border-box;
   }

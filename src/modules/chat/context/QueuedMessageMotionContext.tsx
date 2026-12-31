@@ -65,9 +65,21 @@ function createMotion(scope: string | null) {
       let target = element;
       let opacity = target.style.opacity;
       const sourceOpacity = source.element.style.opacity;
+      // Keep the original bubble visible while the transcript and its scroll position settle.
+      const overlay = document.createElement('div');
+      overlay.dataset.queuedMessageFlight = scope ?? 'new';
+      overlay.setAttribute('aria-hidden', 'true');
+      overlay.inert = true;
+      Object.assign(overlay.style, { position: 'fixed', zIndex: '60', pointerEvents: 'none', overflow: 'hidden',
+        left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`,
+        borderRadius: source.radius, fontFamily: getComputedStyle(target).fontFamily, boxSizing: 'border-box' });
+      const outgoing = source.snapshot ?? snapshot(source.element);
+      Object.assign(outgoing.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', margin: '0', opacity: '1' });
+      overlay.append(outgoing);
+      document.body.append(overlay);
+      if (source.element.isConnected) source.element.style.opacity = '0';
       target.style.opacity = '0';
       let frame = 0;
-      let overlay: HTMLElement | undefined;
       let animation: Animation | undefined;
       let ended = false;
       const cancel = () => {
@@ -76,7 +88,7 @@ function createMotion(scope: string | null) {
         cancelAnimationFrame(frame);
         target.style.opacity = opacity;
         source.element.style.opacity = sourceOpacity;
-        overlay?.remove();
+        overlay.remove();
         animation?.cancel();
         flights.delete(key);
         for (const event of ['wheel', 'touchmove', 'pointerdown', 'keydown', 'resize']) window.removeEventListener(event, cancel, true);
@@ -93,30 +105,28 @@ function createMotion(scope: string | null) {
         if (ended) return;
         let destination = target.getBoundingClientRect();
         if (!visible(target, destination) || !canAnimate()) { cancel(); return; }
-        if (source.element.isConnected) source.element.style.opacity = '0';
         const style = getComputedStyle(target);
-        overlay = document.createElement('div');
-        overlay.dataset.queuedMessageFlight = scope ?? 'new';
-        overlay.setAttribute('aria-hidden', 'true'); overlay.inert = true;
-        Object.assign(overlay.style, { position: 'fixed', zIndex: '60', pointerEvents: 'none', overflow: 'hidden',
-          left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`,
-          borderRadius: source.radius, fontFamily: style.fontFamily, boxSizing: 'border-box' });
-        const outgoing = source.snapshot ?? snapshot(source.element);
-        const incoming = snapshot(target);
-        Object.assign(outgoing.style, { position: 'absolute', inset: '0', width: `${origin.width}px`, height: `${origin.height}px`, margin: '0', boxShadow: 'none' });
-        Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
-        overlay.append(outgoing, incoming); document.body.append(overlay);
-        const frames = () => [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: source.radius },
+        const sameBubble = outgoing.matches('.transcript-user-bubble') && target.matches('.transcript-user-bubble')
+          && outgoing.textContent === target.textContent;
+        const translateOnly = sameBubble && Math.abs(origin.width - destination.width) < 1 && Math.abs(origin.height - destination.height) < 1;
+        const frames = () => translateOnly
+          ? [{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${destination.left - origin.left}px,${destination.top - origin.top}px,0)` }]
+          : [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: source.radius },
           { left: `${destination.left}px`, top: `${destination.top}px`, width: `${destination.width}px`, height: `${destination.height}px`, borderRadius: style.borderRadius }];
         try {
           animation = overlay.animate(frames(), { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
-          outgoing.animate([{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
-          incoming.animate([{ opacity: 0 }, { opacity: 0, offset: 0.15 }, { opacity: 1 }], { duration: 300, fill: 'forwards' });
+          if (!sameBubble) {
+            const incoming = snapshot(target);
+            Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
+            overlay.append(incoming);
+            outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
+            incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, fill: 'forwards' });
+          }
           void animation.finished.then(cancel, cancel);
           const follow = () => {
             if (ended) return;
-            if (!visible(target, target.getBoundingClientRect())) { cancel(); return; }
             const next = target.getBoundingClientRect();
+            if (!visible(target, next)) { cancel(); return; }
             if (Math.abs(next.top - destination.top) > 0.5 || Math.abs(next.left - destination.left) > 0.5) {
               destination = next; (animation!.effect as KeyframeEffect).setKeyframes(frames());
             }

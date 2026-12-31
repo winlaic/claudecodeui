@@ -8,7 +8,7 @@ function rpcCalls(): Array<Record<string, any>> {
   return fs.readFileSync(path.join(root, 'rpc.jsonl'), 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
-for (const theme of ['light', 'dark'] as const) test(`queued input cards use translucent material and retain actions in ${theme}`, async ({ page, context, request }) => {
+for (const theme of ['light', 'dark'] as const) test(`queued input bubbles retain actions in a context menu in ${theme}`, async ({ page, context, request }) => {
   const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
   let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
   if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
@@ -33,20 +33,19 @@ for (const theme of ['light', 'dark'] as const) test(`queued input cards use tra
   await expect.poll(() => card.evaluate(element => getComputedStyle(element).opacity)).toBe('1');
   for (const width of [360, 820, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const material = await card.evaluate(element => {
-      const style = getComputedStyle(element);
-      return { background: style.backgroundColor, blur: style.backdropFilter, opacity: style.opacity,
-        corners: [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius] };
+    const bubble = card.locator('.transcript-user-bubble');
+    await expect(bubble).toHaveCSS('border-radius', '24px');
+    await expect(card.getByRole('button')).toHaveCount(0);
+    const centerOffset = await bubble.evaluate(element => {
+      const row = element.closest('.chat-composer-shell')!.getBoundingClientRect();
+      const rect = element.getBoundingClientRect();
+      return rect.x + rect.width / 2 - (row.x + row.width / 2);
     });
-    console.log(JSON.stringify({ event: 'queued-card-material', width, theme, material }));
-    expect(Number(material.background.match(/,\s*([\d.]+)\)$/)?.[1] ?? 1)).toBeLessThanOrEqual(0.25);
-    expect(material.blur).toContain('blur(12px)');
-    expect(material.opacity).toBe('1');
-    expect(material.corners).toEqual(['18px', '18px', '18px', '18px']);
-    await expect(card.getByRole('button', { name: 'Withdraw to composer', exact: true })).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Discard queued message', exact: true })).toBeVisible();
+    expect(Math.abs(centerOffset)).toBeLessThan(1);
   }
-  await card.getByRole('button', { name: 'Discard queued message', exact: true }).click();
+  await card.locator('.transcript-user-bubble').click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Withdraw to composer', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Discard queued message', exact: true }).click();
   await expect(card).toHaveCount(0);
   await expect(composer).toHaveText('Keep this draft while inspecting the queued input');
 });

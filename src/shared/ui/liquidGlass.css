@@ -93,7 +93,11 @@
   }
 
   .liquid-main {
+    /* Only the inner panes scroll. Focusing the composer must not pan the workspace
+       horizontally or dismiss a queue menu with a synthetic scroll event. */
+    min-height: 0;
     overflow: hidden;
+    overflow: clip;
     border: 1px solid rgb(var(--glass-stroke));
     background: rgb(var(--glass-surface));
     box-shadow: var(--glass-shadow);

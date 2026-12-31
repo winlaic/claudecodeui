@@ -1,32 +1,84 @@
-/* The queue and interaction cards share Glisse's regular glass with distinct, concise status hierarchy. */
-.composer-pending-card { --queue-accent: var(--primary); }
-
-/* Queue cards follow the composer frame instead of the wider transcript column. */
-.composer-pending-card.chat-content-width { max-width: min(60rem, 100%); }
-
-.composer-pending-card[data-failed="true"] {
-  --queue-accent: 0 67% 52%;
-  --lg-glass: color-mix(in srgb, var(--lg-destructive) 8%, var(--lg-glass));
-  border-color: color-mix(in srgb, var(--lg-destructive) 30%, var(--lg-edge));
+/* Cancel the composer's side padding so queue and transcript measure the same column. */
+.submission-queue {
+  margin-inline: -1rem;
+  max-height: min(36dvh, 22rem);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
 }
 
-.dark .composer-pending-card[data-failed="true"] { --queue-accent: 0 78% 74%; }
-
-.submission-queue-status [data-motion-paused] { animation-play-state: paused; }
-.submission-queue-status { color: hsl(var(--queue-accent)); }
-
-.submission-queue-header {
-  min-height: 40px;
-  padding: 4px 8px 4px 12px;
+.composer-pending-card {
+  margin-bottom: 8px;
+  --queue-error: #b32334;
+  --queue-warning: #925409;
 }
 
-.submission-queue-action.lg-button[data-icon="only"] {
-  border-radius: 50%;
+.dark .composer-pending-card {
+  --queue-error: #ff949b;
+  --queue-warning: #ffca75;
 }
 
+/* The composer floats over history while the reader scrolls back. Give the translucent
+   bubble a solid backing without putting a sheet over the rest of the transcript. */
 .submission-queue-body {
-  border-top: 1px solid var(--lg-edge);
-  padding: 10px 12px 12px;
+  border-radius: 1.5rem;
+  background-color: hsl(var(--card));
 }
 
-.composer-pending-card[data-failed="true"] [role="status"] { color: hsl(var(--queue-accent) / 0.9); }
+.submission-queue-body .transcript-user-bubble {
+  max-height: min(20dvh, 10rem);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.submission-queue-body [aria-haspopup="menu"]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+  border-radius: 1.5rem;
+}
+
+.composer-pending-card[data-failed="true"] .transcript-user-bubble {
+  background-color: color-mix(in srgb, #ff3b45 13%, hsl(var(--card)));
+  border-color: color-mix(in srgb, var(--queue-error) 35%, transparent);
+  color: var(--queue-error);
+}
+
+.composer-pending-card[data-failed="true"] .prose {
+  --tw-prose-body: var(--queue-error);
+  --tw-prose-invert-body: var(--queue-error);
+}
+
+.submission-queue-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  max-width: min(100%, 32rem);
+  margin-top: 6px;
+  padding-inline: 6px;
+}
+
+.submission-queue-reason,
+.submission-queue-note {
+  border-radius: 14px;
+  background-color: hsl(var(--card));
+  padding: 4px 8px;
+}
+
+.submission-queue-reason {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  max-height: 4.5rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  color: var(--queue-error);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.composer-pending-card[data-status="unknown"] .submission-queue-reason { color: var(--queue-warning); }
+.submission-queue-actions { display: flex; gap: 6px; }
+.submission-queue-actions:empty { display: none; }
+.submission-queue-repair.lg-button { height: auto; }

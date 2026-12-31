@@ -4,8 +4,14 @@
   }
 
   /* Conversation prose follows the platform UI, including explicit CJK fallbacks. */
-  .chat-message {
+  .chat-message,
+  .transcript-user-bubble {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+
+  /* Only the column's placement changes when a queued message becomes a transcript row. */
+  :is(.chat-message, .composer-pending-card) > .transcript-user-column {
+    @apply min-w-0 max-w-[85%] md:max-w-[78%] lg:max-w-[72%];
   }
 
   /* Align prose and its actions with the first icon inside a disclosure. */
@@ -15,6 +21,7 @@
 
   .transcript-user-bubble {
     @apply max-w-full rounded-[1.5rem] border border-border/40 bg-muted/50 px-5 py-2.5 text-foreground;
+    hyphens: auto;
     overflow-wrap: anywhere;
   }
 
