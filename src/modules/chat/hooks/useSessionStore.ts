@@ -443,6 +443,9 @@ export function useSessionStore() {
   }, []);
 
   const appendRealtime = useCallback((sessionId: string, msg: NormalizedMessage) => {
+    // Reconciliation expects string IDs on every row, including on later history refreshes.
+    // Reject a malformed frame before it can invalidate the entire session's cached tail.
+    if (typeof msg.id !== 'string' || !msg.id.trim()) return;
     const slot = getSlot(sessionId);
     if (typeof msg.historyVersion === 'number' && msg.historyVersion < (slot.historyVersion ?? 0)) return;
     const normalizedMessage =

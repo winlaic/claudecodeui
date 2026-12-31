@@ -161,6 +161,8 @@ test('an application heartbeat keeps an idle connection verified without dispatc
   act(() => socket(0).serverOpens());
   const ping = JSON.parse(socket(0).sent[0]);
   assert.deepEqual(ping, { type: 'websocket.ping', nonce: 1 });
+  act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 0 }));
+  act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
   act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
   assert.equal(listener.mock.calls.length, 0, 'connection management frames stay inside the transport provider');
   for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -179,6 +181,7 @@ test('a socket that stays open but stops answering application heartbeats become
   act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
   act(() => { vi.advanceTimersByTime(15_000); });
   assert.deepEqual(JSON.parse(socket(0).sent.at(-1)!), { type: 'websocket.ping', nonce: 2 });
+  act(() => socket(0).serverSends({ kind: 'websocket_pong', nonce: 1 }));
   act(() => { vi.advanceTimersByTime(10_000); });
   assert.equal(socket(0).readyState, FakeWebSocket.CLOSED);
   assert.equal(lastStatus(), 'disconnected');

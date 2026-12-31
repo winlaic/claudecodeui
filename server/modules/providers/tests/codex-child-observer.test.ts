@@ -24,6 +24,16 @@ test('child output, background pins and approval responses stay scoped to the sp
   notify('item/completed', { turnId: 'child-turn', item: { type: 'agentMessage', id: 'child-prose', text: 'Child output' } });
   assert.equal(messages.find((event) => event.id === 'child-prose')!.parentToolUseId, 'spawn_child');
   assert.equal(messages.find((event) => event.id === 'child-prose')!.historyVersion, 2);
+  for (const willRetry of [true, false]) {
+    notify('error', { turnId: 'child-turn', willRetry, error: { message: 'Child failure' } });
+    const failure = messages.at(-1)!;
+    assert.equal(failure.kind, willRetry ? 'status' : 'error');
+    assert.ok(typeof failure.id === 'string' && failure.id.length > 0);
+    assert.ok(Number.isFinite(Date.parse(failure.timestamp)));
+    assert.equal(failure.provider, 'codex');
+    assert.equal(failure.parentToolUseId, 'spawn_child');
+    assert.equal(failure.content, 'Child failure');
+  }
   for (const request of requests) request('approval-id', 'item/commandExecution/requestApproval', { threadId: 'child', turnId: 'child-turn', command: 'read files' });
   const approval = codexPermissionGateway.listPending('child-app') as AnyRecord[]; assert.equal(approval.length, 1);
   stopRootPermissions(); assert.equal(codexPermissionGateway.listPending('child-app').length, 1, 'disposing root subscription cannot cancel child approvals');

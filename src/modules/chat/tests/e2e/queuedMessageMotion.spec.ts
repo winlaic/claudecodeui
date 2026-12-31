@@ -47,7 +47,8 @@ for (const scenario of [{ width: 390, reduced: false }, { width: 1440, reduced: 
     await expect(page.locator('.composer-pending-card').filter({ hasText: queued })).toBeVisible();
     await settled(queued, 3);
     expect((await events()).length).toBe(scenario.reduced ? 0 : 3);
-    await editor.press('Escape');
+    // The previous turn's completion notification can capture Escape.
+    await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
     await page.reload();
     await expect(page.locator('.chat-message.user .transcript-user-bubble').filter({ hasText: queued })).toBeVisible();

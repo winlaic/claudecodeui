@@ -4,6 +4,7 @@ import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { ServerEvent, MarkSessionIdle, MarkSessionProcessing, PendingPermissionRequest, ProjectSession, LLMProvider, NormalizedMessage, GetSessionActivity, MarkSessionBackground, SideQuestionEvent, ChatInputOutcome, ChatInputFailure, AsyncQuestionMessage } from '@/shared/types';
 import { showCompletionTitleIndicator } from '@/modules/chat/utils/pageTitleNotification';
 import { playSessionNotification } from '@/shared/spokenSessionNames';
+import { createClientMessageId } from '@/shared/utils';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
@@ -294,30 +295,6 @@ export function useChatRealtimeHandlers({
           sideQuestionStore.applyEvent(msg as unknown as SideQuestionEvent);
           return;
         }
-
-        // Sidebar/global events — owned by useProjectsState.
-        case 'session_upserted':
-        case 'loading_progress':
-        // Global notices belong to session-notifications, never transcript rows.
-        case 'session_completed':
-        case 'session_questioned':
-        case 'session_notification':
-        case 'notification_history_changed':
-        // Owned by useScheduledMessages, which reads the composer banner's
-        // list again. Not a transcript row.
-        case 'scheduled_messages_changed':
-        // Session operation hooks own these control frames; they have no transcript message identity.
-        case 'session_metadata':
-        case 'session_queue':
-        case 'history_operation':
-        case 'fork_operation':
-        case 'metadata_operation':
-        case 'native_run_operation':
-        case 'migration_operation':
-          return;
-
-        default:
-          break;
       }
 
       /* -------------------------------------------------------------- */
@@ -361,23 +338,22 @@ export function useChatRealtimeHandlers({
         return;
       }
 
-      // --- All other messages: route to store ---
-      const shouldPersist =
-        msg.kind !== 'complete'
-        && msg.kind !== 'status'
-        && msg.kind !== 'permission_request'
-        && msg.kind !== 'permission_resolved'
-        && msg.kind !== 'permission_cancelled';
-
-      if (sid && shouldPersist) {
-        sessionStore.appendRealtime(sid, msg as unknown as NormalizedMessage);
-      }
-
-      // A user message on the live stream is a steered message the agent just
-      // read (the turn's own prompt is never echoed); the composer drops its
-      // card if it is one of its own.
-      if (sid && msg.kind === 'text' && msg.role === 'user' && typeof msg.id === 'string') {
-        onInputOutcome?.(sid, msg.id, 'delivered');
+      // The socket also carries workspace and operation events. Only transcript
+      // rows may enter the session store, even when a new control event has an ID.
+      if (sid && (msg.kind === 'text' || msg.kind === 'thinking' || msg.kind === 'tool_use'
+        || msg.kind === 'tool_result' || msg.kind === 'error' || msg.kind === 'task_status'
+        || msg.kind === 'task_notification')) {
+        if (typeof msg.id === 'string' && msg.id.trim()) {
+          sessionStore.appendRealtime(sid, msg as unknown as NormalizedMessage);
+          // Retire the sender's card only once its native echo is in the transcript.
+          if (msg.kind === 'text' && msg.role === 'user') onInputOutcome?.(sid, msg.id, 'delivered');
+        } else if (msg.kind === 'error' && typeof msg.content === 'string') {
+          // Older Codex child observers sent bare errors. Keep the diagnostic and its parent.
+          sessionStore.appendRealtime(sid, {
+            ...msg, kind: 'error', sessionId: sid, provider, timestamp: new Date().toISOString(),
+            id: `error_${msg.turnId ?? ''}_${msg.seq ?? createClientMessageId()}`,
+          });
+        }
       }
 
       // --- UI side effects for specific kinds ---

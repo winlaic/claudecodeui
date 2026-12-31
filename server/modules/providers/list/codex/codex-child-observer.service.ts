@@ -1,6 +1,7 @@
 import { createCodexMainEvents } from '@/modules/providers/list/codex/codex-main-events.js';
 import { attachCodexPermissions } from '@/modules/providers/list/codex/codex-main-permissions.js';
 import { CodexProtocolClient } from '@/modules/providers/list/codex/codex-protocol.client.js';
+import { createNormalizedMessage } from '@/shared/index.js';
 import type { AnyRecord, CodexAppServerConnection, NormalizedMessage, ProviderRuntimeContext, ProviderRuntimeWriter, BackgroundTaskSummary } from '@/shared/index.js';
 
 import type { CollabAgentTool } from '../../../../../vendor/codex-app-server-protocol/v2/CollabAgentTool.js';
@@ -107,12 +108,19 @@ export const codexChildObserver = {
           codexChildObserver.attach(connection, sessionId, parentThreadId, nested, `${event.item.id}_${nested}`, turn.source.sourceTurnId, turn.writer, turn.source.context, turn.source.currentVersion, event.item.tool);
         }
       }
-      if (method === 'error') turn.writer.send({ kind: event.willRetry ? 'status' : 'error', text: event.willRetry ? 'retrying' : undefined, content: event.error?.message, sessionId, threadId: childThreadId, turnId });
+      if (method === 'error') turn.writer.send(createNormalizedMessage({
+        kind: event.willRetry ? 'status' : 'error', provider: 'codex', sessionId, threadId: childThreadId, turnId,
+        text: event.willRetry ? 'retrying' : undefined, content: event.error?.message,
+      }));
       turn.projector.notification(method, event);
       if (method === 'turn/completed') {
         if (entry.turnId === turnId) { entry.turnId = null; release?.(); release = undefined; if (entry.nextSource) { entry.source = entry.nextSource; entry.nextSource = undefined; } }
         turn.projector.retire();
-        turn.writer.send({ kind: 'task_status', event: 'updated', id: `agent_status_${childThreadId}_${turnId}`, sessionId, taskId: `agent:${childThreadId}`, toolUseId: turn.source.toolId, status: event.turn.status === 'completed' ? 'completed' : event.turn.status === 'failed' ? 'failed' : 'stopped' });
+        turn.writer.send(createNormalizedMessage({
+          kind: 'task_status', event: 'updated', id: `agent_status_${childThreadId}_${turnId}`, provider: 'codex',
+          sessionId, threadId: childThreadId, turnId, taskId: `agent:${childThreadId}`, toolUseId: turn.source.toolId,
+          status: event.turn.status === 'completed' ? 'completed' : event.turn.status === 'failed' ? 'failed' : 'stopped',
+        }));
         while (entry.turns.size > 256) { const oldest = [...entry.turns.keys()].find((id) => id !== entry.turnId); if (!oldest) break; entry.turns.delete(oldest); }
       }
     });

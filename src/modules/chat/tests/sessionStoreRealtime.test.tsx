@@ -9,6 +9,20 @@ function message(id: string, content: string, role: 'assistant' | 'user' = 'assi
 }
 
 describe('native item snapshots in realtime history', () => {
+  it('rejects frames with unusable IDs before subsequent user and assistant rows reconcile', () => {
+    const { result } = renderHook(() => useSessionStore());
+    act(() => {
+      result.current.setActiveSession('session');
+      for (const id of [undefined, 42, ' ']) {
+        result.current.appendRealtime('session', { ...message('unused', 'invalid'), id } as NormalizedMessage);
+      }
+      result.current.appendRealtime('session', message('local_input', 'accepted', 'user'));
+      result.current.appendRealtime('session', message('input', 'accepted', 'user'));
+      result.current.appendRealtime('session', message('reply', 'answer'));
+    });
+    expect(result.current.getMessages('session').map(row => row.id)).toEqual(['input', 'reply']);
+  });
+
   it('replaces a confirmed local user echo by its native client identity without waiting for a history fetch', () => {
     const { result } = renderHook(() => useSessionStore());
     act(() => {

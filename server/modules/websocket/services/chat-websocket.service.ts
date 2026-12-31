@@ -622,17 +622,26 @@ async function handleChatSteer(
   let coordinator = inputCoordinators.get(dependencies.runtime);
   if (!coordinator) { coordinator = createChatInputDeliveryCoordinator(); inputCoordinators.set(dependencies.runtime, coordinator); }
   let delivered = false;
+  let acceptedRun: ReturnType<typeof chatRunRegistry.getRun>;
+  let steerCursor = 0;
   try {
     const outcome = await coordinator.deliver({ sessionId, messageId, reconcile: data.reconcile === true,
       hasInput: () => dependencies.runtime.hasInput?.(provider, sessionId, messageId, session.provider_session_id) ?? Promise.resolve(null),
-      steer: () => dependencies.runtime.steer(provider, sessionId, content, {
-        ...clientOptions,
-        images: attachments.filter(isImageAttachmentDescriptor),
-        files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
-        messageId,
-        expectedThreadId: resolved.session.provider_session_id,
-        expectedTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? data.expectedTurnId,
-      }),
+      steer: async () => {
+        // A retry may target another run. Capture its cursor before the runtime can echo the input.
+        const run = chatRunRegistry.getRun(sessionId);
+        steerCursor = run?.lastSeq ?? 0;
+        const accepted = await dependencies.runtime.steer(provider, sessionId, content, {
+          ...clientOptions,
+          images: attachments.filter(isImageAttachmentDescriptor),
+          files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
+          messageId,
+          expectedThreadId: resolved.session.provider_session_id,
+          expectedTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? data.expectedTurnId,
+        });
+        if (accepted) acceptedRun = run;
+        return accepted;
+      },
       start: () => submitChatInputTurn(callbacks => {
         const current = sessionsDb.getSessionById(sessionId);
         if (!current || current.provider_session_id !== session.provider_session_id) throw new AppError('The conversation thread changed.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });
@@ -661,8 +670,27 @@ async function handleChatSteer(
     activeTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? null,
     timestamp: new Date().toISOString(),
   });
+
+  // An idle subscription can predate a run started on a different device.
+  // Only join the exact run that accepted this input, never a replacement.
+  if (!acceptedRun || ws.readyState !== WS_OPEN_STATE || acceptedRun.writer.hasConnection(ws)) return;
+  if (chatRunRegistry.getRun(sessionId) !== acceptedRun) {
+    sendJson(ws, { kind: 'history_refresh_required', sessionId });
+    return;
+  }
+  chatRunRegistry.attachConnection(sessionId, ws);
+  replayRunEvents(ws, sessionId, steerCursor);
 }
 
+function replayRunEvents(ws: WebSocket, sessionId: string, cursor: number): void {
+  const run = chatRunRegistry.getRun(sessionId);
+  if (!run || cursor >= run.lastSeq) return;
+  if (cursor < run.evictedThrough) sendJson(ws, { kind: 'history_refresh_required', sessionId });
+  for (const event of chatRunRegistry.replayEvents(sessionId, cursor)) {
+    // Private question state comes only from explicit subscriptions.
+    if (event.kind !== 'async_question') sendJson(ws, event);
+  }
+}
 
 /**
  * Handles `chat.abort`: cancels the run for one app session and emits the
@@ -825,12 +853,7 @@ function handleChatSubscribe(
     // 0) would duplicate messages the history fetch already returned.
     if (isProcessing) {
       const cursor = run && lastSeq > run.lastSeq ? 0 : lastSeq;
-      if (run && cursor < run.evictedThrough) sendJson(ws, { kind: 'history_refresh_required', sessionId });
-      for (const event of chatRunRegistry.replayEvents(sessionId, cursor)) {
-        // The subscription snapshot already contains authoritative question state.
-        if (event.kind === 'async_question') continue;
-        sendJson(ws, event);
-      }
+      replayRunEvents(ws, sessionId, cursor);
     }
   }
 }

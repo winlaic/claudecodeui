@@ -28,11 +28,12 @@ export function useChatInputDelivery({ draftScopeRef, inputValueRef, setInput, s
     }
     if (outcome === 'accepted') {
       if (input.delivery === 'send') {
-        updatePendingInputs(current => current.filter(candidate => candidate !== input));
         const attachments = input.uploadedAttachments as NonNullable<ChatMessage['files']>;
+        // Keep the pending card until the accepted bubble has been written to the session.
         addMessage({ id: `local_${input.messageId}`, type: 'user', content: input.content,
           timestamp: new Date(), images: attachments.filter(isChatImageAttachment),
           files: attachments.filter(file => !isChatImageAttachment(file)), replacesAnchorId: input.replacesAnchorId }, sessionId);
+        updatePendingInputs(current => current.filter(candidate => candidate !== input));
       } else updatePendingInputs(current => current.map(candidate => candidate === input ? { ...candidate, status: 'accepted' } : candidate));
       return;
     }

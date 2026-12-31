@@ -52,7 +52,7 @@ function assertLightForeground(color: string) {
   expect(channels.every(channel => channel >= 230)).toBe(true);
 }
 
-async function mockComposerTurn(page: Page) {
+async function mockComposerTurn(page: Page, beforeAcceptance?: Promise<void>) {
   let running = false;
   const startedAt = Date.now();
   const sent: Record<string, unknown>[] = [];
@@ -63,11 +63,12 @@ async function mockComposerTurn(page: Page) {
   await page.routeWebSocket(/\/ws\?/, socket => {
     emit = frame => socket.send(JSON.stringify(frame));
     const server = socket.connectToServer();
-    socket.onMessage(message => {
+    socket.onMessage(async message => {
       const frame = JSON.parse(message.toString()) as Record<string, unknown>;
       // Test the real client's submission and UI state without leaving unrelated model questions in later geometry cases.
       if (frame.type === 'chat.send') {
         sent.push(frame); running = true;
+        await beforeAcceptance;
         // A subscription is not an input receipt. Release the queue head before testing steering.
         socket.send(JSON.stringify({ kind: 'chat_input_outcome', sessionId: 'e2e-main',
           messageId: (frame.options as { messageId: string }).messageId, outcome: 'accepted' }));
@@ -181,6 +182,55 @@ test.describe('running composer appearance', () => {
       expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('28px');
     });
   }
+});
+
+test.describe('mobile input delivery', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('child errors and stale heartbeats cannot freeze the next send, steer or reply', async ({ page, context, request }) => {
+    await signIn(request, context);
+    let accept!: () => void;
+    const { sent, emit } = await mockComposerTurn(page, new Promise<void>(resolve => { accept = resolve; }));
+    const sessionId = 'e2e-main';
+    const row = { sessionId, kind: 'text', provider: 'codex', role: 'assistant' };
+    const errors: string[] = [];
+    page.on('console', event => {
+      if (event.text().includes('WebSocket listener error')) errors.push(event.text());
+    });
+    await page.route('**/api/providers/sessions/e2e-main/messages*', route => route.fulfill({ json: {
+      success: true, data: { messages: [{ ...row, id: 'old', content: 'Previous answer', timestamp: '2025-12-01T00:00:00Z' }],
+        total: 1, hasMore: false, historyVersion: 0 },
+    } }));
+    await page.goto('/session/e2e-main');
+    const pane = page.locator('.chat-messages-pane');
+    const editor = page.locator('[data-slot="composer-text-input"]');
+    const cards = page.locator('.composer-pending-card');
+    await expect(pane).toContainText('Previous answer');
+    emit({ kind: 'websocket_pong', nonce: -1 });
+    emit({ kind: 'error', sessionId, parentToolUseId: 'spawn', threadId: 'child', turnId: 'child-turn',
+      content: 'Child failed', seq: 8, historyVersion: 0 });
+    await editor.fill('First prompt');
+    await page.getByRole('button', { name: 'Send', exact: true }).tap();
+    await expect(cards).toContainText('First prompt');
+    accept();
+    await expect(cards).toHaveCount(0);
+    await expect(pane).toContainText('First prompt');
+    const native = { ...row, timestamp: new Date().toISOString(), threadId: 'main', turnId: 'toolbar-test-turn' };
+    emit({ ...native, id: (sent[0].options as { messageId: string }).messageId,
+      role: 'user', nativeItemId: 'native-input', content: 'First prompt' });
+    emit({ ...native, id: 'answer', content: 'Live response' });
+    await expect(pane).toContainText('Live response');
+    await editor.fill('Extra instruction');
+    await page.getByRole('button', { name: 'Steer', exact: true }).tap();
+    await expect.poll(() => sent.length).toBe(2);
+    emit({ ...native, id: sent[1].messageId, role: 'user', content: 'Extra instruction' });
+    emit({ ...native, id: 'next', content: 'Continued response' });
+    await expect(cards).toHaveCount(0);
+    await expect(pane).toContainText('Extra instruction');
+    await expect(pane).toContainText('Continued response');
+    await expect(pane.locator('.transcript-user-bubble')).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('explicit submission follows the transcript tail', () => {

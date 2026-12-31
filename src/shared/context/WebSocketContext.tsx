@@ -169,9 +169,12 @@ const useWebSocketProviderState = (): WebSocketContextType => {
       websocket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data) as ServerEvent;
-          if (data.kind === 'websocket_pong' && data.nonce === pendingHeartbeatRef.current?.nonce) {
-            pendingHeartbeatRef.current = null;
-            lastHeartbeatAtRef.current = Date.now();
+          if (data.kind === 'websocket_pong') {
+            // Late or duplicate acknowledgements are still transport frames.
+            if (pendingHeartbeatRef.current && data.nonce === pendingHeartbeatRef.current.nonce) {
+              pendingHeartbeatRef.current = null;
+              lastHeartbeatAtRef.current = Date.now();
+            }
             return;
           }
           dispatch(data);

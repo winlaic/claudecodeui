@@ -140,6 +140,11 @@ export class ChatSessionWriter {
     this.connections.add(newConnection);
   }
 
+  /** The gateway only replays events to senders that missed the live stream. */
+  hasConnection(connection: RealtimeClientConnection): boolean {
+    return this.connections.has(connection);
+  }
+
   /** Run registry keeps session subscribers attached when queued or idle continuations start a new turn. */
   inheritSubscribers(previous: ChatSessionWriter): void {
     for (const connection of previous.connections) {

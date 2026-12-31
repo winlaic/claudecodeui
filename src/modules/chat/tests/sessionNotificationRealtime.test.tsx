@@ -23,6 +23,7 @@ test('global session notices never enter transcript history or block later user 
   for (const kind of ['session_completed', 'session_questioned', 'session_notification', 'notification_history_changed']) {
     act(() => receive?.({ kind, sessionId: 'session', notificationId: 'notice' }));
   }
+  act(() => receive?.({ kind: 'unknown_control', id: 'also-not-a-row', sessionId: 'session' }));
   let failure: unknown;
   try {
     act(() => receive?.({ kind: 'text', id: 'native-user', role: 'user', content: 'Already delivered', sessionId: 'session', provider: 'codex', timestamp: new Date().toISOString() }));

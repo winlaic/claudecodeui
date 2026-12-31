@@ -9,7 +9,7 @@ import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/datab
 import { handleChatConnection } from '@/modules/websocket/services/chat-websocket.service.js';
 import { chatRunRegistry } from '@/modules/websocket/services/chat-run-registry.service.js';
 import { connectedClients } from '@/modules/websocket/services/websocket-state.service.js';
-import type { AnyRecord } from '@/shared/types.js';
+import type { AnyRecord } from '@/shared/index.js';
 
 const SESSION_ID = 'steer-session';
 const MESSAGE_ID = '0b5c3f8e-6d1a-4c2b-9e7f-1a2b3c4d5e6f';
@@ -33,7 +33,7 @@ type SteerCall = { provider: string; sessionId: string; command: string; options
  * `running` decides whether the session has a chat run in progress.
  */
 async function withGateway(
-  { accepts, running, received = false }: { accepts: boolean; running: boolean; received?: boolean },
+  { accepts, running, received = false, duringSteer }: { accepts: boolean; running: boolean; received?: boolean; duringSteer?: () => void },
   runTest: (context: { socket: ReturnType<typeof createFakeSocket>; steers: SteerCall[]; sends: Array<{ content: string; options: AnyRecord }> }) => Promise<void>,
 ): Promise<void> {
   const previousDatabasePath = process.env.DATABASE_PATH;
@@ -69,6 +69,7 @@ async function withGateway(
           run: async (_provider: string, content: string, options: AnyRecord) => { sends.push({ content, options }); },
           steer: async (provider: string, sessionId: string, command: string, options: AnyRecord) => {
             steers.push({ provider, sessionId, command, options });
+            duringSteer?.();
             return accepts;
           },
         } as never,
@@ -129,6 +130,42 @@ test('chat.steer hands the message to the session\'s provider runtime', async ()
   });
 });
 
+for (const attached of [false, true]) test(`accepted steer streams the echo and reply once (already attached: ${attached})`, async () => {
+  await withGateway({
+    accepts: true, running: true,
+    duringSteer() {
+      // Native runtimes may publish the user item before the steer RPC resolves.
+      chatRunRegistry.getRun(SESSION_ID)!.writer.send({ kind: 'text', role: 'user', id: MESSAGE_ID, content: 'hi' });
+    },
+  }, async ({ socket }) => {
+    const run = chatRunRegistry.getRun(SESSION_ID)!;
+    const original = createFakeSocket();
+    chatRunRegistry.attachConnection(SESSION_ID, original as never);
+    run.writer.send({ kind: 'text', id: 'earlier', content: 'before steer' });
+    if (attached) chatRunRegistry.attachConnection(SESSION_ID, socket as never);
+    socket.emit('message', JSON.stringify({ type: 'chat.steer', sessionId: SESSION_ID, messageId: MESSAGE_ID, content: 'hi' }));
+    await settle();
+    run.writer.send({ kind: 'text', role: 'assistant', id: 'reply', content: 'hello' });
+    assert.deepEqual(socket.frames.filter(frame => frame.kind === 'text').map(frame => frame.id), [MESSAGE_ID, 'reply']);
+    assert.deepEqual(original.frames.map(frame => frame.id), ['earlier', MESSAGE_ID, 'reply']);
+  });
+});
+
+test('a refused steer does not add its sender to the run audience', async () => {
+  await withGateway({
+    accepts: false, running: true,
+    duringSteer() {
+      chatRunRegistry.getRun(SESSION_ID)!.writer.send({ kind: 'text', content: 'during' });
+      throw new Error('refused');
+    },
+  }, async ({ socket }) => {
+    socket.emit('message', JSON.stringify({ type: 'chat.steer', sessionId: SESSION_ID, messageId: MESSAGE_ID, content: 'hi' }));
+    await settle();
+    chatRunRegistry.getRun(SESSION_ID)!.writer.send({ kind: 'text', content: 'later' });
+    assert.deepEqual(socket.frames.map(frame => frame.code), ['STEER_FAILED']);
+  });
+});
+
 test('a steer with no running turn starts an ordinary send using the same message identity', async () => {
   await withGateway({ accepts: true, running: false }, async ({ socket, steers, sends }) => {
     socket.emit('message', JSON.stringify({ type: 'chat.steer', sessionId: SESSION_ID, messageId: MESSAGE_ID, content: 'hi' }));
@@ -152,6 +189,7 @@ test('a rejected steer waits for completion and starts an ordinary send without 
 
     assert.equal(steers.length, 1);
     assert.equal(sends.length, 0);
+    chatRunRegistry.getRun(SESSION_ID)!.writer.send({ kind: 'text', content: 'prior turn' });
     assert.equal(socket.frames.length, 0);
     chatRunRegistry.completeRun(SESSION_ID, { exitCode: 0 });
     await settle();
