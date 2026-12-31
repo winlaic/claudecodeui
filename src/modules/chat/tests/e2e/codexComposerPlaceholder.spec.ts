@@ -20,9 +20,12 @@ for (const width of [390, 820, 1440]) {
     const initialHeight = await editorFrame.evaluate(element => element.getBoundingClientRect().height);
     const initialBodyHeight = await body.evaluate(element => element.getBoundingClientRect().height);
     const text = await input.getAttribute('aria-placeholder');
-    expect(text).toContain('Shift+Enter');
+    expect(text).toBe('Work with Codex');
+    await expect(hint).toHaveCSS('text-align', 'center');
+    await input.press('Tab');
+    await expect(input).not.toBeFocused();
     await expect(hint).toHaveText(text!);
-    const longHint = '输入 / 调用命令，@ 选择文件，或向 Codex 提问… Enter 发送 • Shift+Enter 换行 • Tab 切换模式 • / 斜杠命令'.repeat(20);
+    const longHint = '与 Codex 一起工作'.repeat(60);
     // Change only the displayed hint to exercise arbitrary length without changing composer state.
     await hint.evaluate((element, text) => { element.textContent = text; }, longHint);
     const geometry = await hint.evaluate(element => {
@@ -36,7 +39,7 @@ for (const width of [390, 820, 1440]) {
     expect(geometry.textOverflow).toBe('ellipsis');
     expect(geometry.overflow).toBe('hidden');
     expect(geometry.pointerEvents).toBe('none');
-    expect(geometry.height).toBe(24);
+    expect(geometry.height).toBe(26);
     expect(geometry.scrollWidth).toBeGreaterThan(geometry.width);
     expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
     expect(await body.evaluate(element => element.getBoundingClientRect().height)).toBe(initialBodyHeight);
@@ -47,7 +50,7 @@ for (const width of [390, 820, 1440]) {
     const singleLineHeight = await editorFrame.evaluate(element => element.getBoundingClientRect().height);
     expect(singleLineHeight).toBe(initialHeight);
     await input.fill('第一行输入\n第二行输入');
-    expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
+    expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight + geometry.height);
     const userText = Array.from({ length: 8 }, (_, index) => `第 ${index + 1} 行用户输入，应保留内容并撑高输入框。`).join('\n');
     await input.fill(userText);
     await expect(hint).toHaveCount(0);
@@ -62,6 +65,6 @@ for (const width of [390, 820, 1440]) {
     await page.setViewportSize({ width: 360, height: 1000 });
     await expect(input).toHaveText('');
     expect(await editorFrame.evaluate(element => element.getBoundingClientRect().height)).toBe(initialHeight);
-    expect(await hint.evaluate(element => element.getBoundingClientRect().height)).toBe(24);
+    expect(await hint.evaluate(element => element.getBoundingClientRect().height)).toBe(26);
   });
 }

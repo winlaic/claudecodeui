@@ -30,10 +30,14 @@
   animation-play-state: paused;
 }
 
-.composer-run-glow[data-active='true'] {
+.composer-run-glow[hidden] { display: none; animation: none; }
+
+.composer-run-glow[data-active='true']:not([hidden]) {
   opacity: 1;
   animation-play-state: running;
 }
+
+.composer-run-glow[data-active][data-motion-paused] { animation-play-state: paused; }
 
 .composer-run-glow > span {
   position: absolute;

@@ -182,6 +182,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Pole zprávy",
+      "runGlow": "Duhová záře během práce"
+    },
     "darkMode": {
       "label": "Tmavý režim",
       "description": "Přepínání mezi světlým a tmavým motivem"

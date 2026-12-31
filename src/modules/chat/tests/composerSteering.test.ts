@@ -76,7 +76,6 @@ const render = (initialProps: Partial<Props> = {}) => {
       currentSessionId: SESSION.id ?? null,
       provider: 'claude',
       permissionMode: 'default',
-      cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
       currentProviderModel: 'model-1',
       currentProviderEffort: 'medium',

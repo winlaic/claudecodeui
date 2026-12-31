@@ -156,6 +156,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Casella di testo",
+      "runGlow": "Mostra bagliore multicolore durante il lavoro"
+    },
     "darkMode": {
       "label": "Modalità scura",
       "description": "Alterna tra tema chiaro e scuro"

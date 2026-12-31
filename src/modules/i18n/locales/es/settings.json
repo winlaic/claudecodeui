@@ -182,6 +182,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Cuadro de mensaje",
+      "runGlow": "Mostrar brillo multicolor durante la tarea"
+    },
     "darkMode": {
       "label": "Modo oscuro",
       "description": "Alterna entre el tema claro y el oscuro"

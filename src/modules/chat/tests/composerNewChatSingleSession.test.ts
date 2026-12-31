@@ -60,7 +60,6 @@ const renderComposer = (initialSession: ProjectSession | null, options: { provid
       provider: options.provider ?? 'claude',
       nativeStartupSettings: options.nativeStartupSettings,
       permissionMode: 'default',
-      cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
       currentProviderModel: 'test-model',
       currentProviderEffort: 'medium',

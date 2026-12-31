@@ -151,20 +151,14 @@
     "loading": "Cargando…"
   },
   "input": {
-    "placeholder": "Escribe / para comandos, @ para archivos, o pregúntale lo que quieras a {{provider}}...",
+    "placeholder": "Trabaja con {{provider}}",
     "placeholderDefault": "Escribe tu mensaje...",
     "disabled": "Entrada deshabilitada",
     "attachFiles": "Adjuntar archivos",
     "attachImages": "Adjuntar imágenes",
     "send": "Enviar",
     "stop": "Detener",
-    "hintText": {
-      "ctrlEnter": "Ctrl+Enter para enviar • Shift+Enter para nueva línea • Tab para cambiar de modo • / para comandos",
-      "enter": "Enter para enviar • Shift+Enter para nueva línea • Tab para cambiar de modo • / para comandos",
-      "queue": "Enter para poner en cola tu siguiente mensaje",
-      "appendQueued": "Enter para añadir al mensaje en cola"
-    },
-    "clickToChangeMode": "Haz clic para cambiar el modo de permisos (o pulsa Tab en el campo de texto)",
+    "clickToChangeMode": "Haz clic para cambiar el modo de permisos",
     "showAllCommands": "Mostrar todos los comandos",
     "clearInput": "Limpiar entrada",
     "scrollToBottom": "Ir al final",
@@ -186,7 +180,6 @@
     "loadingModels": "Cargando modelos…",
     "modelMenu": "Seleccionar modelo y esfuerzo de razonamiento",
     "permissionHeading": "¿Cómo se deben aprobar las acciones de {{provider}}?",
-    "permissionCycleHint": "Pulsa Tab en el campo de texto para cambiar de modo",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
     "editing": {
       "title": "Reemplazando un mensaje anterior",

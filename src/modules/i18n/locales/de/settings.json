@@ -156,6 +156,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Eingabefeld",
+      "runGlow": "Regenbogeneffekt während der Arbeit"
+    },
     "darkMode": {
       "label": "Darkmode",
       "description": "Zwischen hellem und dunklem Design wechseln"

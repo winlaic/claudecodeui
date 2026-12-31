@@ -223,6 +223,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Message box",
+      "runGlow": "Show rainbow glow while working"
+    },
     "workspaceViews": {
       "title": "Workspace views",
       "description": "Choose pages shown in the header and mobile menu. Chat is always available. Hidden pages are not disabled.",

@@ -12,6 +12,8 @@ import { readUserPreference } from '@/shared/userSettings';
 export type UiPreferences = {
   showRawParameters: boolean;
   showThinking: boolean;
+  /** Enable the decorative running light for all composers on this account. */
+  composerRunGlow: boolean;
   sendByCtrlEnter: boolean;
   sidebarVisible: boolean;
   keepProjectsExpanded: boolean;
@@ -29,6 +31,7 @@ export type UiPreferencesAction =
 const DEFAULTS: UiPreferences = {
   showRawParameters: false,
   showThinking: true,
+  composerRunGlow: false,
   sendByCtrlEnter: false,
   sidebarVisible: true,
   keepProjectsExpanded: false,

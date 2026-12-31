@@ -155,7 +155,6 @@ const render = (initialProps: Partial<Props> = {}) => {
       currentSessionId: session.id ?? null,
       provider: 'claude',
       permissionMode: 'default',
-      cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
       currentProviderModel: model,
       currentProviderEffort: 'medium',

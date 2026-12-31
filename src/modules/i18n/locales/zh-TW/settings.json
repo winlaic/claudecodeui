@@ -161,6 +161,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "輸入框",
+      "runGlow": "任務執行時顯示彩色光暈"
+    },
     "composerGlass": {
       "title": "輸入框玻璃",
       "blur": "背景模糊半徑",

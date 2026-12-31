@@ -12,6 +12,7 @@
 
 .dark .composer-pending-card[data-failed="true"] { --queue-accent: 0 78% 74%; }
 
+.submission-queue-status [data-motion-paused] { animation-play-state: paused; }
 .submission-queue-status { color: hsl(var(--queue-accent)); }
 
 .submission-queue-header {

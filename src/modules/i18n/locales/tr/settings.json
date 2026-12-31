@@ -182,6 +182,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Mesaj kutusu",
+      "runGlow": "Çalışırken gökkuşağı parıltısı göster"
+    },
     "darkMode": {
       "label": "Koyu Mod",
       "description": "Açık ve koyu temalar arasında geçiş yap"

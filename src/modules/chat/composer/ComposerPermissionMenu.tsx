@@ -122,8 +122,6 @@ function ComposerPermissionMenu({
           disabled, onSelect: () => onSelectPermissionMode(mode),
         };
       }),
-      'separator',
-      { label: t('composer.permissionCycleHint', { defaultValue: 'Press Tab in the message box to switch modes' }), disabled: true },
       ...(hasPending ? [{ label: <small role="status" className="composer-menu-footnote">{t('composer.permissionModeNextTurn')}</small>, disabled: true }] : []),
     ]} />;
 }

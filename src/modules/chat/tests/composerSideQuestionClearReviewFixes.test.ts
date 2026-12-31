@@ -30,7 +30,6 @@ const render = (isConnected: boolean) => {
       currentSessionId: SESSION.id,
       provider: 'claude',
       permissionMode: 'default',
-      cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
       currentProviderModel: 'test-model',
       currentProviderEffort: 'medium',

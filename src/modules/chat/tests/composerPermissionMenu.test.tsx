@@ -200,7 +200,7 @@ test('the trigger and the menu speak the user\'s language', async () => {
     MODES.forEach((mode, index) => {
       assert.ok(rows[index].textContent?.startsWith(frChat.codex.modes[mode]), `${mode} row is in French`);
     });
-    assert.match(getByRole('menu').textContent ?? '', new RegExp(`${frChat.composer.permissionCycleHint}$`));
+    assert.equal(getAllByRole('menuitem').length, MODES.length);
   } finally {
     await act(async () => {
       await i18n.changeLanguage('en');
@@ -208,13 +208,14 @@ test('the trigger and the menu speak the user\'s language', async () => {
   }
 });
 
-test('the menu ends by saying Tab in the message box switches modes', () => {
+test('the permission menu has no obsolete Tab shortcut', () => {
   const { getByRole } = renderMenu('default');
+  assert.doesNotMatch(getByRole('button').title, /Tab/);
   fireEvent.click(getByRole('button'));
 
   const menu = getByRole('menu');
   const selected = menu.querySelector('[data-selected="true"]');
   assert.ok(selected);
   assert.equal(selected.querySelector('svg'), null);
-  assert.match(menu.textContent ?? '', /Press Tab in the message box to switch modes$/);
+  assert.doesNotMatch(menu.textContent ?? '', /Press Tab in the message box to switch modes$/);
 });

@@ -163,20 +163,14 @@
     "loading": "Yükleniyor…"
   },
   "input": {
-    "placeholder": "Komutlar için /, dosyalar için @ yaz ya da {{provider}}'a her şeyi sor...",
+    "placeholder": "{{provider}} ile çalış",
     "placeholderDefault": "Mesajını yaz...",
     "disabled": "Girdi devre dışı",
     "attachFiles": "Dosya ekle",
     "attachImages": "Resim ekle",
     "send": "Gönder",
     "stop": "Durdur",
-    "hintText": {
-      "ctrlEnter": "Göndermek için Ctrl+Enter • Yeni satır için Shift+Enter • Mod değiştirmek için Tab • Slash komutları için /",
-      "enter": "Göndermek için Enter • Yeni satır için Shift+Enter • Mod değiştirmek için Tab • Slash komutları için /",
-      "queue": "Sonraki mesajınızı sıraya almak için Enter",
-      "appendQueued": "Sıradaki mesaja eklemek için Enter"
-    },
-    "clickToChangeMode": "İzin modunu değiştirmek için tıkla (veya girdide Tab tuşuna bas)",
+    "clickToChangeMode": "İzin modunu değiştirmek için tıkla",
     "showAllCommands": "Tüm komutları göster",
     "clearInput": "Girdiyi temizle",
     "scrollToBottom": "En alta git",
@@ -205,7 +199,6 @@
     "loadingModels": "Modeller yükleniyor…",
     "modelMenu": "Model ve düşünme düzeyini seçin",
     "permissionHeading": "{{provider}} eylemleri nasıl onaylansın?",
-    "permissionCycleHint": "Modu değiştirmek için giriş alanında Tab tuşuna bas",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
     "editing": {
       "title": "Önceki bir mesaj değiştiriliyor",

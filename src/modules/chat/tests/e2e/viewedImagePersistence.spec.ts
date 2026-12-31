@@ -70,7 +70,11 @@ for (const width of [390, 1280]) test(`gallery navigates Codex records and repea
     await image.click();
     await expect(page.getByRole('dialog', { name: '查看截图.svg' })).toBeVisible();
     const viewer = page.getByRole('dialog');
-    await expect(viewer.getByText(width === 390 ? '1 / 1' : '3 / 3')).toBeVisible();
+    const earlier = viewer.getByRole('button', { name: 'Previous image' });
+    const later = viewer.getByRole('button', { name: 'Next image' });
+    await expect(earlier).toBeEnabled();
+    await expect(later).toBeDisabled();
+    await expect(viewer.locator('.image-lightbox-pages')).not.toHaveText(/\d+\s*\/\s*\d+/);
     // Allow the opening transform to settle before sending physical touch coordinates.
     await page.waitForTimeout(500);
     const cdp = await context.newCDPSession(page);
@@ -84,17 +88,32 @@ for (const width of [390, 1280]) test(`gallery navigates Codex records and repea
     };
     try {
       await viewer.getByRole('button', { name: 'Zoom in' }).tap();
-      await swipe(-1);
-      await expect(viewer.getByText(width === 390 ? '1 / 1' : '3 / 3')).toBeVisible();
-      await viewer.getByRole('button', { name: 'Fit image' }).tap();
-      await swipe(-1);
-      await expect(viewer.getByText('2 / 3')).toBeVisible();
-      await expect(page.getByRole('dialog', { name: 'gallery.svg' })).toBeVisible();
       await swipe(1);
-      await expect(viewer.getByText('3 / 3')).toBeVisible();
+      await expect(later).toBeDisabled();
+      await viewer.getByRole('button', { name: 'Fit image' }).tap();
+      if (width === 390) {
+        // Hold the earlier page open long enough to inspect the loading indicator.
+        let release!: () => void;
+        const hold = new Promise<void>(resolve => { release = resolve; });
+        await page.route('**/api/providers/sessions/*/messages*', async route => {
+          await hold;
+          await route.continue();
+        }, { times: 1 });
+        try {
+          await swipe(1);
+          const spinner = earlier.locator('.lg-spinner');
+          await expect(spinner).toBeVisible();
+          expect(await spinner.evaluate(node => node.getBoundingClientRect().width)).toBeLessThanOrEqual(20);
+          expect(await spinner.locator('span').first().evaluate(node => node.getBoundingClientRect().width)).toBeLessThan(12);
+        } finally { release(); }
+      } else await swipe(1);
+      await expect(later).toBeEnabled();
+      await expect(page.getByRole('dialog', { name: 'gallery.svg' })).toBeVisible();
+      await swipe(-1);
+      await expect(later).toBeDisabled();
+      await expect(page.getByRole('dialog', { name: '查看截图.svg' })).toBeVisible();
       await viewer.getByRole('button', { name: 'Previous image' }).tap();
       await page.keyboard.press('ArrowLeft');
-      await expect(viewer.getByText('1 / 3')).toBeVisible();
       await expect(viewer.getByRole('button', { name: 'Previous image' })).toBeDisabled();
       await page.keyboard.press('ArrowRight');
       await viewer.getByRole('button', { name: 'Locate in chat' }).tap();
@@ -103,6 +122,8 @@ for (const width of [390, 1280]) test(`gallery navigates Codex records and repea
       await expect(thumbnails.nth(1)).toBeInViewport();
     } finally { await cdp.detach(); }
     await image.click();
+    // Glisse opens the native dialog in an effect. Escape belongs to the page until showModal runs.
+    await expect(viewer).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog', { name: '查看截图.svg' })).toHaveCount(0);
     expect(await readdir(path.join(root, '.cloudcli', 'assets')).catch(() => [])).toEqual(originalAssets);

@@ -5,7 +5,7 @@ import type { TFunction } from 'i18next';
 import { SidebarMenuButton, Spinner } from 'glisse';
 
 import { LLMProviderLogo } from '@/shared/ui';
-import { appPath, cn } from '@/shared/utils';
+import { observeAnimationVisibility, appPath, cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider } from '@/shared/types';
 import { createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
@@ -191,7 +191,7 @@ function SidebarSessionItem({
               }}>
               {sessionView.sessionName}
             </div>
-            <span className="sidebar-session-indicator">{isProcessing ? <Spinner size="sm" className="sidebar-session-spinner" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
+            <span ref={isProcessing ? observeAnimationVisibility : undefined} className="sidebar-session-indicator">{isProcessing ? <Spinner size="sm" className="sidebar-session-spinner" aria-label={t('tooltips.workingGlow', { defaultValue: 'Agent replying' })} /> : compactSessionAge && (
                   <span className="text-[11px] tabular-nums text-muted-foreground">
                     {compactSessionAge}
                   </span>

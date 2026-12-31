@@ -20,7 +20,7 @@ const renderComposer = (steering = false) => {
   const args = {
     selectedProject: { projectId: 'project', displayName: 'Project', fullPath: '/test' },
     selectedSession: { id: 'A' }, currentSessionId: 'A',
-    provider: 'claude' as const, permissionMode: 'default', cyclePermissionMode() {},
+    provider: 'claude' as const, permissionMode: 'default',
     resolvePermissionModeForProvider: () => 'default' as const,
     currentProviderModel: 'test', currentProviderEffort: 'medium', isLoading: true,
     canAbortSession: false, tokenBudget: null, supportsSteering: steering,

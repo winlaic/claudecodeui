@@ -65,6 +65,18 @@ export default function AppearanceSettingsTab({
         </SettingsCard>
       </SettingsSection>
 
+      <SettingsSection title={t('appearanceSettings.composer.title')}>
+        <SettingsCard>
+          <SettingsRow label={t('appearanceSettings.composer.runGlow')}>
+            <SettingsToggle
+              checked={preferences.composerRunGlow}
+              onChange={value => setPreference('composerRunGlow', value)}
+              ariaLabel={t('appearanceSettings.composer.runGlow')}
+            />
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
       <LiquidGlassSettings />
       <WorkspaceViewSettings />
 

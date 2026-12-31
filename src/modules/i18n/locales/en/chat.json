@@ -269,7 +269,7 @@
   },
   "input": {
     "pending": { "label": "Pending send" },
-    "placeholder": "Type / for commands, @ for files, or ask {{provider}} anything...",
+    "placeholder": "Work with {{provider}}",
     "placeholderDefault": "Type your message...",
     "disabled": "Input disabled",
     "attachFiles": "Attach files",
@@ -287,15 +287,7 @@
     "noMentionFiles": "No matching files or folders.",
     "send": "Send",
     "stop": "Stop",
-    "hintText": {
-      "ctrlEnter": "Ctrl+Enter to send • Shift+Enter for new line • Tab to change modes • / for slash commands",
-      "enter": "Enter to send • Shift+Enter for new line • Tab to change modes • / for slash commands",
-      "queue": "Enter to queue your next message",
-      "steer": "Enter to steer • Shift+Enter for new line • Tab to change modes",
-      "ctrlEnterSteer": "Ctrl+Enter to steer • Shift+Enter for new line • Tab to change modes",
-      "appendQueued": "Enter to add to the queued message"
-    },
-    "clickToChangeMode": "Click to change permission mode (or press Tab in input)",
+    "clickToChangeMode": "Click to change permission mode",
     "showAllCommands": "Show all commands",
     "clearInput": "Clear input",
     "scrollToBottom": "Scroll to bottom",

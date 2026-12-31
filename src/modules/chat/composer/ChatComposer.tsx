@@ -149,7 +149,6 @@ type ChatComposerProps = {
   onEditorPaste: (event: ClipboardEvent<HTMLElement>) => void;
   placeholder: string;
   isInputExpanded: boolean;
-  sendByCtrlEnter?: boolean;
 };
 
 /**
@@ -242,7 +241,6 @@ export default function ChatComposer({
   onEditorPaste,
   placeholder,
   isInputExpanded,
-  sendByCtrlEnter,
 }: ChatComposerProps) {
   const { t } = useTranslation('chat');
   const fileDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -299,20 +297,9 @@ export default function ChatComposer({
   const hasPendingPermissions = pendingPermissionRequests.length > 0;
   const isAgentWorking = isLoading && !hasPendingPermissions;
 
-  const hasQueuedDraft = Boolean(queuedDraft);
   const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0 || transcriptComments.length > 0);
   const canQueueDraft = isLoading && hasAnyInput;
   const canSteerDraft = canQueueDraft && supportsSteering && !input.trimStart().startsWith('/');
-  // The empty input should describe the same default action as typing a message.
-  const submitHint = isLoading && supportsSteering && !input.trimStart().startsWith('/')
-    ? t(sendByCtrlEnter ? 'input.hintText.ctrlEnterSteer' : 'input.hintText.steer')
-    : isLoading
-    ? hasQueuedDraft
-      ? t('input.hintText.appendQueued', { defaultValue: 'Enter to add to the queued message' })
-      : t('input.hintText.queue', { defaultValue: 'Enter to queue your next message' })
-    : sendByCtrlEnter
-      ? t('input.hintText.ctrlEnter')
-      : t('input.hintText.enter');
   return (
     <div className="chat-composer-shell relative flex-shrink-0 px-4 pb-3 pt-0 sm:pb-4 md:pb-6">
       {interactiveRequests.length > 0 && (
@@ -508,7 +495,7 @@ export default function ChatComposer({
                 autoFocus={isEditingSentMessage} layoutExpanded={isInputExpanded}
                 mentionPaths={mentionPaths} onChange={onEditorChange} onCursorChange={onEditorCursorChange}
                 onKeyDown={onEditorKeyDown} onPaste={onEditorPaste} onExpandedChange={onInputExpandedChange}
-                placeholder={`${placeholder} ${submitHint}`} />
+                placeholder={placeholder} />
             </PromptInputBody>
             <div data-slot="composer-input-trailing" className="composer-input-trailing">
               <ComposerModelMenu

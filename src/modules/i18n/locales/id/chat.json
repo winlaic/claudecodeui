@@ -134,20 +134,14 @@
     "loading": "Memuat…"
   },
   "input": {
-    "placeholder": "Ketik / untuk perintah, @ untuk file, atau tanyakan apa saja kepada {{provider}}...",
+    "placeholder": "Bekerja bersama {{provider}}",
     "placeholderDefault": "Ketik pesan...",
     "disabled": "Input dinonaktifkan",
     "attachFiles": "Lampirkan file",
     "attachImages": "Lampirkan gambar",
     "send": "Kirim",
     "stop": "Hentikan",
-    "hintText": {
-      "ctrlEnter": "Ctrl+Enter untuk mengirim • Shift+Enter untuk baris baru • Tab untuk mengganti mode • / untuk slash command",
-      "enter": "Enter untuk mengirim • Shift+Enter untuk baris baru • Tab untuk mengganti mode • / untuk slash command",
-      "queue": "Enter untuk mengantrekan pesan berikutnya",
-      "appendQueued": "Enter untuk menambahkan ke pesan yang diantrekan"
-    },
-    "clickToChangeMode": "Klik untuk mengganti mode izin (atau tekan Tab di input)",
+    "clickToChangeMode": "Klik untuk mengganti mode izin",
     "showAllCommands": "Tampilkan semua perintah",
     "clearInput": "Kosongkan input",
     "scrollToBottom": "Gulir ke bawah",
@@ -169,7 +163,6 @@
     "loadingModels": "Memuat model…",
     "modelMenu": "Pilih model dan tingkat penalaran",
     "permissionHeading": "Bagaimana tindakan {{provider}} harus disetujui?",
-    "permissionCycleHint": "Tekan Tab di kolom input untuk mengganti mode",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
     "editing": {
       "title": "Mengganti pesan sebelumnya",

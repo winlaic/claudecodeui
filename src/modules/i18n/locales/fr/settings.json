@@ -156,6 +156,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Zone de saisie",
+      "runGlow": "Halo multicolore pendant le traitement"
+    },
     "darkMode": {
       "label": "Mode sombre",
       "description": "Basculer entre les thèmes clair et sombre"

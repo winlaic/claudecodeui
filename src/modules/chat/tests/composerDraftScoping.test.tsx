@@ -50,7 +50,6 @@ const renderComposer = (selectedSession: ProjectSession | null) => renderHook(
     currentSessionId: session?.id ?? null,
     provider: 'claude',
     permissionMode: 'default',
-    cyclePermissionMode: () => undefined,
     resolvePermissionModeForProvider: () => 'default' as PermissionMode,
     currentProviderModel: 'test-model',
     currentProviderEffort: 'medium',

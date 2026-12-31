@@ -6,6 +6,29 @@ import { twMerge } from 'tailwind-merge';
 import { LIQUID_GLASS_CONTROLS, PLUGIN_TRANSLATION_KEYS } from '@/shared/constants';
 import type { AsyncQuestionMessage, ChatAttachment, LiquidGlassPreferences, NormalizedMessage, NotificationPreferencesState, Plugin, Project, ProjectSession, SlashCommand } from '@/shared/types';
 
+//----------------- ANIMATION VISIBILITY ------------
+
+/** React ref for looping effects. Pause clipped rows, closed drawers and background tabs without polling. */
+export function observeAnimationVisibility(element: Element | null) {
+  if (!element) return;
+  const owner = element.ownerDocument;
+  let visible = typeof IntersectionObserver === 'undefined';
+  const sync = () => element.toggleAttribute('data-motion-paused', !visible || owner.hidden);
+  const observer = visible ? null : new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  });
+  sync();
+  observer?.observe(element);
+  owner.addEventListener('visibilitychange', sync);
+  return () => {
+    observer?.disconnect();
+    owner.removeEventListener('visibilitychange', sync);
+    element.removeAttribute('data-motion-paused');
+  };
+}
+
+// ---------------------------
 //----------------- MENU DISMISSAL ------------
 
 const stopMenuPress = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };

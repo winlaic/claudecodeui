@@ -135,6 +135,8 @@ export function TranscriptImageGallery({ children, containerRef, projectId, view
     return () => cancelAnimationFrame(frame);
   }, [collect, containerRef, current, gallery, loadPage, loadingPage, viewKey]);
 
+  const previous = gallery?.entries[gallery.position - 1];
+  const next = gallery?.entries[gallery.position + 1];
   return <GalleryContext.Provider value={context}>
     {children}
     {gallery && current && <ImageLightbox {...(current.photo ?? { src: current.image?.data, alt, loadVariant })}
@@ -142,8 +144,8 @@ export function TranscriptImageGallery({ children, containerRef, projectId, view
       gallery={{
         index: gallery.position,
         count: gallery.entries.length,
-        previousSrc: gallery.entries[gallery.position - 1]?.photo?.src,
-        nextSrc: gallery.entries[gallery.position + 1]?.photo?.src,
+        previousSrc: previous?.photo?.src ?? previous?.image?.data,
+        nextSrc: next?.photo?.src ?? next?.image?.data,
         hasEarlier: Boolean(loadPage) || gallery.seeking,
         seeking: gallery.seeking,
         onChange: position => setGallery({ ...gallery, position: Math.max(0, position), seeking: position < 0 }),

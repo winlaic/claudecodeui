@@ -118,3 +118,34 @@ for (const width of [1280, 320]) test(`liquid glass appearance updates, persists
     await request.patch(preferencesUrl, { headers, data: { theme: original?.theme ?? 'light', liquidGlassDesktop: original?.liquidGlassDesktop ?? null } });
   }
 });
+
+test('composer glow is opt-in and persists independently of glass presets', async ({ page, context, request }) => {
+  const credentials = { username: 'codex-e2e', password: 'local-browser-fixture-password' };
+  let account = await (await request.post('http://127.0.0.1:3088/api/auth/login', { data: credentials })).json();
+  if (!account.success) account = await (await request.post('http://127.0.0.1:3088/api/auth/register', { data: credentials })).json();
+  const headers = { Authorization: 'Bearer ' + account.token };
+  await request.post('http://127.0.0.1:3088/api/user/complete-onboarding', { headers });
+  await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
+  const url = 'http://127.0.0.1:3088/api/user/preferences';
+  const read = async () => (await (await request.get(url, { headers })).json()).preferences.uiPreferences ?? {};
+  const original = await read();
+  try {
+    await request.patch(url, { headers, data: { uiPreferences: {} } });
+    await page.goto('/session/e2e-main');
+    const glow = page.locator('.composer-run-glow');
+    await expect(glow).toHaveAttribute('hidden', '');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+    await dialog.getByRole('button', { name: 'Appearance', exact: true }).click();
+    const toggle = dialog.getByRole('switch', { name: 'Show rainbow glow while working' });
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(glow.locator('span')).toHaveCount(3);
+    await expect.poll(async () => (await read()).composerRunGlow).toBe(true);
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.reload();
+    await expect(glow.locator('span')).toHaveCount(3);
+  } finally {
+    await request.patch(url, { headers, data: { uiPreferences: original } });
+  }
+});

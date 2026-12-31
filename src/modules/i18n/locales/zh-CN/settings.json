@@ -220,6 +220,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "输入框",
+      "runGlow": "任务运行时显示五彩炫光"
+    },
     "workspaceViews": {
       "title": "工作区页面",
       "description": "选择标题栏和手机菜单中显示的页面。聊天始终显示，隐藏页面不会停用其功能。",

@@ -11,12 +11,29 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
   const gesture = useRef<{ x: number; y: number; distance: number } | null>(null);
   const current = useRef({ scale: 1, x: 0, y: 0 });
   // A second finger cancels paging for the entire gesture, including its one-finger tail.
-  const swipe = useRef<{ x: number; y: number; horizontal: boolean } | null>(null);
-  // Move the full photo with the pointer until it snaps back or changes page.
-  const [offset, setOffset] = useState(0);
+  const swipe = useRef<{ x: number; y: number; horizontal: boolean; lastX: number; lastTime: number; velocity: number } | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const previousSource = useRef(source);
+  const offset = useRef(0);
+  const motion = useRef<Animation | null>(null);
   const dragged = useRef(false);
   // Drives the image transform and accessible zoom percentage together.
   const [view, setView] = useState(current.current);
+
+  // Both neighbours move with the current image. Avoid a React render per pointer event.
+  const moveTrack = (x: number) => {
+    offset.current = x;
+    if (trackRef.current) trackRef.current.style.transform = x ? 'translate3d(' + x + 'px,0,0)' : '';
+  };
+  const settle = (from: number) => {
+    motion.current?.cancel();
+    moveTrack(0);
+    if (!from || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    motion.current = trackRef.current?.animate?.(
+      [{ transform: 'translate3d(' + from + 'px,0,0)' }, { transform: 'translate3d(0,0,0)' }],
+      { duration: 220, easing: 'cubic-bezier(.2,.7,.25,1)' },
+    ) ?? null;
+  };
 
   const update = (scale: number, x: number, y: number) => {
     const stage = stageRef.current;
@@ -47,12 +64,13 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
     if (!pointers.current.size) dragged.current = false;
-    pointers.current.set(event.pointerId, point(event));
+    const start = point(event);
+    pointers.current.set(event.pointerId, start);
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = measureGesture();
     swipe.current = gallery && (gallery.count > 1 || gallery.hasEarlier) && pointers.current.size === 1 && current.current.scale === 1
-      ? { ...point(event), horizontal: false } : null;
-    if (!swipe.current) setOffset(0);
+      ? { ...start, horizontal: false, lastX: start.x, lastTime: event.timeStamp, velocity: 0 } : null;
+    if (!swipe.current) settle(offset.current);
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (!pointers.current.has(event.pointerId)) return;
@@ -67,9 +85,14 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
       if (!start.horizontal && Math.hypot(dx, dy) < 8) return;
       dragged.current = true;
       if (start.horizontal || Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (!start.horizontal) motion.current?.cancel();
         start.horizontal = true;
-        const edge = dx < 0 ? gallery.index === 0 && !gallery.hasEarlier : gallery.index === gallery.count - 1;
-        setOffset(edge ? dx * 0.16 : dx);
+        const elapsed = event.timeStamp - start.lastTime;
+        if (elapsed > 0) start.velocity = (nextPoint.x - start.lastX) / elapsed;
+        start.lastTime = event.timeStamp;
+        start.lastX = nextPoint.x;
+        const edge = dx > 0 ? gallery.index === 0 : gallery.index === gallery.count - 1;
+        moveTrack(edge ? dx * 0.18 : dx);
         return;
       }
       swipe.current = null;
@@ -89,20 +112,33 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     if (!pointers.current.delete(event.pointerId)) return;
     const start = swipe.current;
     swipe.current = null;
-    setOffset(0);
+    gesture.current = measureGesture();
     if (event.type === 'pointerup' && start?.horizontal && gallery && current.current.scale === 1) {
       const dx = point(event).x - start.x;
-      const threshold = Math.min(64, event.currentTarget.clientWidth * 0.16);
-      // Swiping left walks back through the conversation.
-      const target = gallery.index + (dx < 0 ? -1 : 1);
-      if (Math.abs(dx) >= threshold && target >= (gallery.hasEarlier ? -1 : 0) && target < gallery.count) gallery.onChange(target);
+      const threshold = Math.min(80, event.currentTarget.clientWidth * 0.2);
+      const flick = Math.abs(dx) >= 24 && event.timeStamp - start.lastTime < 90
+        && Math.sign(dx) * start.velocity > 0.5;
+      // Earlier photos sit to the left and enter from there when dragged right.
+      const target = gallery.index + (dx > 0 ? -1 : 1);
+      if (Math.abs(dx) >= threshold || flick) {
+        if (target >= 0 && target < gallery.count) {
+          gallery.onChange(target);
+          return;
+        }
+        if (target < 0 && gallery.hasEarlier && !gallery.seeking) gallery.onChange(-1);
+      }
     }
-    gesture.current = measureGesture();
+    if (offset.current) settle(offset.current);
   };
 
   useLayoutEffect(() => {
     swipe.current = null;
-    setOffset(0);
+    const before = previousSource.current;
+    previousSource.current = source;
+    // Rebase the track by exactly one viewport, even when a page of history was prepended.
+    if (typeof before === 'number' && typeof source === 'number' && before !== source) {
+      settle(offset.current + Math.sign(source - before) * (stageRef.current?.clientWidth ?? 0));
+    } else moveTrack(0);
     current.current = { scale: 1, x: 0, y: 0 };
     setView(current.current);
     pointers.current.clear();
@@ -129,7 +165,7 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
   }, []);
 
   return {
-    stageRef, imageRef, view, offset, reset, zoom,
+    stageRef, trackRef, imageRef, view, reset, zoom,
     stageProps: {
       onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp, onLostPointerCapture: onPointerUp,
       onDoubleClick: (event: MouseEvent<HTMLDivElement>) => {

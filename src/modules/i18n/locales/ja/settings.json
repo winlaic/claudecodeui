@@ -156,6 +156,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "入力欄",
+      "runGlow": "実行中に虹色の光を表示"
+    },
     "darkMode": {
       "label": "ダークモード",
       "description": "ライトテーマとダークテーマを切り替えます"

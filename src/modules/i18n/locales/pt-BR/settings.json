@@ -181,6 +181,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Caixa de mensagem",
+      "runGlow": "Mostrar brilho multicolorido durante a tarefa"
+    },
     "darkMode": {
       "label": "Modo escuro",
       "description": "Alternar entre temas claro e escuro"

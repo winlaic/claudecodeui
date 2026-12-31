@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowDownToLine, CircleAlert, Clock3, Loader2, RotateCw, Unplug, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { observeAnimationVisibility } from '@/shared/utils';
 import type { PendingChatInput } from '@/shared/types';
 import { LiquidGlass, LiquidGlassButton } from '@/shared/ui';
 import { WriterConflictDialog } from '@/modules/chat/modals/WriterConflictDialog';
@@ -38,7 +39,7 @@ export default function PendingInputCard({ input, transitionId, canSubmit = true
     <LiquidGlass variant="regular" ref={motionRef} data-failed={failed} data-status={input.status} className="pending-interaction-card composer-pending-card chat-content-width">
       <div className="async-question-card-header submission-queue-header">
         <div className="submission-queue-status flex min-w-0 flex-1 items-center gap-2">
-            {['sending', 'restoring', 'discarding'].includes(input.status) && <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden />}
+            {['sending', 'restoring', 'discarding'].includes(input.status) && <Loader2 ref={observeAnimationVisibility} className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden />}
             {!['sending', 'restoring', 'discarding'].includes(input.status) && (failed ? <CircleAlert className="h-4 w-4 shrink-0" aria-hidden /> : <Clock3 className="h-4 w-4 shrink-0" aria-hidden />)}
             <span className="text-xs font-medium text-foreground">{t('submissionQueue.' + status)}</span>
         </div>

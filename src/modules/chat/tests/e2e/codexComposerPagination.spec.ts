@@ -88,16 +88,39 @@ async function mockComposerTurn(page: Page) {
 
 test.describe('running composer appearance', () => {
   test.use({ hasTouch: true, isMobile: true });
+  test('the default composer skips the glow and only visible sidebar indicators animate', async ({ page, context, request }) => {
+    await signIn(request, context);
+    await mockComposerTurn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/user/preferences', route => route.fulfill({ json: { preferences: {} } }));
+    await page.goto('/session/e2e-main');
+    await page.locator('[data-slot="composer-text-input"]').fill('Check hidden animations');
+    await page.getByRole('button', { name: 'Send', exact: true }).tap();
+    const glow = page.locator('.composer-run-glow');
+    await expect(glow).toHaveAttribute('data-active', 'true');
+    await expect(glow).toBeHidden();
+    await expect(glow.locator('span')).toHaveCount(0);
+    const spoke = page.locator('.sidebar-session-spinner > span').first();
+    await expect(spoke).toHaveCSS('animation-play-state', 'paused');
+    await page.getByRole('button', { name: 'Open menu', exact: true }).tap();
+    await expect(spoke).toHaveCSS('animation-play-state', 'running');
+    await page.getByRole('button', { name: 'Close sidebar', exact: true }).tap({ position: { x: 380, y: 200 } });
+    await expect(spoke).toHaveCSS('animation-play-state', 'paused');
+  });
+
   for (const viewport of [{ width: 360, height: 780 }, { width: 820, height: 1180 }, { width: 1440, height: 900 }]) {
     for (const theme of ['light', 'dark'] as const) test(`running composer keeps its silhouette at ${viewport.width}px in ${theme}`, async ({ page, context, request }) => {
       await signIn(request, context);
       await mockComposerTurn(page);
       await page.setViewportSize(viewport);
       await page.emulateMedia({ colorScheme: theme });
+      await page.route('**/api/user/preferences', route => route.fulfill({
+        json: { preferences: { theme, uiPreferences: { composerRunGlow: true } } },
+      }));
       await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
       await page.goto('/session/e2e-main');
       const composer = page.locator('[data-slot="composer-text-input"]');
-      const form = page.locator('.liquid-input');
+      const form = page.locator('.composer-editor-surface');
       await expect(composer).toBeVisible();
       await composer.fill('Keep the composer shape while the agent works');
       await page.getByRole('button', { name: 'Send', exact: true }).tap();
@@ -109,14 +132,14 @@ test.describe('running composer appearance', () => {
           bounds: element.getBoundingClientRect().toJSON() };
       });
       console.log(JSON.stringify({ event: 'running-composer-appearance', viewport, theme, appearance }));
-      expect(appearance.corners).toEqual(['20px', '20px', '20px', '20px']);
+      expect(appearance.corners).toEqual(['28px', '28px', '28px', '28px']);
       await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
       const glow = page.locator('.composer-run-glow');
       await expect(glow).toHaveAttribute('data-active', 'true');
       await expect.poll(() => glow.evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.99);
       const canvas = await glow.evaluate(element => {
         const rect = element.getBoundingClientRect();
-        const form = element.parentElement!.querySelector('.liquid-input')!.getBoundingClientRect();
+        const form = element.parentElement!.getBoundingClientRect();
         return { expansion: [form.left - rect.left, form.top - rect.top, rect.right - form.right, rect.bottom - form.bottom],
           padding: getComputedStyle(element).padding, mask: getComputedStyle(element).maskComposite };
       });
@@ -146,13 +169,13 @@ test.describe('running composer appearance', () => {
       expect(material.animation).toBe('running');
       expect(material.angleAfter).not.toBe(material.angleBefore);
       await composer.focus();
-      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('20px');
+      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('28px');
       await page.emulateMedia({ reducedMotion: 'reduce' });
       expect(await glow.evaluate(element => getComputedStyle(element).animationName)).toBe('none');
       await page.getByRole('button', { name: 'Stop', exact: true }).tap();
       await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
       await expect(glow).toHaveAttribute('data-active', 'false');
-      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('20px');
+      expect(await form.evaluate(element => getComputedStyle(element).borderTopRightRadius)).toBe('28px');
     });
   }
 });

@@ -37,7 +37,6 @@ const render = (provider: LLMProvider = 'claude') => {
       currentSessionId: SESSION.id,
       provider,
       permissionMode: 'default',
-      cyclePermissionMode: () => undefined,
       resolvePermissionModeForProvider: () => 'default' as PermissionMode,
       currentProviderModel: 'test-model',
       currentProviderEffort: 'medium',

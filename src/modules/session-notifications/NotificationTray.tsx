@@ -64,7 +64,10 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
   useEffect(() => {
     if (!open) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // A focused modal owns Escape even if notifications are expanded behind it.
+      if (document.querySelector('dialog[open]') ||
+          (event.target instanceof Element && event.target.closest('[role="dialog"][aria-modal="true"]'))) return;
       event.preventDefault(); event.stopPropagation(); dismiss();
       root.current?.querySelectorAll<HTMLButtonElement>('[data-notification-trigger]').forEach(button => {
         if (button.checkVisibility?.() ?? true) button.focus({ preventScroll: true });

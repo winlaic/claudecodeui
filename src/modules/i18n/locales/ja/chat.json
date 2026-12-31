@@ -118,19 +118,14 @@
     "technicalDetails": "技術的な詳細"
   },
   "input": {
-    "placeholder": "/ でコマンド、@ でファイル指定、または {{provider}} に何でも聞いてください...",
+    "placeholder": "{{provider}} と一緒に作業する",
     "placeholderDefault": "メッセージを入力...",
     "disabled": "入力無効",
     "attachFiles": "ファイルを添付",
     "attachImages": "画像を添付",
     "send": "送信",
     "stop": "停止",
-    "hintText": {
-      "ctrlEnter": "Ctrl+Enterで送信 • Shift+Enterで改行 • Tabでモード切替 • / でスラッシュコマンド",
-      "enter": "Enterで送信 • Shift+Enterで改行 • Tabでモード切替 • / でスラッシュコマンド",
-      "appendQueued": "Enterでキュー内のメッセージに追加"
-    },
-    "clickToChangeMode": "クリックで権限モードを変更（または入力欄でTab）",
+    "clickToChangeMode": "クリックで権限モードを変更",
     "showAllCommands": "すべてのコマンドを表示",
     "queue": {
       "append": "キュー内のメッセージに追加",
@@ -236,7 +231,6 @@
   },
   "composer": {
     "permissionHeading": "{{provider}} の操作をどのように承認しますか？",
-    "permissionCycleHint": "入力欄でTabを押すとモードを切り替えられます",
     "permissionTriggerLabel": "{{mode}}：{{heading}}",
     "editing": {
       "title": "以前のメッセージを置き換えています",

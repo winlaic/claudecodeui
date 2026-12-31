@@ -185,6 +185,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "입력창",
+      "runGlow": "작업 중 무지개 빛 효과 표시"
+    },
     "darkMode": {
       "label": "다크 모드",
       "description": "라이트/다크 테마 전환"

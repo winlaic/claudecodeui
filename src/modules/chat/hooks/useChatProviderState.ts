@@ -857,15 +857,6 @@ export function useChatProviderState({
     return trackSessionSave(target.sessionId, 'permissionMode', save);
   }, [clearProjectSelectionField, isComposerTarget, provider, trackSessionSave]);
 
-  const cyclePermissionMode = useCallback(() => {
-    const modes = getPermissionModesForProvider(provider);
-
-    const currentIndex = modes.indexOf(permissionMode);
-    const nextIndex = (currentIndex + 1) % modes.length;
-    selectPermissionMode(modes[nextIndex]);
-  }, [permissionMode, provider, getPermissionModesForProvider, selectPermissionMode]);
-
-
   useEffect(() => {
     const requestId = sessionSelectionLoadRequestIdRef.current + 1;
     sessionSelectionLoadRequestIdRef.current = requestId;
@@ -1309,7 +1300,6 @@ export function useChatProviderState({
     setPendingPermissionRequests,
     availablePermissionModes,
     selectPermissionMode,
-    cyclePermissionMode,
     providerModelCatalog,
     providerModelsLoading,
     refreshProviderModels: () => loadProviderModels(true, provider),

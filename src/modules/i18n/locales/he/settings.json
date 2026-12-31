@@ -182,6 +182,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "תיבת הודעה",
+      "runGlow": "הצגת הילה צבעונית בזמן העבודה"
+    },
     "darkMode": {
       "label": "מצב כהה",
       "description": "מעבר בין ערכת נושא בהירה לכהה"

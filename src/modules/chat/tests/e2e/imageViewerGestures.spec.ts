@@ -11,6 +11,13 @@ for (const width of [320, 390, 820, 1280]) test(`image viewer supports touch zoo
   await context.addInitScript(token => localStorage.setItem('auth-token', token), account.token);
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
   await page.setViewportSize({ width, height: 900 });
+  if (width === 390) {
+    await page.route('**/api/notifications/history**', route => route.fulfill({ json: { success: true, data: {
+      notifications: [{ sequence: 1, id: 'notice', sessionId: 'e2e-main', provider: 'codex',
+        projectName: 'Project', sessionName: 'Task', event: 'finished', createdAt: new Date().toISOString() }],
+      total: 1, hasMore: false,
+    } } }));
+  }
   await page.goto('/session/e2e-main');
   await expect(page.locator('[data-slot="composer-text-input"]')).toBeVisible();
   const transfer = await page.evaluateHandle(() => {
@@ -72,7 +79,9 @@ for (const width of [320, 390, 820, 1280]) test(`image viewer supports touch zoo
     await expect(viewer).toHaveCount(0);
     await page.getByRole('button', { name: 'Expand gesture.svg', exact: true }).tap();
     await expect(viewer).toBeVisible();
+    if (width === 390) await expect(page.locator('[data-notification-id="notice"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(viewer).toHaveCount(0);
+    if (width === 390) await expect(page.locator('[data-notification-id="notice"]')).toBeVisible();
   } finally { await cdp.detach(); }
 });

@@ -125,19 +125,14 @@
     "technicalDetails": "Détails techniques"
   },
   "input": {
-    "placeholder": "Tapez / pour les commandes, @ pour les fichiers, ou posez une question à {{provider}}...",
+    "placeholder": "Travailler avec {{provider}}",
     "placeholderDefault": "Tapez votre message...",
     "disabled": "Saisie désactivée",
     "attachFiles": "Joindre des fichiers",
     "attachImages": "Joindre des images",
     "send": "Envoyer",
     "stop": "Arrêter",
-    "hintText": {
-      "ctrlEnter": "Ctrl+Entrée pour envoyer • Maj+Entrée pour nouvelle ligne • Tab pour changer de mode • / pour les commandes slash",
-      "enter": "Entrée pour envoyer • Maj+Entrée pour nouvelle ligne • Tab pour changer de mode • / pour les commandes slash",
-      "appendQueued": "Entrée pour ajouter au message en file d'attente"
-    },
-    "clickToChangeMode": "Cliquez pour changer le mode de permission (ou appuyez sur Tab dans la saisie)",
+    "clickToChangeMode": "Cliquez pour changer le mode de permission",
     "showAllCommands": "Afficher toutes les commandes",
     "clearInput": "Effacer la saisie",
     "scrollToBottom": "Défiler vers le bas",
@@ -257,7 +252,6 @@
   },
   "composer": {
     "permissionHeading": "Comment approuver les actions de {{provider}} ?",
-    "permissionCycleHint": "Appuyez sur Tab dans la zone de saisie pour changer de mode",
     "permissionTriggerLabel": "{{mode}} : {{heading}}",
     "editing": {
       "title": "Remplacement d’un message précédent",

@@ -160,20 +160,14 @@
     "loading": "Načítání…"
   },
   "input": {
-    "placeholder": "Napište / pro příkazy, @ pro soubory nebo dotaz, na který odpoví {{provider}}...",
+    "placeholder": "Pracujte s {{provider}}",
     "placeholderDefault": "Napište zprávu...",
     "disabled": "Vstup je vypnutý",
     "attachFiles": "Přiložit soubory",
     "attachImages": "Přiložit obrázky",
     "send": "Odeslat",
     "stop": "Zastavit",
-    "hintText": {
-      "ctrlEnter": "Ctrl+Enter pro odeslání • Shift+Enter pro nový řádek • Tab pro změnu režimu • / pro příkazy s lomítkem",
-      "enter": "Enter pro odeslání • Shift+Enter pro nový řádek • Tab pro změnu režimu • / pro příkazy s lomítkem",
-      "queue": "Enter pro zařazení další zprávy do fronty",
-      "appendQueued": "Enter pro přidání ke zprávě ve frontě"
-    },
-    "clickToChangeMode": "Kliknutím změníte režim oprávnění (nebo stiskněte Tab ve vstupním poli)",
+    "clickToChangeMode": "Kliknutím změníte režim oprávnění",
     "showAllCommands": "Zobrazit všechny příkazy",
     "clearInput": "Vymazat vstup",
     "scrollToBottom": "Posunout na konec",
@@ -195,7 +189,6 @@
     "loadingModels": "Načítání modelů…",
     "modelMenu": "Vyberte model a úroveň uvažování",
     "permissionHeading": "Jak schvalovat akce, které provádí {{provider}}?",
-    "permissionCycleHint": "Režim přepnete klávesou Tab ve vstupním poli",
     "permissionTriggerLabel": "{{mode}}: {{heading}}",
     "editing": {
       "title": "Nahrazení dřívější zprávy",

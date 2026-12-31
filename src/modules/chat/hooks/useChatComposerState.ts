@@ -45,7 +45,6 @@ type UseChatComposerStateArgs = {
   newSessionTrigger?: number;
   provider: LLMProvider;
   permissionMode: PermissionMode | string;
-  cyclePermissionMode: () => void;
   resolvePermissionModeForProvider: (provider: LLMProvider, requestedMode: PermissionMode | string) => PermissionMode;
   /**
    * Model every send and command carries: the open session's model when there
@@ -230,7 +229,6 @@ export function useChatComposerState({
   newSessionTrigger,
   provider,
   permissionMode,
-  cyclePermissionMode,
   resolvePermissionModeForProvider,
   currentProviderModel,
   currentProviderEffort,
@@ -1533,12 +1531,6 @@ export function useChatComposerState({
         return;
       }
 
-      if (event.key === 'Tab' && !showFileDropdown && !showCommandMenu) {
-        event.preventDefault();
-        cyclePermissionMode();
-        return;
-      }
-
       if (event.key === 'Enter') {
         if ((event.ctrlKey || event.metaKey) && !event.shiftKey) {
           event.preventDefault();
@@ -1560,15 +1552,12 @@ export function useChatComposerState({
     },
     [
       askSideQuestionAndClear,
-      cyclePermissionMode,
       handleCommandMenuKeyDown,
       handleFileMentionsKeyDown,
       handleHistoryKeyDown,
       handleSubmit,
       sendByCtrlEnter,
       sessionKey,
-      showCommandMenu,
-      showFileDropdown,
     ],
   );
 

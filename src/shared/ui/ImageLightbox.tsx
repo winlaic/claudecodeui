@@ -33,9 +33,7 @@ export function ImageLightbox({ src, alt, onClose, loadVariant, gallery }: {
   const originalRequest = useRef<AbortController | null>(null);
   // Count from the end so a newly prepended previous photo still changes the viewport key.
   const slide = gallery ? gallery.index - gallery.count : undefined;
-  const { stageRef, imageRef, view, offset, reset, zoom, stageProps, wasDragged } = useImageViewport(slide ?? (src || alt), gallery);
-  const adjacent = offset < 0 ? gallery?.previousSrc : gallery?.nextSrc;
-  const previousIndex = useRef(slide);
+  const { stageRef, trackRef, imageRef, view, reset, zoom, stageProps, wasDragged } = useImageViewport(slide ?? (src || alt), gallery);
   const backdropPress = useRef(false);
 
   useEffect(() => {
@@ -50,15 +48,6 @@ export function ImageLightbox({ src, alt, onClose, loadVariant, gallery }: {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [gallery]);
-
-  useLayoutEffect(() => {
-    const before = previousIndex.current;
-    previousIndex.current = slide;
-    if (before === undefined || slide === undefined || before === slide) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-    imageRef.current?.animate?.([{ translate: before > slide ? '20% 0' : '-20% 0', opacity: 0.6 },
-      { translate: '0 0', opacity: 1 }], { duration: 185, easing: 'ease-out' });
-  }, [slide, imageRef]);
 
   useLayoutEffect(() => {
     setDisplaySrc(src);
@@ -118,11 +107,10 @@ export function ImageLightbox({ src, alt, onClose, loadVariant, gallery }: {
 
   return <Modal open onOpenChange={open => { if (!open) onClose(); }} aria-label={alt} data-theme="dark" size="lg" className="image-lightbox">
     <Modal.Header>
-      <Modal.Title>{alt}</Modal.Title>
+      <Modal.Title><span aria-live="polite">{alt}</span></Modal.Title>
       {gallery && (gallery.count > 1 || gallery.hasEarlier) && <div className="image-lightbox-pages" dir="ltr">
         <Button icon={<ChevronLeft />} title={t('chat:misc.previousImage')} aria-label={t('chat:misc.previousImage')}
           loading={gallery.seeking} disabled={gallery.index === 0 && !gallery.hasEarlier} onClick={() => gallery.onChange(gallery.index - 1)} />
-        <span aria-live="polite" aria-atomic="true">{gallery.index + 1} / {gallery.count}</span>
         <Button icon={<ChevronRight />} title={t('chat:misc.nextImage')} aria-label={t('chat:misc.nextImage')}
           disabled={gallery.index === gallery.count - 1} onClick={() => gallery.onChange(gallery.index + 1)} />
       </div>}
@@ -135,14 +123,18 @@ export function ImageLightbox({ src, alt, onClose, loadVariant, gallery }: {
       <div ref={stageRef} className="image-lightbox-stage" {...stageProps}
         onPointerDown={event => { backdropPress.current = event.target === event.currentTarget; stageProps.onPointerDown(event); }}
         onClick={event => { if (backdropPress.current && event.target === event.currentTarget && !wasDragged()) onClose(); }}>
-        {offset !== 0 && adjacent && <img aria-hidden="true" alt="" src={adjacent} draggable={false}
-          className="image-lightbox-adjacent" style={{ left: `calc(${offset < 0 ? 150 : -50}% + ${offset}px)` }} />}
-        {displaySrc && !failed ? <img key={slide} ref={imageRef} src={displaySrc} alt={alt} draggable={false}
-          onError={() => setFailed(true)} data-glisse-backdrop=""
-          style={{ translate: `${offset}px 0`, transition: offset ? undefined : 'translate 160ms ease-out', transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
-          : <div className="image-lightbox-status" role="status">
-            {failed ? <><ImageOff aria-hidden /><p>{t('chat:tools.notices.imageUnavailable')}</p></> : <Spinner aria-label={t('common:status.loading')} />}
-          </div>}
+        <div className="image-lightbox-track" ref={trackRef}>
+          {view.scale === 1 && gallery?.previousSrc && <img aria-hidden="true" alt="" src={gallery.previousSrc} draggable={false}
+            className="image-lightbox-adjacent image-lightbox-previous" />}
+          {view.scale === 1 && gallery?.nextSrc && <img aria-hidden="true" alt="" src={gallery.nextSrc} draggable={false}
+            className="image-lightbox-adjacent image-lightbox-next" />}
+          {displaySrc && !failed ? <img key={slide} ref={imageRef} src={displaySrc} alt={alt} draggable={false}
+            onError={() => setFailed(true)} data-glisse-backdrop=""
+            style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }} />
+            : <div className="image-lightbox-status" role="status">
+              {failed ? <><ImageOff aria-hidden /><p>{t('chat:tools.notices.imageUnavailable')}</p></> : <Spinner aria-label={t('common:status.loading')} />}
+            </div>}
+        </div>
       </div>
     </Modal.Body>
     <Modal.Footer>

@@ -194,7 +194,6 @@ function ChatInterface({
     setPendingPermissionRequests,
     availablePermissionModes,
     selectPermissionMode,
-    cyclePermissionMode,
     providerModelCatalog,
     providerModelsLoading,
     refreshProviderModels,
@@ -364,7 +363,6 @@ function ChatInterface({
     newSessionTrigger,
     provider,
     permissionMode,
-    cyclePermissionMode,
     currentProviderModel,
     currentProviderEffort,
     nativeStartupSettings: nativeComposer.startupSettings,
@@ -783,7 +781,6 @@ function ChatInterface({
           onEditorPaste={handlePaste}
           placeholder={t('input.placeholder', { provider: selectedProviderLabel })}
           isInputExpanded={isInputExpanded}
-          sendByCtrlEnter={sendByCtrlEnter}
           supportsSideQuestions={supportsSideQuestions}
         />
       </ScrollOverlayLayout>

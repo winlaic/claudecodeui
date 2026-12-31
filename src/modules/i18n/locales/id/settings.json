@@ -181,6 +181,10 @@
     }
   },
   "appearanceSettings": {
+    "composer": {
+      "title": "Kotak pesan",
+      "runGlow": "Tampilkan cahaya pelangi saat bekerja"
+    },
     "darkMode": {
       "label": "Mode Gelap",
       "description": "Beralih antara tema terang dan gelap"
