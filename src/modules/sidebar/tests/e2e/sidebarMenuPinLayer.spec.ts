@@ -14,6 +14,69 @@ test.beforeEach(async ({ page, request, context }) => {
   await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
 });
 
+test('hidden actions never intercept taps or show through while a pin request is pending', async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/providers/sessions/*/pin', async route => {
+    await pending;
+    await route.abort();
+  });
+  await page.goto('/session/e2e-main');
+  await page.getByRole('button', { name: 'Open menu', exact: true }).tap();
+  const sidebar = page.locator('.sidebar-material');
+  await expect.poll(() => sidebar.evaluate(node => node.getBoundingClientRect().left)).toBe(0);
+  const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-row');
+  const hits = () => row.evaluate(node => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    return [22, width - 66, width - 22].map(dx =>
+      Boolean(document.elementFromPoint(x + dx, y + height / 2)?.closest('.sidebar-session-navigation')));
+  });
+  const pins = sidebar.locator('.sidebar-session-options > .lg-sidebar-menu-action');
+  await expect(pins.first()).toBeEnabled();
+  expect(await hits()).toEqual([true, true, true]);
+  await swipeSession(row, 'pin');
+  expect(await hits()).toEqual([false, true, true]);
+  try {
+    await row.locator('.lg-sidebar-menu-action').tap();
+    await expect(pins.first()).toBeDisabled();
+    await expect(row).not.toHaveAttribute('data-swipe');
+    expect(await pins.count()).toBeGreaterThan(1);
+    for (const pin of await pins.all()) await expect(pin).toHaveCSS('opacity', '0');
+    expect(await hits()).toEqual([true, true, true]);
+  } finally {
+    release();
+  }
+});
+
+test('fast closing keeps the actions masked through release and never switches to pin', async ({ page }) => {
+  await page.goto('/session/e2e-main');
+  await page.getByRole('button', { name: 'Open menu', exact: true }).tap();
+  const sidebar = page.locator('.sidebar-material');
+  await expect.poll(() => sidebar.evaluate(node => node.getBoundingClientRect().left)).toBe(0);
+  const row = sidebar.locator('[data-session-id="e2e-main"] .sidebar-session-row');
+  await swipeSession(row, 'actions');
+  const [violations] = await Promise.all([
+    row.evaluate(node => new Promise<string[]>(resolve => {
+      const options = node.querySelector('.sidebar-session-options')!;
+      const button = options.querySelector('.sidebar-swipe-delete')!;
+      const errors: string[] = [];
+      const sample = () => {
+        const style = getComputedStyle(button);
+        if (getComputedStyle(options).clipPath === 'none' && Number(style.opacity) > 0) errors.push('unmasked');
+        if (node.hasAttribute('data-swiping') && style.pointerEvents !== 'none') errors.push('clickable');
+        if (!node.hasAttribute('data-swipe')) resolve(errors);
+        else requestAnimationFrame(sample);
+      };
+      sample();
+    })),
+    swipeSession(row, 'close'),
+  ]);
+  expect(violations).toEqual([]);
+  await swipeSession(row, 'actions');
+  await swipeSession(row, 'overshoot');
+  await expect(row.locator('.lg-sidebar-menu-action')).toHaveCSS('opacity', '0');
+});
+
 test('touch rows show live activity, keep running sessions safe and confirm deletion of idle sessions', async ({ page }) => {
   await page.route('**/api/providers/sessions/running', route => route.fulfill({ json: { success: true, data: {
     sessions: [{ sessionId: 'e2e-main', provider: 'codex', canInterrupt: true, startedAt: Date.now() - 30_000 }],
@@ -78,7 +141,8 @@ for (const theme of ['light', 'dark']) for (const preset of ['full', 'low']) tes
   await page.screenshot({ path: `tmp/sidebar-pin-layer-${theme}-${preset}.png` });
   // Sample two cycles of the 4px test pattern through the gap between the
   // menu icon and its label, without counting foreground text as leakage.
-  const firstIcon = (await menu.locator('svg').first().boundingBox())!;
+  // Glisse also renders a decorative SVG outside the menu items.
+  const firstIcon = (await menu.getByRole('menuitem').first().locator('svg.lucide').boundingBox())!;
   for (const name of ['Browser fixture', 'Layer conversation 1']) {
     const title = sidebar.locator('.sidebar-session-title').filter({ hasText: name });
     const bounds = (await title.boundingBox())!;

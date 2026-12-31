@@ -10,6 +10,9 @@ export function useSessionSwipe(viewport: RefObject<HTMLElement | null>) {
     const list = viewport.current;
     if (!list) return;
     const touch = window.matchMedia('(hover: none), (pointer: coarse)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // A new drag can interrupt a snap at its current position, even while another row closes.
+    const snaps = new Map<HTMLElement, number>();
     let open: HTMLElement | null = null;
     let drag: {
       row: HTMLElement; id: number; x: number; y: number; start: number;
@@ -28,13 +31,39 @@ export function useSessionSwipe(viewport: RefObject<HTMLElement | null>) {
         row.style.removeProperty('--session-progress');
       }
     };
+    const stopSnap = (row: HTMLElement) => {
+      const frame = snaps.get(row);
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      snaps.delete(row);
+    };
+    // One offset drives the card and the reveal mask through the very last frame.
+    // Only a settled row accepts action taps.
+    const snap = (row: HTMLElement, target: number) => {
+      stopSnap(row);
+      const from = parseFloat(row.style.getPropertyValue('--session-offset')) || 0;
+      const finish = () => {
+        snaps.delete(row);
+        position(row, target);
+        delete row.dataset.swiping;
+      };
+      if (from === target || reducedMotion.matches || !touch.matches) return finish();
+      row.dataset.swiping = '';
+      const startTime = performance.now();
+      const duration = Math.min(200, 100 + Math.abs(target - from) * 2);
+      const tick = (now: number) => {
+        const fraction = Math.max(0, now - startTime) / duration;
+        if (fraction >= 1 || !row.isConnected) return finish();
+        position(row, target + (from - target) * (1 - fraction) ** 3);
+        snaps.set(row, requestAnimationFrame(tick));
+      };
+      snaps.set(row, requestAnimationFrame(tick));
+    };
     const close = () => {
       if (drag) {
-        delete drag.row.dataset.swiping;
-        position(drag.row, 0);
+        if (drag.moving) snap(drag.row, 0);
         drag = null;
       }
-      if (open) position(open, 0);
+      if (open) snap(open, 0);
       open = null;
     };
     const outside = (event: PointerEvent) => {
@@ -46,9 +75,8 @@ export function useSessionSwipe(viewport: RefObject<HTMLElement | null>) {
       const link = (event.target as Element).closest('.sidebar-session-navigation');
       const row = link?.closest<HTMLElement>('.sidebar-session-row');
       if (!row || row.matches('[data-session-selecting=true], [data-session-editing=true], :has([aria-expanded=true])')) return;
-      const initial = parseFloat(row.style.getPropertyValue('--session-offset')) || 0;
       drag = {
-        row, id: event.pointerId, x: event.clientX, y: event.clientY, start: initial, offset: initial, moving: false,
+        row, id: event.pointerId, x: event.clientX, y: event.clientY, start: 0, offset: 0, moving: false,
         left: row.querySelector('.sidebar-swipe-delete') ? 2 * ACTION_WIDTH : ACTION_WIDTH,
         right: row.querySelector('.sidebar-session-options .lg-sidebar-menu-action') ? ACTION_WIDTH : 0,
       };
@@ -64,13 +92,18 @@ export function useSessionSwipe(viewport: RefObject<HTMLElement | null>) {
           return;
         }
         drag.moving = true;
+        stopSnap(drag.row);
+        open = null;
+        drag.start = parseFloat(drag.row.style.getPropertyValue('--session-offset')) || 0;
         if (document.activeElement instanceof HTMLElement && drag.row.contains(document.activeElement)) {
           document.activeElement.blur();
         }
         drag.row.dataset.swiping = '';
         consumed = drag.row;
       }
-      const distance = drag.start + dx;
+      // A fast closing flick must never expose the opposite actions.
+      const distance = drag.start > 0 ? Math.max(0, drag.start + dx)
+        : drag.start < 0 ? Math.min(0, drag.start + dx) : dx;
       const limit = distance > 0 ? drag.right : drag.left;
       // Resist overscroll. A full swipe never performs a destructive action.
       const travel = Math.abs(distance);
@@ -81,11 +114,10 @@ export function useSessionSwipe(viewport: RefObject<HTMLElement | null>) {
       if (!drag || event.pointerId !== drag.id) return;
       const { row, moving, left, right, offset } = drag;
       drag = null;
-      delete row.dataset.swiping;
       if (!moving) return;
       const target = offset > 0 ? right : -left;
       open = Math.abs(offset) >= Math.min(32, Math.abs(target) / 2) ? row : null;
-      position(row, open ? target : 0);
+      snap(row, open ? target : 0);
     };
     const click = (event: MouseEvent) => {
       const target = event.target as Element;
@@ -113,6 +145,14 @@ export function useSessionSwipe(viewport: RefObject<HTMLElement | null>) {
     list.addEventListener('click', click, { capture: true, signal });
     list.addEventListener('scroll', close, { signal });
     touch.addEventListener('change', close, { signal });
-    return () => { events.abort(); close(); };
+    return () => {
+      events.abort();
+      close();
+      for (const row of snaps.keys()) {
+        stopSnap(row);
+        position(row, 0);
+        delete row.dataset.swiping;
+      }
+    };
   }, [viewport]);
 }
