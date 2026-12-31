@@ -58,6 +58,7 @@ self.addEventListener('notificationclick', event => {
   event.notification.close();
   const sessionId = event.notification.data?.sessionId;
   const provider = event.notification.data?.provider || null;
+  const noticeEvent = event.notification.data?.notice?.event;
   const notificationSequence = event.notification.data?.notice?.sequence;
   const noticeId = event.notification.data?.noticeId || event.notification.data?.notice?.id;
   const urlPath = sessionId ? `/session/${encodeURIComponent(sessionId)}` : '/';
@@ -66,7 +67,7 @@ self.addEventListener('notificationclick', event => {
       if (isAppUrl(new URL(client.url))) {
         await client.focus();
         // The UI's React Router owns basename handling; send it the logical route.
-        client.postMessage({ type: 'notification:navigate', sessionId: sessionId || null, provider, urlPath, noticeId, notificationSequence });
+        client.postMessage({ type: 'notification:navigate', sessionId: sessionId || null, provider, urlPath, noticeId, noticeEvent, notificationSequence });
         return;
       }
     }

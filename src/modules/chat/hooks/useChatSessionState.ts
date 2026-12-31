@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -9,6 +9,7 @@ import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
 import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
 import { readCompleteTranscript } from '@/modules/chat/utils/completeTranscriptReader';
+import { NotificationJumpContext } from '@/shared/context/NotificationJumpContext';
 import { api } from '@/shared/api';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
 import { SESSION_MESSAGES_PAGE_SIZE } from '@/modules/chat/utils/sessionMessagePagination';
@@ -526,6 +527,20 @@ export function useChatSessionState({
 
   const handleUserScrollUp = useCallback(() => handleScroll('upward-gesture'), [handleScroll]);
 
+  const notificationJump = useContext(NotificationJumpContext);
+  const jumpToLatest = isActive && notificationJump !== null && notificationJump.sessionId === activeSessionId;
+  // The child scroll boundary has connected the target by this layout phase. Cancel
+  // reading restoration before it requests older history, and follow late layout.
+  useLayoutEffect(() => {
+    if (!jumpToLatest || !scrollContainerRef.current) return;
+    if (searchScrollTimerRef.current) clearTimeout(searchScrollTimerRef.current);
+    searchScrollTimerRef.current = null;
+    searchScrollActiveRef.current = false;
+    setSearchTarget(null);
+    scrollController.followBottom();
+    notificationJump.consume();
+  }, [jumpToLatest, notificationJump, scrollController]);
+
   // A restored message may be outside the cached/rendered tail. Use the existing sequential history API to reach it.
   useLayoutEffect(() => {
     if (!isActive || isLoadingSessionMessages || isLoadingMoreMessages) return;
@@ -725,9 +740,10 @@ export function useChatSessionState({
     isProcessing,
   ]);
 
-  // Search navigation target
-  useEffect(() => {
-    const session = selectedSession as Record<string, unknown> | null;
+  // Consuming a notification must not re-arm a previous search on the same session.
+  const applySearchNavigation = useEffectEvent((selection: ProjectSession | null) => {
+    if (jumpToLatest) return;
+    const session = selection as Record<string, unknown> | null;
     const targetSnippet = session?.__searchTargetSnippet;
     const targetTimestamp = session?.__searchTargetTimestamp;
     if (typeof targetSnippet === 'string' && targetSnippet) {
@@ -740,11 +756,12 @@ export function useChatSessionState({
         timestamp: typeof targetTimestamp === 'string' ? targetTimestamp : undefined,
       });
     }
-  }, [selectedSession]);
+  });
+  useEffect(() => { applySearchNavigation(selectedSession); }, [selectedSession]);
 
   // Scroll to search target
   useEffect(() => {
-    if (!isActive || !searchTarget || chatMessages.length === 0 || isLoadingSessionMessages) return;
+    if (jumpToLatest || !isActive || !searchTarget || chatMessages.length === 0 || isLoadingSessionMessages) return;
 
     const target = searchTarget;
     setSearchTarget(null);
@@ -777,6 +794,7 @@ export function useChatSessionState({
             // Fall through and scroll in current messages
           }
       }
+      if (!searchScrollActiveRef.current) return;
       // Resolve the target against the loaded transcript rather than the DOM.
       // The store is the freshest source here: the `fetchFromServer` above has
       // landed but `chatMessages` is from the render that scheduled this effect.
