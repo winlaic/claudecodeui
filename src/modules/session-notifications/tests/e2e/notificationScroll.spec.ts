@@ -17,8 +17,15 @@ for (const event of ['finished', 'failed'] as const) {
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
     const notice = { id: 'jump', sequence: 32, createdAt: '2026-12-18T04:00:00.000Z',
       sessionId: 'e2e-main', provider: 'codex', projectName: 'Project', sessionName: 'Destination', event };
-    await page.route('**/api/notifications/history**', route => route.fulfill({ json: { success: true,
-      data: route.request().method() === 'DELETE' ? { removed: true } : { notifications: [notice], hasMore: false } } }));
+    // No websocket echo. The clicked tab must consume the occurrence itself.
+    const deleted: string[] = [];
+    await page.route('**/api/notifications/history**', route => {
+      if (route.request().method() === 'DELETE') {
+        deleted.push(new URL(route.request().url()).pathname.split('/').at(-1)!);
+        return route.fulfill({ json: { success: true, data: { removed: true } } });
+      }
+      return route.fulfill({ json: { success: true, data: { notifications: deleted.length ? [] : [notice], hasMore: false } } });
+    });
     const messages = Array.from({ length: 20 }, (_, i) => ({
       id: `line-${i}`, sessionId: 'e2e-main', provider: 'codex', kind: 'text', role: 'assistant',
       content: `Report ${i}\n\n${'Long conversation content. '.repeat(36)}`,
@@ -42,10 +49,26 @@ for (const event of ['finished', 'failed'] as const) {
       await page.locator(`a[href="${prefix}/session/e2e-reverted"]`).click();
       await expect(pane.getByText('Report 19', { exact: true })).toHaveCount(0);
     }
-    await page.locator('[data-notification-id="jump"] .session-notification-open').click();
+    const card = page.locator('[data-notification-id="jump"] .session-notification-open');
+    await expect(card).toBeVisible();
+    if (event === 'failed') {
+      await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+      const sidebar = page.locator('.sidebar-material');
+      await expect.poll(() => sidebar.evaluate(node => node.getBoundingClientRect().left)).toBe(0);
+      const covered = () => card.evaluate(node => {
+        const rect = node.getBoundingClientRect();
+        return Boolean(document.elementFromPoint(rect.left + 50, rect.top + rect.height / 2)?.closest('.sidebar-material'));
+      });
+      await expect.poll(covered).toBe(true);
+      await page.getByRole('button', { name: 'Close sidebar', exact: true }).click({ position: { x: 375, y: 640 } });
+      await expect(sidebar).toBeHidden();
+    }
+    await card.click();
     await expect(page).toHaveURL(new RegExp(`${prefix}/session/e2e-main$`));
     await expect(pane.getByText('Report 19', { exact: true })).toBeVisible();
     await expect.poll(distance).toBeLessThan(2);
+    await expect.poll(() => deleted).toEqual(['32']);
+    await expect(card).toHaveCount(0);
     // The jump is one-shot. Subsequent reading must still be possible.
     await scrollUp();
     if (event === 'finished') {

@@ -25,7 +25,10 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
         const merged = new Map([...keep, ...records].map(item => [item.id, item]));
         const items = [...merged.values()].sort((a, b) => b.sequence - a.sequence);
         if (replace || cursor !== undefined) current.cursor = data.nextCursor;
-        return { items, total: data.total ?? items.length, loading: false, error: null, hasMore: current.cursor !== undefined };
+        // A response sent before a click can still count the dismissed record.
+        const excluded = data.notifications.length - records.length;
+        const total = data.total === undefined ? items.length : Math.max(items.length, data.total - excluded);
+        return { items, total, loading: false, error: null, hasMore: current.cursor !== undefined };
       });
     } catch { if (current.alive && current.epoch === epoch && current.head === head) setState(value => ({ ...value, loading: false, error: 'loadFailed' })); }
   }, []);
@@ -61,14 +64,26 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
       return data.clearedThrough;
     } catch { setState(value => ({ ...value, error: 'clearFailed' })); return null; }
   }, [load]);
+  // Only consume the confirmed occurrence. A socket refresh may already have removed
+  // it, or replaced it with a newer notification for the same session.
+  const confirmRemoval = useCallback((sequence: number) => {
+    const current = control.current;
+    if (!current.alive || current.removed.has(sequence)) return;
+    current.removed.add(sequence);
+    setState(value => {
+      const items = value.items.filter(item => item.sequence !== sequence);
+      if (items.length === value.items.length) return value;
+      return { ...value, items, total: Math.max(0, value.total - 1), error: null };
+    });
+  }, []);
   const remove = useCallback(async (item: SessionNotificationRecord): Promise<boolean> => {
     try {
       const response = await api.notifications.remove(item.sequence);
       if (!response.ok) throw new Error();
-      control.current.epoch++; control.current.removed.add(item.sequence);
-      setState(value => ({ ...value, items: value.items.filter(candidate => candidate.id !== item.id), total: Math.max(0, value.total - 1), error: null }));
+      control.current.epoch++;
+      confirmRemoval(item.sequence);
       await load(); return true;
     } catch { setState(value => ({ ...value, error: 'clearFailed' })); return false; }
-  }, [load]);
-  return { ...state, loadMore, clearAll, remove, refresh: load };
+  }, [confirmRemoval, load]);
+  return { ...state, loadMore, clearAll, remove, confirmRemoval, refresh: load };
 }

@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 import type { NotificationPreferencesState, SessionNotificationNotice, SubscribeServerEvents } from '@/shared/types';
 
 type NotificationActions = { subscribe: SubscribeServerEvents; updatePreferences: (preferences: NotificationPreferencesState) => void;
+  subscribeRemoval: (listener: (sequence: number) => void) => () => void;
   openNotice: (notice: SessionNotificationNotice) => void; autoExpand: boolean; preferencesReady: boolean };
 
 /** This module's provider shares accepted preferences, live subscription and navigation with Settings and NotificationTray. */

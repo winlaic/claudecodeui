@@ -11,6 +11,12 @@ export function useNotificationActivation(onOpen: (notice: SessionNotificationNo
   const { toast, showToast } = useToast();
   // StrictMode and concurrent click delivery share an outstanding deletion for the same occurrence.
   const pending = useRef(new Map<number, Promise<void>>());
+  // Page, worker and direct browser clicks share the same confirmation path, even without a socket echo.
+  const listeners = useRef(new Set<(sequence: number) => void>());
+  const subscribeRemoval = useCallback((listener: (sequence: number) => void) => {
+    listeners.current.add(listener);
+    return () => { listeners.current.delete(listener); };
+  }, []);
   // Preference hydration may rerender the provider after this deep link has already been consumed.
   const consumedLink = useRef<string | null>(null);
   const remove = useCallback((sequence: unknown): Promise<void> => {
@@ -21,6 +27,7 @@ export function useNotificationActivation(onOpen: (notice: SessionNotificationNo
       try {
         const response = await api.notifications.remove(sequence);
         if (!response.ok) throw new Error('Notification removal failed');
+        listeners.current.forEach(listener => listener(sequence));
       } catch {
         showToast(t('notifications.center.clearFailed'), 'error');
       }
@@ -45,5 +52,5 @@ export function useNotificationActivation(onOpen: (notice: SessionNotificationNo
     worker.addEventListener('message', receive);
     return () => worker.removeEventListener('message', receive);
   }, [remove]);
-  return { openNotice, toast };
+  return { openNotice, subscribeRemoval, toast };
 }

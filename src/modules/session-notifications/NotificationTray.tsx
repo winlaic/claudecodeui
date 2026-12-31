@@ -1,6 +1,7 @@
 import { ScrollArea, Spinner } from 'glisse';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { LiquidGlass, LiquidGlassButton } from '@/shared/ui/LiquidGlass';
@@ -19,7 +20,9 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
   const actions = useOptionalSessionNotificationActions();
   const subscribe = actions?.subscribe ?? EMPTY_SUBSCRIPTION;
   const history = useNotificationHistory(subscribe);
-  const loadMore = history.loadMore;
+  const { loadMore, confirmRemoval } = history;
+  const subscribeRemoval = actions?.subscribeRemoval;
+  useEffect(() => subscribeRemoval?.(confirmRemoval), [subscribeRemoval, confirmRemoval]);
   // Manual changes last only for this page load; initial visibility follows the saved preference.
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
   const expanded = manualOpen ?? actions?.autoExpand ?? true;
@@ -33,6 +36,12 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
   // A repeated canonical frame must not replay a card's arrival after reconnecting.
   const seen = useRef(new Set<string>());
   const root = useRef<HTMLDivElement>(null);
+  // Escape the header's backdrop filter while staying in its normal stacking layer below the drawer.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const attachRoot = useCallback((node: HTMLDivElement | null) => {
+    root.current = node;
+    if (node) setHost(node.closest<HTMLElement>('[data-scroll-overlay-header]'));
+  }, []);
   const panel = useRef<HTMLDivElement>(null);
   const loadSentinel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -77,7 +86,6 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
   useLayoutEffect(() => {
     if (!open || !panel.current) return;
     const element = panel.current;
-    if (typeof element.showPopover === 'function' && !element.matches(':popover-open')) element.showPopover();
     const fit = () => {
       const viewport = window.visualViewport;
       const top = viewport?.offsetTop ?? 0;
@@ -185,9 +193,7 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
     resize.observe(scroller);
     return () => { resize.disconnect(); observer.disconnect(); };
   }, [open, history.hasMore, history.loading, history.error, loadMore]);
-  return <div ref={root} className="workspace-notifications" data-notifications-open={open || undefined}>
-    {children({ count: history.total, label: t('notifications.center.title'), open: enabled, onToggle: () => setManualOpen(!expanded) })}
-    {(open || present) && <div ref={panel} id={id} popover="manual" role="region" aria-label={t('notifications.center.title')}
+  const tray = (open || present) && <div ref={panel} id={id} role="region" aria-label={t('notifications.center.title')}
       inert={!open} className="notification-tray" data-closing={!open || undefined}>
       <ScrollArea className="notification-tray-scroll">
         {history.error && <LiquidGlass className="notification-tray-feedback" role="alert">
@@ -204,6 +210,9 @@ export function NotificationTray({ children }: { children: (action: WorkspaceNot
           {history.loading && <div role="status" className="notification-tray-loading"><Spinner size="sm" />{t('notifications.center.loading')}</div>}
         </div>
       </ScrollArea>
-    </div>}
+    </div>;
+  return <div ref={attachRoot} className="workspace-notifications" data-notifications-open={open || undefined}>
+    {children({ count: history.total, label: t('notifications.center.title'), open: enabled, onToggle: () => setManualOpen(!expanded) })}
+    {host ? createPortal(tray, host) : tray}
   </div>;
 }

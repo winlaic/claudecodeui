@@ -34,7 +34,7 @@ afterEach(() => {
 async function mount() {
   const open = vi.fn();
   const view = render(<SessionNotificationsProvider subscribe={subscribe} onOpen={open}>
-    <NotificationTray>{action => <button data-notification-trigger onClick={action.onToggle}>Notices</button>}</NotificationTray>
+    <NotificationTray>{action => <button data-notification-trigger data-count={action.count} onClick={action.onToggle}>Notices</button>}</NotificationTray>
   </SessionNotificationsProvider>);
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(2));
   return { ...view, open };
@@ -48,6 +48,24 @@ test('opening a center card clears it while other notices for the same session r
   if (screen.queryByRole('button', { name: 'Notices' })?.getAttribute('aria-expanded') === 'false') fireEvent.click(screen.getByRole('button', { name: 'Notices' }));
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(1));
   expect(records.map(item => item.sequence)).toEqual([102]);
+});
+
+test('activation updates the tray and badge without an echo and ignores a stale history response', async () => {
+  const view = await mount();
+  const stale = [...records];
+  let finish!: () => void;
+  requests.history.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve({ ok: true, json: async () => ({ data: { notifications: stale, total: 2 } }) });
+  }));
+  await act(async () => emit({ kind: 'notification_history_changed' }));
+  requests.remove.mockResolvedValueOnce({ ok: true });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Project · Conversation 101 · finished' })));
+  expect(view.container.querySelector('[data-notification-id="run-101"]')).toBeNull();
+  expect(view.container.querySelector('[data-notification-id="run-102"]')).not.toBeNull();
+  await act(async () => finish());
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Notices' }).getAttribute('data-count')).toBe('1');
+  expect(requests.remove).toHaveBeenCalledExactlyOnceWith(101);
 });
 
 test('the direct browser notification callback consumes the same durable occurrence', async () => {
