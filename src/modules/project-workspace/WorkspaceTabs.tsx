@@ -97,6 +97,7 @@ export default function WorkspaceTabs({
     const container = root.current;
     if (!element || !container) return;
     const labels = [...element.querySelectorAll<HTMLElement>('[role="radio"] .workspace-view-title')];
+    let previousAvailableWidth: number | undefined;
     const fit = () => {
       const width = Math.ceil(Math.max(...labels.map(label => {
         const range = document.createRange();
@@ -116,11 +117,15 @@ export default function WorkspaceTabs({
       const nextLayout = available >= width * tabs.length + 16 ? 'full'
         : available >= iconWidth * tabs.length + (compactDevice ? 0 : 16) ? 'icons' : compactDevice ? 'collapsed' : 'icons';
       setLayout(nextLayout);
-      if (nextLayout !== 'collapsed') { clearTimeout(closeTimer.current); setOpen(false); }
       const compact = nextLayout === 'icons' || nextLayout === 'collapsed' && width * tabs.length + 16 > expandedAvailable;
       const overflow = compactDevice && nextLayout === 'collapsed';
       setUseMenu(overflow);
-      if (overflow) setOpen(false);
+      // Dismissing the keyboard changes viewport height while the picker is opening.
+      if (available !== previousAvailableWidth || overflow) {
+        clearTimeout(closeTimer.current);
+        setOpen(false);
+      }
+      previousAvailableWidth = available;
       element.toggleAttribute('data-compact', compact);
       const tabWidth = compact ? compactDevice ? iconWidth
         : Math.max(iconWidth, Math.min(40, Math.floor((available - 16) / tabs.length))) : width;

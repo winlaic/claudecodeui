@@ -46,6 +46,31 @@ test('opening the drawer by touch releases the composer without losing the draft
   await expect(editor).toBeFocused();
 });
 
+test('the first tap on the workspace picker survives keyboard dismissal', async ({ page, context, request }) => {
+  await signIn(request, context);
+  await page.route('https://fonts.googleapis.com/**', route => route.fulfill({ contentType: 'text/css', body: '' }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${prefix}/session/e2e-main`);
+  const editor = page.locator('[data-slot="composer-text-input"]');
+  const header = page.locator('header.workspace-header');
+  const picker = header.getByRole('radiogroup', { name: 'Workspace views' });
+  await editor.tap();
+  await page.keyboard.insertText('未发送的草稿');
+  await page.setViewportSize({ width: 390, height: 520 });
+  await expect(editor).toBeFocused();
+  await header.getByRole('button', { name: 'Workspace views: Chat', exact: true }).tap();
+  await expect(editor).not.toBeFocused();
+  await expect(picker).toBeVisible();
+  // The keyboard can restore the available height over several frames.
+  for (const height of [640, 740, 844]) {
+    await page.setViewportSize({ width: 390, height });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+  }
+  await expect(header.locator('.workspace-view-disclosure')).not.toHaveAttribute('data-picker-transition');
+  await picker.getByRole('radio', { name: 'Files', exact: true }).tap();
+  await expect(header.getByRole('button', { name: 'Workspace views: Files', exact: true })).toBeVisible();
+});
+
 for (const viewport of [{ width: 390, height: 900 }, { width: 768, height: 1024 }, { width: 1024, height: 1366 }]) {
   for (const mode of ['visual', 'layout']) test(`workspace header gestures stay put with a ${mode} keyboard at ${viewport.width}x${viewport.height}`, async ({ page, context, request }) => {
     await signIn(request, context);
