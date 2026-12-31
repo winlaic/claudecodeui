@@ -40,7 +40,7 @@
     "retry": "Retry submission",
     "withdraw": "Withdraw to composer",
     "discard": "Discard queued message",
-    "repair": "Try stopping the other writer and resubmit",
+    "sessionInUse": "Session in use",
     "checkReceipt": "Check the original receipt before retrying",
     "waitForReceipt": "Wait until the submission status is confirmed",
     "disconnected": "Disconnected. This message is preserved; retry when the connection returns.",

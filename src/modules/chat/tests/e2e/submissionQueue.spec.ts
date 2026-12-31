@@ -64,10 +64,15 @@ for (const width of [390, 1440]) test(`failed queue heads block following inputs
   }
   expect(feedback!.y).toBeGreaterThanOrEqual(body!.y + body!.height);
   expect(feedback!.x + feedback!.width).toBeLessThanOrEqual(width);
-  const repair = await card(b).getByRole('button', { name: 'Try stopping the other writer and resubmit' }).boundingBox();
-  const reason = await card(b).getByRole('status').boundingBox();
-  expect(repair!.y).toBeGreaterThanOrEqual(reason!.y + reason!.height);
-  expect(repair!.height).toBeGreaterThanOrEqual(40);
+  const inspect = card(b).getByRole('button', { name: 'Session in use' });
+  await expect(inspect).toHaveAttribute('aria-haspopup', 'dialog');
+  await expect(inspect).toHaveAccessibleDescription('Another Codex process is holding this conversation.');
+  const trigger = await inspect.boundingBox();
+  const actions = await card(b).locator('.submission-queue-actions').boundingBox();
+  expect(trigger!.height).toBe(actions!.height);
+  expect(Math.abs(trigger!.y - actions!.y)).toBeLessThan(1);
+  expect(trigger!.x + trigger!.width).toBeLessThanOrEqual(actions!.x);
+  expect(feedback!.height).toBe(actions!.height);
   await page.screenshot({ path: `tmp/submission-queue-${width}.png` });
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(card(b)).toHaveCSS('background-color', /rgba?\(/);

@@ -36,13 +36,20 @@ for (const width of [390, 1440]) test(`writer confirmation preserves a newer dra
   const prompt = `writer_recovery_prompt_${width}`;
   await editor.fill(prompt);
   await editor.press('Enter');
-  await expect(page.getByRole('button', { name: 'Try stopping the other writer and resubmit' })).toBeVisible();
+  const inspect = page.getByRole('button', { name: 'Session in use' });
+  await expect(inspect).toBeVisible();
   const pending = await page.evaluate(() => JSON.parse(localStorage.getItem('cloudcli:pending-inputs') ?? '[]')[0]);
   await editor.fill('keep this newer draft');
-  await page.getByRole('button', { name: 'Try stopping the other writer and resubmit' }).click();
+  await inspect.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('4242');
   await expect(dialog).toContainText('2 conversations');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(confirmations).toBe(0);
+  await expect.poll(() => editor.innerText()).toContain('keep this newer draft');
+  await inspect.press('Enter');
+  await expect(dialog).toContainText('4242');
   const box = await dialog.boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(width);
@@ -58,6 +65,8 @@ for (const width of [390, 1440]) test(`writer confirmation preserves a newer dra
   const sends = rpc.filter(frame => frame.method === 'turn/start' && JSON.stringify(frame.params).includes(prompt));
   expect(sends).toHaveLength(1);
   expect(sends[0].params.clientUserMessageId).toBe(pending.messageId);
-  await editor.press('Escape');
+  // A question or notification may consume Escape. Stop the fixture turn without clearing the newer draft.
+  await page.getByRole('button', { name: 'Steer', exact: true }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Stop', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
 });

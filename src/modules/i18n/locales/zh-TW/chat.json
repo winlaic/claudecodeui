@@ -20,7 +20,7 @@
     "retry": "重試提交",
     "withdraw": "還原到輸入框",
     "discard": "捨棄此佇列項目",
-    "repair": "嘗試結束其他佔用程序後再傳送",
+    "sessionInUse": "對話使用中",
     "checkReceipt": "先核對原請求回執，避免重複提交",
     "waitForReceipt": "等待提交狀態確認後再操作",
     "disconnected": "連線已中斷，訊息已保留。恢復連線後可以重試。",

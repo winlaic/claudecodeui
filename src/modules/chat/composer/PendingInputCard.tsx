@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowDownToLine, CircleAlert, RotateCw, Trash2, Unplug } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ArrowDownToLine, ChevronRight, CircleAlert, LockKeyhole, RotateCw, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { PendingChatInput } from '@/shared/types';
@@ -26,6 +26,7 @@ export default function PendingInputCard({
   onRetryInput, onRestoreInput, onDiscardInput, onRetryWriterConflict,
 }: PendingInputCardProps) {
   const { t } = useTranslation('chat');
+  const reasonId = useId();
   // Writer recovery always requires a separate confirmation for the actual process.
   const [showWriter, setShowWriter] = useState(false);
   const rejected = input.status === 'failed' || input.status === 'blocked';
@@ -35,7 +36,8 @@ export default function PendingInputCard({
   const retry = canSubmit && !input.restoration && onRetryInput ? () => onRetryInput(input) : undefined;
   const restore = editable && onRestoreInput ? () => onRestoreInput(input) : undefined;
   const discard = editable && onDiscardInput ? () => onDiscardInput(input) : undefined;
-  const repair = failed && input.writerThreadId && canSubmit && !input.restoration && onRetryWriterConflict;
+  const occupied = failed && Boolean(input.writerThreadId);
+  const canInspect = occupied && canSubmit && !input.restoration && Boolean(onRetryWriterConflict);
   const status = rejected ? 'failed' : input.status === 'queued' && !canSubmit ? 'waiting' : input.status;
   const retryLabel = t(uncertain ? 'submissionQueue.checkReceipt' : 'submissionQueue.retry');
   return <>
@@ -46,11 +48,19 @@ export default function PendingInputCard({
       onEdit={failed ? undefined : restore} onDelete={failed ? undefined : discard}>
       {(failed || uncertain) && (
         <div className="submission-queue-feedback">
-          <div role="status" className="submission-queue-reason">
-            <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span dir="auto">{failed && input.writerThreadId ? t('submissionQueue.writerOccupied')
+          <div id={reasonId} role="status" className={canInspect ? 'sr-only' : 'submission-queue-reason'}>
+            {!canInspect && <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
+            <span dir="auto">{occupied ? t('submissionQueue.writerOccupied')
               : input.error || t(uncertain ? 'submissionQueue.unknown' : 'submissionQueue.failed')}</span>
           </div>
+          {canInspect && (
+            <LiquidGlassButton type="button" size="md" icon={<LockKeyhole aria-hidden />}
+              aria-haspopup="dialog" aria-expanded={showWriter} aria-describedby={reasonId}
+              title={t('submissionQueue.writerOccupied')} onClick={() => setShowWriter(true)}>
+              {t('submissionQueue.sessionInUse')}
+              <ChevronRight aria-hidden className="opacity-50" />
+            </LiquidGlassButton>
+          )}
           <div className="submission-queue-actions">
             {retry && (uncertain
               ? <LiquidGlassButton type="button" size="md" onClick={retry} aria-label={retryLabel} title={retryLabel}>
@@ -62,12 +72,6 @@ export default function PendingInputCard({
             {discard && <LiquidGlassButton type="button" size="md" icon={<Trash2 />} onClick={discard}
               aria-label={t('submissionQueue.discard')} title={t('submissionQueue.discard')} />}
           </div>
-          {repair && <LiquidGlassButton type="button" variant="glass" destructive size="md"
-            className="submission-queue-repair h-auto min-h-10 max-w-full gap-2 px-3 py-2 text-xs font-medium"
-            onClick={() => setShowWriter(true)}>
-            <Unplug className="shrink-0" aria-hidden />
-            <span className="min-w-0 whitespace-normal break-words leading-5">{t('submissionQueue.repair')}</span>
-          </LiquidGlassButton>}
         </div>
       )}
     </QueuedMessageCard>

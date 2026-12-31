@@ -38,7 +38,7 @@
     "retry": "重试提交",
     "withdraw": "撤回到输入框",
     "discard": "丢弃此队列项",
-    "repair": "尝试结束其他占用后端再发送",
+    "sessionInUse": "会话被占用",
     "checkReceipt": "先核对原请求回执，避免重复提交",
     "waitForReceipt": "等待提交状态确认后再操作",
     "disconnected": "连接已断开，消息已保留。恢复连接后可以重试。",

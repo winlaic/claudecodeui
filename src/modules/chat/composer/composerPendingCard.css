@@ -81,4 +81,3 @@
 .composer-pending-card[data-status="unknown"] .submission-queue-reason { color: var(--queue-warning); }
 .submission-queue-actions { display: flex; gap: 6px; }
 .submission-queue-actions:empty { display: none; }
-.submission-queue-repair.lg-button { height: auto; }
