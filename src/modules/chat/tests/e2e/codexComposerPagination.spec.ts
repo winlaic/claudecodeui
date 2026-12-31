@@ -92,6 +92,54 @@ async function mockComposerTurn(page: Page, beforeAcceptance?: Promise<void>) {
 
 test.describe('running composer appearance', () => {
   test.use({ hasTouch: true, isMobile: true });
+  test('the glass rim reflects new activity once and stays still while text streams', async ({ page, context, request }) => {
+    await signIn(request, context);
+    const { emit } = await mockComposerTurn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/user/preferences', route => route.fulfill({ json: { preferences: {} } }));
+    await page.goto('/session/e2e-main');
+    const editor = page.locator('[data-slot="composer-text-input"]');
+    const light = page.locator('[data-composer-glass] .composer-run-light');
+    const glint = light.locator('span');
+    await editor.fill('Check the glass rim');
+    await expect(light).toHaveCount(0);
+    await page.getByRole('button', { name: 'Send', exact: true }).tap();
+    await expect(light).toBeVisible();
+    await expect(light).toHaveCSS('pointer-events', 'none');
+    await expect(glint).toHaveCSS('animation-name', 'composer-run-glint');
+    await expect(glint).toHaveCSS('animation-iteration-count', '1');
+    const checkPosition = async () => {
+      // Sample both rectangles in one frame, including during composer expansion.
+      const offset = await light.evaluate(el => {
+        const surface = el.closest('.composer-editor-surface')!.getBoundingClientRect();
+        const rim = el.getBoundingClientRect();
+        return { x: (rim.left + rim.right - surface.left - surface.right) / 2, y: rim.top + rim.height / 2 - surface.top };
+      });
+      expect(Math.abs(offset.x)).toBeLessThan(1);
+      expect(Math.abs(offset.y)).toBeLessThanOrEqual(1);
+    };
+    await checkPosition();
+    const initial = await glint.elementHandle();
+    const delta = { kind: 'stream_delta', provider: 'codex', sessionId: 'e2e-main' };
+    emit({ ...delta, content: 'Start of the reply' });
+    await expect(page.locator('.chat-messages-pane')).toContainText('Start of the reply');
+    expect(await glint.evaluate((el, previous) => el === previous, initial)).toBe(false);
+    const first = await glint.elementHandle();
+    await expect.poll(() => light.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+    emit({ ...delta, content: ' and another word' });
+    await expect(page.locator('.chat-messages-pane')).toContainText('another word');
+    await editor.fill('Keep the rim in place\non multiple lines');
+    await expect(page.locator('.composer-input-layout')).toHaveAttribute('data-expanded', 'true');
+    expect(await glint.evaluate((el, previous) => el === previous, first)).toBe(true);
+    await checkPosition();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(light).toBeVisible();
+    await expect(glint).toHaveCSS('animation-name', 'none');
+    await editor.fill('');
+    await page.getByRole('button', { name: 'Stop', exact: true }).tap();
+    await expect(light).toHaveCount(0);
+  });
+
   test('the default composer skips the glow and only visible sidebar indicators animate', async ({ page, context, request }) => {
     await signIn(request, context);
     await mockComposerTurn(page);
@@ -140,6 +188,7 @@ test.describe('running composer appearance', () => {
       await expect(page.locator('.chat-activity-tab')).toHaveCount(0);
       const glow = page.locator('.composer-run-glow');
       await expect(glow).toHaveAttribute('data-active', 'true');
+      await expect(form.locator('.composer-run-light')).toHaveCount(0);
       await expect.poll(() => glow.evaluate(element => Number(getComputedStyle(element).opacity))).toBeGreaterThanOrEqual(0.99);
       const canvas = await glow.evaluate(element => {
         const rect = element.getBoundingClientRect();

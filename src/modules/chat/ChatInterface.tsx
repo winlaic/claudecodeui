@@ -28,6 +28,7 @@ import { useChatProviderState } from '@/modules/chat/hooks/useChatProviderState'
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
 import { useChatResultRead } from '@/modules/chat/hooks/useChatResultRead';
+import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHandlers';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -174,6 +175,7 @@ function ChatInterface({
     sessionStore,
   });
   const codexInteractions = useCodexInteractions(selectedSession?.id ?? currentSessionId);
+  const latestMessage = isProcessing ? chatMessages.at(-1) : undefined;
   const agentRevision = useMemo(() => chatMessages.filter(message => message.subagent?.nativeHistory)
     .map(message => [message.toolId, message.subagent?.status, message.taskStatus?.status].join(':')).join('|'), [chatMessages]);
   const observedUserMessageIds = useMemo(() => getSessionMessages(selectedSession?.id ?? currentSessionId ?? '')
@@ -707,6 +709,7 @@ function ChatInterface({
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}
           activity={sessionActivity}
+          activityKey={latestMessage ? getIntrinsicMessageKey(latestMessage) : null}
           isLoading={isProcessing}
           onAbortSession={handleAbortSession}
           canAbortSession={canAbortSession}

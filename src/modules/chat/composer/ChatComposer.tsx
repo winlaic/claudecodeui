@@ -12,6 +12,7 @@ import { PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
+import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,TranscriptComment } from '@/shared/types';
 import {
   PromptInput,
@@ -54,6 +55,8 @@ type ChatComposerProps = {
   ) => void;
   handleGrantToolPermission: (suggestion: { entry: string; toolName: string }) => { success: boolean };
   activity: SessionActivity | null;
+  /** Stable across text deltas so typing and streaming do not restart the rim animation. */
+  activityKey?: string | null;
   isLoading: boolean;
   onAbortSession: () => void;
   /** Whether the viewed session can currently be interrupted; threaded to the send menu's Stop row, which otherwise looks actionable while `onAbortSession` already no-ops. Defaults to true so existing callers and tests, which never had a non-interruptible turn, keep working. */
@@ -161,6 +164,7 @@ export default function ChatComposer({
   handlePermissionDecision,
   handleGrantToolPermission,
   activity,
+  activityKey,
   isLoading,
   onAbortSession,
   canAbortSession = true,
@@ -293,7 +297,8 @@ export default function ChatComposer({
   const interactiveRequests = pendingPermissionRequests.filter(request => getPermissionPanel(request.toolName));
   const hasQuestionPanel = interactiveRequests.length > 0;
 
-  // Awaiting an answer pauses the running glow; background tasks retain their separate icon.
+  // Awaiting an answer pauses both indicators. Background tasks retain their separate icon.
+  const { composerRunGlow } = useUiPreferences();
   const hasPendingPermissions = pendingPermissionRequests.length > 0;
   const isAgentWorking = isLoading && !hasPendingPermissions;
 
@@ -453,8 +458,8 @@ export default function ChatComposer({
             </PromptInputTools>
           </PromptInputFooter>
           <div className="composer-editor-surface">
-          <ComposerGlassMaterial />
-          <ComposerRunGlow active={isAgentWorking} />
+          <ComposerGlassMaterial showRunLight={isAgentWorking && !composerRunGlow} activityKey={activityKey} />
+          <ComposerRunGlow active={isAgentWorking} enabled={composerRunGlow} />
           {(attachmentRejections.length > 0 || attachedFiles.length > 0 || quotedSelection || transcriptComments.length > 0) && (
             <PromptInputHeader className="flex flex-col gap-2">
               {(quotedSelection || transcriptComments.length > 0) && <div className="flex flex-wrap gap-2">

@@ -13,6 +13,67 @@
   pointer-events: none;
 }
 
+/* The rim stays readable with refraction disabled. Only the reflected light follows the glass shine. */
+.composer-run-light {
+  position: absolute;
+  inset: -1px 0 auto;
+  margin-inline: auto;
+  width: clamp(76px, 26%, 136px);
+  height: 3px;
+  border-radius: 50%;
+  color: var(--lg-fill, #0088ff);
+  background: linear-gradient(90deg, transparent, currentColor 26% 74%, transparent);
+  pointer-events: none;
+}
+
+.composer-run-light::before,
+.composer-run-light::after {
+  content: "";
+  position: absolute;
+  inset: 1px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 10%, white, transparent 90%);
+  opacity: var(--lg-rim-shine, 0.3);
+}
+
+.composer-run-light::after {
+  top: 2px;
+  height: 8px;
+  background: radial-gradient(ellipse 50% 100% at top, currentColor, transparent);
+  opacity: calc(0.12 + var(--lg-rim-shine, 0.3) * 0.28);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .composer-run-light > span {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(100% / 3);
+    background: linear-gradient(90deg, transparent, #dcfaff, transparent);
+    opacity: 0;
+    animation: composer-run-glint 1.1s ease-in-out;
+  }
+
+  .composer-run-light[data-motion-paused] > span {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes composer-run-glint {
+  from { opacity: 0; transform: translateX(0); }
+  30%, 70% { opacity: 1; }
+  to { opacity: 0; transform: translateX(200%); }
+}
+
+@media (forced-colors: active) {
+  .composer-run-light {
+    border: 2px solid Highlight;
+  }
+
+  .composer-run-light > span {
+    display: none;
+  }
+}
+
 .composer-editor-surface > [data-slot="prompt-input-header"],
 .composer-editor-surface > [data-slot="prompt-input-body"],
 .composer-editor-surface > .composer-input-layout {
