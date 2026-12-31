@@ -135,8 +135,7 @@ router.post('/files/:filename/download', async (req, res) => {
   if (asset.status === 'invalid') return res.status(400).json({ error: 'Invalid asset filename' });
   if (asset.status === 'missing') return res.status(404).json({ error: 'Asset not found' });
   const name = typeof req.body?.name === 'string' && req.body.name.length <= 512 ? req.body.name : req.params.filename;
-  res.set('Cache-Control', 'private, no-store');
-  res.json({ downloadId: issueDownload(name, asset.open) });
+  res.json({ downloadId: issueDownload(res, name, asset.open) });
 });
 
 /**

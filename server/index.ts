@@ -129,6 +129,7 @@ createWebSocketServer(server, {
     getPluginPort,
 });
 
+app.locals.applicationPrefix = APPLICATION_PREFIX;
 app.use(createApplicationPrefixMiddleware(APPLICATION_PREFIX));
 
 app.use(cors({ exposedHeaders: ['X-Refreshed-Token', 'X-Auth-Error'] }));
@@ -169,8 +170,7 @@ app.get('/health', (req, res) => {
 // Optional API key validation (if configured)
 app.use('/api', validateApiKey);
 
-// The browser cannot attach a bearer header to a download. This GET accepts only
-// a one-time grant issued by one of the authenticated routes below.
+// Native downloads require a one-time id and its matching HttpOnly cookie.
 app.use('/api/downloads', downloadRoutes);
 
 // Authentication routes (public)

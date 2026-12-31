@@ -132,8 +132,7 @@ export function createFileTreeRouter(
     const projectId = readProjectId(request);
     const metadata = await services.inspectFile(projectId, filePath);
     if (metadata.kind === 'download' && request.query.download === 'true') {
-      response.set('Cache-Control', 'private, no-store');
-      const downloadId = issueDownload(filePath, () => services.openFile(projectId, filePath));
+      const downloadId = issueDownload(response, filePath, () => services.openFile(projectId, filePath));
       response.json({ ...metadata, downloadId });
       return;
     }
