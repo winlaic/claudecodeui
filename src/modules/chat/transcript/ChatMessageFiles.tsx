@@ -1,7 +1,8 @@
 import { DownloadIcon, FileArchiveIcon, FileCodeIcon, FileIcon, FileTextIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { api } from '@/shared/api';
+import { api, readApiJson } from '@/shared/api';
 import type { ChatAttachment } from '@/shared/types';
 
 type ChatMessageFilesProps = {
@@ -25,7 +26,10 @@ const getFileIcon = (file: ChatAttachment) => {
 };
 
 function ChatMessageFile({ file }: { file: ChatAttachment }) {
-  const [isDownloading, setIsDownloading] = useState(false);
+  const { t } = useTranslation('codeEditor');
+  // Only the grant request belongs to this card. The browser manages transfer progress.
+  const [status, setStatus] = useState<'idle' | 'preparing' | 'failed'>('idle');
+  const isDownloading = status === 'preparing';
   const name = file.name || file.path?.split(/[\\/]/).pop() || 'Attached file';
   const FileTypeIcon = getFileIcon(file);
   const size = formatFileSize(file.size);
@@ -35,20 +39,14 @@ function ChatMessageFile({ file }: { file: ChatAttachment }) {
     const storedName = file.path.split(/[\\/]/).pop();
     if (!storedName) return;
 
-    setIsDownloading(true);
+    setStatus('preparing');
     try {
-      const response = await api.assets.file(storedName);
-      if (!response.ok) return;
-      const blobUrl = URL.createObjectURL(await response.blob());
-      const anchor = document.createElement('a');
-      anchor.href = blobUrl;
-      anchor.download = name;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 0);
+      const { downloadId } = await readApiJson<{ downloadId: string }>(await api.assets.prepareDownload(storedName, name));
+      api.startDownload(downloadId, name);
+      setStatus('idle');
     } catch (error) {
       console.error(`Failed to download attachment "${name}":`, error);
-    } finally {
-      setIsDownloading(false);
+      setStatus('failed');
     }
   };
 
@@ -65,7 +63,9 @@ function ChatMessageFile({ file }: { file: ChatAttachment }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium text-foreground" title={name}>{name}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{size || 'File attachment'}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground" aria-live="polite">
+          {status === 'failed' ? t('binaryFile.downloadFailed') : isDownloading ? t('binaryFile.downloading') : size || 'File attachment'}
+        </p>
       </div>
       <DownloadIcon
         className={`h-4 w-4 shrink-0 text-muted-foreground transition-colors group-hover/file:text-foreground ${

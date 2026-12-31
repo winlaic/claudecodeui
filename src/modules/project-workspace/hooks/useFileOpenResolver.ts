@@ -1,7 +1,6 @@
 import { useCallback, useRef } from 'react';
 
 import { api, readApiJson } from '@/shared/api';
-import { downloadBlob } from '@/shared/utils';
 import { getPreviewKind } from '@/modules/code-editor';
 import type { Project } from '@/shared/types';
 
@@ -106,11 +105,12 @@ export function useFileOpenResolver(
     // Diff payloads already contain text; retain their existing comparison behavior.
     if (!projectId || diffInfo) { onFileOpen(path, diffInfo, line); return; }
     try {
-      const metadata = await readApiJson<{ kind: 'text' | 'download' }>(await api.inspectFile(projectId, path));
-      if (metadata.kind === 'download' && !getPreviewKind(path)) {
-        const response = await api.readFileBlob(projectId, path);
-        if (!response.ok) throw new Error(`Download failed (${response.status})`);
-        downloadBlob(await response.blob(), normalize(path).split('/').pop() || 'download');
+      const allowDownload = !getPreviewKind(path);
+      const metadata = await readApiJson<{ kind: 'text' | 'download'; downloadId?: string }>(
+        await api.inspectFile(projectId, path, allowDownload),
+      );
+      if (metadata.kind === 'download' && allowDownload && metadata.downloadId) {
+        api.startDownload(metadata.downloadId, normalize(path).split('/').pop() || 'download');
         return;
       }
       onFileOpen(path, diffInfo, line);

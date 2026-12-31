@@ -7,6 +7,7 @@ import type {
   FileTreeUploadedFile,
 } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
+import { issueDownload } from '@/modules/downloads/index.js';
 import { getImageVariant, type ImageVariant } from '@/modules/assets/index.js';
 
 type FileTreeUploadLimits = {
@@ -128,7 +129,15 @@ export function createFileTreeRouter(
 
   router.get('/projects/:projectId/files/metadata', createRouteHandler(async (request, response) => {
     const filePath = readRequiredString(request.query.path, 'path', 'Invalid file path');
-    response.json(await services.inspectFile(readProjectId(request), filePath));
+    const projectId = readProjectId(request);
+    const metadata = await services.inspectFile(projectId, filePath);
+    if (metadata.kind === 'download' && request.query.download === 'true') {
+      response.set('Cache-Control', 'private, no-store');
+      const downloadId = issueDownload(filePath, () => services.openFile(projectId, filePath));
+      response.json({ ...metadata, downloadId });
+      return;
+    }
+    response.json(metadata);
   }, logger));
 
   router.get('/projects/:projectId/file', createRouteHandler(async (request, response) => {

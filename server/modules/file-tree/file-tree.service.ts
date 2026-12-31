@@ -547,13 +547,11 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
     async openFile(projectId, filePath) {
       const projectRoot = await resolveProjectRoot(projectId);
       const resolvedPath = await resolveReadablePath(projectRoot, filePath);
-      try {
-        await fileSystem.access(resolvedPath);
-      } catch {
-        throw createFileTreeError('File not found', 404, 'FILE_NOT_FOUND');
-      }
+      const metadata = await fileSystem.stat(resolvedPath).catch(() => null);
+      if (!metadata || metadata.isDirectory()) throw createFileTreeError('File not found', 404, 'FILE_NOT_FOUND');
 
       return {
+        size: metadata.size,
         contentType: dependencies.resolveMimeType(resolvedPath),
         stream: fileSystem.createReadStream(resolvedPath),
       };

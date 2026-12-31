@@ -17,15 +17,13 @@ import type { Project } from '@/shared/types';
 
 const getFiles = vi.fn();
 const inspectFile = vi.fn();
-const readFileBlob = vi.fn();
-const downloadBlob = vi.fn();
-vi.mock('@/shared/utils', async (original) => ({ ...await original<Record<string, unknown>>(), downloadBlob: (...args: unknown[]) => downloadBlob(...args) }));
+const startDownload = vi.fn();
 
 vi.mock('@/shared/api', () => ({
   api: {
     getFiles: (...args: unknown[]) => getFiles(...args),
     inspectFile: (...args: unknown[]) => inspectFile(...args),
-    readFileBlob: (...args: unknown[]) => readFileBlob(...args),
+    startDownload: (...args: unknown[]) => startDownload(...args),
   },
   readApiJson: async (response: { json: () => Promise<unknown> }) => response.json(),
 }));
@@ -48,8 +46,7 @@ const tree = [
 const setup = () => {
   getFiles.mockReset();
   inspectFile.mockReset().mockResolvedValue({ json: async () => ({ kind: 'text' }) });
-  downloadBlob.mockClear();
-  readFileBlob.mockReset();
+  startDownload.mockReset();
   getFiles.mockResolvedValue({ ok: true, json: async () => tree });
   const onFileOpen = vi.fn();
   const { result } = renderHook(() => useFileOpenResolver(project, onFileOpen));
@@ -65,14 +62,12 @@ test('an absolute path outside the project is passed through untouched', async (
   assert.equal(getFiles.mock.calls.length, 0);
 });
 
-test.each(['release.apk', 'archive.zip', 'unknown.custom'])('%s downloads exact bytes instead of opening the editor', async (name) => {
+test.each(['release.apk', 'archive.zip', 'unknown.custom'])('%s goes directly to the browser download manager', async (name) => {
   const { resolve, onFileOpen } = setup();
-  const original = new Blob([new Uint8Array([0x50, 0x4b, 0, 1])]);
-  inspectFile.mockResolvedValue({ json: async () => ({ kind: 'download' }) });
-  readFileBlob.mockResolvedValue({ ok: true, blob: async () => original });
+  inspectFile.mockResolvedValue({ json: async () => ({ kind: 'download', downloadId: 'grant' }) });
   resolve(`${ROOT}/${name}`);
-  await waitFor(() => assert.equal(downloadBlob.mock.calls.length, 1));
-  assert.deepEqual(downloadBlob.mock.calls[0], [original, name]);
+  await waitFor(() => assert.deepEqual(startDownload.mock.calls, [['grant', name]]));
+  assert.deepEqual(inspectFile.mock.calls[0], ['p1', `${ROOT}/${name}`, true]);
   assert.equal(onFileOpen.mock.calls.length, 0);
 });
 
@@ -81,7 +76,8 @@ test('PDF remains a native preview even though its content is binary', async () 
   inspectFile.mockResolvedValue({ json: async () => ({ kind: 'download' }) });
   resolve(`${ROOT}/report.pdf`);
   await waitFor(() => assert.equal(onFileOpen.mock.calls.length, 1));
-  assert.equal(downloadBlob.mock.calls.length, 0);
+  assert.equal(startDownload.mock.calls.length, 0);
+  assert.equal(inspectFile.mock.calls[0][2], false);
 });
 
 test('an absolute path inside the project resolves to itself, as before', async () => {

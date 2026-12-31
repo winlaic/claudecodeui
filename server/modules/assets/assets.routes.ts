@@ -2,12 +2,14 @@ import express from 'express';
 import multer from 'multer';
 
 import { createAssetUploadMiddleware } from '@/modules/assets/upload.middleware.js';
+import { issueDownload } from '@/modules/downloads/index.js';
 import {
   buildStoredAttachmentRecords,
   buildStoredImageRecords,
   ensureImageAssetsDir,
   isAllowedImageMimeType,
   openStoredAttachmentAsset,
+  prepareStoredAttachmentAsset,
   readStoredImageAsset,
 } from '@/modules/assets/services/image-assets.service.js';
 import { getImageVariant, type ImageVariant } from '@/modules/assets/services/image-variants.service.js';
@@ -126,6 +128,15 @@ router.get('/images/:filename', async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment');
   }
   res.send(image.content);
+});
+
+router.post('/files/:filename/download', async (req, res) => {
+  const asset = await prepareStoredAttachmentAsset(req.params.filename);
+  if (asset.status === 'invalid') return res.status(400).json({ error: 'Invalid asset filename' });
+  if (asset.status === 'missing') return res.status(404).json({ error: 'Asset not found' });
+  const name = typeof req.body?.name === 'string' && req.body.name.length <= 512 ? req.body.name : req.params.filename;
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ downloadId: issueDownload(name, asset.open) });
 });
 
 /**

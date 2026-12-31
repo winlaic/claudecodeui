@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
+import { PassThrough } from 'node:stream';
 import test from 'node:test';
 
 import express, { type RequestHandler } from 'express';
 import sharp from 'sharp';
 
 import { createFileTreeRouter } from '@/modules/file-tree/file-tree.routes.js';
+import { downloadRoutes } from '@/modules/downloads/index.js';
 import type { FileTreeServices } from '@/shared/types.js';
 
 function createFakeServices(overrides: Partial<FileTreeServices> = {}): FileTreeServices {
@@ -39,6 +41,7 @@ async function withFileTreeServer(
 ): Promise<void> {
   const app = express();
   app.use(express.json());
+  app.use('/api/downloads', downloadRoutes);
   app.use('/api/file-tree', createFileTreeRouter(
     services,
     passUploadRequest,
@@ -58,6 +61,38 @@ async function withFileTreeServer(
     });
   }
 }
+
+test('artifact inspection grants a single native transfer that starts before EOF', async () => {
+  const stream = new PassThrough();
+  let opens = 0;
+  const file = '/build/安装包.apk';
+  const services = createFakeServices({
+    inspectFile: async () => ({ kind: 'download', size: 4, contentType: 'application/octet-stream' }),
+    openFile: async (projectId, filePath) => {
+      assert.deepEqual([projectId, filePath], ['p1', file]);
+      opens++;
+      return { stream, size: 4, contentType: 'application/octet-stream' };
+    },
+  });
+  await withFileTreeServer(services, async base => {
+    const metadata = `${base}/api/file-tree/projects/p1/files/metadata?path=${encodeURIComponent(file)}`;
+    const plain = await (await fetch(metadata)).json() as { downloadId?: string };
+    assert.equal(plain.downloadId, undefined);
+    const { downloadId } = await (await fetch(`${metadata}&download=true`)).json() as { downloadId: string };
+    assert.equal(opens, 0);
+    const url = `${base}/api/downloads/${downloadId}`;
+    stream.write(Buffer.from([80, 75]));
+    const response = await fetch(url, { signal: AbortSignal.timeout(3000) });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-length'), '4');
+    assert.ok(response.headers.get('content-disposition')?.includes(encodeURIComponent('安装包.apk')));
+    assert.match(response.headers.get('cache-control')!, /no-store/);
+    assert.equal((await fetch(url)).status, 404);
+    assert.equal(opens, 1);
+    stream.end(Buffer.from([0, 255]));
+    assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())), [80, 75, 0, 255]);
+  });
+});
 
 test('project files route uses the File Tree API namespace and forwards the project id', async () => {
   const inputs: Parameters<FileTreeServices['listProjectFiles']>[] = [];

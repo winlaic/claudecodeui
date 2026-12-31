@@ -1818,7 +1818,7 @@ export type FileTreeServices = {
   /** Bounded inspection uses the same read-root authorization as original-byte downloads. */
   inspectFile(projectId: string, filePath: string): Promise<{ kind: 'text' | 'download'; size: number; contentType: string }>;
   readTextFile(projectId: string, filePath: string): Promise<{ content: string; path: string; isBinary?: boolean }>;
-  openFile(projectId: string, filePath: string): Promise<{ contentType: string; stream: Readable }>;
+  openFile(projectId: string, filePath: string): Promise<{ contentType: string; size: number; stream: Readable }>;
   readImageFile(projectId: string, filePath: string): Promise<{ content: Buffer; contentType: string; sourceKey: string }>;
   saveTextFile(projectId: string, filePath: string, content: string): Promise<{
     success: true;

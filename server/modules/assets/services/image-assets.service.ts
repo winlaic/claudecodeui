@@ -103,27 +103,50 @@ export function resolveAttachmentAssetFile(filename: string): string | null {
 }
 
 /**
- * Opens one stored chat asset for the assets route without exposing arbitrary
- * filesystem reads. The route translates the lookup status and streams the
- * returned direct-child file to the authenticated client.
+ * Validate an attachment before issuing its download grant. The file stream
+ * is created only when the browser requests the bytes.
  */
-export async function openStoredAttachmentAsset(filename: string) {
+export async function prepareStoredAttachmentAsset(filename: string) {
   const resolved = resolveAttachmentAssetFile(filename);
   if (!resolved) {
     return { status: 'invalid' as const };
   }
 
-  try {
-    await fs.access(resolved);
-  } catch {
+  const metadata = await fs.lstat(resolved).catch(() => null);
+  if (!metadata?.isFile()) {
     return { status: 'missing' as const };
   }
 
   return {
     status: 'found' as const,
     contentType: mime.lookup(resolved) || 'application/octet-stream',
-    stream: fsSync.createReadStream(resolved),
+    open: async () => {
+      // The grant may sit unused for a few seconds. Check the opened file again
+      // before returning bytes so a replacement cannot redirect the download.
+      const handle = await fs.open(resolved, fsSync.constants.O_RDONLY | fsSync.constants.O_NOFOLLOW);
+      try {
+        const current = await handle.stat();
+        if (!current.isFile() || current.dev !== metadata.dev || current.ino !== metadata.ino) {
+          throw new Error('Attachment changed');
+        }
+        return { size: current.size, stream: handle.createReadStream() };
+      } catch (error) {
+        await handle.close();
+        throw error;
+      }
+    },
   };
+}
+
+/** The image and file preview routes need the original stream immediately. */
+export async function openStoredAttachmentAsset(filename: string) {
+  const asset = await prepareStoredAttachmentAsset(filename);
+  if (asset.status !== 'found') return asset;
+  try {
+    return { status: asset.status, contentType: asset.contentType, ...await asset.open() };
+  } catch {
+    return { status: 'missing' as const };
+  }
 }
 
 /** Reads one validated image and includes a source version for derived-memory-cache keys. */

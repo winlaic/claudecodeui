@@ -19,6 +19,7 @@ import { chatRunRegistry, createWebSocketServer } from '@/modules/websocket/inde
 
 import './load-env.js';
 import { normalizeApplicationPrefix } from '@/modules/deployment/index.js';
+import { downloadRoutes } from '@/modules/downloads/index.js';
 import { createApplicationPrefixMiddleware, createWebAppRouter } from '@/modules/web-app/index.js';
 import { getConnectableHost } from '../shared/networkHosts.js';
 import { createGitModule } from './modules/git/index.js';
@@ -167,6 +168,10 @@ app.get('/health', (req, res) => {
 
 // Optional API key validation (if configured)
 app.use('/api', validateApiKey);
+
+// The browser cannot attach a bearer header to a download. This GET accepts only
+// a one-time grant issued by one of the authenticated routes below.
+app.use('/api/downloads', downloadRoutes);
 
 // Authentication routes (public)
 app.use('/api/auth', parsePublicBody, authRoutes);

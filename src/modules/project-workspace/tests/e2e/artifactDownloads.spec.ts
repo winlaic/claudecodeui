@@ -24,8 +24,13 @@ test('assistant artifact links download original binary bytes without opening a 
     const started = page.waitForEvent('download');
     await page.getByRole('link', { name: label, exact: true }).click();
     const download = await started;
+    const source = new URL(download.url());
+    expect(source.origin).toBe(new URL(page.url()).origin);
+    expect(source.pathname).toMatch(/^\/api\/downloads\/[a-f0-9-]+$/);
+    expect(source.search).toBe('');
     expect(download.suggestedFilename()).toBe(name);
     expect(fs.readFileSync((await download.path())!)).toEqual(bytes);
+    expect((await request.get(download.url())).status()).toBe(404);
   }
   expect(textReads).toEqual([]);
   await expect(page.locator('.cm-editor')).toHaveCount(editorsBeforeDownload);

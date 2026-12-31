@@ -371,8 +371,18 @@ export const api = {
   },
 
   // Workspace file tree
-  inspectFile: (projectId: string, filePath: string) =>
-    get(`/api/file-tree/projects/${projectId}/files/metadata${query({ path: filePath })}`),
+  inspectFile: (projectId: string, filePath: string, download = false) =>
+    get(`/api/file-tree/projects/${projectId}/files/metadata${query({ path: filePath, download })}`),
+  // Native downloads cannot set Authorization. Only put the single-use grant in the URL.
+  startDownload: (downloadId: string, name: string) => {
+    const link = document.createElement('a');
+    link.href = appPath(`/api/downloads/${encodeURIComponent(downloadId)}`);
+    link.download = name;
+    link.referrerPolicy = 'no-referrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  },
   readFile: (projectId: string, filePath: string) =>
     get(`/api/file-tree/projects/${projectId}/file${query({ filePath })}`),
   // Raw bytes for a workspace file. The endpoint requires the auth header, so
@@ -586,6 +596,8 @@ export const api = {
         body: formData,
       }),
     file: (storedName: string) => get(`/api/assets/files/${encodeURIComponent(storedName)}`),
+    prepareDownload: (storedName: string, name: string) =>
+      post(`/api/assets/files/${encodeURIComponent(storedName)}/download`, { name }),
     image: (filename: string, options: ApiRequestOptions = {}, variant: ImageVariant = 'original') =>
       get(`/api/assets/images/${encodeURIComponent(filename)}${query({ variant: variant === 'original' ? undefined : variant })}`, options),
   },
