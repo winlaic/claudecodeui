@@ -1,7 +1,8 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { NotificationTray, SessionNotificationsProvider } from '@/modules/session-notifications';
+import { useNotificationActivation } from '@/modules/session-notifications/hooks/useNotificationActivation';
 import * as browserNotifications from '@/modules/session-notifications/browserNotifications';
 import type { ServerEvent, SessionNotificationRecord } from '@/shared/types';
 
@@ -39,6 +40,41 @@ async function mount() {
   await waitFor(() => expect(view.container.querySelectorAll('.session-notification-card')).toHaveLength(2));
   return { ...view, open };
 }
+
+test('reading results coalesces repeated input and never consumes a later notification', async () => {
+  const { result } = renderHook(() => useNotificationActivation(vi.fn()));
+  let release!: () => void;
+  requests.remove.mockImplementationOnce(() => new Promise(resolve => { release = () => resolve({ ok: true }); }));
+  result.current.trackResults([record(101), { ...record(100), provider: 'claude' },
+    { ...record(99), event: 'stopped' }, { ...record(98), event: 'question' }]);
+  result.current.readResults('same-session', 'codex');
+  result.current.readResults('same-session', 'codex');
+  await waitFor(() => expect(requests.remove).toHaveBeenCalledExactlyOnceWith(101));
+  result.current.trackResults([record(102)]);
+  await act(async () => release());
+  expect(requests.remove).toHaveBeenCalledTimes(1);
+  result.current.readResults('same-session', 'codex');
+  await waitFor(() => expect(requests.remove).toHaveBeenLastCalledWith(102));
+  expect(requests.remove).toHaveBeenCalledTimes(2);
+});
+
+test('an interaction can read older results without including newer arrivals during pagination', async () => {
+  const { result } = renderHook(() => useNotificationActivation(vi.fn()));
+  let release!: () => void;
+  requests.history.mockImplementationOnce(() => new Promise(resolve => {
+    release = () => resolve({ ok: true, json: async () => ({ data: { notifications: [record(99)] } }) });
+  }));
+  result.current.trackResults([{ ...record(100), sessionId: 'other' }], true, 100);
+  result.current.readResults('same-session', 'codex');
+  // A history refresh replaces the head while the previous page is outstanding.
+  result.current.trackResults([record(101)], true);
+  await act(async () => release());
+  expect(requests.history).toHaveBeenCalledExactlyOnceWith(100);
+  expect(requests.remove).toHaveBeenCalledExactlyOnceWith(99);
+  result.current.readResults('same-session', 'codex');
+  await waitFor(() => expect(requests.remove).toHaveBeenLastCalledWith(101));
+  expect(requests.remove).toHaveBeenCalledTimes(2);
+});
 
 test('opening a center card clears it while other notices for the same session remain', async () => {
   const view = await mount();

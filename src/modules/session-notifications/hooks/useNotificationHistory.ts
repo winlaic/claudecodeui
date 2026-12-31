@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { api } from '@/shared/api';
+import { useOptionalSessionNotificationActions } from '@/modules/session-notifications/context/SessionNotificationActionsContext';
 import type { SessionNotificationHistoryPage, SessionNotificationRecord, SubscribeServerEvents } from '@/shared/types';
 
 /** The notification tray reads durable history; epochs and clear watermarks prevent stale requests from resurrecting deleted cards. */
 export function useNotificationHistory(subscribe: SubscribeServerEvents) {
+  const trackResults = useOptionalSessionNotificationActions()?.trackResults;
   // Keep rendered records, pagination and feedback together for atomic page commits.
   const [state, setState] = useState<{ items: SessionNotificationRecord[]; total: number; loading: boolean; hasMore: boolean; error: string | null }>({ items: [], total: 0, loading: true, hasMore: false, error: null });
   // Only server-confirmed clears/removals advance the epoch or hide records from older fetches.
@@ -20,6 +22,7 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
       const { data } = await response.json() as { data: SessionNotificationHistoryPage };
       if (!current.alive || current.epoch !== epoch || current.head !== head) return;
       const records = data.notifications.filter(item => item.sequence > current.clearedThrough && !current.removed.has(item.sequence));
+      trackResults?.(records, replace || (cursor === undefined && !data.hasMore), data.nextCursor);
       setState(value => {
         const keep = replace ? [] : value.items;
         const merged = new Map([...keep, ...records].map(item => [item.id, item]));
@@ -31,7 +34,7 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
         return { items, total, loading: false, error: null, hasMore: current.cursor !== undefined };
       });
     } catch { if (current.alive && current.epoch === epoch && current.head === head) setState(value => ({ ...value, loading: false, error: 'loadFailed' })); }
-  }, []);
+  }, [trackResults]);
   useEffect(() => {
     control.current.alive = true;
     void load(undefined, true);
@@ -39,12 +42,14 @@ export function useNotificationHistory(subscribe: SubscribeServerEvents) {
       if (event.kind === 'notification_history_changed') { control.current.epoch++; void load(undefined, true); }
       else if (event.kind === 'session_notification') {
         const notice = event.notice as SessionNotificationRecord | undefined;
+        // The user may interact before the history refresh finishes.
+        if (notice?.sequence && !control.current.removed.has(notice.sequence)) trackResults?.([notice]);
         if (notice?.id && notice.event !== 'question') setState(value => ({ ...value, items: value.items.filter(item => item.id === notice.id || item.sessionId !== notice.sessionId || item.provider !== notice.provider || item.event !== notice.event) }));
         void load();
       } else if (event.kind === 'websocket_reconnected') { control.current.epoch++; void load(undefined, true); }
     });
     return () => { control.current.alive = false; control.current.epoch++; stop(); };
-  }, [load, subscribe]);
+  }, [load, subscribe, trackResults]);
   const loadMore = useCallback(async () => {
     if (control.current.more || control.current.cursor === undefined) return;
     control.current.more = true;

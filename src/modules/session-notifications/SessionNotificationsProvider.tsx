@@ -67,7 +67,7 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen }: {
     const cleanups = nativeCleanups.current;
     return () => { alive.current = false; finishPreferenceLoad(); cleanups.forEach(close => close()); cleanups.clear(); };
   }, [finishPreferenceLoad]);
-  const { openNotice, subscribeRemoval, toast } = useNotificationActivation(onOpen);
+  const { openNotice, subscribeRemoval, toast, trackResults, readResults } = useNotificationActivation(onOpen);
   const receive = useCallback((notice: SessionNotificationNotice) => {
     const current = preferenceRef.current;
     if (!isEventEnabled(current, notice.event)) return;
@@ -88,7 +88,9 @@ export function SessionNotificationsProvider({ children, subscribe, onOpen }: {
       && isEventEnabled(current, event);
   }, []);
   useSessionNotificationEvents(subscribe, receive, shouldNotify);
-  const actions = useMemo(() => ({ subscribe, subscribeRemoval, updatePreferences, openNotice, autoExpand, preferencesReady }), [subscribe, subscribeRemoval, updatePreferences, openNotice, autoExpand, preferencesReady]);
+  const actions = useMemo(() => ({
+    subscribe, subscribeRemoval, updatePreferences, openNotice, autoExpand, preferencesReady, trackResults, readResults,
+  }), [subscribe, subscribeRemoval, updatePreferences, openNotice, autoExpand, preferencesReady, trackResults, readResults]);
   return <SessionNotificationActionsContext.Provider value={actions}>
     {children}
     <Toast toast={toast} />

@@ -34,15 +34,17 @@ test('cursor pagination stays stable when a newer occurrence arrives between pag
   assert.deepEqual([...first.notifications, ...next.notifications, ...last.notifications].map(item => item.id), ['notice-6', 'notice-5', 'notice-4', 'notice-3', 'notice-2', 'notice-1', 'notice-0']);
   assert.equal(last.hasMore, false);
 }));
-test('accepted input clears only prior results of its own account and session; pending actions and newer arrivals survive', async () => database(async (a, b) => {
-  sessionNotificationsDb.append(a, notice('old'), new Date().toISOString());
+test('reading a result by sequence preserves pending actions, other accounts and newer arrivals', async () => database(async (a, b) => {
+  const old = sessionNotificationsDb.append(a, notice('old'), new Date().toISOString());
   sessionNotificationsDb.append(a, { ...notice('question:s:q'), event: 'question' }, new Date().toISOString());
   sessionNotificationsDb.append(a, { ...notice('elsewhere'), sessionId: 'other' }, new Date().toISOString());
   sessionNotificationsDb.append(b, notice('other-user'), new Date().toISOString());
-  const accept = notificationHistoryService.inputReceipt(a, 'conversation');
+  assert.ok(old);
   assert.equal(notificationHistoryService.list(a).total, 3);
   sessionNotificationsDb.append(a, { ...notice('new'), event: 'failed' }, new Date().toISOString());
-  accept(); accept();
+  assert.equal(notificationHistoryService.remove(b, old.sequence).removed, false);
+  assert.equal(notificationHistoryService.remove(a, old.sequence).removed, true);
+  assert.equal(notificationHistoryService.remove(a, old.sequence).removed, false);
   assert.deepEqual(notificationHistoryService.list(a).notifications.map(item => item.id), ['new', 'elsewhere', 'question:s:q']);
   assert.equal(notificationHistoryService.list(b).total, 1);
   notificationHistoryService.resolve('question:s:q');

@@ -10,18 +10,6 @@ function announceHistoryChange(): void {
 
 /** Notification orchestration records before broadcasting; the history routes expose only the authenticated user's entries. */
 export const notificationHistoryService = {
-  /** Input receipts capture this before dispatch and commit it only after native input acceptance. */
-  inputReceipt(userId: unknown, sessionId: string): () => void {
-    const id = Number(userId);
-    if (!Number.isSafeInteger(id) || id <= 0) return () => {};
-    let through: number;
-    try { through = sessionNotificationsDb.latestSequence(id); }
-    catch (error) { console.error('[Notifications] Could not capture read boundary', error); return () => {}; }
-    return () => {
-      try { if (sessionNotificationsDb.readSession(id, sessionId, through)) announceHistoryChange(); }
-      catch (error) { console.error('[Notifications] Could not mark conversation read', error); }
-    };
-  },
   /** Resolved question/permission occurrences are removed for every account that received that exact request. */
   resolve(occurrenceId: string) {
     // Creation also runs in a microtask; let an immediately answered request record before retracting it.

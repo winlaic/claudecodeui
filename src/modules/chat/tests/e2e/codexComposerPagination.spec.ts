@@ -68,6 +68,9 @@ async function mockComposerTurn(page: Page) {
       // Test the real client's submission and UI state without leaving unrelated model questions in later geometry cases.
       if (frame.type === 'chat.send') {
         sent.push(frame); running = true;
+        // A subscription is not an input receipt. Release the queue head before testing steering.
+        socket.send(JSON.stringify({ kind: 'chat_input_outcome', sessionId: 'e2e-main',
+          messageId: (frame.options as { messageId: string }).messageId, outcome: 'accepted' }));
         socket.send(JSON.stringify({ kind: 'chat_subscribed', sessionId: 'e2e-main', isProcessing: true,
           activeTurnId: 'toolbar-test-turn', pendingPermissions: [], asyncQuestions: [] }));
       } else if (frame.type === 'chat.steer') {

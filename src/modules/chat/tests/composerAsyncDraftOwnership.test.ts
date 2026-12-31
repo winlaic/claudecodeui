@@ -106,7 +106,7 @@ test("a failed queue does not append the old text again when A's draft changed d
 for (const switchRoute of [false, true]) {
   test(`a successful schedule request keeps the ${switchRoute ? 'draft of the new route B' : 'newer edit in the original session'}`, async () => {
     const scheduled = deferred<boolean>();
-    const { view } = renderComposer();
+    const { view, followLatest } = renderComposer();
     await act(async () => { view.result.current.setInput('schedule A'); });
     let scheduling!: Promise<void>;
     await act(async () => { scheduling = view.result.current.submitDraftAction(() => scheduled.promise); });
@@ -117,5 +117,6 @@ for (const switchRoute of [false, true]) {
     await act(async () => { scheduled.resolve(true); await scheduling; });
     assert.equal(view.result.current.input, 'new draft');
     if (switchRoute) assert.equal(readDraftText('A'), '');
+    assert.equal(followLatest.mock.calls.length, switchRoute ? 0 : 1);
   });
 }

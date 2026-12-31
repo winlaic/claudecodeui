@@ -15,6 +15,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
   let ready = false;
   let initialized = false;
   let following = true;
+  const resumeListeners = new Set<(key: string) => void>();
   let restoring: TranscriptReadingPosition | null = null;
   let position: TranscriptScrollSnapshot | null = null;
   // Manual disclosures own their header position until the reader scrolls or explicitly resumes following.
@@ -153,6 +154,12 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     for (const element of targets) if (!observed.has(element)) { observer?.observe(element); observed.add(element); }
   }
 
+  function resumeFollowing() {
+    const resumed = !following && active && ready && initialized && !restoring;
+    following = true;
+    if (resumed) resumeListeners.forEach(listener => listener(viewKey));
+  }
+
   function reconcile(snapshot: TranscriptScrollSnapshot | null) {
     if (!container || !active || !ready || !rows.length) return;
     if (restoring) {
@@ -173,7 +180,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
       writeTop(container.scrollTop + disclosureAnchor.element.getBoundingClientRect().top
         - container.getBoundingClientRect().top - disclosureAnchor.offset);
       if (disclosureAnchor.collapsing && container.scrollHeight - container.clientHeight - container.scrollTop <= 1) {
-        disclosureAnchor = null; following = true; onReadingChange(false);
+        disclosureAnchor = null; resumeFollowing(); onReadingChange(false);
       }
       position = capture(); observedTop = container.scrollTop;
       return;
@@ -218,7 +225,7 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
     const clampedByLayout = position !== null && observedTop > maxTop && Math.abs(container.scrollTop - maxTop) < 0.5;
     const movingUp = container.scrollTop < observedTop - 0.5;
     if (upwardGesture && maxTop > 0) following = false;
-    else if (atBottom) following = true;
+    else if (atBottom) resumeFollowing();
     else if (!clampedByLayout && movingUp) following = false;
     const viewportTop = container.getBoundingClientRect().top + container.clientTop;
     const point = liveTouchPoint();
@@ -302,9 +309,14 @@ export function createTranscriptScrollController(onReadingChange: (reading: bool
         if (firstMoveAfterPan || atBoundary) position = capture();
       }
     },
+    isFollowing() { return active && ready && initialized && !restoring && following; },
+    onResumeFollowing(listener) {
+      resumeListeners.add(listener);
+      return () => { resumeListeners.delete(listener); };
+    },
     followBottom() {
       disclosureAnchor = null;
-      restoring = null; following = true; onReadingChange(false);
+      resumeFollowing(); restoring = null; onReadingChange(false);
       container?.removeAttribute('data-scroll-restoring');
       reconcile(null); save();
     },

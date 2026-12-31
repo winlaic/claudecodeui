@@ -386,11 +386,12 @@ export function useChatComposerState({
       if (scope && readInputRevision(scope) === revision && readDraftText(scope) === text) writeDraftText(scope, '');
       return;
     }
+    followSubmittedMessage(scope, sessionKey);
     if (readInputRevision() === revision && inputValueRef.current === text) {
       if (scope) writeDraftText(scope, '');
       setInput('');
     }
-  }, [readInputRevision, setInput]);
+  }, [followSubmittedMessage, readInputRevision, sessionKey, setInput]);
   const sessionKeyRef = useRef(sessionKey);
   sessionKeyRef.current = sessionKey;
 
@@ -908,8 +909,13 @@ export function useChatComposerState({
         uploadedAttachments: queuedMessage.attachments, options: queuedMessage.options }));
     }
   }, [enqueueNative, submitNativeQueue, t]);
-  const retryPendingInput = useChatSubmissionQueue({ pending: pendingInputs, pendingRef: pendingInputsRef, update: updatePendingInputs,
+  const submitPendingInput = useChatSubmissionQueue({ pending: pendingInputs, pendingRef: pendingInputsRef, update: updatePendingInputs,
     outcome: handleInputOutcome, sendMessage, isConnected, submitQueued: submitQueuedInput, onSessionProcessing, expectedTurnId });
+  const retryPendingInput = useCallback((input: PendingChatInput) => {
+    // An unknown outcome only checks its receipt. A deliberate resend is a new submission.
+    if (input.status !== 'unknown' && isConnected) followSubmittedMessage(input.sessionKey, input.sessionKey);
+    submitPendingInput(input);
+  }, [followSubmittedMessage, isConnected, submitPendingInput]);
   const retryWriterConflict = useCallback(async (input: PendingChatInput, token: string) => {
     const ensureCurrent = () => {
       const current = pendingInputsRef.current.find(candidate => candidate.messageId === input.messageId && candidate.sessionKey === input.sessionKey);
@@ -1226,7 +1232,7 @@ export function useChatComposerState({
         ...(editingAnchorId ? { frame: { type: 'chat.edit-send', sessionId: targetSessionId, anchorId: editingAnchorId,
           ...(editPreview && pendingEdit ? { previewToken: editPreview.previewToken, historyVersion: editPreview.historyVersion, operationId: pendingEdit.operationId } : {}),
           content: messageContent, options: { ...sendOptions, messageId, attachments: uploadedAttachments } } } : {}) }]);
-      if (!queuedSubmission) followSubmittedMessage(submittedScope, targetSessionId);
+      followSubmittedMessage(submittedScope, targetSessionId);
       onTranscriptAnnotationsConsumed?.();
       // Only this send's edit: an edit begun in another chat during the upload stays.
       setEditingAnchorId((current) => (current === editingAnchorId ? null : current));

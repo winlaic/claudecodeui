@@ -2362,6 +2362,10 @@ export type TranscriptScrollController = {
   disconnect: () => void;
   userScroll: (upwardGesture?: boolean) => boolean;
   touchInput: (input: TranscriptTouchInput) => void;
+  /** Only the active, initialized transcript can acknowledge interaction at the tail. */
+  isFollowing: () => boolean;
+  /** Fired on a return to the tail, never on initial layout or session restoration. */
+  onResumeFollowing: (listener: (viewKey: string) => void) => () => void;
   followBottom: () => void;
   navigateTo: (element: HTMLElement) => void;
   preserveReading: () => void;

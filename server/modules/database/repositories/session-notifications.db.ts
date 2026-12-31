@@ -22,15 +22,6 @@ export const sessionNotificationsDb = {
       return readRow(row);
     })();
   },
-  latestSequence(userId: number): number {
-    return (getConnection().prepare('SELECT COALESCE(MAX(sequence), 0) AS sequence FROM session_notifications WHERE user_id = ?')
-      .get(userId) as { sequence: number }).sequence;
-  },
-  readSession(userId: number, sessionId: string, through: number): boolean {
-    return getConnection().prepare(`UPDATE session_notifications SET payload = NULL WHERE user_id = ? AND sequence <= ? AND payload IS NOT NULL
-      AND json_extract(payload, '$.sessionId') = ?
-      AND (json_extract(payload, '$.event') != 'question' OR occurrence_id LIKE 'claude:hook:notification:%')`).run(userId, through, sessionId).changes > 0;
-  },
   resolveOccurrence(occurrenceId: string): boolean {
     return getConnection().prepare('UPDATE session_notifications SET payload = NULL WHERE occurrence_id = ? AND payload IS NOT NULL')
       .run(occurrenceId).changes > 0;

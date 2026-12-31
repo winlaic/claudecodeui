@@ -1,10 +1,8 @@
 import { AppError, errorMessage } from '@/shared/index.js';
-import { notificationHistoryService } from '@/modules/notifications/index.js';
 import type { AnyRecord, ProviderRuntimeWriter, RealtimeClientConnection } from '@/shared/index.js';
 
 /** Chat gateway separates native input acceptance from transport writes and model execution errors. */
 export function createChatInputReceipt(sessionId: string, messageId: string, writer: ProviderRuntimeWriter) {
-  const markRead = notificationHistoryService.inputReceipt(writer.userId, sessionId);
   let outcome: 'accepted' | 'refused' | 'unknown' | null = null;
   const emit = (error?: unknown) => writer.send({
     kind: 'chat_input_outcome', id: `input_receipt_${messageId}_${outcome}`, sessionId, messageId, outcome,
@@ -14,7 +12,7 @@ export function createChatInputReceipt(sessionId: string, messageId: string, wri
   });
   const accepted = () => {
     if (outcome === 'accepted' || outcome === 'refused') return;
-    outcome = 'accepted'; markRead(); emit();
+    outcome = 'accepted'; emit();
   };
   const rejected = (error: unknown, mayHaveBeenSubmitted: boolean) => {
     if (outcome === 'accepted' || outcome === 'refused') return;

@@ -27,6 +27,7 @@ import { api, readApiJson } from '@/shared/api';
 import { useChatProviderState } from '@/modules/chat/hooks/useChatProviderState';
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
+import { useChatResultRead } from '@/modules/chat/hooks/useChatResultRead';
 import { useChatRealtimeHandlers } from '@/modules/chat/hooks/useChatRealtimeHandlers';
 import { useChatComposerState } from '@/modules/chat/hooks/useChatComposerState';
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -532,23 +533,29 @@ function ChatInterface({
     }
   }, [actionErrors.begin, onNavigateToSession, selectedSession?.id, t]);
 
-  const boundScheduleSessionId = selectedSession?.id || currentSessionId || null;
-  const scheduledSessionId = routeSessionId && routeSessionId !== boundScheduleSessionId ? null : boundScheduleSessionId;
+  const boundSessionId = selectedSession?.id || currentSessionId || null;
+  const routedSessionId = routeSessionId && routeSessionId !== boundSessionId ? null : boundSessionId;
+  const readOnInteraction = useChatResultRead(scrollController, selectedProject?.projectId,
+    isActive ? routedSessionId : null, provider);
+  const editMessage = useCallback((text: string, cursor: number) => {
+    readOnInteraction();
+    handleEditorChange(text, cursor);
+  }, [handleEditorChange, readOnInteraction]);
   const { scheduledMessages, schedule: scheduleMessage, cancel: cancelScheduledMessage } =
-    useScheduledMessages(scheduledSessionId, subscribe);
+    useScheduledMessages(routedSessionId, subscribe);
 
   /**
    * Hands the composer's current text to the server to send later, and clears
    * the box as a send would — the message has left the composer either way.
    */
   const handleScheduleMessage = useCallback(async (scheduledFor: Date) => {
-    if (!scheduledSessionId || (routeSessionId && routeSessionId !== scheduledSessionId)) return;
+    if (!routedSessionId || (routeSessionId && routeSessionId !== routedSessionId)) return;
     await submitDraftAction(async (content) => Boolean(await scheduleMessage({
       content,
       scheduledFor,
       options: { model: currentProviderModel, effort: currentProviderEffort, permissionMode },
     })));
-  }, [currentProviderEffort, currentProviderModel, permissionMode, routeSessionId, scheduledSessionId, scheduleMessage, submitDraftAction]);
+  }, [currentProviderEffort, currentProviderModel, permissionMode, routeSessionId, routedSessionId, scheduleMessage, submitDraftAction]);
 
   const permissionContextValue = useMemo(() => ({
     pendingPermissionRequests,
@@ -615,10 +622,13 @@ function ChatInterface({
   return (
     <PermissionContext.Provider value={permissionContextValue}>
       <QueuedMessageMotionProvider scope={routeSessionId ?? selectedSession?.id ?? currentSessionId ?? null}>
-      <div {...attachmentDropProps} className="relative h-full min-w-0" data-testid="chat-attachment-dropzone" onDropCapture={event => {
-        // CodeMirror otherwise reads dropped files into the prompt as text.
-        if (Array.from(event.dataTransfer.types).includes('Files')) handleAttachmentDrop?.(event);
-      }}>
+      <div {...attachmentDropProps} className="relative h-full min-w-0" data-testid="chat-attachment-dropzone"
+        onPointerDownCapture={readOnInteraction} onClickCapture={readOnInteraction} onWheelCapture={readOnInteraction}
+        onKeyDownCapture={readOnInteraction} onInputCapture={readOnInteraction} onDropCapture={event => {
+          readOnInteraction();
+          // CodeMirror otherwise reads dropped files into the prompt as text.
+          if (Array.from(event.dataTransfer.types).includes('Files')) handleAttachmentDrop?.(event);
+        }}>
       <ScrollOverlayLayout className="h-full" overlay={<ComposerTranscriptOverlay key={selectedSession?.id ?? currentSessionId ?? 'new'}
         questions={provider === 'codex' ? codexInteractions.questions : []}
         permissions={{ pendingPermissionRequests, providerLabel: selectedProviderLabel, handlePermissionDecision, handleGrantToolPermission }}
@@ -774,7 +784,7 @@ function ChatInterface({
           editorRef={editorRef}
           input={input}
           onVoiceTranscript={handleVoiceTranscript}
-          onEditorChange={handleEditorChange}
+          onEditorChange={editMessage}
           onEditorCursorChange={handleEditorCursorChange}
           onInputExpandedChange={handleInputExpandedChange}
           onEditorKeyDown={handleKeyDown}

@@ -2,7 +2,6 @@ import path from 'node:path';
 
 import type { WebSocket } from 'ws';
 
-import { notificationHistoryService } from '@/modules/notifications/index.js';
 import { sessionsDb, sessionStateDb } from '@/modules/database/index.js';
 import {
   MAX_CONCURRENT_SIDE_QUESTIONS_PER_SESSION,
@@ -623,22 +622,17 @@ async function handleChatSteer(
   let coordinator = inputCoordinators.get(dependencies.runtime);
   if (!coordinator) { coordinator = createChatInputDeliveryCoordinator(); inputCoordinators.set(dependencies.runtime, coordinator); }
   let delivered = false;
-  const markRead = notificationHistoryService.inputReceipt(userId, sessionId);
   try {
     const outcome = await coordinator.deliver({ sessionId, messageId, reconcile: data.reconcile === true,
       hasInput: () => dependencies.runtime.hasInput?.(provider, sessionId, messageId, session.provider_session_id) ?? Promise.resolve(null),
-      steer: async () => {
-        const accepted = await dependencies.runtime.steer(provider, sessionId, content, {
-          ...clientOptions,
-          images: attachments.filter(isImageAttachmentDescriptor),
-          files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
-          messageId,
-          expectedThreadId: resolved.session.provider_session_id,
-          expectedTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? data.expectedTurnId,
-        });
-        if (accepted) markRead();
-        return accepted;
-      },
+      steer: () => dependencies.runtime.steer(provider, sessionId, content, {
+        ...clientOptions,
+        images: attachments.filter(isImageAttachmentDescriptor),
+        files: attachments.filter((descriptor) => !isImageAttachmentDescriptor(descriptor)),
+        messageId,
+        expectedThreadId: resolved.session.provider_session_id,
+        expectedTurnId: dependencies.runtime.getActiveTurnId?.(provider, sessionId) ?? data.expectedTurnId,
+      }),
       start: () => submitChatInputTurn(callbacks => {
         const current = sessionsDb.getSessionById(sessionId);
         if (!current || current.provider_session_id !== session.provider_session_id) throw new AppError('The conversation thread changed.', { code: 'QUESTION_THREAD_CHANGED', statusCode: 409 });

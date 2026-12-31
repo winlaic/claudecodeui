@@ -43,6 +43,33 @@ function transcript() {
   return { container, controller, changed, a, b, read, resize, resizeViewport, writes, addRow, grow: (delta: number) => { height += delta; } };
 }
 
+it('reports a return to following once, excluding layout, reattachment and session restoration', () => {
+  const { controller, container, read, resize } = transcript();
+  const resumed = vi.fn();
+  const unsubscribe = controller.onResumeFollowing(resumed);
+  controller.followBottom();
+  resize();
+  expect(resumed).not.toHaveBeenCalled();
+  read();
+  expect(controller.isFollowing()).toBe(false);
+  controller.followBottom();
+  controller.followBottom();
+  expect(resumed).toHaveBeenCalledExactlyOnceWith('project:session-a');
+  read();
+  controller.connect(container, 'project:session-b', true, true);
+  controller.afterCommit(null);
+  expect(controller.isFollowing()).toBe(true);
+  controller.connect(container, 'project:session-a', true, true);
+  controller.afterCommit(null);
+  expect(resumed).toHaveBeenCalledTimes(1);
+  read(2000);
+  expect(resumed).toHaveBeenCalledTimes(2);
+  unsubscribe();
+  read();
+  controller.followBottom();
+  expect(resumed).toHaveBeenCalledTimes(2);
+});
+
 it('holds a clicked disclosure header through expansion, async layout and collapse at the tail', () => {
   const view = transcript();
   const header = view.addRow('tool', 2300, 32).row;
