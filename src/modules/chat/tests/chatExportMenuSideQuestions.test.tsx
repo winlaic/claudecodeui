@@ -1,22 +1,12 @@
 import assert from 'node:assert/strict';
 
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 import type * as ReactI18nextModule from 'react-i18next';
 
 import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
-import type { ChatMessage } from '@/shared/types';
+import { api } from '@/shared/api';
 import type * as ChatExportModule from '@/modules/chat/utils/chatExport';
-
-/**
- * The export leaves side-question asides out unless the operator asks for them, and the
- * menu is where they ask: one option, off until it is turned on.
- *
- * Assumptions, kept minimal: labels render as their i18n keys (mocked below);
- * the option is reachable once the menu is open, its text is the key
- * `export.includeSideQuestions`, and its on/off state is readable as
- * `aria-checked` or a checkbox's `checked`.
- */
 
 const downloadTranscriptExport = vi.fn();
 
@@ -30,73 +20,51 @@ vi.mock('@/modules/chat/utils/chatExport', async (importOriginal) => {
   return { ...actual, downloadTranscriptExport: (...args: unknown[]) => downloadTranscriptExport(...args) };
 });
 
-const messages: ChatMessage[] = [{ id: 'm1', type: 'user', content: 'hello', timestamp: '2026-10-26T10:00:00.000Z' }];
-
+const target = { sessionId: 'other', sessionName: 'S', provider: 'claude', projectId: 'project' } as const;
 const openMenu = () => {
-  render(<ChatExportMenu messages={messages} sessionTitle="S" provider="claude" createDiff={() => []} />);
-  fireEvent.click(screen.getByRole('button', { name: 'export.trigger' }));
-  // The menu is open: its format items are on screen.
-  screen.getByText('export.markdown.label');
+  const onClose = vi.fn();
+  render(<ChatExportMenu target={target} onClose={onClose} />);
+  return onClose;
 };
-
-const option = (): HTMLElement => {
-  const label = screen.getByText('export.includeSideQuestions');
-  const control = label.closest('[role="checkbox"], [role="switch"], [role="menuitemcheckbox"], label') ?? label;
-  // A label may wrap its input or point at a sibling one through `htmlFor`.
-  return (control instanceof HTMLLabelElement ? control.control ?? control : control) as HTMLElement;
-};
-
-const isOn = (el: HTMLElement): boolean => (
-  el instanceof HTMLInputElement
-    ? el.checked
-    : el.getAttribute('aria-checked') === 'true' || el.getAttribute('aria-pressed') === 'true'
-);
-
-// One string per call, so a failure never prints the call list itself.
-const includeFlags = () => downloadTranscriptExport.mock.calls.map(([, input]) => String((input as { includeSideQuestions?: unknown }).includeSideQuestions ?? false));
 
 beforeEach(() => {
-  downloadTranscriptExport.mockReset();
-  downloadTranscriptExport.mockResolvedValue(undefined);
+  downloadTranscriptExport.mockReset().mockResolvedValue(undefined);
+  vi.spyOn(api.providers, 'sessionMessages').mockImplementation(async () => new Response(JSON.stringify({
+    success: true,
+    data: {
+      messages: [{ id: 'm1', kind: 'text', role: 'user', sessionId: 'other', content: 'hello', timestamp: '2026-10-26T10:00:00.000Z' }],
+      sideQuestions: [{ id: 'q1', sessionId: 'other', question: 'aside', answer: 'reply', status: 'done', createdAt: '2026-10-26T10:01:00.000Z' }],
+      hasMore: false,
+    },
+  })));
 });
+afterEach(() => vi.restoreAllMocks());
 
 describe('ChatExportMenu side-question option', () => {
-  it('offers the option, off by default, and exports without side questions', async () => {
-    openMenu();
-    const trigger = screen.getByRole('button', { name: 'export.trigger' });
-    assert.ok(trigger.classList.contains('lg-glass'));
-    assert.equal(trigger.style.borderRadius, '50%');
-
-    assert.ok(!isOn(option()), 'the option starts off');
-
-    await act(async () => { fireEvent.click(screen.getByText('export.markdown.label')); });
-    await waitFor(() => assert.equal(downloadTranscriptExport.mock.calls.length, 1));
-    assert.deepEqual(includeFlags(), ['false']);
+  it.each([false, true])('exports only the chosen session with includeSideQuestions=%s', async include => {
+    const onClose = openMenu();
+    const toggle = screen.getByRole('switch', { name: 'export.includeSideQuestions' });
+    assert.equal(toggle.getAttribute('aria-checked'), 'false');
+    if (include) fireEvent.click(toggle);
+    fireEvent.click(screen.getByText('export.markdown.label'));
+    await waitFor(() => assert.equal(onClose.mock.calls.length, 1));
+    assert.equal(vi.mocked(api.providers.sessionMessages).mock.calls[0][0], 'other');
+    const [format, input] = downloadTranscriptExport.mock.calls[0];
+    assert.equal(format, 'markdown');
+    assert.equal(input.includeSideQuestions, include);
+    assert.deepEqual(input.messages.map((message: { content: string }) => message.content), include ? ['hello', 'aside', 'reply'] : ['hello']);
   });
 
-  it('turned on, the export input carries includeSideQuestions: true', async () => {
-    openMenu();
-
-    await act(async () => { fireEvent.click(option()); });
-    if (!screen.queryByText('export.markdown.label')) {
-      fireEvent.click(screen.getByRole('button', { name: 'export.trigger' }));
-    }
-    assert.ok(isOn(option()), 'the option is on after a click');
-
-    await act(async () => { fireEvent.click(screen.getByText('export.markdown.label')); });
-    await waitFor(() => assert.equal(downloadTranscriptExport.mock.calls.length, 1));
-    assert.deepEqual(includeFlags(), ['true']);
-  });
-
-  it('keeps the glass trigger enabled during export so cancellation stays available', async () => {
+  it('keeps cancellation available and suppresses a pending download', async () => {
     let finish!: () => void;
     downloadTranscriptExport.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
-    openMenu();
-    await act(async () => { fireEvent.click(screen.getByText('export.markdown.label')); });
-    const trigger = screen.getByRole('button', { name: 'export.trigger' }) as HTMLButtonElement;
-    assert.equal(trigger.disabled, false);
-    fireEvent.click(trigger);
-    assert.ok(screen.getByText('export.cancel'));
+    const onClose = openMenu();
+    fireEvent.click(screen.getByText('export.markdown.label'));
+    await waitFor(() => assert.equal(downloadTranscriptExport.mock.calls.length, 1));
+    fireEvent.click(screen.getByText('export.cancel'));
+    assert.equal(downloadTranscriptExport.mock.calls[0][2].aborted, true);
     await act(async () => finish());
+    assert.equal(onClose.mock.calls.length, 0);
+    assert.equal(screen.queryByText('export.cancel'), null);
   });
 });

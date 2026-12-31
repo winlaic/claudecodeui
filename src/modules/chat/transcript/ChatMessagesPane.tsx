@@ -16,7 +16,6 @@ import MessageComponent from '@/modules/chat/transcript/MessageComponent';
 import ProviderSelectionEmptyState from '@/modules/chat/transcript/ProviderSelectionEmptyState';
 import ToolGroupContainer from '@/modules/chat/transcript/ToolGroupContainer';
 import HistoryLoadingStatus from '@/modules/chat/transcript/HistoryLoadingStatus';
-import ChatExportMenu from '@/modules/chat/transcript/ChatExportMenu';
 import { TranscriptSelectionTools } from '@/modules/chat/transcript/TranscriptSelectionTools';
 
 /**
@@ -75,8 +74,6 @@ type ChatMessagesPaneProps = {
   onForkFromMessage?: (message: ChatMessage) => void;
   /** Extends the current transcript only when gallery navigation reaches earlier history. */
   loadImageHistoryPage?: (container: HTMLDivElement) => Promise<boolean>;
-  /** Fetches the whole transcript for an export, which otherwise only sees the loaded page. */
-  onLoadFullTranscript?: () => Promise<ChatMessage[]>;
   onQuoteSelected?: (quote: string) => void;
   onCommentAdded?: (comment: TranscriptComment) => void;
   onCommentRemoved?: (id: string) => void;
@@ -142,7 +139,6 @@ function ChatMessagesPane({
   onEditMessage,
   onRevertFromMessage,
   onForkFromMessage,
-  onLoadFullTranscript,
   loadImageHistoryPage,
   onQuoteSelected,
   onCommentAdded,
@@ -253,20 +249,6 @@ function ChatMessagesPane({
       className="scroll-overlay-viewport scroll-overlay-scrollbar chat-messages-pane relative flex min-h-0 flex-1 flex-col touch-pan-y overflow-y-auto overflow-x-hidden overscroll-y-contain pt-3 sm:pt-4 pb-3 sm:pb-4"
     >
       <div className="scroll-overlay-top-reserve" aria-hidden />
-      {chatMessages.length > 0 && (
-        <div className="pointer-events-none sticky right-4 top-[calc(var(--scroll-overlay-top-height,0px)+0.75rem)] z-10 mb-2 flex min-h-8 shrink-0 items-center justify-end gap-2 sm:px-4">
-          <div className="pointer-events-auto">
-            <ChatExportMenu
-              messages={chatMessages}
-              sessionTitle={selectedSession?.summary || selectedSession?.title}
-              provider={provider}
-              selectedProject={selectedProject}
-              createDiff={createDiff}
-              onLoadFullTranscript={onLoadFullTranscript}
-            />
-          </div>
-        </div>
-      )}
       <div className={`chat-content-width mx-auto w-full shrink-0 space-y-3 px-2 sm:space-y-4 sm:px-4 ${chatMessages.length > 0 ? 'mt-auto' : 'my-auto'}`}>
       {sessionLoadError && <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
         <p className="font-medium">{t('session.loading.failed')}</p>

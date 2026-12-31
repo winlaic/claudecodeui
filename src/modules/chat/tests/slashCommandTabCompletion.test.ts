@@ -200,6 +200,20 @@ describe('slash command menu keyboard selection', () => {
     assert.deepEqual(result.current.filteredCommands.map(command => command.name), ['$skill-creator']);
   });
 
+  it.each(['¥', '￥'])('accepts %s after whitespace and inserts the provider skill syntax', async prefix => {
+    const { result, setInputCalls } = await setUp(`请使用 ${prefix}skc`, ['$skill-creator']);
+    act(() => { result.current.handleCommandMenuKeyDown(keyEvent('Enter').event); });
+    assert.deepEqual(setInputCalls, ['请使用 $skill-creator ']);
+  });
+
+  it('keeps a literal yuan amount when the menu is dismissed', async () => {
+    const { result, setInputCalls } = await setUp('¥skc', ['$skill-creator']);
+    act(() => { result.current.handleCommandInputChange('¥100', 4); });
+    act(() => { result.current.handleCommandMenuKeyDown(keyEvent('Escape').event); });
+    assert.equal(result.current.showCommandMenu, false);
+    assert.deepEqual(setInputCalls, []);
+  });
+
   it('closes the palette on Escape and leaves the draft unchanged', async () => {
     const { result, setInputCalls } = await setUp('/firewall-re');
     const escape = keyEvent('Escape');

@@ -2314,6 +2314,9 @@ export type SessionMigrationReport = { status: 'eligible' | 'migrated' | 'alread
 export type SessionMigrationOperation = { sessionId: string; operationId: string; historyVersion: number; status: 'submitting' | 'applied' | 'failed' | 'unknown'; needsReconciliation?: boolean; report?: SessionMigrationReport; error?: string };
 
 //----------------- COMPLETE TRANSCRIPT LOADING ------------
+/** The sidebar row that owns an export, independent of the currently visible chat. */
+export type SessionExportTarget = { sessionId: string; sessionName: string; provider: LLMProvider; projectId: string | null };
+
 /** Export callers can cancel bounded history reads and display the number of messages already received. */
 export type TranscriptLoadOptions = { signal?: AbortSignal; onProgress?: (messageCount: number) => void };
 

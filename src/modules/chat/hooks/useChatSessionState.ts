@@ -7,8 +7,7 @@ import { useTranscriptViewScope } from '@/modules/chat/hooks/useTranscriptViewSc
 import { useTranscriptHistoryBuffer } from '@/modules/chat/hooks/useTranscriptHistoryBuffer';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
 import { createTranscriptScrollController } from '@/modules/chat/utils/transcriptScrollController';
-import type { TranscriptLoadOptions, MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
-import { readCompleteTranscript } from '@/modules/chat/utils/completeTranscriptReader';
+import type { MarkSessionIdle, SessionActivityMap, Project, ProjectSession, LLMProvider, NormalizedMessage, ChatMessage, DiffCalculator, SessionSearchTarget as SearchTarget } from '@/shared/types';
 import { NotificationJumpContext } from '@/shared/context/NotificationJumpContext';
 import { api } from '@/shared/api';
 import type { SessionStore } from '@/modules/chat/hooks/useSessionStore';
@@ -18,7 +17,7 @@ import { createCachedDiffCalculator } from '@/modules/chat/utils/messageTransfor
 import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
 import { findSearchTargetIndex, resolveSearchWindowSize } from '@/modules/chat/utils/searchTargetLocator';
 import { readSelectedProvider } from '@/shared/selectedProvider';
-import { sideQuestionStore, useSideQuestions } from '@/modules/chat/hooks/useSideQuestions';
+import { useSideQuestions } from '@/modules/chat/hooks/useSideQuestions';
 import { mergeSideQuestions } from '@/modules/chat/utils/sideQuestions';
 
 const INITIAL_VISIBLE_MESSAGES = 100;
@@ -889,33 +888,6 @@ export function useChatSessionState({
     fetchInitialTokenUsage();
   }, [selectedSession?.id]);
 
-  /**
-   * Fetches the whole transcript into the store and returns it, without
-   * touching the render window.
-   *
-   * Export needs every message; the screen does not. Keeping those separate is
-   * why exporting a long conversation no longer silently produces a file
-   * containing only its last page.
-   */
-  const loadFullTranscript = useCallback(async (options: TranscriptLoadOptions = {}): Promise<ChatMessage[]> => {
-    const sessionId = activeSessionIdRef.current;
-    if (!sessionId) {
-      return [];
-    }
-
-    const transcript = await readCompleteTranscript(sessionId, options, () => activeSessionIdRef.current === sessionId);
-    if (transcript.interactions.sideQuestions) sideQuestionStore.replaceForSession(sessionId, transcript.interactions.sideQuestions);
-
-    // The complete transcript was read page by page, so there is no older
-    // page left to protect a pair against: `hasOlder` is false here even
-    // though the live view may still have more pages pending.
-    return mergeSideQuestions(
-      normalizedToChatMessages(transcript.messages),
-      sideQuestionStore.forSession(sessionId),
-      { hasOlder: false, failedText: t('sideQuestion.failed') },
-    );
-  }, [t]);
-
   const loadEarlierMessages = useCallback(() => {
     setVisibleMessageCount((prev) => prev + 100);
   }, []);
@@ -973,7 +945,6 @@ export function useChatSessionState({
     loadEarlierMessages,
     refillHistory,
     revealMessage,
-    loadFullTranscript,
     createDiff,
     scrollContainerRef,
     scrollController,

@@ -254,8 +254,8 @@ export function useSlashCommands({
         return;
       }
 
-      // Match either provider prefix at start of input or after whitespace.
-      const commandPattern = /(?:^|\s)([/\$]\S*)$/;
+      // Chinese input methods produce either yen sign. Both open the picker without rewriting the draft.
+      const commandPattern = /(?:^|\s)([/$¥￥]\S*)$/;
       const match = textBeforeCursor.match(commandPattern);
 
       if (!match) {
@@ -263,9 +263,9 @@ export function useSlashCommands({
         return;
       }
 
-      // Compute actual position of / in the full input string.
+      // Keep the original prefix position so selection replaces only this token.
       const slashPos = boundary + match.index! + (match[0].length - match[1].length);
-      const query = match[1].slice(1); // strip leading /
+      const query = match[1].slice(1);
 
       setSlashPosition(slashPos);
       setShowCommandMenu(true);

@@ -59,14 +59,7 @@ for (const width of [820, 1280, 1600]) for (const theme of ['light', 'dark'] as 
       await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(await control.getByRole('radio').evaluateAll(elements => elements.map(element => element.getBoundingClientRect().x))).toEqual(positions);
       await expect(control.getByRole('radio', { name: 'Chat', exact: true })).toHaveAttribute('aria-checked', 'true');
-      const exportButton = page.getByRole('button', { name: 'Export conversation', exact: true });
-      await expect(exportButton).toHaveClass(/lg-glass/);
-      await expect(exportButton).toHaveCSS('border-radius', '50%');
-      expect((await exportButton.boundingBox())!.width).toBe(32);
-      await page.keyboard.press('Escape');
-      await exportButton.click();
-      await expect(page.getByText('Export as', { exact: true })).toBeVisible();
-      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'Export conversation', exact: true })).toHaveCount(0);
       await expect.poll(() => control.evaluate(node => node.getAnimations().filter(animation => animation.playState === 'running').length)).toBe(0);
       const selected = control.getByRole('radio', { name: 'Chat', exact: true });
       await selected.hover();

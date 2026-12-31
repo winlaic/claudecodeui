@@ -121,9 +121,11 @@ export async function buildTranscriptExport(
 export async function downloadTranscriptExport(
   format: TranscriptExportFormat,
   input: TranscriptExportInput,
+  signal?: AbortSignal,
 ): Promise<void> {
   const exportedAt = new Date();
   const content = await buildTranscriptExport(format, input, exportedAt);
+  signal?.throwIfAborted();
   const filename = `${toExportFileStem(input.sessionTitle, exportedAt)}.${EXTENSIONS[format]}`;
 
   downloadBlob(new Blob([content], { type: MIME_TYPES[format] }), filename);

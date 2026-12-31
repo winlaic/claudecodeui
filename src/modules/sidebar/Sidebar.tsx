@@ -1,13 +1,15 @@
-import { memo, useCallback, useEffect } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useDeviceSettings } from '@/shared/hooks/useDeviceSettings';
 import { useVersionCheck } from '@/shared/hooks/useVersionCheck';
 import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPreferencesContext';
+import { ChatExportMenu } from '@/modules/chat';
+import { SessionExportContext } from '@/modules/sidebar/context/SessionExportContext';
 import { useSidebarController } from '@/modules/sidebar/hooks/useSidebarController';
 import { useTaskMaster, useTasksSettings } from '@/modules/task-master';
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
-import type { SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
+import type { SessionExportTarget, SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { Toast } from '@/shared/ui';
 import { useToast } from '@/shared/hooks/useToast';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
@@ -68,7 +70,9 @@ function Sidebar({
   onCloseSettings,
   isMobile,
 }: SidebarProps) {
-  const { t } = useTranslation(['sidebar', 'common']);
+  const { t } = useTranslation(['sidebar', 'common', 'chat']);
+  // Keep the target stable even if a live sidebar update reorders or removes its row.
+  const [exportTarget, setExportTarget] = useState<SessionExportTarget | null>(null);
   const { toast, showToast } = useToast();
   const { isPWA } = useDeviceSettings({ trackMobile: false });
   const { latestVersion, currentVersion, releaseInfo, installMode } = useVersionCheck(
@@ -261,6 +265,10 @@ function Sidebar({
 
   return (
     <SessionPinsProvider projects={projects}>
+      <SessionExportContext.Provider value={setExportTarget}>
+        {exportTarget && <ChatExportMenu target={exportTarget}
+          selectedProject={projects.find(project => project.projectId === exportTarget.projectId)}
+          onClose={() => setExportTarget(null)} />}
         <Toast toast={toast} />
         <SidebarModals
           projects={projects}
@@ -354,6 +362,7 @@ function Sidebar({
             t={t}
           />
 
+      </SessionExportContext.Provider>
     </SessionPinsProvider>
   );
 }

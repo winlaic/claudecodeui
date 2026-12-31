@@ -149,7 +149,6 @@ function ChatInterface({
     visibleMessages,
     loadEarlierMessages,
     refillHistory,
-    loadFullTranscript,
     createDiff,
     scrollContainerRef,
     scrollController,
@@ -679,7 +678,6 @@ function ChatInterface({
               onRevertFromMessage={sessionMetadata.data?.capabilities.history.supported && !isProcessing ? handleRevertFromMessage : undefined}
               onEditMessage={supportsMessageEditing && Boolean(sessionMetadata.data) && !isProcessing ? beginEditMessage : undefined}
               onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
-              onLoadFullTranscript={loadFullTranscript}
               loadImageHistoryPage={refillHistory}
             />
           </TranscriptSessionContext.Provider>

@@ -35,6 +35,15 @@ test('command menu suspends the keyboard without blurring and restores only an o
   const editor = page.locator('[data-slot="composer-text-input"]');
   const trigger = page.getByRole('button', { name: 'Show all commands', exact: true });
   const menu = page.getByRole('listbox', { name: 'Available commands' });
+  for (const prefix of ['¥', '￥']) {
+    await editor.fill('请使用 ');
+    await page.keyboard.insertText(prefix);
+    await expect(menu).toBeVisible();
+    await page.keyboard.insertText('skc');
+    await menu.getByRole('option').filter({ hasText: '$skill-creator' }).tap();
+    await expect(editor).toContainText('请使用 $skill-creator');
+    await expect(menu).toHaveCount(0);
+  }
   await editor.fill('Draft stays here');
   await editor.evaluate(element => {
     element.dataset.blurs = '0';

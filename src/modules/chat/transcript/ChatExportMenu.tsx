@@ -1,128 +1,101 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Braces, Download, FileCode2, FileText, Loader2 } from 'lucide-react';
+import { Button, Modal, Switch } from 'glisse';
+import { Braces, FileCode2, FileText } from 'lucide-react';
 
-import { ActionMenu } from '@/shared/ui';
-import { LiquidGlassButton } from '@/shared/ui/LiquidGlass';
-import type { ChatMessage, DiffLine, LLMProvider, Project, TranscriptLoadOptions } from '@/shared/types';
-import {
-  downloadTranscriptExport,
-  type TranscriptExportFormat,
-} from '@/modules/chat/utils/chatExport';
+import type { Project, SessionExportTarget } from '@/shared/types';
+import { normalizedToChatMessages } from '@/modules/chat/hooks/useChatMessages';
+import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
+import { mergeSideQuestions } from '@/modules/chat/utils/sideQuestions';
+import { readCompleteTranscript } from '@/modules/chat/utils/completeTranscriptReader';
+import { createCachedDiffCalculator } from '@/modules/chat/utils/messageTransforms';
+import { downloadTranscriptExport } from '@/modules/chat/utils/chatExport';
+import type { TranscriptExportFormat } from '@/modules/chat/utils/chatExport';
 
-type ChatExportMenuProps = {
-  messages: ChatMessage[];
-  sessionTitle?: string;
-  provider: LLMProvider | string;
-  selectedProject?: Project | null;
-  createDiff: (oldStr: string, newStr: string) => DiffLine[];
-  /**
-   * Loads the rest of the conversation before exporting.
-   *
-   * The transcript is paged, so `messages` is usually the tail of it. Without
-   * this, exporting a long session silently produced a file containing the
-   * last twenty messages.
-   */
-  onLoadFullTranscript?: (options?: TranscriptLoadOptions) => Promise<ChatMessage[]>;
-};
+const FORMATS = [
+  { id: 'html', icon: FileCode2 },
+  { id: 'markdown', icon: FileText },
+  { id: 'json', icon: Braces },
+] as const;
 
-const FORMATS: Array<{ id: TranscriptExportFormat; icon: typeof FileText; labelKey: string; descriptionKey: string }> = [
-  { id: 'html', icon: FileCode2, labelKey: 'export.html.label', descriptionKey: 'export.html.description' },
-  { id: 'markdown', icon: FileText, labelKey: 'export.markdown.label', descriptionKey: 'export.markdown.description' },
-  { id: 'json', icon: Braces, labelKey: 'export.json.label', descriptionKey: 'export.json.description' },
-];
-
-/**
- * Rendered by chat's ChatMessagesPane header so the open conversation can be
- * downloaded as a self-contained web page, as Markdown, or as JSON.
- */
-export default function ChatExportMenu({
-  messages,
-  sessionTitle,
-  provider,
-  selectedProject,
-  createDiff,
-  onLoadFullTranscript,
-}: ChatExportMenuProps) {
+/** Sidebar opens this compact Glisse panel for the chosen row without switching conversations. */
+export default function ChatExportMenu({ target, selectedProject, onClose }: {
+  target: SessionExportTarget;
+  selectedProject?: Project;
+  onClose: () => void;
+}) {
   const { t } = useTranslation('chat');
-  // Building a large transcript takes long enough to notice, and the download
-  // only appears at the end — without this the button looks unresponsive.
+  const { sessionId, sessionName, provider } = target;
+  const sessionTitle = sessionName.trim() || t('export.untitled');
+  // Only one format may be in flight. Keep the cancel action available while reading history.
   const [busyFormat, setBusyFormat] = useState<TranscriptExportFormat | null>(null);
-  // Progress and cancellation belong to this temporary export, separate from the chat's paging state.
+  // Count the messages across all pages of this export.
   const [loadedMessages, setLoadedMessages] = useState(0);
+  // Keep the panel open on failure so the user can retry.
   const [error, setError] = useState<string | null>(null);
-  const exportController = useRef<AbortController | null>(null);
-  useEffect(() => () => exportController.current?.abort(), []);
-  // Whether the side-question asides go into the file. Off by default, so a plain export
-  // matches what the session itself saw; the operator opts in from this option.
+  // Side questions stay private unless explicitly included for this export.
   const [includeSideQuestions, setIncludeSideQuestions] = useState(false);
-
-  if (messages.length === 0) {
-    return null;
-  }
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
 
   const runExport = async (format: TranscriptExportFormat) => {
-    if (exportController.current) return;
-    const controller = new AbortController(); exportController.current = controller;
-    setBusyFormat(format); setLoadedMessages(0); setError(null);
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    const { signal } = controller;
+    setBusyFormat(format);
+    setLoadedMessages(0);
+    setError(null);
     try {
-      const fullMessages = (await onLoadFullTranscript?.({ signal: controller.signal, onProgress: setLoadedMessages })) ?? messages;
-      controller.signal.throwIfAborted();
-      if (onLoadFullTranscript && fullMessages.length === 0) throw new Error(t('export.emptyHistory'));
+      const history = await readCompleteTranscript(sessionId, { signal, onProgress: setLoadedMessages });
+      signal.throwIfAborted();
+      const messages = normalizedToChatMessages(history.messages);
+      // Read the server snapshot without changing the open chat's side-question store.
+      const fullMessages = includeSideQuestions
+        ? mergeSideQuestions(messages, history.interactions.sideQuestions ?? sideQuestionStore.forSession(sessionId),
+          { hasOlder: false, failedText: t('sideQuestion.failed') })
+        : messages;
+      if (!fullMessages.length) throw new Error(t('export.emptyHistory'));
       await downloadTranscriptExport(format, {
-        messages: fullMessages,
-        sessionTitle: sessionTitle?.trim() || t('export.untitled'),
-        provider,
-        selectedProject,
-        createDiff,
-        includeSideQuestions,
-      });
-    } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setError(error instanceof Error ? error.message : String(error));
+        messages: fullMessages, sessionTitle, provider, selectedProject,
+        createDiff: createCachedDiffCalculator(), includeSideQuestions,
+      }, signal);
+      if (!signal.aborted) onClose();
+    } catch (cause) {
+      if (!signal.aborted) setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      exportController.current = null; setBusyFormat(null);
+      request.current = null;
+      setBusyFormat(null);
     }
   };
 
   return (
-    <ActionMenu
-      icon={busyFormat ? Loader2 : Download}
-      iconOnly
-      label={t('export.trigger')}
-      ariaLabel={t('export.trigger')}
-      // Keep the trigger enabled during export so progress and cancellation stay reachable.
-      renderTrigger={props => <LiquidGlassButton {...props} size="md" aria-busy={Boolean(busyFormat)}
-        icon={busyFormat ? <Loader2 className="animate-spin" /> : <Download />} style={{ borderRadius: '50%' }} />}
-      menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
-      header={(
-        <div className="space-y-1.5 border-b border-border px-3 py-2">
-          <p className="text-xs font-medium text-foreground">{t('export.heading')}</p>
-          {busyFormat && <p role="status" className="text-xs">{t('export.progress', { count: loadedMessages })}</p>}
-          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          {/*
-            The side-question asides are not part of the session, so the file leaves them
-            out unless this stays on. It is drawn as a checkbox (not a menu
-            item) so it does not close the menu when it is toggled.
-          */}
-          <label className="flex cursor-pointer select-none items-center gap-2 rounded-md px-1 py-0.5 text-xs text-muted-foreground hover:text-foreground">
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5 accent-primary"
-              checked={includeSideQuestions}
-              onChange={(event) => setIncludeSideQuestions(event.target.checked)}
-            />
-            {t('export.includeSideQuestions')}
-          </label>
+    <Modal open title={t('export.trigger')} size="lg" className="[--lg-modal-width:360px]"
+      onOpenChange={open => { if (!open) { request.current?.abort(); onClose(); } }}>
+      <Modal.Body>
+        <div className="grid min-w-0 gap-4">
+          <p className="truncate text-sm text-muted-foreground" title={sessionTitle}>{sessionTitle}</p>
+          <div className="grid gap-2" role="group" aria-label={t('export.heading')}>
+            {FORMATS.map(({ id, icon: Icon }) => (
+              <Button key={id} className="w-full justify-start" icon={<Icon />} title={t(`export.${id}.description`)}
+                loading={busyFormat === id} disabled={busyFormat !== null && busyFormat !== id}
+                onClick={() => void runExport(id)}>
+                {t(`export.${id}.label`)}
+              </Button>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-3 border-t border-border/50 px-1 pt-3 text-sm">
+            <span>{t('export.includeSideQuestions')}</span>
+            <Switch aria-label={t('export.includeSideQuestions')} checked={includeSideQuestions}
+              onCheckedChange={setIncludeSideQuestions} disabled={busyFormat !== null} />
+          </div>
+          {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
+          {busyFormat && <div className="flex flex-wrap items-center justify-between gap-2">
+            <span role="status" className="text-xs tabular-nums">{t('export.progress', { count: loadedMessages })}</span>
+            <Button onClick={() => request.current?.abort()}>{t('export.cancel')}</Button>
+          </div>}
         </div>
-      )}
-      items={[...(busyFormat ? [{ key: 'cancel', label: t('export.cancel'), onSelect: () => exportController.current?.abort() }] : []), ...FORMATS.map((format) => ({
-        key: format.id,
-        label: t(format.labelKey),
-        description: t(format.descriptionKey),
-        icon: format.icon,
-        loading: busyFormat === format.id,
-        onSelect: () => { void runExport(format.id); },
-      }))]}
-    />
+      </Modal.Body>
+    </Modal>
   );
 }

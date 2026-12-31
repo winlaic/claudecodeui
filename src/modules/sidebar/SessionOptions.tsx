@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Archive, Check, Edit2, GitBranch, Trash2, X } from 'lucide-react';
+import { useContext, useEffect, useRef } from 'react';
+import { Archive, Check, Download, Edit2, GitBranch, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 import { Spinner } from 'glisse';
 import type { MenuEntry } from 'glisse';
@@ -10,6 +10,7 @@ import type { LLMProvider } from '@/shared/types';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import { PROVIDER_LABELS } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { SessionExportContext } from '@/modules/sidebar/context/SessionExportContext';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
 
 type SessionOptionsProps = {
@@ -69,6 +70,7 @@ export default function SessionOptions({
   t,
 }: SessionOptionsProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const openExport = useContext(SessionExportContext);
   const showRename = isEditing;
   const providerLabel = PROVIDER_LABELS[provider];
   const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
@@ -111,6 +113,8 @@ export default function SessionOptions({
     icon: isCopyPending ? <Spinner size="sm" /> : <CopyStateIcon />, disabled: isCopyPending, onSelect: handleCopyAction });
   if (canFork && onFork) items.push({ label: <span title="Continue from a copy, leaving this one untouched.">Fork session</span>,
     icon: <GitBranch />, onSelect: onFork });
+  if (openExport) items.push({ label: t('chat:export.trigger'), icon: <Download />,
+    onSelect: () => openExport({ sessionId, sessionName, provider, projectId }) });
   if (canDelete && !isProcessing) items.push('separator',
     { label: 'Archive session', icon: <Archive />, onSelect: () => onArchiveSession(sessionId) },
     { label: 'Delete session', icon: <Trash2 />, destructive: true, onSelect: () => onDeleteSession(sessionId, sessionName) });
