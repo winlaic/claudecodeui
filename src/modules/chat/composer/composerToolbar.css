@@ -32,6 +32,8 @@
 }
 .composer-token-summary.lg-button { position: relative; isolation: isolate; width: max-content; min-width: 3.75rem; padding-inline: 13px; }
 .composer-token-content > span:last-child { font-weight: 550; }
+/* Reserve the space for 100% while the account request is pending. */
+.composer-token-summary[data-quota] .composer-token-content > span:last-child { min-inline-size: calc(3ch + 1em); text-align: center; }
 .composer-token-summary > .composer-token-content > span:last-child { color: hsl(var(--foreground)); }
 .composer-context-display { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }
 .composer-token-progress {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { fireEvent, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { describe, it, vi } from 'vitest';
 
 import { api } from '@/shared/api';
@@ -18,6 +18,48 @@ const shownCount = (used: number) => {
 };
 
 describe('TokenUsageSummary count', () => {
+  it.each([
+    ['remaining', 'contextRemaining', '100%'],
+    ['used', 'contextUsed', '0%'],
+  ])('keeps %s selected until a weekly balance arrives', async (mode, label, expected) => {
+    localStorage.setItem('chat.usageDisplay', mode);
+    let respond!: (response: Response) => void;
+    const pending = new Promise<Response>(resolve => { respond = resolve; });
+    const fetchUsage = vi.spyOn(api.providers, 'codexUsageWindows').mockReturnValue(pending);
+    try {
+      const view = render(<TokenUsageSummary codex usage={{ used: 100, total: 200 }} />);
+      const button = view.getByRole('button');
+      const content = button.querySelector('.composer-token-content')!;
+      assert.equal(content.textContent, `chat:misc.${label}–%`);
+      assert.equal(button.style.getPropertyValue('--context-progress'), '0');
+      assert.ok(!button.title.includes('contextUsageButton'));
+      respond(Response.json({ data: [{ usedPercent: 0, windowDurationMins: 10080 }] }));
+      await waitFor(() => assert.equal(content.textContent, `chat:misc.${label}${expected}`));
+    } finally {
+      fetchUsage.mockRestore();
+      localStorage.removeItem('chat.usageDisplay');
+    }
+  });
+
+  it('keeps the selected quota on missing data and request failure, then recovers on refresh', async () => {
+    const fetchUsage = vi.spyOn(api.providers, 'codexUsageWindows')
+      .mockResolvedValueOnce(Response.json({ data: [] }))
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce(Response.json({ data: [{ usedPercent: null, windowDurationMins: 300 }] }))
+      .mockResolvedValueOnce(Response.json({ data: [{ usedPercent: 15, windowDurationMins: 300 }] }));
+    try {
+      const view = render(<TokenUsageSummary codex usage={{ used: 20, total: 50 }} />);
+      const content = view.getByRole('button').querySelector('.composer-token-content')!;
+      for (const expected of ['–%', '–%', '–%', '85%']) {
+        await act(async () => {});
+        assert.equal(content.textContent, `chat:misc.contextRemaining${expected}`);
+        if (expected === '–%') document.dispatchEvent(new Event('visibilitychange'));
+      }
+    } finally {
+      fetchUsage.mockRestore();
+    }
+  });
+
   it('prefers one five-hour capsule, shows both remaining balances in details and remembers the mode', async () => {
     const fetchUsage = vi.spyOn(api.providers, 'codexUsageWindows').mockImplementation(async () => new Response(JSON.stringify({
       success: true, data: [{ usedPercent: 21, windowDurationMins: 10080 }, { usedPercent: 12, windowDurationMins: 300 }],

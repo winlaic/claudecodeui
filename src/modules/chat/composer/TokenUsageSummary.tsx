@@ -36,7 +36,9 @@ function useCodexWindows(enabled: boolean, running: boolean, open: boolean) {
       try {
         const response = await api.providers.codexUsageWindows({ signal: controller.signal });
         const { data } = await readApiJson<{ data: UsageWindow[] }>(response);
-        if (!controller.signal.aborted) setWindows(Array.isArray(data) ? data : []);
+        if (!controller.signal.aborted) {
+          setWindows(Array.isArray(data) ? data.filter(item => Number.isFinite(item?.usedPercent)) : []);
+        }
       } catch {
         if (!controller.signal.aborted) setWindows([]);
       } finally { pending = false; }
@@ -104,8 +106,8 @@ function capsuleLiquidWidth(percent: number, capsuleHeight: number, capsuleWidth
   return ((low + high) / 2) / capsuleWidth;
 }
 
-function UsageCapsule({ label, value, level, hue, buttonTitle, onOpen }: {
-  label: string; value: string; level: number; hue: number; buttonTitle: string; onOpen: () => void;
+function UsageCapsule({ label, value, level, hue, buttonTitle, onOpen, quotaMode }: {
+  label: string; value: string; level: number; hue: number; buttonTitle: string; onOpen: () => void; quotaMode: boolean;
 }) {
   const progressColor = `hsl(${hue} 96% 45% / .72)`;
   const liquidHaloColor = `hsl(${hue} 52% 40%)`;
@@ -126,6 +128,7 @@ function UsageCapsule({ label, value, level, hue, buttonTitle, onOpen }: {
   return (
     <LiquidGlassButton ref={button} variant="glass" size="lg" type="button" onClick={onOpen}
       className="composer-toolbar-button composer-token-summary tabular-nums"
+      data-quota={quotaMode || undefined}
       style={{ '--context-hue': hue, '--context-progress': level / 100, '--context-color': progressColor, '--context-halo-color': liquidHaloColor } as CSSProperties}
       title={buttonTitle} aria-label={buttonTitle}>
       <span className="composer-token-progress" aria-hidden="true" />
@@ -184,19 +187,29 @@ function TokenUsageSummary({ usage, codex = false, running = false }: TokenUsage
     { key: 'cumulative', label: t('chat:misc.contextCumulative'), value: readUsageNumber(usage?.cumulativeTokens) },
   ].filter(row => row.value > 0);
 
-  const showQuota = display !== 'context' && quota != null;
-  const level = showQuota ? (display === 'used' ? quota.usedPercent : 100 - quota.usedPercent) : percent;
-  const value = showQuota ? `${Math.round(level)}%` : summary;
-  const label = showQuota
-    ? t(display === 'used' ? 'chat:misc.contextUsed' : 'chat:misc.contextRemaining')
-    : t('chat:misc.contextLabel');
-  const buttonTitle = showQuota
-    ? t('chat:misc.quotaButton', { window: quota.name, label, value })
-    : t('chat:misc.contextUsageButton', { summary });
+  // The preference determines the metric even before the account request resolves.
+  const showQuota = codex && display !== 'context';
+  const quotaLevel = quota ? (display === 'used' ? quota.usedPercent : 100 - quota.usedPercent) : null;
+  const quotaValue = quotaLevel === null ? '–%' : `${Math.round(quotaLevel)}%`;
+  const quotaLabel = t(display === 'used' ? 'chat:misc.contextUsed' : 'chat:misc.contextRemaining');
+  const capsule = showQuota ? {
+    label: quotaLabel,
+    value: quotaValue,
+    level: quotaLevel ?? 0,
+    hue: contextHue(quota?.usedPercent ?? 0, 100),
+    buttonTitle: quota
+      ? t('chat:misc.quotaButton', { window: quota.name, label: quotaLabel, value: quotaValue })
+      : `${t('chat:misc.accountUsage')} ${quotaLabel} ${quotaValue}`,
+  } : {
+    label: t('chat:misc.contextLabel'),
+    value: summary,
+    level: percent,
+    hue,
+    buttonTitle: t('chat:misc.contextUsageButton', { summary }),
+  };
 
   return <>
-    <UsageCapsule label={label} value={value} level={level} hue={showQuota ? contextHue(quota.usedPercent, 100) : hue}
-      buttonTitle={buttonTitle} onOpen={() => setOpen(true)} />
+    <UsageCapsule {...capsule} quotaMode={showQuota} onOpen={() => setOpen(true)} />
 
     <Modal open={open} onOpenChange={setOpen} title={t(codex ? 'chat:misc.usageTitle' : 'chat:misc.contextUsageTitle')} size="sm" className="composer-context-modal">
       <Modal.Body className="composer-context-modal-body">
