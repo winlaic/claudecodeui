@@ -57,6 +57,10 @@
   margin-inline: 8px;
 }
 
+.composer-input-layout[data-expanded='true'] .composer-editor__placeholder {
+  text-align: left;
+}
+
 .composer-input-layout[data-expanded='true'] > [data-slot='composer-attachment-trigger'] {
   grid-column: 1;
   grid-row: 2;

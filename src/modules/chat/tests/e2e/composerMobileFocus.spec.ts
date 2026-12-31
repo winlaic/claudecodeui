@@ -13,11 +13,13 @@ for (const width of [320, 390, 767, 768, 1280]) test(`composer focus respects ph
   await page.goto('/session/e2e-main');
   const editor = page.locator('[data-slot="composer-text-input"]');
   const layout = page.locator('.composer-input-layout');
+  const placeholder = layout.locator('[data-slot="prompt-input-placeholder"]');
   const modelMenu = page.getByRole('button', { name: 'Select model, approval policy and reasoning effort' });
   await expect(editor).toBeVisible();
   await editor.clear();
   await page.getByRole('button', { name: 'Show all commands', exact: true }).focus();
   await expect(layout).toHaveAttribute('data-expanded', 'false');
+  await expect(placeholder).toHaveCSS('text-align', 'center');
   if (width === 390) {
     const menuRoot = page.locator('.composer-controls-menu');
     const room = await layout.evaluate(node => {
@@ -49,11 +51,13 @@ for (const width of [320, 390, 767, 768, 1280]) test(`composer focus respects ph
   if (phone) await editor.tap(); else await editor.click();
   await expect(editor).toBeFocused();
   await expect(layout).toHaveAttribute('data-expanded', String(phone));
+  await expect(placeholder).toHaveCSS('text-align', phone ? 'left' : 'center');
   await expect(modelMenu).toBeVisible();
   await editor.fill('Hi');
   await expect(layout).toHaveAttribute('data-expanded', String(phone));
   await editor.clear();
   await expect(layout).toHaveAttribute('data-expanded', String(phone));
+  await expect(placeholder).toHaveCSS('text-align', phone ? 'left' : 'center');
   await modelMenu.click();
   const menu = page.getByRole('menu');
   await expect(menu).not.toHaveAttribute('data-morphing');
@@ -71,6 +75,7 @@ for (const width of [320, 390, 767, 768, 1280]) test(`composer focus respects ph
   await page.screenshot({ path: `tmp/composer-focused-${width}.png` });
   await page.getByRole('button', { name: 'Show all commands', exact: true }).focus();
   await expect(layout).toHaveAttribute('data-expanded', 'false');
+  await expect(placeholder).toHaveCSS('text-align', 'center');
   if (crowded) await expect(modelMenu).toBeHidden(); else await expect(modelMenu).toBeVisible();
   if (phone) {
     await editor.tap();
