@@ -79,6 +79,8 @@ export const ComposerInputEditor = forwardRef<ComposerEditorHandle, Props>((prop
           writePasteDraft(latest.current.scope, update.state.doc.toString(), next);
           if (update.docChanged && !update.transactions.some(transaction => transaction.annotation(externalSync))) {
             latest.current.onChange(update.state.doc.toString(), update.state.selection.main.head);
+            // Clearing a single line may not resize the editor. Apply the same focus rules as the observer.
+            if (update.state.doc.length === 0) resize();
           }
         } else if (update.selectionSet) latest.current.onCursorChange(update.state.selection.main.head);
       }),

@@ -53,9 +53,24 @@ for (const width of [320, 390, 767, 768, 1280]) test(`composer focus respects ph
   await expect(layout).toHaveAttribute('data-expanded', String(phone));
   await expect(placeholder).toHaveCSS('text-align', phone ? 'left' : 'center');
   await expect(modelMenu).toBeVisible();
-  await editor.fill('Hi');
+  await page.keyboard.insertText('字');
+  await expect(editor).toHaveText('字');
   await expect(layout).toHaveAttribute('data-expanded', String(phone));
-  await editor.clear();
+  // A final-state assertion alone misses a collapse immediately undone by ResizeObserver.
+  const changes = await layout.evaluateHandle(node => {
+    const records: MutationRecord[] = [];
+    const observer = new MutationObserver(batch => records.push(...batch));
+    observer.observe(node, { attributes: true, attributeFilter: ['data-expanded'] });
+    return { observer, records };
+  });
+  await editor.press('Backspace');
+  await expect(placeholder).toBeVisible();
+  expect(await changes.evaluate(({ observer, records }) => {
+    observer.disconnect();
+    return records.length;
+  })).toBe(0);
+  await changes.dispose();
+  await expect(editor).toBeFocused();
   await expect(layout).toHaveAttribute('data-expanded', String(phone));
   await expect(placeholder).toHaveCSS('text-align', phone ? 'left' : 'center');
   await modelMenu.click();

@@ -1489,7 +1489,6 @@ export function useChatComposerState({
     inputValueRef.current = newValue;
     setCursorPosition(cursor);
     if (!newValue.trim()) {
-      setIsInputExpanded(false);
       resetCommandMenuState();
       return;
     }
