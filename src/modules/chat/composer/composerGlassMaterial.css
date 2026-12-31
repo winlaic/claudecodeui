@@ -19,7 +19,7 @@
   inset: -1px 0 auto;
   margin-inline: auto;
   width: clamp(96px, 34%, 176px);
-  height: 3px;
+  height: 2px;
   border-radius: 50%;
   color: var(--lg-fill, #0088ff);
   background: linear-gradient(90deg, transparent, currentColor 26% 74%, transparent);
