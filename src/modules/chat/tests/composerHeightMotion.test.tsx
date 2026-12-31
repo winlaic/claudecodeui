@@ -26,10 +26,16 @@ test('grow and shrink animations retarget from the visible height and disconnect
   expect(animate).not.toHaveBeenCalled();
   contentHeight = 198;
   act(() => notify([], {} as ResizeObserver));
-  expect(animate).toHaveBeenLastCalledWith([{ height: '100px' }, { height: '200px' }], expect.objectContaining({ duration: 180 }));
+  expect(animate).toHaveBeenLastCalledWith([
+    { height: '100px', '--composer-resize-offset': '100px' },
+    { height: '200px', '--composer-resize-offset': '0px' },
+  ], expect.objectContaining({ duration: 180 }));
   formHeight = 130; contentHeight = 78;
   act(() => notify([], {} as ResizeObserver));
-  expect(animate).toHaveBeenLastCalledWith([{ height: '130px' }, { height: '80px' }], expect.anything());
+  expect(animate).toHaveBeenLastCalledWith([
+    { height: '130px', '--composer-resize-offset': '-50px' },
+    { height: '80px', '--composer-resize-offset': '0px' },
+  ], expect.anything());
   expect(cancel).toHaveBeenCalledTimes(1);
   view.unmount(); expect(cancel).toHaveBeenCalledTimes(2); expect(disconnect).toHaveBeenCalled();
   delete (HTMLElement.prototype as { animate?: unknown }).animate;

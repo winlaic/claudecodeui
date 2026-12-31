@@ -16,6 +16,7 @@
   --composer-glow-spectrum: conic-gradient(from var(--composer-glow-angle), #88b4f6, #b296ee, #ed9ec4, #eeba98, #e8d38c, #8ad8c3, #95dce9, #88b4f6);
   position: absolute;
   inset: calc(-1 * var(--composer-glow-canvas));
+  bottom: calc(var(--composer-resize-offset, 0px) - var(--composer-glow-canvas));
   padding: var(--composer-glow-canvas);
   z-index: -1;
   border-radius: calc(var(--composer-glow-radius) + var(--composer-glow-canvas));

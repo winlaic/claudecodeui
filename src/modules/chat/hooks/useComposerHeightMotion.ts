@@ -63,7 +63,12 @@ export function useComposerHeightMotion() {
       previousHeight = height;
       animation?.cancel();
       if (reduced?.matches || typeof form.animate !== 'function') return;
-      animation = form.animate([{ height: `${from}px` }, { height: `${height}px` }], {
+      // The inner layout has already resized. Offset its bottom edge on the same
+      // timeline so the send button stays in place even when motion reverses.
+      animation = form.animate([
+        { height: `${from}px`, '--composer-resize-offset': `${height - from}px` },
+        { height: `${height}px`, '--composer-resize-offset': '0px' },
+      ], {
         duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)',
       });
     });

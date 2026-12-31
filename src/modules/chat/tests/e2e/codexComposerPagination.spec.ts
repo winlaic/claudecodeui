@@ -92,6 +92,43 @@ async function mockComposerTurn(page: Page, beforeAcceptance?: Promise<void>) {
 
 test.describe('running composer appearance', () => {
   test.use({ hasTouch: true, isMobile: true });
+  test('the send button keeps its transition during a touch press and settles between actions', async ({ page, context, request }) => {
+    await signIn(request, context);
+    await mockComposerTurn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/session/e2e-main');
+    const editor = page.locator('[data-slot="composer-text-input"]');
+    const button = page.locator('.composer-send-primary');
+    const events = await button.evaluateHandle(el => {
+      const log: string[] = [];
+      // Mobile Chrome can retain :active until after the action has changed.
+      el.addEventListener('click', () => {
+        if (getComputedStyle(el).transitionDuration === '0s') log.push('instant');
+      });
+      el.addEventListener('transitionend', event => {
+        const target = event.target as HTMLElement;
+        if ((event as TransitionEvent).propertyName === 'transform' && target.matches('[data-active="true"][data-action]')) {
+          log.push(target.dataset.action!);
+        }
+      });
+      return log;
+    });
+    await editor.fill('First message');
+    await button.tap();
+    await expect.poll(() => events.jsonValue()).toEqual(['stop']);
+    await editor.fill('Follow-up');
+    await expect.poll(() => events.jsonValue()).toEqual(['stop', 'steer']);
+    await editor.clear();
+    await expect.poll(() => events.jsonValue()).toEqual(['stop', 'steer', 'stop']);
+    await button.tap();
+    await expect.poll(() => events.jsonValue()).toEqual(['stop', 'steer', 'stop', 'send']);
+    await expect(button).toBeDisabled();
+    await expect.poll(() => button.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(button).toHaveCSS('transition-property', 'none');
+    await expect(button.locator('.composer-send-icons > [data-active="true"]')).toHaveCSS('transition-property', 'none');
+  });
+
   test('the glass rim reflects new activity once and stays still while text streams', async ({ page, context, request }) => {
     await signIn(request, context);
     const { emit } = await mockComposerTurn(page);

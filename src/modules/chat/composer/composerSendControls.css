@@ -5,9 +5,48 @@
 .composer-send-primary { width: 40px; padding: 0 !important; border-radius: 50% !important; }
 .composer-send-context { display: flex; flex: none; }
 .composer-send-icons { display: grid; width: 100%; height: 100%; place-items: center; pointer-events: none; }
-.composer-send-icons > span { display: grid; grid-area: 1 / 1; place-items: center; opacity: 0; transform: scale(.78); transition: opacity 160ms var(--lg-ease), transform 220ms var(--lg-ease); }
-.composer-send-icons > span[data-active='true'] { opacity: 1; transform: none; }
+.composer-send-icons > span { display: grid; grid-area: 1 / 1; place-items: center; opacity: 0; }
+.composer-send-icons > span[data-active='true'] { opacity: 1; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A tap can switch actions before the glass button has released its pressed state. */
+  .composer-send-controls[data-action] .composer-send-primary {
+    transition: background-color 260ms var(--lg-ease), opacity 220ms var(--lg-ease);
+  }
+
+  .composer-send-icons {
+    transition: transform 260ms cubic-bezier(.2, .85, .25, 1.15);
+  }
+
+  .composer-send-primary:is(:active, [data-pressed]):enabled .composer-send-icons {
+    transform: scale(.84);
+    transition-duration: 80ms;
+  }
+
+  /* Arrows leave along their tip. The stop square opens and closes at the center. */
+  .composer-send-icons > span {
+    transform: scale(.38);
+    transition: opacity 130ms ease-in, transform 160ms ease-in;
+  }
+
+  .composer-send-icons > span[data-action='send'] {
+    transform: translateX(7px) scale(.54);
+  }
+
+  .composer-send-icons > span[data-action='steer'] {
+    transform: translate(5px, -3px) scale(.54);
+  }
+
+  .composer-send-icons > span[data-active='true'] {
+    transform: none;
+    transition: opacity 150ms ease-out 60ms, transform 290ms cubic-bezier(.2, .9, .28, 1.14) 50ms;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .composer-send-icons > span { transition: none; animation: none; }
+  .composer-send-controls[data-action] .composer-send-primary,
+  .composer-send-icons,
+  .composer-send-icons > span {
+    transition-property: none;
+  }
 }

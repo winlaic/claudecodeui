@@ -28,11 +28,19 @@ for (const width of [1440, 390]) test(`composer height grows and shrinks continu
     await expect.poll(() => form.locator('[data-slot="prompt-input-content"]').evaluate(node => node.getBoundingClientRect().height)).toBeGreaterThan(text ? initial + 50 : initial - 0.5);
     if (!text) await expect.poll(() => form.locator('[data-slot="prompt-input-content"]').evaluate(node => node.getBoundingClientRect().height)).toBe(initial);
     await expect.poll(() => form.evaluate(node => node.getAnimations().length)).toBe(1);
-    return form.evaluate(node => {
+    const samples = await form.evaluate(node => {
       const animation = node.getAnimations()[0];
-      const samples = [0, 30, 60, 90, 120, 150, 179].map(time => { animation.currentTime = time; return node.getBoundingClientRect().height; });
-      animation.playbackRate = 1; animation.finish(); return samples;
+      const send = node.querySelector('.composer-send-primary')!;
+      const glass = node.querySelector('[data-composer-glass]')!;
+      const frames = [0, 30, 60, 90, 120, 150, 179].map(time => {
+        animation.currentTime = time;
+        const { height, bottom } = node.getBoundingClientRect();
+        return { height, padding: bottom - send.getBoundingClientRect().bottom, inset: bottom - glass.getBoundingClientRect().bottom };
+      });
+      animation.playbackRate = 1; animation.finish(); return frames;
     });
+    expect(samples.every(frame => Math.abs(frame.padding - 8) < 1 && Math.abs(frame.inset) < 1)).toBe(true);
+    return samples.map(frame => frame.height);
   };
   const text = Array.from({ length: 8 }, (_, index) => `Line ${index + 1}: editable content`).join('\n');
   const growing = await measureChange(text);

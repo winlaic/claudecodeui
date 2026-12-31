@@ -1,3 +1,9 @@
+@property --composer-resize-offset {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
 .composer-editor-surface {
   position: relative;
   isolation: isolate;
@@ -7,7 +13,7 @@
 
 .composer-editor-surface > .composer-glass-material.lg-glass {
   position: absolute;
-  inset: 0;
+  inset: 0 0 var(--composer-resize-offset, 0px);
   z-index: 0;
   border-radius: inherit;
   pointer-events: none;
@@ -106,6 +112,7 @@
 }
 
 .composer-input-layout {
+  bottom: var(--composer-resize-offset, 0px);
   container: composer-input / inline-size;
   display: flex;
   min-height: 56px;
@@ -132,7 +139,7 @@
   grid-template-columns: 40px minmax(0, 1fr);
   grid-template-rows: auto 40px;
   gap: 4px 8px;
-  padding-top: 12px;
+  padding-block: 12px 8px;
 }
 
 .composer-input-layout[data-expanded='true'] > .composer-input-body {
@@ -140,6 +147,8 @@
   grid-row: 1;
   align-self: stretch;
   margin-inline: 8px;
+  /* Reveal the extra lines with the glass edge, below the toolbar. */
+  clip-path: inset(max(0px, var(--composer-resize-offset, 0px)) 0 0);
 }
 
 .composer-input-layout[data-expanded='true'] .composer-editor__placeholder {
