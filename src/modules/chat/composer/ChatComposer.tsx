@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   ClipboardEvent,
+  ComponentProps,
   FormEvent,
   MouseEvent,
   ReactNode,
@@ -13,7 +14,7 @@ import { PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
-import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,TranscriptComment } from '@/shared/types';
+import type { ComposerEditorHandle, ComposerEditorKeyEvent, AttachmentRejection, ComposerBackgroundContext, ComposerOperationError, ComposerQueueRow, NativeComposerControls, PendingChatInput, QueuedDraft, ScheduledMessage, SlashCommand,SessionActivity,PendingPermissionRequest,PermissionMode,ProviderModelOption,TranscriptComment } from '@/shared/types';
 import {
   PromptInput,
   PromptInputHeader,
@@ -33,6 +34,8 @@ import VoiceInputButton from '@/modules/chat/composer/VoiceInputButton';
 import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
 import { getPermissionPanel } from '@/modules/chat/tools/configs/permissionPanelRegistry';
 import TokenUsageSummary from '@/modules/chat/composer/TokenUsageSummary';
+import { NativeQueueInputs } from '@/modules/chat/composer/NativeQueueInputs';
+import { SubmissionQueue } from '@/modules/chat/composer/SubmissionQueue';
 import QueuedMessageCard from '@/modules/chat/composer/QueuedMessageCard';
 import PendingInputCard from '@/modules/chat/composer/PendingInputCard';
 import { ScheduleMessagePopover } from '@/modules/chat/composer/ScheduleMessagePopover';
@@ -82,8 +85,9 @@ type ChatComposerProps = {
   nativeControls?: NativeComposerControls;
   /** Keep receipt observation and the single error notice scoped to the current conversation. */
   operationScope?: string;
-  /** Headless session recovery and real queued inputs share the native composer presentation. */
+  /** Headless recovery observers share the native composer error host. */
   sessionOperations?: ReactNode;
+  nativeQueue?: ComponentProps<typeof NativeQueueInputs>;
   /** Failed HTTP commands share the same error notice when no operation receipt is available. */
   actionError?: ComposerOperationError;
   onDismissActionError?: () => void;
@@ -187,6 +191,7 @@ export default function ChatComposer({
   nativeControls,
   operationScope = 'new',
   sessionOperations,
+  nativeQueue,
   actionError,
   onDismissActionError,
   backgroundContext,
@@ -306,6 +311,19 @@ export default function ChatComposer({
   const canQueueDraft = isLoading && hasAnyInput;
   const canSteerDraft = canQueueDraft && supportsSteering && !input.trimStart().startsWith('/');
   const queueHead = pendingInputs.find(input => input.status !== 'accepted');
+  const localRows: ComposerQueueRow[] = pendingInputs.map(input => ({
+    id: input.messageId,
+    keepVisible: input === queueHead && input.status !== 'queued',
+    card: <PendingInputCard input={input} providerLabel={providerLabel}
+      canSubmit={input === queueHead} onRetryInput={input.status === 'queued' ? undefined : onRetryPendingInput}
+      onRetryWriterConflict={onRetryWriterConflict} onRestoreInput={onRestorePendingInput} onDiscardInput={onDiscardPendingInput} />,
+  }));
+  if (queuedDraft && !localRows.some(row => row.id === queuedDraft.clientId)) localRows.push({
+    id: queuedDraft.clientId ?? 'local-draft',
+    card: <QueuedMessageCard transitionId={queuedDraft.clientId} content={queuedDraft.content}
+      attachmentCount={queuedDraft.uploadedAttachments?.length ?? queuedDraft.attachments.length}
+      onEdit={onEditQueuedDraft} onDelete={onDeleteQueuedDraft} />,
+  });
   return (
     <div className="chat-composer-shell relative flex-shrink-0 px-4 pb-3 pt-0 sm:pb-4 md:pb-6">
       {interactiveRequests.length > 0 && (
@@ -325,7 +343,12 @@ export default function ChatComposer({
       />
 
       <ComposerOperationErrors key={operationScope} error={nativeControls?.error} onDismissError={nativeControls?.onDismissError}
-        actionError={actionError} onDismissActionError={onDismissActionError}>{sessionOperations}</ComposerOperationErrors>
+        actionError={actionError} onDismissActionError={onDismissActionError}>
+        {sessionOperations}
+        {nativeQueue
+          ? <NativeQueueInputs {...nativeQueue} localRows={localRows} />
+          : <SubmissionQueue rows={localRows} />}
+      </ComposerOperationErrors>
 
       {isEditingSentMessage && (
         <div className="mx-auto mb-2 flex chat-content-width items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-foreground">
@@ -342,25 +365,6 @@ export default function ChatComposer({
           >
             {t('composer.editing.cancel')}
           </button>
-        </div>
-      )}
-
-      {(pendingInputs.length > 0 || queuedDraft) && (
-        <div className="submission-queue">
-          {pendingInputs.map((input) => (
-            <PendingInputCard key={input.messageId} input={input} providerLabel={providerLabel}
-              canSubmit={input === queueHead} onRetryInput={input.status === 'queued' ? undefined : onRetryPendingInput}
-              onRetryWriterConflict={onRetryWriterConflict} onRestoreInput={onRestorePendingInput} onDiscardInput={onDiscardPendingInput} />
-          ))}
-          {queuedDraft && (
-            <QueuedMessageCard
-              transitionId={queuedDraft.clientId}
-              content={queuedDraft.content}
-              attachmentCount={queuedDraft.uploadedAttachments?.length ?? queuedDraft.attachments.length}
-              onEdit={onEditQueuedDraft}
-              onDelete={onDeleteQueuedDraft}
-            />
-          )}
         </div>
       )}
 

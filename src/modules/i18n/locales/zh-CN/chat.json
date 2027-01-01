@@ -24,6 +24,10 @@
     "commentCount_other": "{{count}} 条评论"
   },
   "submissionQueue": {
+    "expandQueue": "另有 {{count}} 条",
+    "collapseQueue": "收起队列",
+    "expandMessage": "展开待发送消息",
+    "collapseMessage": "收起待发送消息",
     "writerOccupied": "另一个 Codex 进程正在占用此会话。",
     "discarding": "正在丢弃…",
     "discardUnconfirmed": "丢弃此等待记录；已被后端收到的请求可能仍会执行。",

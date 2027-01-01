@@ -21,7 +21,8 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(0), 16));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.hasAttribute('data-queued')) return DOMRect.fromRect({ x: 80, y: 650, width: 144, height: this.dataset.queued === 'clipped' ? 30 : 45 });
+    if (this.hasAttribute('data-queued')) return DOMRect.fromRect({ x: 80, y: 650, width: 110, height: this.dataset.queued === 'clipped' ? 25 : 35 });
+    if (this.matches('.transcript-user-bubble')) return DOMRect.fromRect({ x: 280, y: 120, width: 154, height: 49 });
     return DOMRect.fromRect(this.dataset.role === 'source' ? { x: 20, y: 650, width: 420, height: 80 } : { x: 280, y: 120, width: 160, height: 50 });
   });
   vi.stubGlobal('Animation', class {});
@@ -32,7 +33,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
 
-test.each(['compact', 'clipped'])('a %s queue bubble keeps a fixed text layout during delivery', async layout => {
+test.each(['compact', 'clipped'])('a %s bubble lifts and scales into the transcript without reflow or overshoot', async layout => {
   function Bubble({ pending }: { pending: boolean }) {
     const source = useQueuedMessageSource(pending ? 'input' : undefined);
     const target = useQueuedMessageTarget(pending ? undefined : 'input');
@@ -43,17 +44,30 @@ test.each(['compact', 'clipped'])('a %s queue bubble keeps a fixed text layout d
   const overlay = document.querySelector('[data-queued-message-flight]')!;
   expect(overlay.textContent).toBe('my prompt');
   expect(overlay.getAttribute('aria-hidden')).toBe('true');
+  expect(overlay.firstElementChild!.getAttribute('data-queued')).toBe(layout);
   act(() => vi.advanceTimersByTime(32));
   const clipped = layout === 'clipped';
   expect(animations).toHaveLength(clipped ? 3 : 1);
-  expect(animations[0].frames[0]).toHaveProperty('transform');
-  expect(animations[0].frames[1]).not.toHaveProperty('width');
-  expect(animations[0].frames[1].transform).toContain(`scale(${160 / 144})`);
+  const flight = animations[0].frames;
+  expect(flight).toMatchObject([
+    { transform: 'translate3d(0,0,0) scale(1)', translate: '0px 0px' },
+    { offset: 0.18, translate: '0px -6px' },
+    { transform: 'translate3d(200px,-530px,0) scale(1.4)', translate: '0px 0px' },
+  ]);
+  expect(flight[1]).not.toHaveProperty('transform');
+  for (const frame of flight) {
+    expect(Object.keys(frame).every(key => ['transform', 'translate', 'offset', 'easing'].includes(key))).toBe(true);
+  }
   expect(overlay.childElementCount).toBe(clipped ? 2 : 1);
+  const incoming = overlay.lastElementChild as HTMLElement;
+  expect(incoming.hasAttribute('data-queued')).toBe(false);
+  expect(incoming.style.width).toBe('154px');
+  expect(incoming.style.height).toBe('49px');
+  expect(Number(incoming.style.transform.match(/scale\(([^)]+)\)/)?.[1])).toBeCloseTo(10 / 14);
   if (clipped) {
-    const incoming = animations[2].element.style;
-    expect(incoming.width).toBe('160px');
-    expect(Number(incoming.transform.match(/scale\(([^)]+)\)/)?.[1])).toBeCloseTo(144 / 160);
+    expect(overlay.firstElementChild!.getAttribute('data-queued')).toBe('clipped');
+    expect(animations[1].frames).toEqual([{ opacity: 1 }, { opacity: 0 }]);
+    expect(animations[2].frames).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   }
   await act(async () => finishes[0]());
   expect(view.container.querySelector<HTMLElement>('.transcript-user-bubble')!.style.opacity).toBe('');

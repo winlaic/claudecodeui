@@ -970,6 +970,9 @@ export type PendingChatInput = {
   status: 'queued' | 'sending' | 'accepted' | 'unknown' | 'blocked' | 'failed' | 'restoring' | 'discarding';
 };
 
+/** The composer merges native and local cards before folding older rows. Blocked heads stay reachable. */
+export type ComposerQueueRow = { id: string; card: ReactNode; keepVisible?: boolean };
+
 /** Structured native input failure passed from realtime receipts to the composer. */
 export type ChatInputFailure = { code?: string; details?: unknown };
 

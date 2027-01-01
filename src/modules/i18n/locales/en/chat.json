@@ -26,6 +26,11 @@
     "commentCount_other": "{{count}} comments"
   },
   "submissionQueue": {
+    "expandQueue_one": "Show {{count}} more",
+    "expandQueue_other": "Show {{count}} more",
+    "collapseQueue": "Collapse queue",
+    "expandMessage": "Expand queued message",
+    "collapseMessage": "Collapse queued message",
     "writerOccupied": "Another Codex process is holding this conversation.",
     "discarding": "Discarding…",
     "discardUnconfirmed": "Discard this queue record; a request already received by the backend may still run.",

@@ -20,6 +20,66 @@ function queue(): ReturnType<typeof useNativeQueue> {
   };
 }
 
+function localRow(id: string, keepVisible = false) {
+  return { id, card: <span>Local {id} queued prompt</span>, keepVisible };
+}
+
+it('folds the deduplicated native and local inputs together and restores their order on expansion', () => {
+  const state = queue();
+  const rows = [localRow('first-client'), localRow('third'), localRow('fourth')];
+  const view = render(<ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state}
+    localRows={rows} onRestore={vi.fn()} /></ComposerOperationErrors>);
+  const mounted = () => view.getAllByText(/queued prompt$/).map(node => node.textContent);
+  const latest = ['Local first-client queued prompt', 'Local third queued prompt', 'Local fourth queued prompt'];
+  expect(mounted()).toEqual(latest);
+  expect(view.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.expandQueue', expanded: false }));
+  expect(mounted()).toEqual(['Second queued prompt', ...latest]);
+  expect(view.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.collapseQueue', expanded: true }));
+  expect(mounted()).toEqual(latest);
+});
+
+it.each(['failed', 'unknown'] as const)('keeps the %s native head actionable beside the newest two inputs', status => {
+  const state = queue();
+  state.data!.operations = [{ operationId: 'start-first', sessionId: 'session-a', kind: 'start', queuedInputId: 'first', status }];
+  const view = render(<ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state}
+    localRows={[localRow('third'), localRow('fourth'), localRow('fifth')]} onRestore={vi.fn()} /></ComposerOperationErrors>);
+  expect(view.getAllByText(/queued prompt$/).map(node => node.textContent)).toEqual([
+    'First queued prompt', 'Local fourth queued prompt', 'Local fifth queued prompt',
+  ]);
+  const action = status === 'failed' ? 'submissionQueue.failureActions' : 'submissionQueue.checkReceipt';
+  expect(view.getByRole('button', { name: action })).toBeTruthy();
+  expect(view.getByRole('button', { name: 'submissionQueue.expandQueue', expanded: false })).toBeTruthy();
+});
+
+it('retains an older local input marked for recovery ahead of the latest two rows', () => {
+  const state = queue();
+  const view = render(<ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state}
+    localRows={[localRow('blocked', true), localRow('next'), localRow('later'), localRow('last')]} onRestore={vi.fn()} /></ComposerOperationErrors>);
+  expect(view.getAllByText(/queued prompt$/).map(node => node.textContent)).toEqual([
+    'Local blocked queued prompt', 'Local later queued prompt', 'Local last queued prompt',
+  ]);
+});
+
+it('resets expansion when the combined queue shrinks to three and later grows again', () => {
+  const state = queue();
+  const rows = [localRow('third'), localRow('fourth')];
+  const inputs = (count: number) => <ComposerOperationErrors><NativeQueueInputs sessionId="session-a" queue={state}
+    localRows={rows.slice(0, count)} onRestore={vi.fn()} /></ComposerOperationErrors>;
+  const view = render(inputs(2));
+  fireEvent.click(view.getByRole('button', { name: 'submissionQueue.expandQueue', expanded: false }));
+  expect(view.getAllByText(/queued prompt$/)).toHaveLength(4);
+  view.rerender(inputs(1));
+  expect(view.getAllByText(/queued prompt$/)).toHaveLength(3);
+  expect(view.queryByRole('button')).toBeNull();
+  view.rerender(inputs(2));
+  expect(view.getByRole('button', { name: 'submissionQueue.expandQueue', expanded: false })).toBeTruthy();
+  expect(view.getAllByText(/queued prompt$/).map(node => node.textContent)).toEqual([
+    'Second queued prompt', 'Local third queued prompt', 'Local fourth queued prompt',
+  ]);
+});
+
 it('native queue cards withdraw by removing the input before appending its draft, and discard without confirmation', async () => {
   const state = queue();
   const restored: string[] = [];

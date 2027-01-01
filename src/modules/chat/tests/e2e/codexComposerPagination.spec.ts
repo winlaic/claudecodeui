@@ -286,6 +286,46 @@ test.describe('running composer appearance', () => {
 test.describe('mobile input delivery', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+  test('queued previews fold older messages, expand wrapped text and keep the draft untouched', async ({ page, context, request }) => {
+    await signIn(request, context);
+    await mockComposerTurn(page);
+    const prompt = 'Long queued message with automatic wrapping. '.repeat(16);
+    const queuedInputs = ['Earlier A', 'Earlier B', 'Next', prompt, 'Last'].map((content, i) => ({
+      id: `queued-${i}`, clientId: `client-${i}`, input: { content },
+    }));
+    await page.route('**/api/providers/sessions/e2e-main/queue', route => route.fulfill({
+      json: { success: true, data: { queuedInputs, operations: [] } },
+    }));
+    await page.goto('/session/e2e-main');
+    const editor = page.locator('[data-slot="composer-text-input"]');
+    await editor.fill('Keep this draft');
+    const cards = page.locator('.composer-pending-card');
+    const toggle = page.locator('.submission-queue-toggle');
+    const long = cards.locator('[data-queued]').filter({ hasText: 'automatic wrapping' });
+    await expect(cards).toHaveCount(3);
+    await expect(cards.first()).toHaveText(/Next/);
+    await expect(toggle).toHaveAccessibleName('Show 2 more');
+    await expect(page.locator('.submission-queue-list')).toHaveCSS('row-gap', '5px');
+    await expect(long).toHaveAttribute('aria-expanded', 'false');
+    const preview = long.locator(':scope > [dir]');
+    await expect(preview).not.toHaveCSS('mask-image', 'none');
+    expect(await preview.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el.firstElementChild!).lineHeight))).toBeCloseTo(3);
+    await long.tap();
+    await expect(long).toHaveAttribute('aria-expanded', 'true');
+    await expect(long).toHaveCSS('zoom', '1');
+    expect(await preview.evaluate(el => el.clientHeight >= el.scrollHeight - 1)).toBe(true);
+    await long.press('Enter');
+    await expect(long).toHaveAttribute('aria-expanded', 'false');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await toggle.tap();
+    await expect(cards).toHaveCount(5);
+    await expect(cards.first()).toHaveText(/Earlier A/);
+    expect(await cards.first().evaluate(el => el.parentElement!.getAnimations().length)).toBe(0);
+    await toggle.tap();
+    await expect(cards).toHaveCount(3);
+    await expect(editor).toHaveText('Keep this draft');
+  });
+
   test('child errors and stale heartbeats cannot freeze the next send, steer or reply', async ({ page, context, request }) => {
     await signIn(request, context);
     let accept!: () => void;

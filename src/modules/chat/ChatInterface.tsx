@@ -8,7 +8,6 @@ import { NativeRunError } from '@/modules/chat/composer/NativeRunError';
 import { useSessionMetadata } from '@/modules/chat/hooks/useSessionMetadata';
 import { useNativeQueue } from '@/modules/chat/hooks/useNativeQueue';
 import { QueuedMessageMotionProvider } from '@/modules/chat/context/QueuedMessageMotionContext';
-import { NativeQueueInputs } from '@/modules/chat/composer/NativeQueueInputs';
 import { MetadataOperationError } from '@/modules/chat/composer/MetadataOperationError';
 import { useNativeComposerControls } from '@/modules/chat/hooks/useNativeComposerControls';
 import { useComposerActionError } from '@/modules/chat/hooks/useComposerActionError';
@@ -699,12 +698,15 @@ function ChatInterface({
           onDismissActionError={actionErrors.dismiss}
           sessionOperations={<>
             {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationError key={`history-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} isConnected={isConnected} />}
-            {sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id && <NativeQueueInputs key={`queue-${selectedSession.id}`} sessionId={selectedSession.id} queue={nativeQueue} pendingInputIds={pendingInputs.map(input => input.messageId)} canStart={!isProcessing} writable={Boolean(sessionMetadata.data?.capabilities.queue.available)} onRestore={restoreHistoryDraft} />}
             {selectedSession?.id && <MigrationOperationError key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
             {selectedSession?.id && <ForkOperationError key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
             {selectedSession?.id && <NativeRunError key={`run-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
             {selectedSession?.id && <MetadataOperationError key={`metadata-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
           </>}
+          nativeQueue={sessionMetadata.data?.capabilities.queue.supported && selectedSession?.id ? {
+            sessionId: selectedSession.id, queue: nativeQueue, canStart: !isProcessing,
+            writable: Boolean(sessionMetadata.data.capabilities.queue.available), onRestore: restoreHistoryDraft,
+          } : undefined}
           pendingPermissionRequests={pendingPermissionRequests}
           handlePermissionDecision={handlePermissionDecision}
           handleGrantToolPermission={handleGrantToolPermission}

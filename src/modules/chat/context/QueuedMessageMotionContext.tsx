@@ -27,6 +27,19 @@ function snapshot(element: HTMLElement): HTMLElement {
   return clone;
 }
 
+function bubbleFrames(origin: DOMRect, destination: DOMRect, scale: number): Keyframe[] {
+  const x = destination.left - origin.left;
+  const y = destination.top - origin.top;
+  // A brief lift has its own timing. Transform interpolates continuously between
+  // the endpoints, so neither the travel nor the enlargement pauses at the crest.
+  const lift = Math.min(6, Math.abs(y) * 0.12);
+  return [
+    { transform: 'translate3d(0,0,0) scale(1)', translate: '0px 0px', easing: 'cubic-bezier(0.3, 0, 0.22, 1)' },
+    { translate: `0px -${lift}px`, offset: 0.18, easing: 'cubic-bezier(0.35, 0, 0.4, 1)' },
+    { transform: `translate3d(${x}px,${y}px,0) scale(${scale})`, translate: '0px 0px' },
+  ];
+}
+
 function createMotion(scope: string | null) {
   // Sources live only in this chat view; short-lived snapshots bridge native queue removal and its user receipt.
   const sources = new Map<string, Source>();
@@ -74,6 +87,9 @@ function createMotion(scope: string | null) {
         left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`,
         borderRadius: source.radius, fontFamily: getComputedStyle(target).fontFamily, boxSizing: 'border-box' });
       const outgoing = source.snapshot ?? snapshot(source.element);
+      const sameBubble = outgoing.matches('.transcript-user-bubble') && target.matches('.transcript-user-bubble')
+        && outgoing.textContent === target.textContent;
+      if (sameBubble) Object.assign(overlay.style, { transformOrigin: 'top left', overflow: 'visible' });
       Object.assign(outgoing.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', margin: '0', opacity: '1' });
       overlay.append(outgoing);
       document.body.append(overlay);
@@ -106,23 +122,23 @@ function createMotion(scope: string | null) {
         let destination = target.getBoundingClientRect();
         if (!visible(target, destination) || !canAnimate()) { cancel(); return; }
         const style = getComputedStyle(target);
-        const sameBubble = outgoing.matches('.transcript-user-bubble') && target.matches('.transcript-user-bubble')
-          && outgoing.textContent === target.textContent;
         // The queue uses the transcript's layout at a smaller scale. Only a clipped
         // or differently wrapped bubble needs a second layout during the handoff.
         const scale = destination.width / origin.width;
         const sameLayout = sameBubble && Math.abs(origin.height * scale - destination.height) < 1;
         const frames = () => sameBubble
-          ? [{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${destination.left - origin.left}px,${destination.top - origin.top}px,0) scale(${scale})` }]
+          ? bubbleFrames(origin, destination, scale)
           : [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: source.radius },
           { left: `${destination.left}px`, top: `${destination.top}px`, width: `${destination.width}px`, height: `${destination.height}px`, borderRadius: style.borderRadius }];
         try {
-          if (sameBubble) Object.assign(overlay.style, { transformOrigin: 'top left', overflow: 'visible' });
-          animation = overlay.animate(frames(), { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+          animation = overlay.animate(frames(), { duration: sameBubble ? 320 : 300, easing: sameBubble ? 'linear' : 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
+          // Lay out the moving text once at its final size and color. This avoids
+          // switching from a zoomed preview to native text at the last frame.
+          const incoming = sameLayout ? outgoing : snapshot(target);
+          incoming.removeAttribute('data-queued');
+          Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
+          if (sameBubble) Object.assign(incoming.style, { left: '0', transformOrigin: 'top left', transform: `scale(${1 / scale})` });
           if (!sameLayout) {
-            const incoming = snapshot(target);
-            Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
-            if (sameBubble) Object.assign(incoming.style, { left: '0', transformOrigin: 'top left', transform: `scale(${1 / scale})` });
             overlay.append(incoming);
             const fade = { duration: sameBubble ? 110 : 240, delay: sameBubble ? 50 : 0, fill: 'both' } as const;
             outgoing.animate([{ opacity: 1 }, { opacity: 0 }], fade);

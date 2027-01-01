@@ -6,6 +6,10 @@
     "fitImage": "適應螢幕"
   },
   "submissionQueue": {
+    "expandQueue": "還有 {{count}} 則",
+    "collapseQueue": "收合佇列",
+    "expandMessage": "展開待傳送訊息",
+    "collapseMessage": "收合待傳送訊息",
     "writerOccupied": "另一個 Codex 程序正在使用此對話。",
     "discarding": "正在捨棄…",
     "discardUnconfirmed": "捨棄此等待紀錄；後端已收到的請求仍可能執行。",

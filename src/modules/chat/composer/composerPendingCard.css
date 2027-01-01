@@ -1,14 +1,83 @@
 /* Align the queue's center with the transcript, independent of the composer's padding. */
 .submission-queue {
+  display: flex;
+  flex-direction: column;
   margin-inline: -1rem;
   max-height: min(36dvh, 22rem);
+}
+
+.submission-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-block: 5px 8px;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  overflow-anchor: none;
   scrollbar-width: thin;
 }
 
+.submission-queue-row { flex: none; }
+
+.submission-queue-toggle[aria-expanded="true"] + .submission-queue-list,
+.submission-queue-list:has([data-queued="open"]) {
+  pointer-events: auto;
+  mask-image: linear-gradient(transparent, black 5px, black calc(100% - 8px), transparent);
+}
+
+.submission-queue-toggle {
+  align-self: center;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: 36px;
+  padding: 6px 8px 0;
+  pointer-events: auto;
+  border-radius: 20px;
+}
+
+.submission-queue-toggle span,
+.submission-queue-toggle::before,
+.submission-queue-toggle::after {
+  border: 1px solid hsl(var(--border) / 0.7);
+  border-radius: 20px;
+  background: hsl(var(--card));
+}
+
+/* Two exposed edges hint at the folded rows without showing duplicate text. */
+.submission-queue-toggle[aria-expanded="false"]::before,
+.submission-queue-toggle[aria-expanded="false"]::after {
+  content: '';
+  position: absolute;
+  inset: 2px 20px 12px;
+  background: hsl(var(--muted));
+}
+
+.submission-queue-toggle[aria-expanded="false"]::after { inset: 5px 14px 10px; }
+
+.submission-queue-toggle span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.submission-queue-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+@media (hover: hover) {
+  .submission-queue-toggle:hover span { color: hsl(var(--foreground)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .submission-queue-toggle svg:last-child { transition: transform 180ms ease; }
+}
+
 .composer-pending-card {
-  margin-bottom: 8px;
   --queue-error: #b32334;
   --queue-warning: #925409;
 }
@@ -112,9 +181,33 @@
 
 .transcript-user-bubble[data-queued] {
   zoom: var(--bubble-scale);
-  max-height: min(20dvh, 10rem);
-  overflow-y: auto;
-  scrollbar-width: thin;
+  @apply bg-muted/40;
+}
+
+/* The body clips the preview, leaving the bubble edge and text contrast intact.
+   Its .prose child stays at natural height for overflow measurement. */
+.transcript-user-bubble[data-queued]:not([data-queued="open"]) > [dir] {
+  max-height: 4.5rem;
+  overflow: clip;
+}
+
+.transcript-user-bubble[data-queued="preview"] > [dir] {
+  mask-image: linear-gradient(black 66.67%, transparent);
+}
+
+.submission-queue-body:has([data-queued="open"]),
+.transcript-user-bubble[data-queued="open"] {
+  --bubble-scale: 1;
+}
+
+.transcript-user-bubble[data-queued][aria-expanded] {
+  cursor: pointer;
+}
+
+.submission-queue-toggle:focus-visible,
+.transcript-user-bubble[data-queued]:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
 }
 
 .submission-queue-body [aria-haspopup="menu"]:focus-visible {
