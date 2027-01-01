@@ -108,19 +108,25 @@ function createMotion(scope: string | null) {
         const style = getComputedStyle(target);
         const sameBubble = outgoing.matches('.transcript-user-bubble') && target.matches('.transcript-user-bubble')
           && outgoing.textContent === target.textContent;
-        const translateOnly = sameBubble && Math.abs(origin.width - destination.width) < 1 && Math.abs(origin.height - destination.height) < 1;
-        const frames = () => translateOnly
-          ? [{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${destination.left - origin.left}px,${destination.top - origin.top}px,0)` }]
+        // The queue uses the transcript's layout at a smaller scale. Only a clipped
+        // or differently wrapped bubble needs a second layout during the handoff.
+        const scale = destination.width / origin.width;
+        const sameLayout = sameBubble && Math.abs(origin.height * scale - destination.height) < 1;
+        const frames = () => sameBubble
+          ? [{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${destination.left - origin.left}px,${destination.top - origin.top}px,0) scale(${scale})` }]
           : [{ left: `${origin.left}px`, top: `${origin.top}px`, width: `${origin.width}px`, height: `${origin.height}px`, borderRadius: source.radius },
           { left: `${destination.left}px`, top: `${destination.top}px`, width: `${destination.width}px`, height: `${destination.height}px`, borderRadius: style.borderRadius }];
         try {
+          if (sameBubble) Object.assign(overlay.style, { transformOrigin: 'top left', overflow: 'visible' });
           animation = overlay.animate(frames(), { duration: 300, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' });
-          if (!sameBubble) {
+          if (!sameLayout) {
             const incoming = snapshot(target);
             Object.assign(incoming.style, { position: 'absolute', right: '0', top: '0', width: `${destination.width}px`, height: `${destination.height}px`, margin: '0', maxWidth: 'none', opacity: '1', boxSizing: 'border-box' });
+            if (sameBubble) Object.assign(incoming.style, { left: '0', transformOrigin: 'top left', transform: `scale(${1 / scale})` });
             overlay.append(incoming);
-            outgoing.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' });
-            incoming.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, fill: 'forwards' });
+            const fade = { duration: sameBubble ? 110 : 240, delay: sameBubble ? 50 : 0, fill: 'both' } as const;
+            outgoing.animate([{ opacity: 1 }, { opacity: 0 }], fade);
+            incoming.animate([{ opacity: 0 }, { opacity: 1 }], fade);
           }
           void animation.finished.then(cancel, cancel);
           const follow = () => {

@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(0), 16));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this.hasAttribute('data-queued')) return DOMRect.fromRect({ x: 80, y: 650, width: 144, height: this.dataset.queued === 'clipped' ? 30 : 45 });
     return DOMRect.fromRect(this.dataset.role === 'source' ? { x: 20, y: 650, width: 420, height: 80 } : { x: 280, y: 120, width: 160, height: 50 });
   });
   vi.stubGlobal('Animation', class {});
@@ -31,11 +32,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); delete (HTMLElement.prototype as Partial<HTMLElement>).animate; });
 
-test('the same user bubble stays visible before the first frame and travels without a fade', async () => {
+test.each(['compact', 'clipped'])('a %s queue bubble keeps a fixed text layout during delivery', async layout => {
   function Bubble({ pending }: { pending: boolean }) {
     const source = useQueuedMessageSource(pending ? 'input' : undefined);
     const target = useQueuedMessageTarget(pending ? undefined : 'input');
-    return <div ref={pending ? source : target} className="transcript-user-bubble">my prompt</div>;
+    return <div ref={pending ? source : target} className="transcript-user-bubble" data-queued={pending ? layout : undefined}>my prompt</div>;
   }
   const view = render(<QueuedMessageMotionProvider scope="A"><Bubble key="pending" pending /></QueuedMessageMotionProvider>);
   view.rerender(<QueuedMessageMotionProvider scope="A"><Bubble key="sent" pending={false} /></QueuedMessageMotionProvider>);
@@ -43,9 +44,17 @@ test('the same user bubble stays visible before the first frame and travels with
   expect(overlay.textContent).toBe('my prompt');
   expect(overlay.getAttribute('aria-hidden')).toBe('true');
   act(() => vi.advanceTimersByTime(32));
-  expect(animations).toHaveLength(1);
+  const clipped = layout === 'clipped';
+  expect(animations).toHaveLength(clipped ? 3 : 1);
   expect(animations[0].frames[0]).toHaveProperty('transform');
-  expect(overlay.childElementCount).toBe(1);
+  expect(animations[0].frames[1]).not.toHaveProperty('width');
+  expect(animations[0].frames[1].transform).toContain(`scale(${160 / 144})`);
+  expect(overlay.childElementCount).toBe(clipped ? 2 : 1);
+  if (clipped) {
+    const incoming = animations[2].element.style;
+    expect(incoming.width).toBe('160px');
+    expect(Number(incoming.transform.match(/scale\(([^)]+)\)/)?.[1])).toBeCloseTo(144 / 160);
+  }
   await act(async () => finishes[0]());
   expect(view.container.querySelector<HTMLElement>('.transcript-user-bubble')!.style.opacity).toBe('');
 });

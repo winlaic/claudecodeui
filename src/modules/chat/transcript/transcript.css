@@ -9,9 +9,10 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   }
 
-  /* Only the column's placement changes when a queued message becomes a transcript row. */
+  /* Keep the same line length at both sizes, including when the column is capped. */
   :is(.chat-message, .composer-pending-card) > .transcript-user-column {
-    @apply min-w-0 max-w-[85%] md:max-w-[78%] lg:max-w-[72%];
+    @apply min-w-0 [--bubble-width:85%] md:[--bubble-width:78%] lg:[--bubble-width:72%];
+    max-width: calc(var(--bubble-width) * var(--bubble-scale, 1));
   }
 
   /* Align prose and its actions with the first icon inside a disclosure. */

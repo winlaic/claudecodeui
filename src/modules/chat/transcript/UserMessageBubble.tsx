@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef } from 'react';
 
 import { Markdown } from '@/modules/chat/transcript/Markdown';
 
-/** Pending and delivered messages share text layout so a receipt doesn't rewrap the prompt. */
+/** The composer and transcript share Markdown rendering and text direction at both bubble sizes. */
 export function UserMessageBubble({ children, ...props }: ComponentPropsWithRef<'div'>) {
   return (
     <div className="transcript-user-bubble" {...props}>

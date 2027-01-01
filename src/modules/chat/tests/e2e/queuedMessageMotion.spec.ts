@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 const prefix = process.env.CLOUDCLI_TEST_PREFIX ?? '';
-type MotionWindow = { queueMotionEvents: { center: number; width: number }[] };
+type MotionWindow = { queueMotionEvents: { center: number; width: number; height: number; fontSize: number }[] };
 for (const scenario of [{ width: 390, reduced: false }, { width: 1440, reduced: false }, { width: 1440, reduced: true }]) {
   test(`queue cards become bubbles without replaying history at ${scenario.width}px (reduced motion: ${scenario.reduced})`, async ({ page, request, context }) => {
     test.setTimeout(120_000);
@@ -17,8 +17,11 @@ for (const scenario of [{ width: 390, reduced: false }, { width: 1440, reduced: 
       document.addEventListener('DOMContentLoaded', () => new MutationObserver(records => {
         for (const record of records) for (const node of record.addedNodes) {
           if (node instanceof HTMLElement && node.hasAttribute('data-queued-message-flight')) {
-            const origin = node.getBoundingClientRect();
-            state.queueMotionEvents.push({ center: origin.x + origin.width / 2, width: origin.width });
+            const bubble = node.querySelector('.transcript-user-bubble')!;
+            const origin = bubble.getBoundingClientRect();
+            const text = bubble.querySelector('[data-transcript-block="paragraph"]')!;
+            const fontSize = parseFloat(getComputedStyle(text).fontSize) * Number(getComputedStyle(bubble).zoom);
+            state.queueMotionEvents.push({ center: origin.x + origin.width / 2, width: origin.width, height: origin.height, fontSize });
           }
         }
       }).observe(document.body, { childList: true }));
@@ -45,15 +48,18 @@ for (const scenario of [{ width: 390, reduced: false }, { width: 1440, reduced: 
         const rect = element.getBoundingClientRect();
         const text = element.querySelector('[data-transcript-block="paragraph"]')!;
         return { center: pane.x + pane.width / 2, inset: pane.right - rect.right, delivered: rect.x + rect.width / 2,
-          width: rect.width, textAlign: getComputedStyle(text).textAlign };
+          width: rect.width, height: rect.height, textAlign: getComputedStyle(text).textAlign, fontSize: getComputedStyle(text).fontSize };
       });
       expect(row.textAlign).toMatch(/^(start|left)$/);
+      expect(row.fontSize).toBe('14px');
       expect(Math.abs(row.inset)).toBeLessThan(1);
       expect(row.delivered).toBeGreaterThan(row.center);
       if (!scenario.reduced) {
         const origin = (await events())[count - 1];
         expect(Math.abs(origin.center - row.center)).toBeLessThan(1);
-        expect(Math.abs(origin.width - row.width)).toBeLessThan(1);
+        expect(origin.fontSize).toBeCloseTo(10);
+        expect(Math.abs(origin.width - row.width * 10 / 14)).toBeLessThan(1);
+        expect(Math.abs(origin.height - row.height * 10 / 14)).toBeLessThan(1);
       }
     };
     await editor.fill(direct); await editor.press('Enter');

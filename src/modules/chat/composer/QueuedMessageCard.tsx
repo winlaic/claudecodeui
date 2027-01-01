@@ -26,7 +26,7 @@ type QueuedMessageCardProps = {
 // Register just the bubble. Recovery controls must never travel into the transcript.
 function QueueBubble({ id, content, transitionId }: Pick<QueuedMessageCardProps, 'content' | 'transitionId'> & { id: string }) {
   const motionRef = useQueuedMessageSource(transitionId);
-  return <UserMessageBubble id={id} ref={motionRef}>{content}</UserMessageBubble>;
+  return <UserMessageBubble id={id} ref={motionRef} data-queued="">{content}</UserMessageBubble>;
 }
 
 /** Local drafts and native queue entries keep available actions in a long-press or right-click menu. */

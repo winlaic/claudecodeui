@@ -1,4 +1,4 @@
-/* Cancel the composer's side padding so queue and transcript measure the same column. */
+/* Align the queue's center with the transcript, independent of the composer's padding. */
 .submission-queue {
   margin-inline: -1rem;
   max-height: min(36dvh, 22rem);
@@ -18,8 +18,7 @@
   --queue-warning: #ffca75;
 }
 
-/* The wrench occupies only the left gutter. Its hit area follows the space left by
-   the widest bubble (85% of the content column), keeping the bubble itself centered. */
+/* The wrench stays in the left gutter without changing the bubble's center. */
 .composer-pending-card[data-failed="true"] { container-type: inline-size; }
 .composer-pending-card[data-failed="true"] .submission-queue-body { position: relative; }
 
@@ -30,7 +29,7 @@
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: min(40px, calc(7.5cqi + 0.5rem));
+  width: min(44px, calc((100cqi - 85cqi * var(--bubble-scale)) / 2 + 0.5rem));
   height: 44px;
   padding: 0;
   border: 0;
@@ -97,14 +96,22 @@
   }
 }
 
+/* Scale the entire message, including Markdown, but keep controls at full size.
+   The animation copy also needs the ratio when it leaves the queue. */
+.submission-queue-body,
+.transcript-user-bubble[data-queued] {
+  --bubble-scale: calc(10 / 14);
+}
+
 /* The composer floats over history while the reader scrolls back. Give the translucent
    bubble a solid backing without putting a sheet over the rest of the transcript. */
 .submission-queue-body {
-  border-radius: 1.5rem;
+  border-radius: calc(1.5rem * var(--bubble-scale));
   background-color: hsl(var(--card));
 }
 
-.submission-queue-body .transcript-user-bubble {
+.transcript-user-bubble[data-queued] {
+  zoom: var(--bubble-scale);
   max-height: min(20dvh, 10rem);
   overflow-y: auto;
   scrollbar-width: thin;
@@ -113,7 +120,7 @@
 .submission-queue-body [aria-haspopup="menu"]:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: -2px;
-  border-radius: 1.5rem;
+  border-radius: inherit;
 }
 
 .composer-pending-card[data-failed="true"] .transcript-user-bubble {
