@@ -151,6 +151,7 @@ export default function GitPanel({
         <GitRepositoryErrorState
           error={gitStatus.error}
           details={gitStatus.details}
+          onRetry={isLoading ? undefined : refreshAll}
           canInitRepository={isMissingRepository}
           isInitializingRepository={isInitializingRepository}
           initError={isMissingRepository ? operationError : null}

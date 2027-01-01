@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "Impossible d’ouvrir le fichier",
+    "retry": "Recharger",
+    "saveFailed": "Enregistrement non confirmé. Vos modifications restent dans l’éditeur.",
+    "retrySave": "Enregistrer à nouveau",
+    "treeFailed": "Impossible de charger la liste des fichiers",
+    "treeStale": "Échec de l’actualisation. La liste de fichiers précédente reste affichée."
+  },
   "toolbar": {
     "changes": "modifications",
     "previousChange": "Modification précédente",
@@ -33,10 +41,18 @@
   },
   "binaryFile": {
     "title": "Fichier binaire",
-    "message": "Le fichier \"{{fileName}}\" ne peut pas être affiché dans l'éditeur de texte car c'est un fichier binaire."
+    "message": "Le fichier \"{{fileName}}\" ne peut pas être affiché dans l'éditeur de texte car c'est un fichier binaire.",
+    "download": "Télécharger le fichier d’origine",
+    "downloading": "Téléchargement…",
+    "downloadFailed": "Impossible de télécharger le fichier. Réessayez."
   },
   "unsavedChanges": {
     "confirmClose": "Vous avez des modifications non enregistrées. Fermer ce fichier et les abandonner ?",
     "indicator": "Modifications non enregistrées"
+  },
+  "filePreview": {
+    "loading": "Chargement de l’aperçu…",
+    "error": "Impossible d’afficher ce fichier.",
+    "openInNewTab": "Ouvrir dans un nouvel onglet"
   }
 }

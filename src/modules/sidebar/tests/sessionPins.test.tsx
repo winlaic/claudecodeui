@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { beforeEach, test, vi } from 'vitest';
 
+import { i18n } from '@/modules/i18n';
 import type { Project, RecentConversationListItem, SessionRowActions, SidebarProjectListProps } from '@/shared/types';
 import { SessionPinsProvider } from '@/modules/sidebar/SessionPinsProvider';
 import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
@@ -231,7 +232,7 @@ test('renaming a pinned project row opens one editor in its project', async () =
     const [activeRename, setActiveRename] = useState<SessionRowActions['activeRename']>(null);
     const props = contentProps('projects');
     props.projectListProps = {
-      ...listProps, activeRename,
+      ...listProps, activeRename, t: i18n.getFixedT('en', 'sidebar'),
       onStartEditingSession: (projectId, id, draft) => setActiveRename({ target: 'session', projectId, id, draft }),
     };
     return <SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>;

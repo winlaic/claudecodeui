@@ -12,6 +12,7 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import { selectLanguage } from '@/protocol/language';
 // Import translation resources
 import enCommon from '@/modules/i18n/locales/en/common.json';
 import enSettings from '@/modules/i18n/locales/en/settings.json';
@@ -32,6 +33,8 @@ import frChat from '@/modules/i18n/locales/fr/chat.json';
 import frCodeEditor from '@/modules/i18n/locales/fr/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import frTasks from '@/modules/i18n/locales/fr/tasks.json';
+// oxlint-disable-next-line importx/order
+import frGit from '@/modules/i18n/locales/fr/git.json';
 
 import esCommon from '@/modules/i18n/locales/es/common.json';
 import esSettings from '@/modules/i18n/locales/es/settings.json';
@@ -72,6 +75,8 @@ import jaChat from '@/modules/i18n/locales/ja/chat.json';
 import jaCodeEditor from '@/modules/i18n/locales/ja/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import jaTasks from '@/modules/i18n/locales/ja/tasks.json';
+// oxlint-disable-next-line importx/order
+import jaGit from '@/modules/i18n/locales/ja/git.json';
 
 import ruCommon from '@/modules/i18n/locales/ru/common.json';
 import ruSettings from '@/modules/i18n/locales/ru/settings.json';
@@ -81,6 +86,8 @@ import ruChat from '@/modules/i18n/locales/ru/chat.json';
 import ruCodeEditor from '@/modules/i18n/locales/ru/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import ruTasks from '@/modules/i18n/locales/ru/tasks.json';
+// oxlint-disable-next-line importx/order
+import ruGit from '@/modules/i18n/locales/ru/git.json';
 
 import deCommon from '@/modules/i18n/locales/de/common.json';
 import deSettings from '@/modules/i18n/locales/de/settings.json';
@@ -90,6 +97,8 @@ import deChat from '@/modules/i18n/locales/de/chat.json';
 import deCodeEditor from '@/modules/i18n/locales/de/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import deTasks from '@/modules/i18n/locales/de/tasks.json';
+// oxlint-disable-next-line importx/order
+import deGit from '@/modules/i18n/locales/de/git.json';
 
 import trCommon from '@/modules/i18n/locales/tr/common.json';
 import trSettings from '@/modules/i18n/locales/tr/settings.json';
@@ -107,6 +116,8 @@ import itChat from '@/modules/i18n/locales/it/chat.json';
 import itCodeEditor from '@/modules/i18n/locales/it/codeEditor.json';
 // oxlint-disable-next-line importx/order
 import itTasks from '@/modules/i18n/locales/it/tasks.json';
+// oxlint-disable-next-line importx/order
+import itGit from '@/modules/i18n/locales/it/git.json';
 
 import idCommon from '@/modules/i18n/locales/id/common.json';
 import idSettings from '@/modules/i18n/locales/id/settings.json';
@@ -176,11 +187,8 @@ import {
 // configured at module load, long before any request could resolve.
 const getSavedLanguage = (): string => {
   const saved = readUserPreference<string | null>('userLanguage', null);
-  // Validate that the saved language is supported
-  if (saved && languages.some(lang => lang.value === saved)) {
-    return saved;
-  }
-  return 'en';
+  const browserLanguages = typeof navigator === 'undefined' ? [] : navigator.languages?.length ? navigator.languages : [navigator.language];
+  return selectLanguage(saved, browserLanguages, languages.map(language => language.value));
 };
 
 // Initialize i18next
@@ -207,6 +215,7 @@ git: enGit,
         chat: frChat,
         codeEditor: frCodeEditor,
         tasks: frTasks,
+        git: frGit,
       },
       es: {
         common: esCommon,
@@ -246,6 +255,7 @@ git: enGit,
         chat: jaChat,
         codeEditor: jaCodeEditor,
         tasks: jaTasks,
+        git: jaGit,
       },
       ru: {
         common: ruCommon,
@@ -255,6 +265,7 @@ git: enGit,
         chat: ruChat,
         codeEditor: ruCodeEditor,
         tasks: ruTasks,
+        git: ruGit,
       },
       de: {
         common: deCommon,
@@ -264,6 +275,7 @@ git: enGit,
         chat: deChat,
         codeEditor: deCodeEditor,
         tasks: deTasks,
+        git: deGit,
       },
       tr: {
         common: trCommon,
@@ -283,6 +295,7 @@ git: enGit,
         chat: itChat,
         codeEditor: itCodeEditor,
         tasks: itTasks,
+        git: itGit,
       },
       id: {
         common: idCommon,
@@ -372,7 +385,9 @@ git: enGit,
   });
 
 // Save language preference when it changes
+if (typeof document !== 'undefined') document.documentElement.lang = i18n.language;
 i18n.on('languageChanged', (lng: string) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = lng;
   writeUserPreference('userLanguage', lng);
 });
 

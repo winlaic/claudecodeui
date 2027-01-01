@@ -1,4 +1,27 @@
 {
+  "failure": {
+    "details": "Error details",
+    "copy": "Copy details",
+    "copied": "Copied",
+    "copyFailed": "Select the text to copy it manually.",
+    "timeout": "The server took too long to respond.",
+    "rateLimit": "Too many requests. Try again in a moment.",
+    "service": "The service is temporarily unavailable. Try again shortly.",
+    "network": "Check your connection and try again.",
+    "invalidResponse": "The server returned an unreadable response.",
+    "pageMissing": "Page not found",
+    "missingHint": "The link may be incomplete or out of date.",
+    "home": "Back to workspace",
+    "module": "Could not load this view",
+    "refreshHint": "Refresh the page to load the latest version.",
+    "render": "Could not display this conversation",
+    "renderHint": "Try reopening this view. Your messages will not be resent.",
+    "offline": "You’re offline",
+    "onlineHint": "We’ll retry when you’re back online.",
+    "unreachable": "Can’t connect to CloudCLI",
+    "assets": "The app couldn’t start",
+    "reconnect": "Reconnect"
+  },
   "buttons": {
     "save": "Save",
     "cancel": "Cancel",
@@ -97,7 +120,7 @@
     "loading": "Loading CloudCLI",
     "settingUpWorkspace": "Setting up your workspace...",
     "chooseProject": "Choose Your Project",
-    "selectProjectDescription": "Select a project from the sidebar to start coding with Claude. Each project contains your chat sessions and file history.",
+    "selectProjectDescription": "Choose a project in the sidebar to continue a conversation or browse files.",
     "tip": "Tip",
     "createProjectMobile": "Tap the menu button above to access projects",
     "createProjectDesktop": "Create a new project by clicking the folder icon in the sidebar",
@@ -173,7 +196,16 @@
       "copyFailed": "Failed to copy path",
       "folderDownloaded": "Folder downloaded as ZIP"
     },
-    "uploadFiles": "Upload files (max {{size}} each)"
+    "uploadFiles": "Upload files (max {{size}} each)",
+    "recovery": {
+      "rename": "Couldn’t confirm the rename",
+      "create": "Couldn’t confirm creation",
+      "delete": "Couldn’t confirm deletion",
+      "download": "Couldn’t download the file",
+      "selectProject": "Choose a project before uploading.",
+      "tooMany": "Upload up to {{limit}} files at a time.",
+      "tooLarge": "{{name}} exceeds the {{size}} limit."
+    }
   },
   "projectWizard": {
     "title": "Create New Project",

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, it, vi } from 'vitest';
 
+import type * as SharedApiModule from '@/shared/api';
 import type { NormalizedMessage } from '@/shared/types';
 
 /**
@@ -19,7 +20,8 @@ import type { NormalizedMessage } from '@/shared/types';
 
 const sessionMessages = vi.fn();
 
-vi.mock('@/shared/api', () => ({
+vi.mock('@/shared/api', async (importOriginal) => ({
+  ...await importOriginal<typeof SharedApiModule>(),
   api: {
     providers: {
       sessionMessages: (...args: unknown[]) => sessionMessages(...args),

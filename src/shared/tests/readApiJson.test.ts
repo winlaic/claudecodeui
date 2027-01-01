@@ -63,3 +63,24 @@ describe('readApiJson', () => {
     expect((error as ApiRequestError).code).toBeUndefined();
   });
 });
+
+describe('unexpected HTTP responses', () => {
+  it('keeps gateway status without exposing the HTML response or a parser exception', async () => {
+    const result = await failure(readApiJson(new Response('<html>private gateway page</html>', { status: 502 })));
+    expect(result).toMatchObject({ status: 502, message: 'HTTP 502' });
+    expect(result).toBeInstanceOf(ApiRequestError);
+  });
+
+  it('preserves the legacy cursor code and distinguishes an invalid success body', async () => {
+    await expect(readApiJson(jsonResponse({ details: { code: 'HISTORY_CURSOR_STALE' } }, 409)))
+      .rejects.toMatchObject({ code: 'HISTORY_CURSOR_STALE' });
+    await expect(readApiJson(new Response(''))).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+  });
+
+  it('does not convert an intentional cancellation into a visible server error', async () => {
+    const aborted = new DOMException('cancelled', 'AbortError');
+    const response = new Response();
+    response.json = () => Promise.reject(aborted);
+    await expect(readApiJson(response)).rejects.toBe(aborted);
+  });
+});

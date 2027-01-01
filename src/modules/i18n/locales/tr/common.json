@@ -91,7 +91,7 @@
     "loading": "CloudCLI Yükleniyor",
     "settingUpWorkspace": "Çalışma alanın hazırlanıyor...",
     "chooseProject": "Projeni Seç",
-    "selectProjectDescription": "Claude ile kodlamaya başlamak için kenar çubuğundan bir proje seç. Her proje kendi sohbet oturumlarını ve dosya geçmişini içerir.",
+    "selectProjectDescription": "Sohbete devam etmek veya dosyalara göz atmak için kenar çubuğundan bir proje seçin.",
     "tip": "İpucu",
     "createProjectMobile": "Projelere erişmek için yukarıdaki menü düğmesine dokun",
     "createProjectDesktop": "Kenar çubuğundaki klasör simgesine tıklayarak yeni bir proje oluştur",
@@ -137,6 +137,42 @@
       "refresh": "Yenile",
       "menuLabel": "Dosya bağlam menüsü",
       "loading": "Yükleniyor..."
+    },
+    "recovery": {
+      "rename": "Yeniden adlandırma doğrulanamadı",
+      "create": "Oluşturma işlemi doğrulanamadı",
+      "delete": "Silme işlemi doğrulanamadı",
+      "download": "Dosya indirilemedi",
+      "selectProject": "Yüklemeden önce bir proje seçin.",
+      "tooMany": "Tek seferde en fazla {{limit}} dosya yükleyebilirsiniz.",
+      "tooLarge": "{{name}}, {{size}} boyut sınırını aşıyor."
+    },
+    "uploadToFolder": "Dosyaları “{{folder}}” klasörüne yükle",
+    "dropToUploadTo": "Dosyaları “{{folder}}” klasörüne yüklemek için bırakın",
+    "dropToUpload": "Yüklemek için dosyaları bırakın",
+    "uploadFiles": "Dosya yükle (dosya başına en fazla {{size}})",
+    "delete": {
+      "folderWarning": "Bu klasör ve tüm içeriği kalıcı olarak silinecek.",
+      "fileWarning": "Bu dosya kalıcı olarak silinecek."
+    },
+    "uploadingFiles": "Dosyalar yükleniyor",
+    "uploadComplete": "Yükleme tamamlandı",
+    "uploadFailed": "Yükleme başarısız oldu",
+    "validation": {
+      "emptyName": "Dosya adı boş olamaz.",
+      "invalidChars": "Dosya adı geçersiz karakterler içeriyor.",
+      "reserved": "Bu dosya adı sistem için ayrılmış.",
+      "dotsOnly": "Dosya adı yalnızca noktalardan oluşamaz."
+    },
+    "toast": {
+      "renamed": "Ad değiştirildi",
+      "folderDeleted": "Klasör silindi",
+      "fileDeleted": "Dosya silindi",
+      "fileCreated": "Dosya oluşturuldu",
+      "folderCreated": "Klasör oluşturuldu",
+      "pathCopied": "Yol panoya kopyalandı",
+      "copyFailed": "Yol kopyalanamadı",
+      "folderDownloaded": "Klasör ZIP olarak indirildi"
     }
   },
   "projectWizard": {
@@ -394,5 +430,28 @@
     "taskRowNotLoaded": "Bu konuşmada daha önce başlatıldı; yüklemek için tıklayın",
     "taskOfAgent": "Bu oturumun ajanlarından biri tarafından başlatıldı"
   },
-  "cancel": "İptal"
+  "cancel": "İptal",
+  "failure": {
+    "details": "Hata ayrıntıları",
+    "copy": "Ayrıntıları kopyala",
+    "copied": "Kopyalandı",
+    "copyFailed": "Kopyalamak için metni seçin.",
+    "timeout": "Sunucu zamanında yanıt vermedi.",
+    "rateLimit": "Çok fazla istek gönderildi. Biraz sonra tekrar deneyin.",
+    "service": "Hizmet geçici olarak kullanılamıyor. Daha sonra tekrar deneyin.",
+    "network": "Bağlantınızı kontrol edip tekrar deneyin.",
+    "invalidResponse": "Sunucu yanıtı okunamadı.",
+    "pageMissing": "Sayfa bulunamadı",
+    "missingHint": "Bağlantı eksik veya süresi dolmuş olabilir.",
+    "home": "Çalışma alanına dön",
+    "module": "Bu görünüm yüklenemedi",
+    "refreshHint": "Son sürümü yüklemek için sayfayı yenileyin.",
+    "render": "Sohbet görüntülenemedi",
+    "renderHint": "Yeniden yüklediğinizde mesajlar tekrar gönderilmez.",
+    "offline": "Çevrimdışısınız",
+    "onlineHint": "Bağlantı sağlandığında tekrar deneyeceğiz.",
+    "unreachable": "CloudCLI bağlantısı kurulamadı",
+    "assets": "Uygulama başlatılamadı",
+    "reconnect": "Yeniden bağlan"
+  }
 }

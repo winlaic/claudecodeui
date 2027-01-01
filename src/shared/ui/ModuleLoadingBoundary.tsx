@@ -3,14 +3,15 @@ import type { ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { useTranslation } from 'react-i18next';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import '@/shared/ui/moduleLoading.css';
 
 /** Code Editor, PRD Editor and Shell display progress while their optional code downloads. */
 export function ModuleLoadingBoundary({ children }: { children: ReactNode }) {
   const { t } = useTranslation('common');
-  return <ErrorBoundary fallbackRender={() => <div role="alert" className="flex h-full min-h-32 flex-col items-center justify-center gap-3 p-6 text-sm text-muted-foreground">
-    <span>{t('status.failed')}</span>
-    <button type="button" className="rounded-lg bg-muted px-3 py-1.5 text-foreground hover:bg-accent" onClick={() => window.location.reload()}>{t('buttons.refresh')}</button>
+  return <ErrorBoundary fallbackRender={({ error }) => <div className="grid h-full min-h-32 place-items-center overflow-auto">
+    <FailureNotice title={t('failure.module')} description={t('failure.refreshHint')} details={error}
+      onRetry={() => window.location.reload()} retryLabel={t('buttons.refresh')} />
   </div>}>
     <Suspense fallback={<div role="status" className="flex h-full min-h-32 flex-col items-center justify-center gap-3 p-6 text-xs text-muted-foreground">
       <span>{t('status.loading')}</span>

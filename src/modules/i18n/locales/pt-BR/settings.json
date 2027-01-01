@@ -110,13 +110,17 @@
       "enable": "Ativar notificações",
       "disable": "Desativar notificações",
       "enabled": "As notificações estão ativadas para este app desktop",
-      "unsupported": "Notificações desktop não são suportadas neste sistema."
+      "unsupported": "Notificações desktop não são suportadas neste sistema.",
+      "failed": "Notificações da área de trabalho indisponíveis"
     },
     "sound": {
       "title": "Som",
       "description": "Tocar um tom curto quando uma execução de chat termina ou precisa de aprovação de ferramenta.",
       "enabled": "Ativado",
-      "test": "Testar som"
+      "test": "Testar som",
+      "speech": "Ler os nomes do projeto e da sessão em voz alta",
+      "speechHint": "Após o som, o navegador lê os nomes para ajudar a identificar a sessão quando há várias em andamento.",
+      "speechSample": "Meu projeto, Corrigir erro de login"
     },
     "events": {
       "title": "Tipos de evento",
@@ -178,7 +182,40 @@
         "notConfigured": "Salve uma URL de webhook primeiro.",
         "requestFailed": "A requisição falhou. Tente novamente."
       }
-    }
+    },
+    "sessionCards": {
+      "title": "Notificações da sessão",
+      "inApp": "Notificações na página",
+      "inAppDescription": "Mostrar um cartão quando for necessária uma ação ou quando a execução terminar, parar ou falhar.",
+      "duration": "Tempo de exibição",
+      "durationDescription": "A contagem é pausada quando o ponteiro está sobre o cartão.",
+      "durationOptions": {
+        "0": "Até fechar",
+        "5": "5 segundos",
+        "10": "10 segundos",
+        "30": "30 segundos"
+      },
+      "system": "Notificações do sistema",
+      "systemDescription": "Clique em uma notificação do navegador para abrir a conversa correspondente.",
+      "unsupported": "As notificações do sistema não estão disponíveis neste navegador ou nesta conexão.",
+      "denied": "As notificações estão bloqueadas. Permita as notificações deste site nas configurações do navegador.",
+      "allow": "Permitir notificações",
+      "question": "Ação necessária",
+      "finished": "O agente terminou",
+      "close": "Fechar notificação",
+      "background": "Continuar recebendo após fechar a página",
+      "backgroundDescription": "Receba as mesmas notificações por push no navegador. O navegador e o servidor precisam acessar o serviço de push.",
+      "stopped": "Agente interrompido",
+      "failed": "Falha na execução",
+      "autoExpand": "Expandir notificações automaticamente",
+      "autoExpandDescription": "Expandir as notificações ao carregar a página. Listas vazias ficam ocultas.",
+      "backgroundFailed": "Não foi possível ativar as notificações em segundo plano",
+      "disableFailed": "Não foi possível desativar as notificações em segundo plano",
+      "permissionFailed": "Não foi possível solicitar permissão para enviar notificações",
+      "backgroundUnavailable": "Este navegador não recebe notificações quando a página está fechada."
+    },
+    "loadFailed": "Não foi possível carregar as configurações de notificações",
+    "saveFailed": "As configurações de notificações não foram salvas"
   },
   "appearanceSettings": {
     "composer": {

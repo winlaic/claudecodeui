@@ -132,7 +132,8 @@ it('a failed native intent stays on a red queue card and withdrawal cancels it b
   expect(view.container.querySelector('[data-failed="true"]')).toBeTruthy();
   expect(view.queryByRole('button', { name: 'submissionQueue.withdraw' })).toBeNull();
   fireEvent.click(view.getByRole('button', { name: 'submissionQueue.failureActions', expanded: false }));
-  expect(view.getByRole('status').textContent).toBe('Queue request failed');
+  expect(view.getByRole('status').textContent).toBe('submissionQueue.failed');
+  expect(view.getByText('Queue request failed').closest('details')?.open).toBe(false);
   await act(async () => fireEvent.click(view.getByRole('button', { name: 'submissionQueue.withdraw' })));
   expect(state.cancelIntent).toHaveBeenCalledTimes(1);
   expect(state.clearIntent).toHaveBeenCalledTimes(1);

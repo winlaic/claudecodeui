@@ -6,7 +6,7 @@ import { api, readApiJson } from '@/shared/api';
 import { Button } from '@/shared/ui';
 import type { SessionMigrationReport } from '@/shared/types';
 import { SessionOperationDialog } from '@/modules/chat/modals/SessionOperationDialog';
-import { ComposerErrorNotice } from '@/modules/chat/composer/ComposerErrorNotice';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 
 /** SessionHistoryPreviewModal offers the official preview before confirming a legacy history migration. */
 export function SessionMigrationModal({ sessionId, onClose, onStarted }: { sessionId: string; onClose: () => void; onStarted: () => void }) {
@@ -43,6 +43,6 @@ export function SessionMigrationModal({ sessionId, onClose, onStarted }: { sessi
       {preview.report.message && <p className="break-words text-muted-foreground">{preview.report.message}</p>}
       {preview.report.status === 'skipped_busy' && <p className="text-muted-foreground">{t('migration.busy')}</p>}
     </div> : !error && <p className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />{t('migration.scanning')}</p>}
-    {error && <ComposerErrorNotice title={t('operationError.migration')}><p className="mt-1 break-words">{error}</p></ComposerErrorNotice>}
+    {error && <FailureNotice compact title={t('operationError.migration')} details={error} />}
   </SessionOperationDialog>;
 }

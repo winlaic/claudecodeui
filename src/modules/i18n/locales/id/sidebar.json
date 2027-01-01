@@ -13,11 +13,12 @@
     "untitledSession": "Sesi Tanpa Judul",
     "newSession": "Sesi Baru",
     "codexSession": "Sesi Codex",
-    "fetchingProjects": "Mengambil proyek dan sesi Claude",
+    "fetchingProjects": "Memuat proyek dan sesi",
     "projects": "proyek",
     "noMatchingProjects": "Tidak ada proyek yang cocok",
     "tryDifferentSearch": "Coba ubah kata pencarian",
-    "runClaudeCli": "Jalankan Claude CLI di direktori proyek untuk memulai"
+    "addProjectHint": "Gunakan tombol folder di atas untuk menambahkan proyek.",
+    "loadFailed": "Proyek tidak dapat dimuat"
   },
   "app": {
     "title": "CloudCLI",
@@ -38,7 +39,17 @@
     "selectAllLoaded": "Pilih semua yang dimuat",
     "clearSelection": "Hapus pilihan",
     "deleteSelected_one": "Hapus {{count}} sesi",
-    "deleteSelected_other": "Hapus {{count}} sesi"
+    "deleteSelected_other": "Hapus {{count}} sesi",
+    "options": "Opsi sesi {{session}}",
+    "archiveSession": "Arsipkan sesi",
+    "forkSession": "Buat cabang sesi",
+    "forkHint": "Lanjutkan dari salinan tanpa mengubah sesi asli.",
+    "retryCopy": "Pilih untuk mencoba lagi",
+    "copyProviderId": "Salin ID sesi {{provider}}",
+    "loadingProviderId": "Memuat ID sesi {{provider}}…",
+    "copiedProviderId": "ID sesi {{provider}} disalin",
+    "copyProviderIdFailed": "Gagal menyalin ID sesi {{provider}}",
+    "providerIdUnavailable": "ID sesi {{provider}} tidak tersedia"
   },
   "tooltips": {
     "viewEnvironments": "Lihat Lingkungan",
@@ -122,7 +133,11 @@
     "restoreSessionError": "Terjadi kesalahan saat memulihkan sesi. Silakan coba lagi.",
     "forkSessionError": "Sesi ini tidak dapat di-fork. Silakan coba lagi.",
     "deleteSessionsPartialFailure_one": "{{count}} dari {{total}} sesi gagal dihapus. Silakan coba lagi.",
-    "deleteSessionsPartialFailure_other": "{{count}} dari {{total}} sesi gagal dihapus. Silakan coba lagi."
+    "deleteSessionsPartialFailure_other": "{{count}} dari {{total}} sesi gagal dihapus. Silakan coba lagi.",
+    "showingPrevious": "Menampilkan hasil terakhir yang tersedia.",
+    "renameProjectFailed": "Gagal mengganti nama proyek. Coba lagi.",
+    "archiveSessionsPartialFailure": "Sesi yang gagal diarsipkan: {{count}} dari {{total}}. Coba lagi.",
+    "archiveSessionFailed": "Gagal mengarsipkan sesi. Coba lagi."
   },
   "version": {
     "updateAvailable": "Pembaruan tersedia",
@@ -172,5 +187,10 @@
     "archiveSessions_other": "Arsipkan {{count}} sesi",
     "archiveSessionsNotice_one": "Pengarsipan menyembunyikan sesi yang dipilih dari daftar aktif tanpa menghapus riwayatnya.",
     "archiveSessionsNotice_other": "Pengarsipan menyembunyikan sesi yang dipilih dari daftar aktif tanpa menghapus riwayatnya."
+  },
+  "archived": {
+    "loadFailed": "Arsip tidak dapat dimuat",
+    "collapseProject": "Ciutkan {{project}}",
+    "expandProject": "Perluas {{project}}"
   }
 }

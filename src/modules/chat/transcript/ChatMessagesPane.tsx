@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { memo, useCallback, useMemo } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import type { ChatMessage, Project, ProjectSession, LLMProvider, ProviderModelActions, ProviderModelsDefinition, TranscriptComment, TranscriptScrollController } from '@/shared/types';
 import { groupTurnAgents } from '@/modules/chat/utils/agentGroups';
 import { getIntrinsicMessageKey } from '@/modules/chat/utils/messageKeys';
@@ -250,11 +251,9 @@ function ChatMessagesPane({
     >
       <div className="scroll-overlay-top-reserve" aria-hidden />
       <div className={`chat-content-width mx-auto w-full shrink-0 space-y-3 px-2 sm:space-y-4 sm:px-4 ${chatMessages.length > 0 ? 'mt-auto' : 'my-auto'}`}>
-      {sessionLoadError && <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm">
-        <p className="font-medium">{t('session.loading.failed')}</p>
-        <p className="mt-1 break-words text-xs text-muted-foreground">{sessionLoadError}</p>
-        {onRetrySessionLoad && <button type="button" disabled={isLoadingSessionMessages} onClick={onRetrySessionLoad} className="mt-3 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50">{t('session.loading.retry')}</button>}
-      </div>}
+      {sessionLoadError && <FailureNotice title={t('session.loading.failed')} details={sessionLoadError}
+        compact={chatMessages.length > 0} onRetry={isLoadingSessionMessages ? undefined : onRetrySessionLoad}
+        retryLabel={t('session.loading.retry')} />}
       {sessionLoadError && chatMessages.length === 0 ? null : (isLoadingSessionMessages || isProcessing) && chatMessages.length === 0 ? (
         <div className="mt-8 text-center text-gray-500 dark:text-gray-400">
           <div className="flex items-center justify-center space-x-2">

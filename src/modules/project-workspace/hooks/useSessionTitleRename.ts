@@ -17,12 +17,14 @@ type SessionTitleDraft = {
   value: string;
   /** True while the save awaits the backend, so Enter cannot send it twice. */
   isSaving: boolean;
+  error?: string;
 };
 
 type SessionTitleRename = {
   isEditing: boolean;
   draft: string;
   isSaving: boolean;
+  error?: string;
   inputRef: RefObject<HTMLInputElement | null>;
   startEditing: () => void;
   updateDraft: (value: string) => void;
@@ -74,7 +76,7 @@ export function useSessionTitleRename({
   }, [currentTitle, sessionId]);
 
   const updateDraft = useCallback((value: string) => {
-    setDraft((previous) => (previous ? { ...previous, value } : previous));
+    setDraft((previous) => (previous ? { ...previous, value, error: undefined } : previous));
   }, []);
 
   const cancelEditing = useCallback(() => {
@@ -93,19 +95,19 @@ export function useSessionTitleRename({
       return;
     }
 
-    setDraft({ ...activeDraft, isSaving: true });
+    const pending = { ...activeDraft, isSaving: true, error: undefined };
+    setDraft(pending);
+    let error: string | undefined;
     try {
       const renamed = await onRenameSession(targetSessionId, trimmed);
       if (!renamed) {
-        alert(t('sidebar:messages.renameSessionFailed'));
+        error = t('sidebar:messages.renameSessionFailed');
       }
-    } catch (error) {
-      console.error('[Workspace] Error renaming session:', error);
-      alert(t('sidebar:messages.renameSessionError'));
+    } catch {
+      error = t('sidebar:messages.renameSessionError');
     } finally {
-      // Only close this session's editor; a draft opened for another session
-      // while the save was in flight belongs to that session.
-      setDraft((previous) => (previous?.sessionId === targetSessionId ? null : previous));
+      // Do not close or replace a draft reopened while this save was in flight.
+      setDraft(previous => previous !== pending ? previous : error ? { ...activeDraft, error } : null);
     }
   }, [activeDraft, currentTitle, onRenameSession, t]);
 
@@ -129,6 +131,7 @@ export function useSessionTitleRename({
     isEditing,
     draft: activeDraft?.value ?? '',
     isSaving: activeDraft?.isSaving ?? false,
+    error: activeDraft?.error,
     inputRef,
     startEditing,
     updateDraft,

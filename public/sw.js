@@ -4,11 +4,25 @@ const CACHE_PREFIX = `cloudcli-${encodeURIComponent(APP_BASE_URL.pathname)}-`;
 const CACHE_NAME = `${CACHE_PREFIX}v3`;
 const appUrl = path => new URL(path.replace(/^\//, ''), APP_BASE_URL).href;
 const isAppUrl = url => url.origin === APP_BASE_URL.origin && url.pathname.startsWith(APP_BASE_URL.pathname);
+const recoveryUrl = appUrl('/recovery.html');
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll([appUrl('/manifest.json')])));
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll([appUrl('/manifest.json'), recoveryUrl])));
   self.skipWaiting();
 });
+
+async function navigate(request) {
+  const response = await fetch(request).catch(() => null);
+  if (response && (response.status < 500 || response.headers.has('Content-Disposition'))) return response;
+  // Only the public, self-contained recovery document is cached, never a
+  // conversation or authenticated page. Keep the original URL and status.
+  const fallback = await caches.open(CACHE_NAME).then(cache => cache.match(recoveryUrl)).catch(() => null);
+  if (!fallback) return response || Response.error();
+  return new Response(fallback.body, {
+    status: response?.status ?? 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
 
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
@@ -18,10 +32,7 @@ self.addEventListener('fetch', event => {
   if (pathname === '/api' || pathname.startsWith('/api/') || pathname === '/ws') return;
 
   if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).catch(() => new Response(
-      '<h1>Offline</h1><p>Please check your connection.</p>',
-      { headers: { 'Content-Type': 'text/html' } },
-    )));
+    if (event.request.method === 'GET') event.respondWith(navigate(event.request));
     return;
   }
   if (pathname.startsWith('/assets/')) {

@@ -4,7 +4,7 @@ import { GitFork, Loader2 } from 'lucide-react';
 
 import { api, readApiJson } from '@/shared/api';
 import { Button, Input } from '@/shared/ui';
-import { ComposerErrorNotice } from '@/modules/chat/composer/ComposerErrorNotice';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { SessionOperationDialog } from '@/modules/chat/modals/SessionOperationDialog';
 
 /** ForkOperationError opens this native dialog only when a lost fork response needs explicit association. */
@@ -34,7 +34,7 @@ export function SessionForkAssociationModal({ sessionId, operationId, onClose, o
         <label htmlFor={inputId} className="text-xs font-medium text-muted-foreground">{t('nativeCommands.nativeId')}</label>
         <Input id={inputId} value={nativeId} onChange={(event) => setNativeId(event.target.value)} className="h-10 rounded-xl bg-background" />
       </div>
-      {error && <ComposerErrorNotice title={t('operationError.fork')}><p className="mt-1 break-words">{error}</p></ComposerErrorNotice>}
+      {error && <FailureNotice compact title={t('operationError.fork')} details={error} />}
     </form>
   </SessionOperationDialog>;
 }

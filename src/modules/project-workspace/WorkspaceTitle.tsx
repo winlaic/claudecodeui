@@ -66,6 +66,7 @@ export default function WorkspaceTitle({
     isEditing: isRenaming,
     draft: renameDraft,
     isSaving: isSavingRename,
+    error: renameError,
     inputRef: renameInputRef,
     startEditing: startRenaming,
     updateDraft: updateRenameDraft,
@@ -99,6 +100,7 @@ export default function WorkspaceTitle({
                 onBlur={cancelRenaming}
                 readOnly={isSavingRename}
                 aria-busy={isSavingRename}
+                aria-invalid={Boolean(renameError)}
                 aria-label={t('mainContent.renameSessionLabel')}
                 // Blur cancels, so a touch keyboard needs a key that commits.
                 enterKeyHint="done"
@@ -113,7 +115,9 @@ export default function WorkspaceTitle({
                 {sessionTitle}
               </h2>
             )}
-            <div className="truncate text-[11px] leading-tight text-muted-foreground">{selectedProject.displayName}</div>
+            {renameError
+              ? <div role="alert" title={renameError} className="truncate text-xs leading-tight text-amber-700 dark:text-amber-400">{renameError}</div>
+              : <div className="truncate text-[11px] leading-tight text-muted-foreground">{selectedProject.displayName}</div>}
           </div>
         ) : showChatNewSession ? (
           <div className="min-w-0">

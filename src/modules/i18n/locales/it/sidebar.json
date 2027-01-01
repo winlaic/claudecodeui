@@ -13,11 +13,12 @@
     "untitledSession": "Sessione senza titolo",
     "newSession": "Nuova sessione",
     "codexSession": "Sessione Codex",
-    "fetchingProjects": "Recupero dei tuoi progetti e sessioni Claude",
+    "fetchingProjects": "Caricamento di progetti e sessioni",
     "projects": "progetti",
     "noMatchingProjects": "Nessun progetto corrispondente",
     "tryDifferentSearch": "Prova a modificare il termine di ricerca",
-    "runClaudeCli": "Esegui Claude CLI in una directory di progetto per iniziare"
+    "addProjectHint": "Usa il pulsante con la cartella in alto per aggiungere un progetto.",
+    "loadFailed": "Impossibile caricare i progetti"
   },
   "app": {
     "title": "CloudCLI",
@@ -40,7 +41,17 @@
     "deleteSelected_one": "Elimina {{count}} sessione",
     "deleteSelected_other": "Elimina {{count}} sessioni",
     "expandForks": "Espandi le diramazioni di {{session}}",
-    "collapseForks": "Comprimi le diramazioni di {{session}}"
+    "collapseForks": "Comprimi le diramazioni di {{session}}",
+    "options": "Opzioni della sessione {{session}}",
+    "archiveSession": "Archivia sessione",
+    "forkSession": "Crea ramo della sessione",
+    "forkHint": "Continua da una copia senza modificare la sessione originale.",
+    "retryCopy": "Seleziona per riprovare",
+    "copyProviderId": "Copia ID sessione {{provider}}",
+    "loadingProviderId": "Caricamento ID sessione {{provider}}…",
+    "copiedProviderId": "ID sessione {{provider}} copiato",
+    "copyProviderIdFailed": "Impossibile copiare l’ID sessione {{provider}}",
+    "providerIdUnavailable": "ID sessione {{provider}} non disponibile"
   },
   "tooltips": {
     "viewEnvironments": "Visualizza ambienti",
@@ -124,7 +135,11 @@
     "restoreSessionError": "Errore durante il ripristino della sessione. Riprova.",
     "forkSessionError": "Impossibile creare un ramo da questa sessione. Riprova.",
     "deleteSessionsPartialFailure_one": "Impossibile eliminare {{count}} sessione su {{total}}. Riprova.",
-    "deleteSessionsPartialFailure_other": "Impossibile eliminare {{count}} sessioni su {{total}}. Riprova."
+    "deleteSessionsPartialFailure_other": "Impossibile eliminare {{count}} sessioni su {{total}}. Riprova.",
+    "showingPrevious": "Sono mostrati gli ultimi risultati disponibili.",
+    "renameProjectFailed": "Impossibile rinominare il progetto. Riprova.",
+    "archiveSessionsPartialFailure": "Sessioni non archiviate: {{count}} su {{total}}. Riprova.",
+    "archiveSessionFailed": "Impossibile archiviare la sessione. Riprova."
   },
   "version": {
     "updateAvailable": "Aggiornamento disponibile",
@@ -166,5 +181,10 @@
     "archiveSessions_other": "Archivia {{count}} sessioni",
     "archiveSessionsNotice_one": "L'archiviazione rimuove la sessione dall'elenco attivo mantenendone la cronologia.",
     "archiveSessionsNotice_other": "L'archiviazione rimuove le sessioni dall'elenco attivo mantenendone la cronologia."
+  },
+  "archived": {
+    "loadFailed": "Impossibile caricare l’archivio",
+    "collapseProject": "Comprimi {{project}}",
+    "expandProject": "Espandi {{project}}"
   }
 }

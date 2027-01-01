@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { transcribeVoice } from '@/shared/api';
 import type { VoiceInputState } from '@/shared/types';
@@ -31,8 +32,9 @@ function pickMime(): string {
  */
 export function useVoiceInput(
   onTranscript: (text: string, send?: boolean) => void,
-  onError?: (msg: string) => void,
+  onError?: (title: string, details?: unknown) => void,
 ) {
+  const { t } = useTranslation('chat');
   const [state, setState] = useState<VoiceInputState>('idle');
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -90,7 +92,7 @@ export function useVoiceInput(
         const blob = new Blob(chunksRef.current, { type });
         if (blob.size < 800) {
           setState('idle');
-          onError?.('Recording too short');
+          onError?.(t('failure.voice.short'));
           return;
         }
         setState('transcribing');
@@ -102,10 +104,10 @@ export function useVoiceInput(
           if (cancelledRef.current) return;
           const text = String(data?.text || '').trim();
           if (text) onTranscript(text, shouldSend);
-          else onError?.('No speech detected');
+          else onError?.(t('failure.voice.silent'));
         } catch (e) {
           if (!cancelledRef.current) {
-            onError?.(`Transcription failed: ${e instanceof Error ? e.message : String(e)}`);
+            onError?.(t('failure.voice.transcription'), e);
           }
         } finally {
           if (!cancelledRef.current) setState('idle');
@@ -118,16 +120,15 @@ export function useVoiceInput(
       recorderRef.current = null;
       stopTracks();
       if (cancelledRef.current) return;
-      const err = e as { name?: string; message?: string };
-      let msg = `Mic error: ${err?.message || e}`;
-      if (err?.name === 'NotAllowedError') msg = 'Microphone access denied.';
-      else if (err?.name === 'NotFoundError') msg = 'No microphone found.';
-      onError?.(msg);
+      const name = (e as { name?: string })?.name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') onError?.(t('failure.voice.permission'));
+      else if (name === 'NotFoundError') onError?.(t('failure.voice.missing'));
+      else onError?.(t('failure.voice.recording'), e);
       setState('idle');
     } finally {
       startingRef.current = false;
     }
-  }, [onTranscript, onError]);
+  }, [onTranscript, onError, t]);
 
   // Stop recording. Pass { send: true } to auto-send the transcript once it's ready.
   // Guard on the recorder's own state (not React state) so a double tap, or the mic

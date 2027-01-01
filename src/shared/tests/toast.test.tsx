@@ -64,7 +64,6 @@ test('the live channel is ready before feedback and Strict Mode does not leak du
 
 test('phone notices align their first capsule with the controls, including wrapping and removal; desktop stays below the header', async () => {
   let phone = true;
-  vi.spyOn(window, 'matchMedia').mockImplementation(query => ({ matches: phone, media: query } as MediaQueryList));
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     if (this.hasAttribute('data-workspace-top-controls')) return new DOMRect(12, 44, 366, 40);
     return this.matches('.workspace-header') ? new DOMRect(0, phone ? 32 : 0, 390, phone ? 0 : 57) : new DOMRect();
@@ -86,7 +85,10 @@ test('phone notices align their first capsule with the controls, including wrapp
   view.rerender(<>{header}<Toast toast={{ message: 'Reconnecting', type: 'info' }} /></>);
   await act(async () => {});
   expect(channel.style.top).toBe('44px');
-  act(() => { phone = false; window.dispatchEvent(new Event('resize')); });
+  // WorkspaceHeader unmounts the floating controls when the layout becomes docked.
+  phone = false;
+  view.rerender(<><header className="workspace-header" /><Toast toast={{ message: 'Reconnecting', type: 'info' }} /></>);
+  act(() => { window.dispatchEvent(new Event('resize')); });
   expect(channel.style.top).toBe('65px');
 });
 

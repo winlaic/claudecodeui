@@ -3,6 +3,7 @@ import { ArrowDownToLine, ChevronRight, CircleAlert, LockKeyhole, RotateCw, Tras
 import { useTranslation } from 'react-i18next';
 
 import type { PendingChatInput } from '@/shared/types';
+import { FailureDetails } from '@/shared/ui/FailureNotice';
 import { LiquidGlassButton } from '@/shared/ui';
 import QueuedMessageCard from '@/modules/chat/composer/QueuedMessageCard';
 import { WriterConflictDialog } from '@/modules/chat/modals/WriterConflictDialog';
@@ -52,7 +53,7 @@ export default function PendingInputCard({
           <div id={reasonId} role="status" className={canInspect ? 'sr-only' : 'submission-queue-reason'}>
             {!canInspect && <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />}
             <span dir="auto">{occupied ? t('submissionQueue.writerOccupied')
-              : input.error || t(uncertain ? 'submissionQueue.unknown' : 'submissionQueue.failed')}</span>
+              : t(uncertain ? 'submissionQueue.unknown' : 'submissionQueue.failed')}</span>
           </div>
           {canInspect && (
             <LiquidGlassButton type="button" size="md" icon={<LockKeyhole aria-hidden />}
@@ -73,6 +74,7 @@ export default function PendingInputCard({
             {discard && <LiquidGlassButton type="button" size="md" icon={<Trash2 />} onClick={discard}
               aria-label={t('submissionQueue.discard')} title={t('submissionQueue.discard')} />}
           </div>
+          {!occupied && input.error && <FailureDetails details={input.error} />}
         </div>
       )}
     </QueuedMessageCard>

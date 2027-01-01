@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+
 import type { ComponentProps } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { TFunction } from 'i18next';
@@ -7,6 +8,7 @@ import { test, vi } from 'vitest';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 
 vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 type SidebarProps = ComponentProps<typeof SidebarContent>;
 
@@ -18,10 +20,8 @@ const t = ((key: string, options?: string | { project: string }) => {
 
 const noop = () => {};
 
-test('archive disclosures hide only their own sessions and keep workspace restore accessible', () => {
-  const onRestoreArchivedProject = vi.fn();
-  const onRestoreArchivedSession = vi.fn();
-  const props: SidebarProps = {
+function archiveProps() {
+  return {
     isPWA: false,
     isMobile: false,
     isLoading: false,
@@ -70,11 +70,11 @@ test('archive disclosures hide only their own sessions and keep workspace restor
     conversationResults: null,
     isSearching: false,
     searchProgress: null,
-    onRestoreArchivedProject,
+    onRestoreArchivedProject: vi.fn(),
     onLoadMoreRecentConversations: noop,
     onRetryRecentConversations: noop,
     onArchivedSessionClick: noop,
-    onRestoreArchivedSession,
+    onRestoreArchivedSession: vi.fn(),
     onDeleteArchivedSession: noop,
     onConversationResultClick: noop,
     onRefresh: noop,
@@ -82,9 +82,36 @@ test('archive disclosures hide only their own sessions and keep workspace restor
     onCreateProject: noop,
     onCollapseSidebar: noop,
     onShowSettings: noop,
-    projectListProps: { activeRename: null, currentTime: new Date() } as SidebarProps['projectListProps'],
+    projectListProps: { activeRename: null, currentTime: new Date(), filteredProjects: [] } as unknown as SidebarProps['projectListProps'],
     t,
-  };
+  } satisfies SidebarProps;
+}
+
+test('an unavailable list has a scoped retry instead of an empty message and keeps stale rows', () => {
+  const props = archiveProps();
+  const retryArchive = vi.fn();
+  const retryProjects = vi.fn();
+  const failure = new Error('HTTP 502');
+  const { rerender } = render(<SidebarContent {...props} archiveError={failure} onRetryArchive={retryArchive}
+    archivedProjects={[]} archivedSessions={[]} archivedSessionsCount={0} />);
+  assert.ok(screen.getByText('archived.loadFailed'));
+  assert.equal(screen.queryByText('No archived items'), null);
+  fireEvent.click(screen.getByRole('button', { name: 'buttons.retry' }));
+  assert.equal(retryArchive.mock.calls.length, 1);
+
+  rerender(<SidebarContent {...props} archiveError={failure} isArchivedSessionsLoading />);
+  assert.ok(screen.getByText('messages.showingPrevious'));
+  assert.ok(screen.getByText('Workspace session'));
+  rerender(<SidebarContent {...props} searchMode="projects" projectsError={failure} onRefresh={retryProjects} />);
+  assert.ok(screen.getByText('projects.loadFailed'));
+  assert.equal(screen.queryByText('projects.noProjects'), null);
+  fireEvent.click(screen.getByRole('button', { name: 'buttons.retry' }));
+  assert.equal(retryProjects.mock.calls.length, 1);
+});
+
+test('archive disclosures hide only their own sessions and keep workspace restore accessible', () => {
+  const props = archiveProps();
+  const { onRestoreArchivedProject, onRestoreArchivedSession } = props;
   const { rerender } = render(<SidebarContent {...props} />);
 
   const savedToggle = screen.getByRole('button', { name: 'Collapse Saved workspace', expanded: true });

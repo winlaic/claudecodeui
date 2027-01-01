@@ -111,13 +111,17 @@
       "enable": "Zapnout oznámení",
       "disable": "Vypnout oznámení",
       "enabled": "Oznámení jsou v této desktopové aplikaci zapnutá",
-      "unsupported": "Tento systém nepodporuje desktopová oznámení."
+      "unsupported": "Tento systém nepodporuje desktopová oznámení.",
+      "failed": "Oznámení na ploše nejsou dostupná"
     },
     "sound": {
       "title": "Zvuk",
       "description": "Přehrát krátký tón, když běh chatu skončí nebo čeká na schválení nástroje.",
       "enabled": "Zapnuto",
-      "test": "Vyzkoušet zvuk"
+      "test": "Vyzkoušet zvuk",
+      "speech": "Přečíst název projektu a relace",
+      "speechHint": "Po zaznění tónu prohlížeč přečte názvy, abyste při souběhu více relací poznali, které se oznámení týká.",
+      "speechSample": "Můj projekt, Opravit chybu při přihlášení"
     },
     "events": {
       "title": "Typy událostí",
@@ -179,7 +183,40 @@
         "notConfigured": "Nejprve uložte URL webhooku.",
         "requestFailed": "Požadavek selhal. Zkuste to prosím znovu."
       }
-    }
+    },
+    "sessionCards": {
+      "title": "Oznámení relace",
+      "inApp": "Oznámení na stránce",
+      "inAppDescription": "Zobrazit kartu, když je potřeba zásah nebo když se běh dokončí, zastaví či selže.",
+      "duration": "Doba zobrazení",
+      "durationDescription": "Časovač se pozastaví, když je ukazatel nad kartou.",
+      "durationOptions": {
+        "0": "Do zavření",
+        "5": "5 sekund",
+        "10": "10 sekund",
+        "30": "30 sekund"
+      },
+      "system": "Systémová oznámení",
+      "systemDescription": "Kliknutím na systémové oznámení prohlížeče otevřete příslušnou konverzaci.",
+      "unsupported": "Systémová oznámení nejsou v tomto prohlížeči nebo připojení dostupná.",
+      "denied": "Oznámení jsou blokována. Povolte je pro tento web v nastavení prohlížeče.",
+      "allow": "Povolit oznámení",
+      "question": "Je potřeba zásah",
+      "finished": "Agent dokončil práci",
+      "close": "Zavřít oznámení",
+      "background": "Přijímat oznámení i po zavření stránky",
+      "backgroundDescription": "Stejná oznámení se doručují přes službu push. Prohlížeč i server k ní musí mít přístup.",
+      "stopped": "Agent zastaven",
+      "failed": "Běh selhal",
+      "autoExpand": "Automaticky rozbalit oznámení",
+      "autoExpandDescription": "Rozbalit oznámení při každém načtení stránky. Prázdné seznamy zůstanou skryté.",
+      "backgroundFailed": "Nepodařilo se zapnout oznámení na pozadí",
+      "disableFailed": "Nepodařilo se vypnout oznámení na pozadí",
+      "permissionFailed": "Nepodařilo se požádat o povolení oznámení",
+      "backgroundUnavailable": "Tento prohlížeč nemůže po zavření stránky přijímat oznámení."
+    },
+    "loadFailed": "Nastavení oznámení se nepodařilo načíst",
+    "saveFailed": "Nastavení oznámení se nepodařilo uložit"
   },
   "appearanceSettings": {
     "composer": {

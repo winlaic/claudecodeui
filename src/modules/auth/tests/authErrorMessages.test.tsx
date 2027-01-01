@@ -112,7 +112,7 @@ describe('auth screens surface server errors as text', () => {
 
     await submitLogin('triage', 'triage-pass-123');
 
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Login failed');
+    expect((await screen.findByRole('alert')).textContent).toContain('sign-in service is temporarily unavailable');
   });
 
   it('falls back to the localized message when the body is not JSON', async () => {
@@ -124,7 +124,7 @@ describe('auth screens surface server errors as text', () => {
     await submitLogin('triage', 'triage-pass-123');
 
     await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toBe('Login failed');
+      expect(screen.getByRole('alert').textContent).toContain('sign-in service is temporarily unavailable');
     });
   });
 });

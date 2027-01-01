@@ -43,8 +43,9 @@ test.each(['failed', 'blocked'] as const)('a %s queue head reveals its reason an
   fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(panel.hasAttribute('inert')).toBe(false);
-  expect(view.getByRole('status').textContent).toBe('network failure');
-  expect(view.getAllByRole('button').map(button => button.getAttribute('aria-label'))).toEqual([
+  expect(view.getByRole('status').textContent).toBe('submissionQueue.failed');
+  expect(view.getByText('network failure').closest('details')?.open).toBe(false);
+  expect(view.getAllByRole('button').filter(button => !button.closest('details')).map(button => button.getAttribute('aria-label'))).toEqual([
     'submissionQueue.failureActions', 'submissionQueue.retry', 'submissionQueue.withdraw', 'submissionQueue.discard',
   ]);
   fireEvent.click(toggle);

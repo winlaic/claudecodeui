@@ -44,7 +44,11 @@
     "noRepoTitle": "אין מאגר git",
     "noRepoDescription": "הפרויקט הזה עדיין אינו מאגר git. אפשר לאתחל מאגר כדי להתחיל לעקוב אחר שינויים ולהשתמש בכלי ניהול הגרסאות.",
     "initializing": "מאתחל מאגר...",
-    "runGitInit": "הרצת git init"
+    "runGitInit": "הרצת git init",
+    "statusFailed": "לא ניתן לקרוא את מצב המאגר",
+    "retry": "רענון המצב",
+    "operationFailed": "פעולת Git נכשלה",
+    "initFailed": "לא ניתן לאתחל את המאגר"
   },
   "header": {
     "confirmPull_one": "לבצע pull ל-commit אחד מ-{{remote}}?",

@@ -1,4 +1,89 @@
 {
+  "operationError": {
+    "title": "操作を完了できませんでした",
+    "dismiss": "エラーを閉じる",
+    "historyFailed": "会話を元に戻せませんでした",
+    "historySendFailed": "履歴を元に戻しましたが、新しいメッセージは未送信です",
+    "historyUnconfirmed": "履歴操作の結果を確認できません",
+    "fork": "会話を分岐できませんでした",
+    "metadata": "「{{action}}」を完了できませんでした",
+    "migration": "履歴の移行に失敗しました",
+    "queue": "送信待ちリストを更新できませんでした",
+    "unconfirmed": "結果が未確認です。再試行の前に確認してください。",
+    "unknown": "操作に失敗しました。会話の状態を確認してください。",
+    "nativeRun": "「{{action}}」を完了できませんでした"
+  },
+  "historyOperation": {
+    "reconcile": "結果を確認",
+    "restoreDraft": "下書きを復元",
+    "restoreQueued": "送信待ちのメッセージ {{count}} を復元",
+    "cancelUnsubmitted": "未送信の変更をキャンセル"
+  },
+  "nativeQueue": {
+    "retry": "結果を確認"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "名前の変更",
+      "archive": "アーカイブ",
+      "restore": "復元",
+      "settings": "会話設定",
+      "delete": "完全に削除"
+    }
+  },
+  "nativeCommands": {
+    "review": "レビュー",
+    "compact": "コンテキストの圧縮",
+    "openSession": "会話を開く"
+  },
+  "submissionQueue": {
+    "unknown": "送信未確認",
+    "failed": "送信失敗",
+    "retry": "再送信",
+    "withdraw": "入力欄に戻す",
+    "discard": "送信待ちから削除",
+    "failureActions": "送信失敗時の操作",
+    "checkReceipt": "受信を確認",
+    "sessionInUse": "会話は使用中です",
+    "writerOccupied": "別の Codex プロセスがこの会話を使用しています。"
+  },
+  "voice": {
+    "input": "音声入力",
+    "stopRecording": "録音を停止",
+    "transcribing": "文字起こし中…"
+  },
+  "failure": {
+    "agent": "エージェントでエラーが発生しました",
+    "upload": "添付ファイルのアップロードに失敗しました。メッセージは未送信です。",
+    "retryUpload": "再アップロードして送信",
+    "newChat": "会話を開始できません。下書きは保持されています。",
+    "voice": {
+      "short": "録音が短すぎます。もう少し長く話してください。",
+      "silent": "音声を検出できませんでした。もう一度録音してください。",
+      "transcription": "文字起こしに失敗しました。もう一度録音してください。",
+      "permission": "サイトの設定でマイクへのアクセスを許可して、もう一度お試しください。",
+      "missing": "マイクが見つかりません。入力機器を確認してください。",
+      "recording": "録音を開始できません。マイクを確認してください。"
+    },
+    "schedule": {
+      "load": "送信予約を更新できません",
+      "create": "予約を確認できません。再試行の前に一覧をご確認ください。",
+      "cancel": "キャンセルを確認できません。メッセージが送信される可能性があります。",
+      "check": "送信予約を確認",
+      "failed": "予約したメッセージは送信されませんでした"
+    }
+  },
+  "toolStatus": {
+    "running": "実行中",
+    "completed": "完了",
+    "error": "エラー",
+    "denied": "拒否",
+    "cancelled": "キャンセル済み",
+    "timedOut": "承認待ち時間切れ",
+    "disallowed": "設定で無効",
+    "lines_one": "{{count}} 行",
+    "lines_other": "{{count}} 行"
+  },
   "codeBlock": {
     "copy": "コピー",
     "copied": "コピーしました",
@@ -158,7 +243,9 @@
     },
     "loading": {
       "olderMessages": "過去のメッセージを読み込んでいます...",
-      "sessionMessages": "セッションメッセージを読み込んでいます..."
+      "sessionMessages": "セッションメッセージを読み込んでいます...",
+      "failed": "会話を読み込めません",
+      "retry": "再読み込み"
     },
     "messages": {
       "showingOf": "{{total}}件中{{shown}}件を表示",

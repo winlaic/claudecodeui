@@ -91,7 +91,7 @@
     "loading": "Chargement de CloudCLI",
     "settingUpWorkspace": "Préparation de votre espace de travail...",
     "chooseProject": "Choisissez votre projet",
-    "selectProjectDescription": "Sélectionnez un projet dans la barre latérale pour commencer à coder avec Claude. Chaque projet contient vos sessions de chat et l'historique des fichiers.",
+    "selectProjectDescription": "Sélectionnez un projet dans la barre latérale pour poursuivre une conversation ou consulter ses fichiers.",
     "tip": "Astuce",
     "createProjectMobile": "Appuyez sur le bouton menu ci-dessus pour accéder aux projets",
     "createProjectDesktop": "Créez un nouveau projet en cliquant sur l'icône de dossier dans la barre latérale",
@@ -134,6 +134,42 @@
       "refresh": "Actualiser",
       "menuLabel": "Menu contextuel du fichier",
       "loading": "Chargement..."
+    },
+    "recovery": {
+      "rename": "Impossible de confirmer le changement de nom",
+      "create": "Impossible de confirmer la création",
+      "delete": "Impossible de confirmer la suppression",
+      "download": "Impossible de télécharger le fichier",
+      "selectProject": "Sélectionnez un projet avant l’envoi.",
+      "tooMany": "Vous pouvez envoyer jusqu’à {{limit}} fichiers à la fois.",
+      "tooLarge": "{{name}} dépasse la limite de {{size}}."
+    },
+    "uploadToFolder": "Envoyer les fichiers dans « {{folder}} »",
+    "dropToUploadTo": "Déposez les fichiers pour les envoyer dans « {{folder}} »",
+    "dropToUpload": "Déposez les fichiers pour les envoyer",
+    "uploadFiles": "Envoyer des fichiers ({{size}} max. par fichier)",
+    "delete": {
+      "folderWarning": "Ce dossier et tout son contenu seront définitivement supprimés.",
+      "fileWarning": "Ce fichier sera définitivement supprimé."
+    },
+    "uploadingFiles": "Envoi des fichiers",
+    "uploadComplete": "Envoi terminé",
+    "uploadFailed": "Échec de l’envoi",
+    "validation": {
+      "emptyName": "Le nom du fichier ne peut pas être vide.",
+      "invalidChars": "Le nom du fichier contient des caractères non valides.",
+      "reserved": "Ce nom de fichier est réservé.",
+      "dotsOnly": "Le nom du fichier ne peut pas contenir uniquement des points."
+    },
+    "toast": {
+      "renamed": "Nom modifié",
+      "folderDeleted": "Dossier supprimé",
+      "fileDeleted": "Fichier supprimé",
+      "fileCreated": "Fichier créé",
+      "folderCreated": "Dossier créé",
+      "pathCopied": "Chemin copié dans le presse-papiers",
+      "copyFailed": "Impossible de copier le chemin",
+      "folderDownloaded": "Dossier téléchargé au format ZIP"
     }
   },
   "projectWizard": {
@@ -269,5 +305,28 @@
       "closeSidebar": "Masquer la barre latérale",
       "resizeSidebar": "Redimensionner la barre latérale"
     }
+  },
+  "failure": {
+    "details": "Détails de l’erreur",
+    "copy": "Copier les détails",
+    "copied": "Copié",
+    "copyFailed": "Sélectionnez le texte pour le copier.",
+    "timeout": "Le serveur a mis trop de temps à répondre.",
+    "rateLimit": "Trop de requêtes. Réessayez dans un instant.",
+    "service": "Le service est temporairement indisponible. Réessayez plus tard.",
+    "network": "Vérifiez votre connexion et réessayez.",
+    "invalidResponse": "La réponse du serveur est illisible.",
+    "pageMissing": "Page introuvable",
+    "missingHint": "Le lien est peut-être incomplet ou obsolète.",
+    "home": "Retour à l’espace de travail",
+    "module": "Impossible de charger cette vue",
+    "refreshHint": "Actualisez la page pour charger la dernière version.",
+    "render": "Impossible d’afficher la conversation",
+    "renderHint": "Vous pouvez la recharger sans renvoyer vos messages.",
+    "offline": "Vous êtes hors ligne",
+    "onlineHint": "La connexion sera relancée dès le retour du réseau.",
+    "unreachable": "Connexion à CloudCLI impossible",
+    "assets": "Impossible de démarrer l’application",
+    "reconnect": "Se reconnecter"
   }
 }

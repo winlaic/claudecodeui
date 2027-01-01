@@ -13,9 +13,10 @@ export default function AuthErrorAlert({ errorMessage }: AuthErrorAlertProps) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-destructive"
+      dir="auto"
+      className="flex items-start gap-2.5 rounded-xl bg-foreground/5 p-3 text-foreground"
     >
-      <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" />
+      <AlertCircle aria-hidden className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-700 dark:text-amber-400" />
       <p className="text-sm leading-relaxed">{errorMessage}</p>
     </div>
   );

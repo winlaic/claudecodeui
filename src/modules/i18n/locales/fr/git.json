@@ -1,0 +1,12 @@
+{
+  "errorState": {
+    "noRepoTitle": "Aucun dépôt Git",
+    "noRepoDescription": "Ce projet n’a pas encore de dépôt Git. Initialisez-en un pour suivre les modifications.",
+    "initializing": "Initialisation du dépôt…",
+    "runGitInit": "Exécuter git init",
+    "statusFailed": "Impossible de lire l’état du dépôt",
+    "retry": "Actualiser l’état",
+    "operationFailed": "Échec de l’opération Git",
+    "initFailed": "Impossible d’initialiser le dépôt"
+  }
+}

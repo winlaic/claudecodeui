@@ -110,14 +110,27 @@ export class ApiRequestError extends Error {
  * the structured AppError envelope (`error: { code, message, details }`).
  */
 export async function readApiJson<T>(response: Response): Promise<T> {
-  const data = await response.json();
-  if (!response.ok || data.success === false) {
-    const raw = data.error ?? data.details;
+  // A proxy can return HTML, plain text or an empty body. Never pass the
+  // parser's excerpt of that document to the UI or lose the HTTP status.
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    // DOMExceptions from another realm need not be instances of Error.
+    if (error && typeof error === 'object' && 'name' in error &&
+        (error.name === 'AbortError' || error.name === 'TimeoutError')) throw error;
+    throw new ApiRequestError(`HTTP ${response.status} ${response.statusText || ''}`.trim(), {
+      status: response.status, code: response.ok ? 'INVALID_RESPONSE' : undefined,
+    });
+  }
+  if (!response.ok || data?.success === false || data == null) {
+    const raw = data?.error ?? data?.details;
     const payload = raw && typeof raw === 'object' ? raw : {};
-    const message = (typeof raw === 'string' ? raw : payload?.message) || data.details || `Request failed (${response.status})`;
+    const message = readApiErrorMessage(data) || (typeof raw === 'string' ? raw : typeof payload.message === 'string' && payload.message) || `Request failed (${response.status})`;
+    const code = payload.code ?? data?.code ?? data?.details?.code;
     throw new ApiRequestError(message, {
-      code: typeof payload?.code === 'string' ? payload.code : undefined,
-      details: payload?.details ?? data.details,
+      code: typeof code === 'string' ? code : undefined,
+      details: payload.details ?? data?.details,
       status: response.status,
     });
   }
@@ -202,7 +215,7 @@ const pluginAssetPath = (pluginName: string, assetFile: string) =>
 export const api = {
   // Auth endpoints (no token required)
   auth: {
-    status: () => fetch(appPath('/api/auth/status')),
+    status: (signal?: AbortSignal) => fetch(appPath('/api/auth/status'), { signal }),
     login: (username: string, password: string) => fetch(appPath('/api/auth/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -214,7 +227,7 @@ export const api = {
       body: JSON.stringify({ username, password }),
     }),
     refresh: () => post('/api/auth/refresh'),
-    user: () => get('/api/auth/user'),
+    user: (signal?: AbortSignal) => get('/api/auth/user', { signal }),
   },
 
   // Protected endpoints
@@ -624,7 +637,7 @@ export const api = {
     gitConfig: () => get('/api/user/git-config'),
     updateGitConfig: (gitName: string, gitEmail: string) =>
       post('/api/user/git-config', { gitName, gitEmail }),
-    onboardingStatus: () => get('/api/user/onboarding-status'),
+    onboardingStatus: (signal?: AbortSignal) => get('/api/user/onboarding-status', { signal }),
     completeOnboarding: () => post('/api/user/complete-onboarding'),
 
     // Preferences and chat drafts live server-side so they follow the user

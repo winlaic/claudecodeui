@@ -165,7 +165,8 @@ test('a failed page says so and leaves the button ready to retry', async () => {
     await loading;
   });
 
-  assert.deepEqual(alertMock.mock.calls, [['messages.refreshError']]);
+  assert.equal(alertMock.mock.calls.length, 0);
+  assert.equal(result.current.operationError?.title, 'messages.refreshError');
   assert.equal(result.current.loadingMoreProjects.has('project-1'), false, 'the button left its loading state');
 
   onLoadMoreSessions.mockImplementation(() => Promise.resolve());

@@ -47,6 +47,7 @@ type SessionUpsertedEvent = ServerEvent & {
 
 type FetchProjectsOptions = {
   showLoadingState?: boolean;
+  syncSession?: boolean;
 };
 
 type RegisterOptimisticSessionArgs = {
@@ -422,6 +423,8 @@ export function useProjectsState({
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+  // Never interpret a failed read as a confirmed empty workspace.
+  const [projectsError, setProjectsError] = useState<Error | null>(null);
   const [loadingProgress, setLoadingProgress] = useState<LoadingProgress | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [settingsInitialTab, setSettingsInitialTab] = useState('agents');
@@ -543,7 +546,7 @@ export function useProjectsState({
     });
   }, []);
 
-  const fetchProjects = useCallback(async ({ showLoadingState = true }: FetchProjectsOptions = {}) => {
+  const fetchProjects = useCallback(async ({ showLoadingState = true, syncSession = false }: FetchProjectsOptions = {}) => {
     // Claimed before the request starts and read again in `finally`, so the
     // loading flag is only ever cleared by the response that actually wrote
     // `projects`.
@@ -554,12 +557,17 @@ export function useProjectsState({
         setIsLoadingProjects(true);
       }
       const response = await api.projects();
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const projectData = (await response.json()) as Project[];
+      if (!Array.isArray(projectData) || projectData.some(project => !project?.projectId)) {
+        throw new Error('INVALID_RESPONSE');
+      }
 
       if (projectsRequestIdRef.current !== requestId) {
         return;
       }
 
+      setProjectsError(null);
       setProjects((prevProjects) => {
         const projectsWithTaskMaster = mergeTaskMasterCache(projectData, prevProjects);
         const mergedProjects = mergeExpandedSessionPages(prevProjects, projectsWithTaskMaster);
@@ -592,8 +600,22 @@ export function useProjectsState({
           ? mergeProjectSelectionMetadata(previousProject, refreshedProject)
           : previousProject;
       });
+      // Manual refresh also reconciles the open title. Use the current selection
+      // so navigating during a request cannot pull the user back into another chat.
+      if (syncSession) {
+        const refreshedProject = projectData.find(project => project.projectId === selectedProjectRef.current?.projectId);
+        if (refreshedProject) setSelectedSession(previous => {
+          if (!previous) return previous;
+          const fresh = getProjectSessions(refreshedProject).find(session => session.id === previous.id);
+          if (!fresh) return previous;
+          const next = fresh.__provider || !previous.__provider ? fresh : { ...fresh, __provider: previous.__provider };
+          return serialize(next) === serialize(previous) ? previous : next;
+        });
+      }
     } catch (error) {
-      console.error('Error fetching projects:', error);
+      if (projectsRequestIdRef.current === requestId) {
+        setProjectsError(error instanceof Error ? error : new Error('INVALID_RESPONSE'));
+      }
     } finally {
       // Only the newest request clears the flag, and it clears it whether or not
       // it asked for the spinner, because by now it has written the list.
@@ -1127,55 +1149,10 @@ export function useProjectsState({
     [clearSessionAttention, navigate],
   );
 
-  const handleSidebarRefresh = useCallback(async () => {
-    try {
-      const response = await api.projects();
-      const freshProjects = (await response.json()) as Project[];
-      const projectsWithTaskMaster = mergeTaskMasterCache(freshProjects, projects);
-      const mergedProjects = mergeExpandedSessionPages(projects, projectsWithTaskMaster);
-
-      setProjects((prevProjects) =>
-        projectsHaveChanges(prevProjects, mergedProjects) ? mergedProjects : prevProjects,
-      );
-
-      if (!selectedProject) {
-        return;
-      }
-
-      const refreshedProject = mergedProjects.find((project) => project.projectId === selectedProject.projectId);
-      if (!refreshedProject) {
-        return;
-      }
-
-      setSelectedProject((previousProject) => (
-        previousProject?.projectId === refreshedProject.projectId
-          ? mergeProjectSelectionMetadata(previousProject, refreshedProject)
-          : previousProject
-      ));
-
-      if (!selectedSession) {
-        return;
-      }
-
-      const refreshedSession = getProjectSessions(refreshedProject).find(
-        (session) => session.id === selectedSession.id,
-      );
-
-      if (refreshedSession) {
-        // Keep provider metadata stable when refreshed payload doesn't include __provider.
-        const normalizedRefreshedSession =
-          refreshedSession.__provider || !selectedSession.__provider
-            ? refreshedSession
-            : { ...refreshedSession, __provider: selectedSession.__provider };
-
-        if (serialize(normalizedRefreshedSession) !== serialize(selectedSession)) {
-          setSelectedSession(normalizedRefreshedSession);
-        }
-      }
-    } catch (error) {
-      console.error('Error refreshing sidebar:', error);
-    }
-  }, [projects, selectedProject, selectedSession]);
+  const handleSidebarRefresh = useCallback(
+    () => fetchProjects({ showLoadingState: false, syncSession: true }),
+    [fetchProjects],
+  );
 
   /**
    * Persists a new title for one session and writes it onto both local copies
@@ -1302,6 +1279,7 @@ export function useProjectsState({
       onLoadMoreSessions: loadMoreProjectSessions,
       onProjectDelete: handleProjectDelete,
       isLoading: isLoadingProjects,
+      projectsError,
       loadingProgress,
       onRefresh: handleSidebarRefresh,
       onShowSettings: () => setShowSettings(true),
@@ -1321,6 +1299,7 @@ export function useProjectsState({
       loadMoreProjectSessions,
       handleSessionSelect,
       handleSidebarRefresh,
+      projectsError,
       isLoadingProjects,
       isMobile,
       loadingProgress,
@@ -1338,6 +1317,7 @@ export function useProjectsState({
     selectedSession,
     activeTab,
     sidebarOpen,
+    projectsError,
     isLoadingProjects,
     loadingProgress,
     showSettings,

@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next';
 import SessionNotificationSettings from '@/modules/settings/tabs/SessionNotificationSettings';
 import NotificationWebhookCard from '@/modules/settings/tabs/NotificationWebhookCard';
 import { Button } from '@/shared/ui';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { useSetUiPreference, useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { speakNotificationText } from '@/shared/spokenSessionNames';
 import { playChatCompletionSound } from '@/shared/utils';
-import type { NotificationPreferencesState } from '@/shared/types';
+import type { NotificationPreferencesState, WebPushFailure } from '@/shared/types';
 
 type NotificationsSettingsTabProps = {
   notificationPreferences: NotificationPreferencesState;
@@ -15,7 +16,7 @@ type NotificationsSettingsTabProps = {
   pushPermission: NotificationPermission | 'unsupported';
   isPushSubscribed: boolean;
   isPushLoading: boolean;
-  pushError?: string | null;
+  pushError?: WebPushFailure | null;
   onEnablePush: () => void;
   onDisablePush: () => void;
   isDesktop?: boolean;
@@ -106,7 +107,7 @@ export default function NotificationsSettingsTab({
                 )}
               </div>
               {desktopNotifications?.lastError && (
-                <p className="text-sm text-red-600 dark:text-red-400">{desktopNotifications.lastError}</p>
+                <FailureNotice compact title={t('notifications.desktop.failed')} details={desktopNotifications.lastError} />
               )}
             </div>
           )}

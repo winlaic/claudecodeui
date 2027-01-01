@@ -15,12 +15,14 @@ import type { Project, SessionWithProvider, SidebarProjectListProps, SidebarSess
  */
 
 const deleteSession = vi.fn();
+const renameSession = vi.fn();
 const getArchivedSessions = vi.fn();
 const recentConversations = vi.fn();
 const alertMock = vi.fn();
 
 vi.mock('@/shared/api', () => ({
   api: {
+    renameSession: () => renameSession(),
     deleteSession: (sessionId: string, hardDelete?: boolean) => deleteSession(sessionId, hardDelete),
     archivedProjects: () => Promise.resolve({ ok: true, json: async () => ({ data: { projects: [] } }) }),
     getArchivedSessions: () => getArchivedSessions(),
@@ -474,7 +476,8 @@ test('a bulk delete that only partly succeeds keeps the failed rows ticked and s
   });
 
   assert.deepEqual(onSessionDelete.mock.calls, [['s1'], ['s3']], 'the sessions that went are still reported');
-  assert.deepEqual(alertMock.mock.calls, [['messages.deleteSessionsPartialFailure:count=1,total=3']]);
+  assert.equal(alertMock.mock.calls.length, 0);
+  assert.equal(result.current.operationError?.title, 'messages.archiveSessionsPartialFailure:count=1,total=3');
   assert.equal(result.current.sessionSelection?.projectId, 'project-1');
   assert.deepEqual(
     [...(result.current.sessionSelection?.sessionIds ?? [])],
@@ -738,4 +741,32 @@ test('an empty saved set also preserves a collapsed selection restored after mou
 test('without saved expansion, initial project selection still opens normally', () => {
   const controller = renderController(vi.fn(), { ...IDLE, keepProjectsExpanded: true, selectedProject: PROJECT });
   assert.equal(controller.result.current.isProjectExpanded(PROJECT.projectId), true);
+});
+
+test('archive refresh keeps the last good page visible on a gateway error and recovers', async () => {
+  getArchivedSessions.mockImplementationOnce(() => jsonResponse({ sessions: [{ sessionId: 's1', sessionTitle: 'archived' }] }));
+  const { result } = renderController(vi.fn());
+  await waitFor(() => assert.equal(result.current.archivedSessionsCount, 1));
+  getArchivedSessions.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }));
+  await act(async () => result.current.refreshProjects());
+  assert.match(String(result.current.archiveError), /502/);
+  assert.equal(result.current.archivedSessionsCount, 1);
+  await act(async () => result.current.refreshProjects());
+  assert.equal(result.current.archiveError, null);
+  assert.equal(result.current.archivedSessionsCount, 0);
+});
+
+test('a failed rename keeps the draft available and a successful retry clears its notice', async () => {
+  const { result } = renderController(vi.fn());
+  act(() => result.current.startEditingSession('project-1', 's1', 'original'));
+  act(() => result.current.updateRenameDraft('revised'));
+  renameSession.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }));
+  await act(async () => result.current.updateSessionSummary('project-1', 's1', 'revised', 'codex'));
+  assert.equal(result.current.activeRename?.draft, 'revised');
+  assert.equal(result.current.operationError?.title, 'messages.renameSessionFailed');
+  assert.equal(alertMock.mock.calls.length, 0);
+  renameSession.mockResolvedValueOnce(new Response());
+  await act(async () => result.current.updateSessionSummary('project-1', 's1', 'revised', 'codex'));
+  assert.equal(result.current.activeRename, null);
+  assert.equal(result.current.operationError, null);
 });

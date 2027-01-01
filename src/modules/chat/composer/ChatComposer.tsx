@@ -11,6 +11,7 @@ import type {
 } from 'react';
 import { PaperclipIcon, MessageSquareIcon, SquareSlash, PencilIcon, Minimize2, X, Folder, File, ChevronRight } from 'lucide-react';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
@@ -104,6 +105,8 @@ type ChatComposerProps = {
   onCancelEditMessage: () => void;
   /** Messages waiting to be sent to this session later. */
   scheduledMessages: ScheduledMessage[];
+  scheduleBusy?: boolean;
+  scheduleNotice?: ReactNode;
   onScheduleMessage: (scheduledFor: Date) => void;
   onCancelScheduledMessage: (id: string) => void;
   onEditQueuedDraft: () => void;
@@ -204,6 +207,8 @@ export default function ChatComposer({
   isEditingSentMessage,
   onCancelEditMessage,
   scheduledMessages,
+  scheduleBusy,
+  scheduleNotice,
   onScheduleMessage,
   onCancelScheduledMessage,
   onEditQueuedDraft,
@@ -279,16 +284,11 @@ export default function ChatComposer({
   // Voice state is hosted here (not in the mic button) so the main Send button can stop
   // recording and send the transcript in one tap, the way the mic button drops it in the box.
   const voiceAvailable = useVoiceAvailable();
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const voiceErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const handleVoiceError = useCallback((msg: string) => {
-    setVoiceError(msg);
-    if (voiceErrorTimer.current) clearTimeout(voiceErrorTimer.current);
-    voiceErrorTimer.current = setTimeout(() => setVoiceError(null), 4000);
-  }, []);
-  useEffect(() => () => {
-    if (voiceErrorTimer.current) clearTimeout(voiceErrorTimer.current);
-  }, []);
+  // Keep permission guidance readable until dismissed or the next recording starts.
+  const [voiceError, setVoiceError] = useState<{ title: string; details?: unknown; scope?: string } | null>(null);
+  const handleVoiceError = useCallback((title: string, details?: unknown) => {
+    setVoiceError({ title, details, scope: operationScope });
+  }, [operationScope]);
   const noopTranscript = useCallback(() => {}, []);
   const { state: voiceState, toggle: voiceToggle, stop: voiceStop } = useVoiceInput(
     onVoiceTranscript ?? noopTranscript,
@@ -337,7 +337,12 @@ export default function ChatComposer({
         </div>
       )}
 
+      {voiceError && voiceError.scope === operationScope && <div className="chat-content-width mx-auto mb-2">
+        <FailureNotice compact title={voiceError.title} details={voiceError.details} onDismiss={() => setVoiceError(null)} />
+      </div>}
+      {scheduleNotice && <div className="chat-content-width mx-auto mb-2">{scheduleNotice}</div>}
       <ScheduledMessageList
+        busy={scheduleBusy}
         scheduledMessages={scheduledMessages}
         onCancel={onCancelScheduledMessage}
       />
@@ -458,7 +463,7 @@ export default function ChatComposer({
               </PromptInputButton>
               {backgroundContext && <BackgroundActivityMenu key={backgroundContext.sessionId ?? 'new'} context={backgroundContext} />}
               <ScheduleMessagePopover
-                disabled={!input.trim() && !quotedSelection.trim() && transcriptComments.length === 0}
+                disabled={scheduleBusy || !input.trim()}
                 onSchedule={onScheduleMessage}
               />
             </PromptInputTools>
@@ -528,7 +533,7 @@ export default function ChatComposer({
                 providerLabel={providerLabel}
                 nativeControls={nativeControls}
               />
-              {onVoiceTranscript && voiceAvailable && <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />}
+              {onVoiceTranscript && voiceAvailable && <VoiceInputButton state={voiceState} onToggle={() => { setVoiceError(null); voiceToggle(); }} />}
               <ComposerSendControls
                 state={isTranscribing ? 'transcribing' : isRecording ? 'recording' : isLoading ? 'responding' : activity?.background ? 'background' : 'idle'}
                 hasInput={hasAnyInput}

@@ -1,4 +1,27 @@
 {
+  "failure": {
+    "details": "錯誤詳情",
+    "copy": "複製詳情",
+    "copied": "已複製",
+    "copyFailed": "請選取詳情手動複製。",
+    "timeout": "伺服器回應逾時，請稍後重試。",
+    "rateLimit": "請求過於頻繁，請稍後重試。",
+    "service": "服務暫時無法使用，請稍後重試。",
+    "network": "網路連線中斷，請檢查網路後重試。",
+    "invalidResponse": "暫時無法讀取伺服器回傳的內容。",
+    "pageMissing": "找不到這個頁面",
+    "missingHint": "連結可能不完整或已失效。",
+    "home": "返回工作區",
+    "module": "暫時無法載入此頁面",
+    "refreshHint": "請重新整理頁面以載入最新版本。",
+    "render": "暫時無法顯示對話",
+    "renderHint": "可以嘗試重新載入，不會重複傳送訊息。",
+    "offline": "目前離線",
+    "onlineHint": "網路恢復後將自動重試。",
+    "unreachable": "暫時無法連線到 CloudCLI",
+    "assets": "應用程式載入失敗",
+    "reconnect": "重新連線"
+  },
   "buttons": {
     "save": "儲存",
     "cancel": "取消",
@@ -91,7 +114,7 @@
     "loading": "正在載入 CloudCLI",
     "settingUpWorkspace": "正在設定您的工作區...",
     "chooseProject": "選擇您的專案",
-    "selectProjectDescription": "從側邊欄選擇一個專案以開始使用 Claude 進行程式開發。每個專案包含您的聊天紀錄和檔案歷史。",
+    "selectProjectDescription": "從側邊欄選擇一個專案，繼續對話或檢視檔案。",
     "tip": "提示",
     "createProjectMobile": "點擊上方的選單按鈕以存取專案",
     "createProjectDesktop": "點擊側邊欄中的資料夾圖示以建立新專案",
@@ -134,6 +157,42 @@
       "refresh": "重新整理",
       "menuLabel": "檔案右鍵選單",
       "loading": "載入中..."
+    },
+    "recovery": {
+      "rename": "無法確認是否已重新命名",
+      "create": "無法確認是否已建立",
+      "delete": "無法確認是否已刪除",
+      "download": "無法下載檔案",
+      "selectProject": "請先選擇要上傳的專案。",
+      "tooMany": "一次最多可上傳 {{limit}} 個檔案。",
+      "tooLarge": "{{name}} 超過 {{size}} 的大小限制。"
+    },
+    "uploadToFolder": "上傳檔案至「{{folder}}」",
+    "dropToUploadTo": "放開即可上傳檔案至「{{folder}}」",
+    "dropToUpload": "放開即可上傳檔案",
+    "uploadFiles": "上傳檔案（每個檔案上限為 {{size}}）",
+    "delete": {
+      "folderWarning": "此資料夾及其所有內容將永久刪除。",
+      "fileWarning": "此檔案將永久刪除。"
+    },
+    "uploadingFiles": "正在上傳檔案",
+    "uploadComplete": "上傳完成",
+    "uploadFailed": "上傳失敗",
+    "validation": {
+      "emptyName": "檔案名稱不可為空白。",
+      "invalidChars": "檔案名稱含有無效字元。",
+      "reserved": "此檔案名稱為系統保留名稱。",
+      "dotsOnly": "檔案名稱不可只含有句點。"
+    },
+    "toast": {
+      "renamed": "已重新命名",
+      "folderDeleted": "已刪除資料夾",
+      "fileDeleted": "已刪除檔案",
+      "fileCreated": "已建立檔案",
+      "folderCreated": "已建立資料夾",
+      "pathCopied": "已將路徑複製到剪貼簿",
+      "copyFailed": "無法複製路徑",
+      "folderDownloaded": "已將資料夾下載為 ZIP 檔"
     }
   },
   "projectWizard": {

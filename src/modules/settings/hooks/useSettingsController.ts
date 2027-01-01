@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useTheme } from '@/shared/context/ThemeContext';
-import { api } from '@/shared/api';
+import { useNotificationPreferences } from '@/modules/settings/hooks/useNotificationPreferences';
 import { SETTINGS_MAIN_TABS } from '@/shared/constants';
-import { createDefaultNotificationPreferences, normalizeNotificationPreferences, setNotificationSoundEnabled } from '@/shared/utils';
-import { useOptionalSessionNotificationActions } from '@/modules/session-notifications';
 import {
   readCodeEditorSettings,
   writeCodeEditorSettings,
@@ -14,7 +12,7 @@ import {
   writeUserPreferences,
 } from '@/shared/userSettings';
 import { useProviderAuthStatus } from '@/modules/provider-auth';
-import type { AgentProvider, ClaudePermissionsState, CodeEditorSettingsState, CodexPermissionMode, CursorPermissionsState, NotificationPreferencesState, ProjectSortOrder, SettingsMainTab } from '@/shared/types';
+import type { AgentProvider, ClaudePermissionsState, CodeEditorSettingsState, CodexPermissionMode, CursorPermissionsState, ProjectSortOrder, SettingsMainTab } from '@/shared/types';
 
 const DEFAULT_CURSOR_PERMISSIONS: CursorPermissionsState = {
   allowedCommands: [],
@@ -49,11 +47,6 @@ type CodexSettingsStorage = {
   permissionMode?: CodexPermissionMode;
 };
 
-type NotificationPreferencesResponse = {
-  success?: boolean;
-  preferences?: NotificationPreferencesState;
-};
-
 type ActiveLoginProvider = AgentProvider | '';
 
 const normalizeMainTab = (tab: string): SettingsMainTab => {
@@ -72,8 +65,6 @@ const toCodexPermissionMode = (value: unknown): CodexPermissionMode => {
 
   return 'default';
 };
-
-const toResponseJson = async <T>(response: Response): Promise<T> => response.json() as Promise<T>;
 
 const createEmptyClaudePermissions = (): ClaudePermissionsState => ({
   allowedTools: [],
@@ -104,10 +95,7 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
   const [cursorPermissions, setCursorPermissions] = useState<CursorPermissionsState>(() => (
     createEmptyCursorPermissions()
   ));
-  const notificationActions = useOptionalSessionNotificationActions();
-  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferencesState>(() => (
-    createDefaultNotificationPreferences()
-  ));
+  const notifications = useNotificationPreferences(isOpen);
   const [codexPermissionMode, setCodexPermissionMode] = useState<CodexPermissionMode>('default');
 
   const [showLoginModal, setShowLoginModal] = useState(false);
@@ -118,7 +106,7 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     refreshProviderAuthStatuses,
   } = useProviderAuthStatus();
 
-  const loadSettings = useCallback(async () => {
+  const loadSettings = useCallback(() => {
     try {
       const savedClaudeSettings = readUserPreference<ClaudeSettingsStorage>('claudePermissions', {});
       setClaudePermissions({
@@ -137,28 +125,10 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
 
       const savedCodexSettings = readUserPreference<CodexSettingsStorage>('codexPermissions', {});
       setCodexPermissionMode(toCodexPermissionMode(savedCodexSettings.permissionMode));
-
-      try {
-        const notificationResponse = await api.settings.notificationPreferences();
-        if (notificationResponse.ok) {
-          const notificationData = await toResponseJson<NotificationPreferencesResponse>(notificationResponse);
-          if (notificationData.success && notificationData.preferences) {
-            setNotificationPreferences(normalizeNotificationPreferences(notificationData.preferences));
-          } else {
-            setNotificationPreferences(createDefaultNotificationPreferences());
-          }
-        } else {
-          setNotificationPreferences(createDefaultNotificationPreferences());
-        }
-      } catch {
-        setNotificationPreferences(createDefaultNotificationPreferences());
-      }
-
     } catch (error) {
       console.error('Error loading settings:', error);
       setClaudePermissions(createEmptyClaudePermissions());
       setCursorPermissions(createEmptyCursorPermissions());
-      setNotificationPreferences(createDefaultNotificationPreferences());
       setCodexPermissionMode('default');
       setProjectSortOrder('name');
     }
@@ -208,14 +178,6 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
         },
       });
 
-      const notificationResponse = await api.settings.saveNotificationPreferences(
-        notificationPreferences,
-      );
-      if (!notificationResponse.ok) {
-        throw new Error('Failed to save notification preferences');
-      }
-
-      notificationActions?.updatePreferences(notificationPreferences);
       setSaveStatus('success');
     } catch (error) {
       console.error('Error saving settings:', error);
@@ -229,8 +191,6 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     cursorPermissions.allowedCommands,
     cursorPermissions.disallowedCommands,
     cursorPermissions.skipPermissions,
-    notificationPreferences,
-    notificationActions,
     projectSortOrder,
   ]);
 
@@ -262,10 +222,6 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     void loadSettings();
     void refreshProviderAuthStatuses();
   }, [initialTab, isOpen, loadSettings, refreshProviderAuthStatuses]);
-
-  useEffect(() => {
-    setNotificationSoundEnabled(notificationPreferences.channels.sound);
-  }, [notificationPreferences.channels.sound]);
 
   // Auto-save permissions and sort order with debounce
   const autoSaveTimerRef = useRef<number | null>(null);
@@ -335,8 +291,7 @@ export function useSettingsController({ isOpen, initialTab }: UseSettingsControl
     setClaudePermissions,
     cursorPermissions,
     setCursorPermissions,
-    notificationPreferences,
-    setNotificationPreferences,
+    ...notifications,
     codexPermissionMode,
     setCodexPermissionMode,
     providerAuthStatus,

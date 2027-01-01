@@ -144,6 +144,8 @@ export function useSidebarController({
   // The one rename the sidebar has open, as a single value so a project and a
   // session cannot both be mid-rename. See ActiveSidebarRename.
   const [activeRename, setActiveRename] = useState<ActiveSidebarRename | null>(null);
+  // Keep a failed action by the list until it is dismissed or retried.
+  const [operationError, setOperationError] = useState<{ title: string; details?: unknown; rename?: boolean } | null>(null);
   const [showNewProject, setShowNewProject] = useState(false);
   const [initialSessionsLoaded, setInitialSessionsLoaded] = useState<Set<string>>(new Set());
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -172,6 +174,10 @@ export function useSidebarController({
   const [archivedProjects, setArchivedProjects] = useState<ArchivedProjectListItem[]>([]);
   const [archivedSessions, setArchivedSessions] = useState<ArchivedSessionListItem[]>([]);
   const [isArchivedSessionsLoading, setIsArchivedSessionsLoading] = useState(false);
+  // Refreshes own both halves of the archive. An older response cannot undo a restore.
+  const archiveSequence = useRef(0);
+  // A failed request leaves the last complete snapshot available.
+  const [archiveError, setArchiveError] = useState<Error | null>(null);
   const [recentConversations, setRecentConversations] = useState<RecentConversationListItem[]>([]);
   const [recentConversationsTotal, setRecentConversationsTotal] = useState(0);
   const [recentConversationsHasMore, setRecentConversationsHasMore] = useState(false);
@@ -261,6 +267,7 @@ export function useSidebarController({
   }, [onRefresh]);
 
   const fetchArchivedSessions = useCallback(async () => {
+    const request = ++archiveSequence.current;
     setIsArchivedSessionsLoading(true);
 
     try {
@@ -269,28 +276,26 @@ export function useSidebarController({
         api.getArchivedSessions(),
       ]);
 
-      if (!archivedProjectsResponse.ok) {
-        throw new Error(`Failed to load archived projects: ${archivedProjectsResponse.status}`);
-      }
-
-      if (!archivedSessionsResponse.ok) {
-        throw new Error(`Failed to load archived sessions: ${archivedSessionsResponse.status}`);
-      }
+      if (!archivedProjectsResponse.ok) throw new Error(`HTTP ${archivedProjectsResponse.status}`);
+      if (!archivedSessionsResponse.ok) throw new Error(`HTTP ${archivedSessionsResponse.status}`);
 
       const archivedProjectsPayload = (await archivedProjectsResponse.json()) as ArchivedProjectsApiPayload;
       const archivedSessionsPayload = (await archivedSessionsResponse.json()) as ArchivedSessionsApiPayload;
-      const nextProjects = Array.isArray(archivedProjectsPayload.data?.projects) ? archivedProjectsPayload.data.projects : [];
+      if (request !== archiveSequence.current) return;
+      const nextProjects = archivedProjectsPayload.data?.projects;
+      const sessions = archivedSessionsPayload.data?.sessions;
+      if (archivedProjectsPayload.success === false || archivedSessionsPayload.success === false
+        || !Array.isArray(nextProjects) || !Array.isArray(sessions)) throw new Error('INVALID_RESPONSE');
       const archivedProjectIds = new Set(nextProjects.map((project) => project.projectId));
-      const nextStandaloneSessions = Array.isArray(archivedSessionsPayload.data?.sessions)
-        ? archivedSessionsPayload.data.sessions.filter((session) => !session.projectId || !archivedProjectIds.has(session.projectId))
-        : [];
+      const nextStandaloneSessions = sessions.filter(session => !session.projectId || !archivedProjectIds.has(session.projectId));
 
+      setArchiveError(null);
       setArchivedProjects(nextProjects);
       setArchivedSessions(nextStandaloneSessions);
     } catch (error) {
-      console.error('[Sidebar] Failed to load archived sessions:', error);
+      if (request === archiveSequence.current) setArchiveError(error instanceof Error ? error : new Error('INVALID_RESPONSE'));
     } finally {
-      setIsArchivedSessionsLoading(false);
+      if (request === archiveSequence.current) setIsArchivedSessionsLoading(false);
     }
   }, []);
 
@@ -634,6 +639,7 @@ export function useSidebarController({
   );
 
   const toggleStarProject = useCallback((projectId: string) => {
+    setOperationError(null);
     const previousStarState = resolveProjectStarState(projectId);
     const optimisticStarState = !previousStarState;
     const latestSequence = (starToggleSequenceByProjectRef.current.get(projectId) ?? 0) + 1;
@@ -682,8 +688,7 @@ export function useSidebarController({
           next.set(projectId, previousStarState);
           return next;
         });
-        console.error('[Sidebar] Failed to toggle project star:', error);
-        alert(t('messages.updateProjectError'));
+        setOperationError({ title: t('messages.updateProjectError'), details: error });
       }
     };
 
@@ -709,6 +714,7 @@ export function useSidebarController({
     }
 
     projectIdsLoadingMoreSessionsRef.current.add(projectId);
+    setOperationError(null);
     setLoadingMoreProjects((previous) => {
       const next = new Set(previous);
       next.add(projectId);
@@ -718,8 +724,7 @@ export function useSidebarController({
     try {
       await onLoadMoreSessions(projectId);
     } catch (error) {
-      console.error('[Sidebar] Failed to load more sessions:', error);
-      alert(t('messages.refreshError'));
+      setOperationError({ title: t('messages.refreshError'), details: error });
     } finally {
       projectIdsLoadingMoreSessionsRef.current.delete(projectId);
       setLoadingMoreProjects((previous) => {
@@ -859,26 +864,24 @@ export function useSidebarController({
 
   const cancelRename = useCallback(() => {
     setActiveRename(null);
+    setOperationError(previous => previous?.rename ? null : previous);
   }, []);
 
   const saveProjectName = useCallback(
     // `projectId` is the DB primary key; the rename API resolves the path
     // through the `projects` table before writing the new display name.
     async (projectId: string, nextName: string) => {
+      setOperationError(null);
       try {
         const response = await api.renameProject(projectId, nextName);
-        if (response.ok) {
-          await paletteOps.refreshProjects();
-        } else {
-          console.error('Failed to rename project');
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        setActiveRename(previous => previous?.target === 'project' && previous.id === projectId && previous.draft === nextName ? null : previous);
+        await paletteOps.refreshProjects();
       } catch (error) {
-        console.error('Error renaming project:', error);
-      } finally {
-        setActiveRename(null);
+        setOperationError({ title: t('messages.renameProjectFailed'), details: error, rename: true });
       }
     },
-    [paletteOps],
+    [paletteOps, t],
   );
 
   const showDeleteSessionConfirmation = useCallback(
@@ -891,6 +894,7 @@ export function useSidebarController({
   // Shared by archive and permanent delete: the server takes the same route for
   // both, and either way the session leaves the active lists.
   const removeSession = useCallback(async (sessionId: string, hardDelete: boolean) => {
+    setOperationError(null);
     try {
       const response = await api.deleteSession(sessionId, hardDelete);
 
@@ -908,20 +912,10 @@ export function useSidebarController({
         });
         await fetchArchivedSessions();
       } else {
-        const errorText = await response.text();
-        console.error(`[Sidebar] Failed to ${hardDelete ? 'delete' : 'archive'} session:`, {
-          status: response.status,
-          error: errorText,
-        });
-        alert(hardDelete
-          ? t('messages.deleteSessionFailed')
-          : t('messages.archiveSessionFailed', 'Failed to archive session. Please try again.'));
+        throw new Error(`HTTP ${response.status}`);
       }
     } catch (error) {
-      console.error(`[Sidebar] Error ${hardDelete ? 'deleting' : 'archiving'} session:`, error);
-      alert(hardDelete
-        ? t('messages.deleteSessionError')
-        : t('messages.archiveSessionError', 'Error archiving session. Please try again.'));
+      setOperationError({ title: t(hardDelete ? 'messages.deleteSessionFailed' : 'messages.archiveSessionFailed'), details: error });
     }
   }, [fetchArchivedSessions, onSessionDelete, t]);
 
@@ -980,6 +974,7 @@ export function useSidebarController({
       return;
     }
 
+    setOperationError(null);
     const selectionProjectId = sessionSelection?.projectId ?? null;
     setPendingDeletion(null);
     // Leaving selection mode as soon as the dialog is accepted takes the
@@ -1008,8 +1003,7 @@ export function useSidebarController({
       sessionIds.map(async (sessionId) => {
         const response = await api.deleteSession(sessionId, hardDelete);
         if (!response.ok) {
-          const errorText = await response.text();
-          throw new Error(`status ${response.status}: ${errorText}`);
+          throw new Error(`HTTP ${response.status}`);
         }
         return sessionId;
       }),
@@ -1055,12 +1049,13 @@ export function useSidebarController({
           (current) => current ?? { projectId: selectionProjectId, sessionIds: new Set(failedSessionIds) },
         );
       }
-      alert(
-        t('messages.deleteSessionsPartialFailure', {
+      setOperationError({
+        title: t(hardDelete ? 'messages.deleteSessionsPartialFailure' : 'messages.archiveSessionsPartialFailure', {
           count: failedSessionIds.length,
           total: sessionIds.length,
         }),
-      );
+        details: outcomes.find(outcome => outcome.status === 'rejected')?.reason,
+      });
     }
   }, [activeSessions, backgroundSessionIds, fetchArchivedSessions, onSessionDelete, pendingDeletion, recentConversations, sessionSelection, t]);
 
@@ -1081,6 +1076,7 @@ export function useSidebarController({
     }
 
     const { project } = pendingDeletion;
+    setOperationError(null);
 
     setPendingDeletion(null);
     // Track in-flight deletes by projectId so the UI can disable actions
@@ -1090,18 +1086,10 @@ export function useSidebarController({
     try {
       const response = await api.deleteProject(project.projectId, deleteData);
 
-      if (response.ok) {
-        onProjectDelete?.(project.projectId);
-      } else {
-        const data = (await response.json()) as { error?: string | { message?: string } };
-        const err = data.error;
-        const message =
-          typeof err === 'string' ? err : err && typeof err === 'object' && err.message ? err.message : t('messages.deleteProjectFailed');
-        alert(message);
-      }
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      onProjectDelete?.(project.projectId);
     } catch (error) {
-      console.error('Error deleting project:', error);
-      alert(t('messages.deleteProjectError'));
+      setOperationError({ title: t('messages.deleteProjectFailed'), details: error });
     } finally {
       setDeletingProjects((prev) => {
         const next = new Set(prev);
@@ -1153,53 +1141,22 @@ export function useSidebarController({
     onSessionSelect(sessionPayload);
   }, [archivedProjects, handleProjectSelect, onSessionSelect, projects]);
 
-  const restoreArchivedProject = useCallback(async (projectId: string) => {
+  const restoreArchivedItem = useCallback(async (kind: 'project' | 'session', id: string) => {
+    setOperationError(null);
     try {
-      const response = await api.restoreProject(projectId);
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[Sidebar] Failed to restore project:', {
-          status: response.status,
-          error: errorText,
-        });
-        alert(t('messages.restoreProjectFailed', 'Failed to restore project. Please try again.'));
-        return;
-      }
-
-      await Promise.all([
-        Promise.resolve(onRefresh()),
-        fetchArchivedSessions(),
-      ]);
+      const response = await (kind === 'project' ? api.restoreProject(id) : api.restoreSession(id));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await Promise.all([onRefresh(), fetchArchivedSessions()]);
     } catch (error) {
-      console.error('[Sidebar] Error restoring project:', error);
-      alert(t('messages.restoreProjectError', 'Error restoring project. Please try again.'));
+      setOperationError({ title: t(kind === 'project' ? 'messages.restoreProjectFailed' : 'messages.restoreSessionFailed'), details: error });
     }
   }, [fetchArchivedSessions, onRefresh, t]);
 
-  const restoreArchivedSession = useCallback(async (sessionId: string) => {
-    try {
-      const response = await api.restoreSession(sessionId);
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[Sidebar] Failed to restore session:', {
-          status: response.status,
-          error: errorText,
-        });
-        alert(t('messages.restoreSessionFailed', 'Failed to restore session. Please try again.'));
-        return;
-      }
-
-      await Promise.all([
-        Promise.resolve(onRefresh()),
-        fetchArchivedSessions(),
-      ]);
-    } catch (error) {
-      console.error('[Sidebar] Error restoring session:', error);
-      alert(t('messages.restoreSessionError', 'Error restoring session. Please try again.'));
-    }
-  }, [fetchArchivedSessions, onRefresh, t]);
+  const restoreArchivedProject = useCallback((projectId: string) => restoreArchivedItem('project', projectId), [restoreArchivedItem]);
+  const restoreArchivedSession = useCallback((sessionId: string) => restoreArchivedItem('session', sessionId), [restoreArchivedItem]);
 
   const refreshProjects = useCallback(async () => {
+    setOperationError(null);
     setIsRefreshing(true);
     try {
       await Promise.all([
@@ -1218,6 +1175,7 @@ export function useSidebarController({
     // `_projectId` and `_provider` are preserved for compatibility with
     // existing sidebar callback signatures; backend rename only needs sessionId.
     async (_projectId: string, sessionId: string, summary: string, _provider: LLMProvider) => {
+      setOperationError(null);
       const trimmed = summary.trim();
       if (!trimmed) {
         setActiveRename(null);
@@ -1225,26 +1183,17 @@ export function useSidebarController({
       }
       try {
         const response = await api.renameSession(sessionId, trimmed);
-        if (response.ok) {
-          // onRefresh reloads projects, not the recents feed, so a row renamed
-          // from the Conversations list kept its old title until the next fetch.
-          // Patching in place also preserves the pages already loaded past the
-          // first, which refetching page zero would discard.
-          setRecentConversations((previous) => previous.map((conversation) => (
-            conversation.sessionId === sessionId
-              ? { ...conversation, sessionTitle: trimmed }
-              : conversation
-          )));
-          await onRefresh();
-        } else {
-          console.error('[Sidebar] Failed to rename session:', response.status);
-          alert(t('messages.renameSessionFailed'));
-        }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        // Preserve a newer edit if the previous request settles late.
+        setActiveRename(previous => previous?.target === 'session' && previous.id === sessionId && previous.draft === summary ? null : previous);
+        // onRefresh reloads projects, not the recents feed. Patch the loaded
+        // pages in place so the user keeps their scroll position.
+        setRecentConversations(previous => previous.map(conversation => (
+          conversation.sessionId === sessionId ? { ...conversation, sessionTitle: trimmed } : conversation
+        )));
+        await onRefresh();
       } catch (error) {
-        console.error('[Sidebar] Error renaming session:', error);
-        alert(t('messages.renameSessionError'));
-      } finally {
-        setActiveRename(null);
+        setOperationError({ title: t('messages.renameSessionFailed'), details: error, rename: true });
       }
     },
     [onRefresh, t],
@@ -1258,11 +1207,13 @@ export function useSidebarController({
    */
   const forkSession = useCallback(
     async (session: SessionWithProvider) => {
+      setOperationError(null);
       try {
         const response = await api.forkSession(session.id);
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const payload = await response.json();
         const forkedSessionId = payload?.data?.sessionId;
-        if (!response.ok || typeof forkedSessionId !== 'string') {
+        if (typeof forkedSessionId !== 'string') {
           throw new Error(payload?.message || `HTTP ${response.status}`);
         }
 
@@ -1273,8 +1224,7 @@ export function useSidebarController({
           __projectId: session.__projectId,
         } as ProjectSession);
       } catch (error) {
-        console.error('[Sidebar] Error forking session:', error);
-        alert(t('messages.forkSessionError'));
+        setOperationError({ title: t('messages.forkSessionError'), details: error });
       }
     },
     [onSessionSelect, t],
@@ -1292,11 +1242,16 @@ export function useSidebarController({
   // ticked rows, and a selection left behind would come back with the tab.
   const changeSearchMode = useCallback((mode: SidebarSearchMode) => {
     setSessionSelection(null);
+    setOperationError(null);
     setSearchMode(mode);
   }, []);
 
   return {
     isSidebarCollapsed,
+    archiveError,
+    reloadArchive: fetchArchivedSessions,
+    operationError,
+    dismissOperationError: () => setOperationError(null),
     isProjectExpanded,
     activeRename,
     showNewProject,

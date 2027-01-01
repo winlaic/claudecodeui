@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "File tidak dapat dibuka",
+    "retry": "Muat ulang",
+    "saveFailed": "Penyimpanan belum dapat dikonfirmasi. Perubahan masih ada di editor.",
+    "retrySave": "Simpan lagi",
+    "treeFailed": "Gagal memuat daftar file",
+    "treeStale": "Gagal memuat ulang. Daftar file sebelumnya masih ditampilkan."
+  },
   "toolbar": {
     "changes": "perubahan",
     "previousChange": "Perubahan sebelumnya",
@@ -33,7 +41,10 @@
   },
   "binaryFile": {
     "title": "File Biner",
-    "message": "File \"{{fileName}}\" tidak dapat ditampilkan di editor teks karena merupakan file biner."
+    "message": "File \"{{fileName}}\" tidak dapat ditampilkan di editor teks karena merupakan file biner.",
+    "download": "Unduh file asli",
+    "downloading": "Mengunduh…",
+    "downloadFailed": "Gagal mengunduh file. Silakan coba lagi."
   },
   "filePreview": {
     "loading": "Memuat pratinjau...",

@@ -91,7 +91,7 @@
     "loading": "CloudCLI を読み込んでいます",
     "settingUpWorkspace": "ワークスペースを準備しています...",
     "chooseProject": "プロジェクトを選択",
-    "selectProjectDescription": "サイドバーからプロジェクトを選択して、Claudeとコーディングを始めましょう。各プロジェクトにはチャットセッションとファイル履歴が含まれています。",
+    "selectProjectDescription": "サイドバーでプロジェクトを選ぶと、会話の続きやファイルを確認できます。",
     "tip": "ヒント",
     "createProjectMobile": "上部のメニューボタンからプロジェクトにアクセスできます",
     "createProjectDesktop": "サイドバーのフォルダアイコンをクリックして新しいプロジェクトを作成できます",
@@ -134,6 +134,42 @@
       "refresh": "更新",
       "menuLabel": "ファイルのコンテキストメニュー",
       "loading": "読み込み中..."
+    },
+    "recovery": {
+      "rename": "名前が変更されたか確認できません",
+      "create": "作成されたか確認できません",
+      "delete": "削除されたか確認できません",
+      "download": "ファイルをダウンロードできません",
+      "selectProject": "アップロード先のプロジェクトを選択してください。",
+      "tooMany": "一度にアップロードできるファイルは {{limit}} 件までです。",
+      "tooLarge": "{{name}} はサイズの上限 {{size}} を超えています。"
+    },
+    "uploadToFolder": "「{{folder}}」にファイルをアップロード",
+    "dropToUploadTo": "ここにドロップして「{{folder}}」にアップロード",
+    "dropToUpload": "ここにドロップしてアップロード",
+    "uploadFiles": "ファイルをアップロード（1 件あたり最大 {{size}}）",
+    "delete": {
+      "folderWarning": "このフォルダーとその中身がすべて完全に削除されます。",
+      "fileWarning": "このファイルは完全に削除されます。"
+    },
+    "uploadingFiles": "ファイルをアップロード中",
+    "uploadComplete": "アップロード完了",
+    "uploadFailed": "アップロードできませんでした",
+    "validation": {
+      "emptyName": "ファイル名を入力してください。",
+      "invalidChars": "ファイル名に使用できない文字が含まれています。",
+      "reserved": "予約されているファイル名です。",
+      "dotsOnly": "ピリオドだけのファイル名は使用できません。"
+    },
+    "toast": {
+      "renamed": "名前を変更しました",
+      "folderDeleted": "フォルダーを削除しました",
+      "fileDeleted": "ファイルを削除しました",
+      "fileCreated": "ファイルを作成しました",
+      "folderCreated": "フォルダーを作成しました",
+      "pathCopied": "パスをクリップボードにコピーしました",
+      "copyFailed": "パスをコピーできませんでした",
+      "folderDownloaded": "フォルダーを ZIP 形式でダウンロードしました"
     }
   },
   "projectWizard": {
@@ -269,5 +305,28 @@
       "closeSidebar": "サイドバーを閉じる",
       "resizeSidebar": "サイドバーの幅を変更"
     }
+  },
+  "failure": {
+    "details": "エラーの詳細",
+    "copy": "詳細をコピー",
+    "copied": "コピーしました",
+    "copyFailed": "テキストを選択してコピーしてください。",
+    "timeout": "サーバーの応答がタイムアウトしました。",
+    "rateLimit": "リクエストが多すぎます。しばらくしてから再試行してください。",
+    "service": "現在サービスを利用できません。しばらくしてから再試行してください。",
+    "network": "接続を確認して再試行してください。",
+    "invalidResponse": "サーバーの応答を読み取れませんでした。",
+    "pageMissing": "ページが見つかりません",
+    "missingHint": "リンクが不完全か、期限が切れている可能性があります。",
+    "home": "ワークスペースに戻る",
+    "module": "画面を読み込めませんでした",
+    "refreshHint": "ページを更新して最新版を読み込んでください。",
+    "render": "会話を表示できませんでした",
+    "renderHint": "再読み込みしてもメッセージは再送されません。",
+    "offline": "オフラインです",
+    "onlineHint": "接続が復旧すると自動的に再試行します。",
+    "unreachable": "CloudCLI に接続できません",
+    "assets": "アプリを起動できませんでした",
+    "reconnect": "再接続"
   }
 }

@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "ファイルを開けませんでした",
+    "retry": "再読み込み",
+    "saveFailed": "保存結果を確認できませんでした。編集内容はエディターに残っています。",
+    "retrySave": "再保存",
+    "treeFailed": "ファイル一覧を読み込めませんでした",
+    "treeStale": "更新できなかったため、前回のファイル一覧を表示しています。"
+  },
   "toolbar": {
     "changes": "件の変更",
     "previousChange": "前の変更",
@@ -31,10 +39,18 @@
   },
   "binaryFile": {
     "title": "バイナリファイル",
-    "message": "ファイル \"{{fileName}}\" はバイナリファイルのため、テキストエディタで表示できません。"
+    "message": "ファイル \"{{fileName}}\" はバイナリファイルのため、テキストエディタで表示できません。",
+    "download": "元のファイルをダウンロード",
+    "downloading": "ダウンロード中…",
+    "downloadFailed": "ファイルをダウンロードできませんでした。もう一度お試しください。"
   },
   "unsavedChanges": {
     "confirmClose": "保存されていない変更があります。このファイルを閉じて変更を破棄しますか？",
     "indicator": "未保存の変更"
+  },
+  "filePreview": {
+    "loading": "プレビューを読み込み中…",
+    "error": "このファイルは表示できません。",
+    "openInNewTab": "新しいタブで開く"
   }
 }

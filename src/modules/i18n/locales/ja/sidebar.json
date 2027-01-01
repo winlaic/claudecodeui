@@ -13,11 +13,12 @@
     "untitledSession": "無題のセッション",
     "newSession": "新しいセッション",
     "codexSession": "Codexセッション",
-    "fetchingProjects": "Claudeのプロジェクトとセッションを取得しています",
+    "fetchingProjects": "プロジェクトとセッションを読み込んでいます",
     "projects": "プロジェクト",
     "noMatchingProjects": "一致するプロジェクトがありません",
     "tryDifferentSearch": "検索語を変えてお試しください",
-    "runClaudeCli": "プロジェクトディレクトリでClaude CLIを実行して始めましょう"
+    "addProjectHint": "上のフォルダーボタンからプロジェクトを追加できます。",
+    "loadFailed": "プロジェクトを読み込めませんでした"
   },
   "app": {
     "title": "CloudCLI",
@@ -39,7 +40,17 @@
     "clearSelection": "選択を解除",
     "deleteSelected": "{{count}}件のセッションを削除",
     "expandForks": "{{session}}のフォークを展開",
-    "collapseForks": "{{session}}のフォークを折りたたむ"
+    "collapseForks": "{{session}}のフォークを折りたたむ",
+    "options": "「{{session}}」のセッションメニュー",
+    "archiveSession": "セッションをアーカイブ",
+    "forkSession": "セッションを分岐",
+    "forkHint": "元のセッションを変更せずにコピーで続けます。",
+    "retryCopy": "選択して再試行",
+    "copyProviderId": "{{provider}} のセッション ID をコピー",
+    "loadingProviderId": "{{provider}} のセッション ID を取得中…",
+    "copiedProviderId": "{{provider}} のセッション ID をコピーしました",
+    "copyProviderIdFailed": "{{provider}} のセッション ID をコピーできませんでした",
+    "providerIdUnavailable": "{{provider}} のセッション ID を取得できません"
   },
   "tooltips": {
     "viewEnvironments": "環境を表示",
@@ -121,7 +132,11 @@
     "restoreSessionFailed": "セッションの復元に失敗しました。もう一度お試しください。",
     "restoreSessionError": "セッションの復元でエラーが発生しました。もう一度お試しください。",
     "forkSessionError": "このセッションを分岐できませんでした。もう一度お試しください。",
-    "deleteSessionsPartialFailure": "{{total}}件中{{count}}件のセッションを削除できませんでした。もう一度お試しください。"
+    "deleteSessionsPartialFailure": "{{total}}件中{{count}}件のセッションを削除できませんでした。もう一度お試しください。",
+    "showingPrevious": "前回読み込んだ内容を表示しています。",
+    "renameProjectFailed": "プロジェクト名を変更できませんでした。もう一度お試しください。",
+    "archiveSessionsPartialFailure": "{{total}} 件中 {{count}} 件のセッションをアーカイブできませんでした。もう一度お試しください。",
+    "archiveSessionFailed": "セッションをアーカイブできませんでした。もう一度お試しください。"
   },
   "version": {
     "updateAvailable": "アップデートあり",
@@ -148,5 +163,10 @@
     "selectedSessions": "選択した{{count}}件のセッション",
     "archiveSessions": "{{count}}件のセッションをアーカイブ",
     "archiveSessionsNotice": "アーカイブすると、セッションはアクティブな一覧から外れますが、履歴は保持されます。"
+  },
+  "archived": {
+    "loadFailed": "アーカイブを読み込めませんでした",
+    "collapseProject": "{{project}} を折りたたむ",
+    "expandProject": "{{project}} を展開"
   }
 }

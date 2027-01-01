@@ -1,0 +1,12 @@
+{
+  "errorState": {
+    "noRepoTitle": "Git リポジトリがありません",
+    "noRepoDescription": "このプロジェクトで変更履歴を管理するには、Git リポジトリを初期化してください。",
+    "initializing": "リポジトリを初期化中…",
+    "runGitInit": "git init を実行",
+    "statusFailed": "リポジトリの状態を取得できませんでした",
+    "retry": "状態を更新",
+    "operationFailed": "Git の操作に失敗しました",
+    "initFailed": "リポジトリを初期化できませんでした"
+  }
+}

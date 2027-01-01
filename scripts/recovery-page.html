@@ -1,0 +1,66 @@
+<style>
+  #cloudcli-recovery {
+    color-scheme: light dark;
+    position: fixed; inset: 0; overflow: auto;
+    display: grid; place-items: center; padding: 24px;
+    background: light-dark(#f9fafc, #141a25); color: light-dark(#202531, #eef2f9);
+    font: 15px/1.55 system-ui, sans-serif; text-align: center;
+  }
+  #cloudcli-recovery[hidden] { display: none }
+  #cloudcli-recovery section { width: min(100%, 24rem); overflow-wrap: anywhere }
+  #cloudcli-recovery svg { display: inline-block; opacity: .65 }
+  #cloudcli-recovery h1 { font: 600 20px/1.35 system-ui, sans-serif; margin: 16px 0 6px }
+  #cloudcli-recovery p { margin: 0 auto 24px; opacity: .76 }
+  #cloudcli-recovery button {
+    font: 500 15px system-ui, sans-serif; color: inherit; max-width: 100%;
+    min-height: 44px; padding: 10px 24px; border-radius: 24px; cursor: pointer;
+    border: 1px solid #8088943b; background: #8088941c;
+  }
+  #cloudcli-recovery button:active { background: #80889438 }
+</style>
+<main id="cloudcli-recovery" hidden data-recovery="gateway">
+  <section role="alert">
+    <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2 2l20 20M7 7a7 7 0 0 0 1 13h10M10 4a7 7 0 0 1 7 6 5 5 0 0 1 4 8"/>
+    </svg>
+    <h1></h1><p></p><button type="button"></button>
+  </section>
+</main>
+<script>
+(() => {
+  const surface = document.getElementById('cloudcli-recovery');
+  const mode = surface.dataset.recovery;
+  const show = () => {
+    if (!surface.isConnected || !surface.hidden) return;
+    const labels = /* languages */;
+    const selectLanguage = /* selectLanguage */;
+    let prefs;
+    try { prefs = JSON.parse(localStorage.getItem('user-preferences')); } catch {}
+    const lang = selectLanguage(prefs?.userLanguage, navigator.languages?.length ? navigator.languages : [navigator.language], Object.keys(labels));
+    const words = labels[lang];
+    const offline = mode === 'offline' || !navigator.onLine;
+    surface.dir = lang === 'he' ? 'rtl' : 'ltr';
+    surface.lang = lang;
+    if (['light', 'dark'].includes(prefs?.theme)) surface.style.colorScheme = prefs.theme;
+    surface.querySelector('h1').textContent = offline ? words.offline : mode === 'startup' ? words.assets : words.unreachable;
+    surface.querySelector('p').textContent = offline ? words.onlineHint : mode === 'startup' ? words.refreshHint : words.service;
+    const button = surface.querySelector('button');
+    button.textContent = words.retry;
+    const retry = () => { if (surface.isConnected) location.reload(); };
+    button.addEventListener('click', retry);
+    window.addEventListener('online', retry, { once: true });
+    surface.hidden = false;
+  };
+  if (mode !== 'startup') return show();
+  // React replaces the entire root on success. Do not interfere with the
+  // optional fonts, images, or later lazy modules that have their own retry UI.
+  function onError(event) {
+    if (event.target instanceof HTMLScriptElement && event.target.type === 'module') show();
+  }
+  window.addEventListener('error', onError, true);
+  window.setTimeout(() => {
+    window.removeEventListener('error', onError, true);
+    show();
+  }, 15000);
+})();
+</script>

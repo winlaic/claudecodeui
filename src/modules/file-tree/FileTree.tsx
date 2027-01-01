@@ -1,9 +1,11 @@
 import { useCallback, useState, useEffect, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Loader2, Folder, Upload } from 'lucide-react';
+import { Folder, Upload } from 'lucide-react';
+import { Button, Dialog } from 'glisse';
 
 import { cn } from '@/shared/utils';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { ICON_SIZE_CLASS, getFileIconData } from '@/modules/file-tree/utils/fileIcons';
 import { useExpandedDirectories } from '@/modules/file-tree/hooks/useExpandedDirectories';
 import { useFileTreeData } from '@/modules/file-tree/hooks/useFileTreeData';
@@ -34,7 +36,12 @@ type FileTreeProps = {
 };
 
 /** Exported through the file-tree barrel; the project-workspace module renders it as the Files sidebar tab. */
-export default function FileTree({ selectedProject, onFileOpen, revealDirectory }: FileTreeProps) {
+export default function FileTree(props: FileTreeProps) {
+  // Draft names, pending confirmations and failure notices belong to one project.
+  return <ProjectFiles key={props.selectedProject?.projectId} {...props} />;
+}
+
+function ProjectFiles({ selectedProject, onFileOpen, revealDirectory }: FileTreeProps) {
   const { t } = useTranslation();
   const [selectedImage, setSelectedImage] = useState<FileTreeImageSelection | null>(null);
   const { toast, showToast } = useToast();
@@ -158,7 +165,8 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
     [t],
   );
 
-  if (loading) {
+  const deleting = operations.deleteConfirmation.item;
+  if (loading && files.length === 0) {
     return <FileTreeLoadingState />;
   }
 
@@ -214,7 +222,29 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
         uploadProgress={upload.uploadProgress?.progress ?? null}
       />
 
-      <FileTreeUploadProgress upload={upload.uploadProgress} />
+      <FileTreeUploadProgress
+        upload={upload.uploadProgress}
+        onDismiss={upload.dismissFailure}
+        onRefresh={() => {
+          upload.dismissFailure();
+          refreshFiles();
+        }}
+      />
+      {operations.failure && (
+        <div className="max-h-[40%] overflow-auto p-2">
+          <FailureNotice
+            compact
+            title={t('fileTree.recovery.' + operations.failure.operation)}
+            details={operations.failure.details}
+            onDismiss={operations.dismissFailure}
+            onRetry={operations.failure.operation === 'delete' ? () => {
+              operations.dismissFailure();
+              refreshFiles();
+            } : undefined}
+            retryLabel={t('fileTree.refresh')}
+          />
+        </div>
+      )}
 
       {viewMode === 'detailed' && filteredFiles.length > 0 && <FileTreeDetailedColumns />}
 
@@ -280,49 +310,15 @@ export default function FileTree({ selectedProject, onFileOpen, revealDirectory 
         />
       )}
 
-      {/* Delete Confirmation Dialog */}
-      {operations.deleteConfirmation.isOpen && operations.deleteConfirmation.item && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/50">
-          <div className="mx-4 max-w-sm rounded-lg border border-border bg-background p-4 shadow-lg">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="rounded-full bg-red-100 p-2 dark:bg-red-900/30">
-                <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
-              </div>
-              <div>
-                <h3 className="font-medium text-foreground">
-                  {t('fileTree.delete.title', 'Delete {{type}}', {
-                    type: operations.deleteConfirmation.item.type === 'directory' ? 'Folder' : 'File'
-                  })}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {operations.deleteConfirmation.item.name}
-                </p>
-              </div>
-            </div>
-            <p className="mb-4 text-sm text-muted-foreground">
-              {operations.deleteConfirmation.item.type === 'directory'
-                ? t('fileTree.delete.folderWarning', 'This folder and all its contents will be permanently deleted.')
-                : t('fileTree.delete.fileWarning', 'This file will be permanently deleted.')}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={operations.handleCancelDelete}
-                disabled={operationLoading}
-                className="rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-accent"
-              >
-                {t('common.cancel', 'Cancel')}
-              </button>
-              <button
-                onClick={operations.handleConfirmDelete}
-                disabled={operationLoading}
-                className="flex items-center gap-2 rounded-md bg-red-600 px-3 py-1.5 text-sm text-white transition-colors hover:bg-red-700 disabled:opacity-50"
-              >
-                {operationLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {t('fileTree.delete.confirm', 'Delete')}
-              </button>
-            </div>
-          </div>
-        </div>
+      {operations.deleteConfirmation.isOpen && deleting && (
+        <Dialog open dismissible={!operationLoading}
+          onOpenChange={open => { if (!open && !operationLoading) operations.handleCancelDelete(); }}
+          title={<span className="[overflow-wrap:anywhere]">{t('fileTree.context.delete')} · {deleting.name}</span>}
+          description={t(deleting.type === 'directory' ? 'fileTree.delete.folderWarning' : 'fileTree.delete.fileWarning')}
+          actions={<>
+            <Button onClick={operations.handleCancelDelete} disabled={operationLoading}>{t('buttons.cancel')}</Button>
+            <Button destructive loading={operationLoading} onClick={operations.handleConfirmDelete}>{t('fileTree.context.delete')}</Button>
+          </>} />
       )}
 
       <Toast toast={toast} />

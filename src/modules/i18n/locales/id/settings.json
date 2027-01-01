@@ -110,13 +110,17 @@
       "enable": "Aktifkan notifikasi",
       "disable": "Nonaktifkan notifikasi",
       "enabled": "Notifikasi aktif untuk aplikasi desktop ini",
-      "unsupported": "Notifikasi desktop tidak didukung di sistem ini."
+      "unsupported": "Notifikasi desktop tidak didukung di sistem ini.",
+      "failed": "Notifikasi desktop tidak tersedia"
     },
     "sound": {
       "title": "Suara",
       "description": "Putar nada singkat saat proses chat selesai atau memerlukan persetujuan tool.",
       "enabled": "Aktif",
-      "test": "Uji suara"
+      "test": "Uji suara",
+      "speech": "Bacakan nama proyek dan sesi",
+      "speechHint": "Setelah nada berbunyi, browser membacakan nama agar Anda dapat mengenali sesi saat beberapa sesi berjalan bersamaan.",
+      "speechSample": "Proyek saya, Perbaiki masalah masuk"
     },
     "events": {
       "title": "Jenis Event",
@@ -178,7 +182,40 @@
         "notConfigured": "Simpan URL webhook terlebih dahulu.",
         "requestFailed": "Permintaan gagal. Silakan coba lagi."
       }
-    }
+    },
+    "sessionCards": {
+      "title": "Notifikasi sesi",
+      "inApp": "Notifikasi di halaman",
+      "inAppDescription": "Tampilkan kartu saat diperlukan tindakan atau saat proses selesai, berhenti, atau gagal.",
+      "duration": "Durasi tampilan",
+      "durationDescription": "Penghitung waktu berhenti sementara saat penunjuk berada di atas kartu.",
+      "durationOptions": {
+        "0": "Sampai ditutup",
+        "5": "5 detik",
+        "10": "10 detik",
+        "30": "30 detik"
+      },
+      "system": "Notifikasi sistem",
+      "systemDescription": "Klik notifikasi sistem dari browser untuk membuka percakapan terkait.",
+      "unsupported": "Notifikasi sistem tidak tersedia di browser atau koneksi ini.",
+      "denied": "Notifikasi diblokir. Izinkan notifikasi situs ini melalui pengaturan browser.",
+      "allow": "Izinkan notifikasi",
+      "question": "Perlu tindakan",
+      "finished": "Agen selesai",
+      "close": "Tutup notifikasi",
+      "background": "Tetap terima notifikasi setelah halaman ditutup",
+      "backgroundDescription": "Terima notifikasi yang sama melalui layanan push browser. Browser dan server harus dapat terhubung ke layanan push.",
+      "stopped": "Agen dihentikan",
+      "failed": "Proses gagal",
+      "autoExpand": "Buka notifikasi secara otomatis",
+      "autoExpandDescription": "Buka notifikasi setiap kali halaman dimuat. Daftar kosong tetap tersembunyi.",
+      "backgroundFailed": "Notifikasi latar belakang gagal diaktifkan",
+      "disableFailed": "Notifikasi latar belakang gagal dinonaktifkan",
+      "permissionFailed": "Gagal meminta izin notifikasi",
+      "backgroundUnavailable": "Browser ini tidak dapat menerima notifikasi saat halaman ditutup."
+    },
+    "loadFailed": "Pengaturan notifikasi gagal dimuat",
+    "saveFailed": "Pengaturan notifikasi belum tersimpan"
   },
   "appearanceSettings": {
     "composer": {

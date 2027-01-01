@@ -44,7 +44,11 @@
     "noRepoTitle": "没有 git 仓库",
     "noRepoDescription": "此项目还不是 git 仓库。初始化一个仓库即可开始跟踪更改并使用源代码管理功能。",
     "initializing": "正在初始化仓库…",
-    "runGitInit": "运行 git init"
+    "runGitInit": "运行 git init",
+    "statusFailed": "暂时无法读取仓库状态",
+    "retry": "刷新状态",
+    "operationFailed": "Git 操作未完成",
+    "initFailed": "无法初始化仓库"
   },
   "header": {
     "confirmPull_one": "要从 {{remote}} 拉取 {{count}} 个提交吗？",

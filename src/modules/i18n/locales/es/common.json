@@ -103,7 +103,7 @@
     "loading": "Cargando CloudCLI",
     "settingUpWorkspace": "Preparando tu espacio de trabajo...",
     "chooseProject": "Elige tu proyecto",
-    "selectProjectDescription": "Selecciona un proyecto en la barra lateral para empezar a programar con Claude. Cada proyecto contiene tus sesiones de chat e historial de archivos.",
+    "selectProjectDescription": "Elige un proyecto en la barra lateral para continuar una conversación o explorar archivos.",
     "tip": "Consejo",
     "createProjectMobile": "Toca el botón de menú de arriba para acceder a los proyectos",
     "createProjectDesktop": "Crea un proyecto nuevo haciendo clic en el icono de carpeta de la barra lateral",
@@ -185,6 +185,15 @@
       "invalidChars": "El nombre del archivo contiene caracteres no válidos",
       "reserved": "El nombre del archivo es un nombre reservado",
       "dotsOnly": "El nombre del archivo no puede contener solo puntos"
+    },
+    "recovery": {
+      "rename": "No se pudo confirmar el cambio de nombre",
+      "create": "No se pudo confirmar la creación",
+      "delete": "No se pudo confirmar la eliminación",
+      "download": "No se pudo descargar el archivo",
+      "selectProject": "Elige un proyecto antes de subir archivos.",
+      "tooMany": "Puedes subir hasta {{limit}} archivos a la vez.",
+      "tooLarge": "{{name}} supera el límite de {{size}}."
     }
   },
   "projectWizard": {
@@ -447,5 +456,28 @@
     "taskRowNotLoaded": "Se lanzó antes en esta conversación; haz clic para cargarla",
     "taskOfAgent": "Lanzada por uno de los agentes de esta sesión"
   },
-  "cancel": "Cancelar"
+  "cancel": "Cancelar",
+  "failure": {
+    "details": "Detalles del error",
+    "copy": "Copiar detalles",
+    "copied": "Copiado",
+    "copyFailed": "Selecciona el texto para copiarlo.",
+    "timeout": "El servidor tardó demasiado en responder.",
+    "rateLimit": "Demasiadas solicitudes. Inténtalo más tarde.",
+    "service": "El servicio no está disponible temporalmente. Inténtalo más tarde.",
+    "network": "Comprueba la conexión e inténtalo de nuevo.",
+    "invalidResponse": "No se pudo leer la respuesta del servidor.",
+    "pageMissing": "Página no encontrada",
+    "missingHint": "Es posible que el enlace esté incompleto o haya caducado.",
+    "home": "Volver al espacio de trabajo",
+    "module": "No se pudo cargar esta vista",
+    "refreshHint": "Actualiza la página para cargar la última versión.",
+    "render": "No se pudo mostrar la conversación",
+    "renderHint": "Puedes volver a cargarla sin reenviar tus mensajes.",
+    "offline": "Sin conexión",
+    "onlineHint": "Volveremos a intentarlo cuando recuperes la conexión.",
+    "unreachable": "No se puede conectar con CloudCLI",
+    "assets": "No se pudo iniciar la aplicación",
+    "reconnect": "Reconectar"
+  }
 }

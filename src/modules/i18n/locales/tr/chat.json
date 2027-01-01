@@ -1,4 +1,84 @@
 {
+  "operationError": {
+    "title": "İşlem tamamlanamadı",
+    "dismiss": "Hatayı kapat",
+    "historyFailed": "Sohbet geri alınamadı",
+    "historySendFailed": "Geçmiş geri alındı ancak yeni mesaj gönderilmedi",
+    "historyUnconfirmed": "Geçmiş değişikliği doğrulanamadı",
+    "fork": "Sohbet dallandırılamadı",
+    "metadata": "“{{action}}” işlemi tamamlanamadı",
+    "migration": "Geçmiş taşınamadı",
+    "queue": "Kuyruk güncellenemedi",
+    "unconfirmed": "Sonuç doğrulanamadı. Yeniden denemeden önce kontrol edin.",
+    "unknown": "İşlem başarısız oldu. Sohbetin durumunu kontrol edin.",
+    "nativeRun": "“{{action}}” işlemi tamamlanamadı"
+  },
+  "historyOperation": {
+    "reconcile": "Sonucu kontrol et",
+    "restoreDraft": "Taslağı geri yükle",
+    "restoreQueued": "Kuyruktaki {{count}} numaralı mesajı geri yükle",
+    "cancelUnsubmitted": "Gönderilmemiş değişikliği iptal et"
+  },
+  "nativeQueue": {
+    "retry": "Sonucu kontrol et"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Yeniden adlandır",
+      "archive": "Arşivle",
+      "restore": "Geri yükle",
+      "settings": "Sohbet ayarları",
+      "delete": "Kalıcı olarak sil"
+    }
+  },
+  "nativeCommands": {
+    "review": "İnceleme",
+    "compact": "Bağlamı sıkıştır",
+    "openSession": "Sohbeti aç"
+  },
+  "submissionQueue": {
+    "unknown": "Gönderim doğrulanmadı",
+    "failed": "Gönderim başarısız",
+    "retry": "Yeniden gönder",
+    "withdraw": "Yazma alanına geri al",
+    "discard": "Kuyruktan kaldır",
+    "failureActions": "Başarısız mesaj seçenekleri",
+    "checkReceipt": "Alındı bilgisini kontrol et",
+    "sessionInUse": "Sohbet kullanımda",
+    "writerOccupied": "Başka bir Codex işlemi bu sohbeti kullanıyor."
+  },
+  "failure": {
+    "agent": "Aracı bir hata bildirdi",
+    "upload": "Ek yüklenemedi. Mesaj gönderilmedi.",
+    "retryUpload": "Yeniden yükle ve gönder",
+    "newChat": "Sohbet başlatılamadı. Taslağınız korundu.",
+    "voice": {
+      "short": "Kayıt çok kısa. Biraz daha uzun konuşun.",
+      "silent": "Konuşma algılanmadı. Yeniden kaydedin.",
+      "transcription": "Ses yazıya dönüştürülemedi. Yeniden kaydedin.",
+      "permission": "Site ayarlarında mikrofon erişimine izin verip yeniden deneyin.",
+      "missing": "Mikrofon bulunamadı. Giriş aygıtını kontrol edin.",
+      "recording": "Kayıt başlatılamadı. Mikrofonu kontrol edin."
+    },
+    "schedule": {
+      "load": "Zamanlanmış mesajlar yenilenemedi",
+      "create": "Zamanlama doğrulanamadı. Yeniden denemeden önce listeyi kontrol edin.",
+      "cancel": "İptal doğrulanamadı. Mesaj yine de gönderilebilir.",
+      "check": "Zamanlamayı kontrol et",
+      "failed": "Zamanlanmış mesaj gönderilmedi"
+    }
+  },
+  "toolStatus": {
+    "running": "Çalışıyor",
+    "completed": "Tamamlandı",
+    "error": "Hata",
+    "denied": "Reddedildi",
+    "cancelled": "İptal edildi",
+    "timedOut": "Onay süresi doldu",
+    "disallowed": "Ayarlarda devre dışı",
+    "lines_one": "{{count}} satır",
+    "lines_other": "{{count}} satır"
+  },
   "codeBlock": {
     "copy": "Kopyala",
     "copied": "Kopyalandı",
@@ -241,7 +321,9 @@
     },
     "loading": {
       "olderMessages": "Eski mesajlar yükleniyor...",
-      "sessionMessages": "Oturum mesajları yükleniyor..."
+      "sessionMessages": "Oturum mesajları yükleniyor...",
+      "failed": "Sohbet yüklenemedi",
+      "retry": "Yeniden yükle"
     },
     "messages": {
       "showingOf": "{{total}} mesajdan {{shown}} tanesi gösteriliyor",

@@ -13,11 +13,12 @@
     "untitledSession": "未命名工作階段",
     "newSession": "新工作階段",
     "codexSession": "Codex 工作階段",
-    "fetchingProjects": "正在取得您的 Claude 專案和工作階段",
+    "fetchingProjects": "正在載入專案和工作階段",
     "projects": "專案",
     "noMatchingProjects": "找不到符合的專案",
     "tryDifferentSearch": "嘗試調整您的搜尋詞",
-    "runClaudeCli": "在專案目錄中執行 Claude CLI 以開始使用"
+    "addProjectHint": "按一下上方的資料夾按鈕來新增專案。",
+    "loadFailed": "暫時無法載入專案"
   },
   "app": {
     "title": "CloudCLI",
@@ -38,7 +39,17 @@
     "selectAllLoaded": "全選已載入",
     "clearSelection": "清除選取",
     "deleteSelected_one": "刪除 {{count}} 個工作階段",
-    "deleteSelected_other": "刪除 {{count}} 個工作階段"
+    "deleteSelected_other": "刪除 {{count}} 個工作階段",
+    "options": "{{session}} 的工作階段選項",
+    "archiveSession": "封存工作階段",
+    "forkSession": "建立分支",
+    "forkHint": "在副本中繼續對話，保留原工作階段。",
+    "retryCopy": "點按以重試",
+    "copyProviderId": "複製 {{provider}} 工作階段 ID",
+    "loadingProviderId": "正在取得 {{provider}} 工作階段 ID…",
+    "copiedProviderId": "已複製 {{provider}} 工作階段 ID",
+    "copyProviderIdFailed": "無法複製 {{provider}} 工作階段 ID",
+    "providerIdUnavailable": "暫時無法取得 {{provider}} 工作階段 ID"
   },
   "tooltips": {
     "viewEnvironments": "查看環境",
@@ -121,7 +132,11 @@
     "restoreSessionError": "還原工作階段時出錯，請重試。",
     "forkSessionError": "無法分支此工作階段，請再試一次。",
     "deleteSessionsPartialFailure_one": "{{total}} 個工作階段中有 {{count}} 個刪除失敗，請重試。",
-    "deleteSessionsPartialFailure_other": "{{total}} 個工作階段中有 {{count}} 個刪除失敗，請重試。"
+    "deleteSessionsPartialFailure_other": "{{total}} 個工作階段中有 {{count}} 個刪除失敗，請重試。",
+    "showingPrevious": "目前顯示上次載入的內容。",
+    "renameProjectFailed": "專案重新命名失敗，請再試一次。",
+    "archiveSessionsPartialFailure": "{{total}} 個工作階段中有 {{count}} 個封存失敗，請再試一次。",
+    "archiveSessionFailed": "無法封存工作階段，請再試一次。"
   },
   "version": {
     "updateAvailable": "有可用更新",
@@ -163,5 +178,10 @@
     "archiveSessions_other": "封存 {{count}} 個工作階段",
     "archiveSessionsNotice_one": "封存會將所選工作階段移出使用中清單，但保留其歷史記錄。",
     "archiveSessionsNotice_other": "封存會將所選工作階段移出使用中清單，但保留其歷史記錄。"
+  },
+  "archived": {
+    "loadFailed": "暫時無法載入封存內容",
+    "collapseProject": "收合 {{project}}",
+    "expandProject": "展開 {{project}}"
   }
 }

@@ -1,4 +1,84 @@
 {
+  "operationError": {
+    "title": "Operasi tidak selesai",
+    "dismiss": "Tutup pesan kesalahan",
+    "historyFailed": "Percakapan tidak dapat dikembalikan",
+    "historySendFailed": "Riwayat dipulihkan, tetapi pesan baru tidak terkirim",
+    "historyUnconfirmed": "Perubahan riwayat belum terkonfirmasi",
+    "fork": "Percakapan tidak dapat dicabangkan",
+    "metadata": "Gagal menyelesaikan “{{action}}”",
+    "migration": "Migrasi riwayat gagal",
+    "queue": "Antrean tidak dapat diperbarui",
+    "unconfirmed": "Hasil belum terkonfirmasi. Periksa sebelum mencoba lagi.",
+    "unknown": "Operasi gagal. Periksa status percakapan.",
+    "nativeRun": "Gagal menyelesaikan “{{action}}”"
+  },
+  "historyOperation": {
+    "reconcile": "Periksa hasil",
+    "restoreDraft": "Pulihkan draf",
+    "restoreQueued": "Pulihkan pesan antrean {{count}}",
+    "cancelUnsubmitted": "Batalkan perubahan yang belum terkirim"
+  },
+  "nativeQueue": {
+    "retry": "Periksa hasil"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Ganti nama",
+      "archive": "Arsipkan",
+      "restore": "Pulihkan",
+      "settings": "Pengaturan percakapan",
+      "delete": "Hapus permanen"
+    }
+  },
+  "nativeCommands": {
+    "review": "Peninjauan",
+    "compact": "Pemadatan konteks",
+    "openSession": "Buka percakapan"
+  },
+  "submissionQueue": {
+    "unknown": "Pengiriman belum terkonfirmasi",
+    "failed": "Pengiriman gagal",
+    "retry": "Kirim ulang",
+    "withdraw": "Kembalikan ke kolom pesan",
+    "discard": "Hapus dari antrean",
+    "failureActions": "Opsi pesan gagal",
+    "checkReceipt": "Periksa tanda terima",
+    "sessionInUse": "Percakapan sedang digunakan",
+    "writerOccupied": "Proses Codex lain sedang menggunakan percakapan ini."
+  },
+  "failure": {
+    "agent": "Agen melaporkan kesalahan",
+    "upload": "Unggahan gagal. Pesan belum dikirim.",
+    "retryUpload": "Unggah ulang dan kirim",
+    "newChat": "Percakapan tidak dapat dimulai. Draf tetap tersimpan.",
+    "voice": {
+      "short": "Rekaman terlalu singkat. Coba bicara lebih lama.",
+      "silent": "Suara tidak terdeteksi. Coba rekam lagi.",
+      "transcription": "Transkripsi gagal. Coba rekam lagi.",
+      "permission": "Izinkan akses mikrofon di setelan situs lalu coba lagi.",
+      "missing": "Mikrofon tidak ditemukan. Periksa perangkat input.",
+      "recording": "Tidak bisa merekam. Periksa mikrofon."
+    },
+    "schedule": {
+      "load": "Pesan terjadwal tidak dapat diperbarui",
+      "create": "Penjadwalan belum terkonfirmasi. Periksa daftar sebelum mencoba lagi.",
+      "cancel": "Pembatalan belum terkonfirmasi. Pesan mungkin tetap dikirim.",
+      "check": "Periksa jadwal",
+      "failed": "Pesan terjadwal tidak terkirim"
+    }
+  },
+  "toolStatus": {
+    "running": "Berjalan",
+    "completed": "Selesai",
+    "error": "Kesalahan",
+    "denied": "Ditolak",
+    "cancelled": "Dibatalkan",
+    "timedOut": "Waktu persetujuan habis",
+    "disallowed": "Dinonaktifkan di pengaturan",
+    "lines_one": "{{count}} baris",
+    "lines_other": "{{count}} baris"
+  },
   "codeBlock": {
     "copy": "Salin",
     "copied": "Disalin",
@@ -205,7 +285,9 @@
     },
     "loading": {
       "olderMessages": "Memuat pesan lama...",
-      "sessionMessages": "Memuat pesan sesi..."
+      "sessionMessages": "Memuat pesan sesi...",
+      "failed": "Percakapan tidak dapat dimuat",
+      "retry": "Muat ulang"
     },
     "messages": {
       "showingOf": "Menampilkan {{shown}} dari {{total}} pesan",

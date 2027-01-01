@@ -174,7 +174,11 @@ test('a refused rename is reported the way the sidebar reports it', async () => 
     fireEvent.keyDown(renameInput(), { key: 'Enter' });
   });
 
-  assert.deepEqual(alertSpy.mock.calls, [['sidebar:messages.renameSessionFailed']]);
+  assert.equal(alertSpy.mock.calls.length, 0);
+  assert.equal(screen.getByRole('alert').textContent, 'sidebar:messages.renameSessionFailed');
+  assert.equal(renameInput().value, 'Refused');
+  onRenameSession.mockResolvedValueOnce(true);
+  await act(async () => { fireEvent.keyDown(renameInput(), { key: 'Enter' }); });
   assert.equal(queryRenameInput(), null);
 });
 

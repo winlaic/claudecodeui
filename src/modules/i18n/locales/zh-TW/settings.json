@@ -92,7 +92,10 @@
       "title": "聲音",
       "description": "聊天執行完成時播放短提示音。",
       "enabled": "已啟用",
-      "test": "測試聲音"
+      "test": "測試聲音",
+      "speech": "朗讀專案與對話名稱",
+      "speechHint": "提示音後，瀏覽器會唸出專案與對話名稱，方便你在多個對話同時執行時辨識來源。",
+      "speechSample": "我的專案，修正登入問題"
     },
     "events": {
       "title": "事件類型",
@@ -156,9 +159,46 @@
       }
     },
     "sessionCards": {
+      "title": "對話通知",
+      "inApp": "頁面內通知",
+      "inAppDescription": "需要處理、執行完成、停止或失敗時顯示通知卡片。",
+      "duration": "顯示時間",
+      "durationDescription": "將游標移到卡片上可暫停計時。",
+      "durationOptions": {
+        "0": "手動關閉",
+        "5": "5 秒",
+        "10": "10 秒",
+        "30": "30 秒"
+      },
+      "system": "系統通知",
+      "systemDescription": "使用瀏覽器顯示系統通知，按一下即可開啟對應的對話。",
+      "unsupported": "目前的瀏覽器或連線不支援系統通知。",
+      "denied": "通知已遭封鎖，請在瀏覽器設定中允許這個網站傳送通知。",
+      "allow": "允許通知",
+      "question": "需要處理",
+      "finished": "Agent 已完成",
+      "close": "關閉通知",
+      "background": "關閉頁面後繼續接收",
+      "backgroundDescription": "關閉頁面後，瀏覽器仍會推播相同通知。瀏覽器與伺服器都必須能連上推播服務。",
+      "stopped": "Agent 已停止",
+      "failed": "執行失敗",
       "autoExpand": "自動展開通知",
-      "autoExpandDescription": "每次開啟頁面時展開通知；沒有通知時不顯示。"
-    }
+      "autoExpandDescription": "每次開啟頁面時展開通知；沒有通知時不顯示。",
+      "backgroundFailed": "無法開啟背景推播",
+      "disableFailed": "無法關閉背景推播",
+      "permissionFailed": "無法要求通知權限",
+      "backgroundUnavailable": "此瀏覽器無法在頁面關閉後接收通知。"
+    },
+    "desktop": {
+      "title": "桌面應用程式通知",
+      "enable": "開啟桌面通知",
+      "disable": "關閉桌面通知",
+      "enabled": "桌面通知已開啟",
+      "unsupported": "此系統不支援桌面通知。",
+      "failed": "桌面通知暫時無法使用"
+    },
+    "loadFailed": "無法載入通知設定",
+    "saveFailed": "通知設定未儲存"
   },
   "appearanceSettings": {
     "composer": {

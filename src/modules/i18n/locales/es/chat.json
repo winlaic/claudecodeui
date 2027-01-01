@@ -1,4 +1,84 @@
 {
+  "operationError": {
+    "title": "No se pudo completar la operación",
+    "dismiss": "Cerrar error",
+    "historyFailed": "No se pudo revertir la conversación",
+    "historySendFailed": "Se revirtió el historial, pero el mensaje nuevo no se envió",
+    "historyUnconfirmed": "No se pudo confirmar el cambio del historial",
+    "fork": "No se pudo bifurcar la conversación",
+    "metadata": "No se pudo completar «{{action}}»",
+    "migration": "No se pudo migrar el historial",
+    "queue": "No se pudo actualizar la cola",
+    "unconfirmed": "Resultado sin confirmar. Compruébalo antes de volver a intentarlo.",
+    "unknown": "La operación falló. Comprueba el estado de la conversación.",
+    "nativeRun": "No se pudo completar «{{action}}»"
+  },
+  "historyOperation": {
+    "reconcile": "Comprobar resultado",
+    "restoreDraft": "Restaurar borrador",
+    "restoreQueued": "Restaurar mensaje {{count}} en cola",
+    "cancelUnsubmitted": "Cancelar cambio no enviado"
+  },
+  "nativeQueue": {
+    "retry": "Comprobar resultado"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Cambiar nombre",
+      "archive": "Archivar",
+      "restore": "Restaurar",
+      "settings": "Ajustes de conversación",
+      "delete": "Eliminar permanentemente"
+    }
+  },
+  "nativeCommands": {
+    "review": "Revisión",
+    "compact": "Compactar contexto",
+    "openSession": "Abrir conversación"
+  },
+  "submissionQueue": {
+    "unknown": "Envío sin confirmar",
+    "failed": "Envío fallido",
+    "retry": "Reintentar envío",
+    "withdraw": "Volver al editor",
+    "discard": "Quitar de la cola",
+    "failureActions": "Opciones del mensaje fallido",
+    "checkReceipt": "Comprobar recepción",
+    "sessionInUse": "Conversación en uso",
+    "writerOccupied": "Otro proceso de Codex está usando esta conversación."
+  },
+  "failure": {
+    "agent": "El agente informó de un error",
+    "upload": "Falló la carga. El mensaje no se envió.",
+    "retryUpload": "Volver a subir y enviar",
+    "newChat": "No se pudo iniciar la conversación. Se conservó el borrador.",
+    "voice": {
+      "short": "La grabación es demasiado corta. Habla un poco más.",
+      "silent": "No se detectó voz. Vuelve a grabar.",
+      "transcription": "No se pudo transcribir el audio. Vuelve a grabar.",
+      "permission": "Permite el acceso al micrófono en la configuración del sitio e inténtalo de nuevo.",
+      "missing": "No se encontró el micrófono. Revisa el dispositivo de entrada.",
+      "recording": "No se pudo grabar. Revisa el micrófono."
+    },
+    "schedule": {
+      "load": "No se pudieron actualizar los mensajes programados",
+      "create": "Programación sin confirmar. Comprueba la lista antes de volver a intentarlo.",
+      "cancel": "Cancelación sin confirmar. El mensaje aún podría enviarse.",
+      "check": "Verificar programación",
+      "failed": "Mensaje programado no enviado"
+    }
+  },
+  "toolStatus": {
+    "running": "En curso",
+    "completed": "Completado",
+    "error": "Error",
+    "denied": "Rechazado",
+    "cancelled": "Cancelado",
+    "timedOut": "Plazo de aprobación agotado",
+    "disallowed": "Desactivado en ajustes",
+    "lines_one": "{{count}} línea",
+    "lines_other": "{{count}} líneas"
+  },
   "codeBlock": {
     "copy": "Copiar",
     "copied": "Copiado",
@@ -222,7 +302,9 @@
     },
     "loading": {
       "olderMessages": "Cargando mensajes anteriores...",
-      "sessionMessages": "Cargando mensajes de la sesión..."
+      "sessionMessages": "Cargando mensajes de la sesión...",
+      "failed": "No se pudo cargar la conversación",
+      "retry": "Volver a cargar"
     },
     "messages": {
       "showingOf": "Mostrando {{shown}} de {{total}} mensajes",

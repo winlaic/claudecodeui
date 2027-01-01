@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import type * as SharedApi from '@/shared/api';
 import { CODE_EDITOR_DEFAULTS } from '@/shared/constants';
 
 /**
@@ -17,17 +18,19 @@ import { CODE_EDITOR_DEFAULTS } from '@/shared/constants';
  * a stray write is worse than it was: it would follow the user to every device.
  */
 
-vi.mock('@/shared/api', () => {
+vi.mock('@/shared/api', async importOriginal => {
+  const { readApiJson } = await importOriginal<typeof SharedApi>();
   const ok = async () => new Response('{}', {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   });
 
   return {
+    readApiJson,
     api: {
       settings: {
-        notificationPreferences: () => Promise.resolve({ ok: false }),
-        saveNotificationPreferences: () => Promise.resolve({ ok: true, json: async () => ({}) }),
+        notificationPreferences: vi.fn(async () => new Response('<html>Gateway</html>', {status:502})),
+        saveNotificationPreferences: vi.fn(async () => Response.json({ success: true })),
       },
       user: {
         preferences: async () => new Response(JSON.stringify({ preferences: {} }), {
@@ -212,4 +215,48 @@ test('two edits in one batch both survive', async () => {
   assert.equal(storedCodeEditorSettings()?.wordWrap, true);
   assert.equal(result.current.codeEditorSettings.fontSize, '20');
   assert.equal(result.current.codeEditorSettings.wordWrap, true);
+});
+test('failed notification reads never write defaults on another settings edit, retry unlocks explicit edits', async () => {
+  const { api } = await import('@/shared/api');
+  const { result } = await renderSettings('notifications');
+  await act(async () => {});
+  vi.useFakeTimers();
+  try {
+    act(() => result.current.setProjectSortOrder('date'));
+    await act(() => vi.advanceTimersByTimeAsync(550));
+    assert.equal(vi.mocked(api.settings.saveNotificationPreferences).mock.calls.length, 0);
+    assert.equal(result.current.notificationLoadError?.message, 'HTTP 502');
+    vi.mocked(api.settings.notificationPreferences).mockResolvedValueOnce(Response.json({
+      success: true, preferences: { channels: { sound: false }, autoExpand: false, events: { error: true } },
+    }));
+    await act(() => result.current.loadNotificationPreferences());
+    assert.equal(result.current.notificationLoadError, null);
+    assert.equal(result.current.notificationPreferences.channels.sound, false);
+    await act(() => vi.advanceTimersByTimeAsync(550));
+    assert.equal(vi.mocked(api.settings.saveNotificationPreferences).mock.calls.length, 0);
+    await act(() => result.current.setNotificationPreferences({ ...result.current.notificationPreferences, autoExpand: true }));
+    await act(() => vi.advanceTimersByTimeAsync(550));
+    assert.equal(vi.mocked(api.settings.saveNotificationPreferences).mock.calls.length, 1);
+  } finally { vi.useRealTimers(); }
+});
+
+test('notification save errors preserve edits for an explicit retry', async () => {
+  const { api } = await import('@/shared/api');
+  vi.mocked(api.settings.notificationPreferences).mockResolvedValueOnce(Response.json({
+    success: true, preferences: { channels: { sound: false }, autoExpand: false, events: { error: true } },
+  }));
+  vi.mocked(api.settings.saveNotificationPreferences).mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }));
+  const { result } = await renderSettings('notifications');
+  await act(async () => {});
+  const next = { ...result.current.notificationPreferences, autoExpand: true };
+  vi.useFakeTimers();
+  try {
+    await act(() => result.current.setNotificationPreferences(next));
+    await act(() => vi.advanceTimersByTimeAsync(550));
+    assert.equal(result.current.notificationSaveError?.message, 'HTTP 502');
+    assert.deepEqual(result.current.notificationPreferences, next);
+    await act(() => result.current.retryNotificationSave());
+    assert.deepEqual(vi.mocked(api.settings.saveNotificationPreferences).mock.calls.at(-1), [next]);
+    assert.equal(result.current.notificationSaveError, null);
+  } finally { vi.useRealTimers(); }
 });

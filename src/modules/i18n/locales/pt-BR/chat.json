@@ -1,4 +1,84 @@
 {
+  "operationError": {
+    "title": "Não foi possível concluir a operação",
+    "dismiss": "Fechar erro",
+    "historyFailed": "Não foi possível reverter a conversa",
+    "historySendFailed": "Histórico revertido, mas a nova mensagem não foi enviada",
+    "historyUnconfirmed": "Alteração do histórico não confirmada",
+    "fork": "Não foi possível criar uma ramificação da conversa",
+    "metadata": "Não foi possível concluir “{{action}}”",
+    "migration": "Falha na migração do histórico",
+    "queue": "Não foi possível alterar a fila",
+    "unconfirmed": "Resultado não confirmado. Confira antes de tentar de novo.",
+    "unknown": "Falha na operação. Verifique o estado da conversa.",
+    "nativeRun": "Não foi possível concluir “{{action}}”"
+  },
+  "historyOperation": {
+    "reconcile": "Verificar resultado",
+    "restoreDraft": "Restaurar rascunho",
+    "restoreQueued": "Restaurar mensagem {{count}} da fila",
+    "cancelUnsubmitted": "Cancelar alteração não enviada"
+  },
+  "nativeQueue": {
+    "retry": "Verificar resultado"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Renomear",
+      "archive": "Arquivar",
+      "restore": "Restaurar",
+      "settings": "Configurações da conversa",
+      "delete": "Excluir permanentemente"
+    }
+  },
+  "nativeCommands": {
+    "review": "Revisão",
+    "compact": "Compactar contexto",
+    "openSession": "Abrir conversa"
+  },
+  "submissionQueue": {
+    "unknown": "Envio não confirmado",
+    "failed": "Falha no envio",
+    "retry": "Tentar enviar de novo",
+    "withdraw": "Devolver ao campo de texto",
+    "discard": "Remover da fila",
+    "failureActions": "Opções da mensagem com falha",
+    "checkReceipt": "Confirmar recebimento",
+    "sessionInUse": "Conversa em uso",
+    "writerOccupied": "Outro processo do Codex está usando esta conversa."
+  },
+  "failure": {
+    "agent": "O agente encontrou um erro",
+    "upload": "Falha no envio do anexo. A mensagem não foi enviada.",
+    "retryUpload": "Reenviar anexo e mensagem",
+    "newChat": "Não foi possível iniciar a conversa. O rascunho foi mantido.",
+    "voice": {
+      "short": "Gravação muito curta. Fale por mais tempo.",
+      "silent": "Nenhuma fala detectada. Grave novamente.",
+      "transcription": "Falha na transcrição. Grave novamente.",
+      "permission": "Permita o acesso ao microfone nas configurações do site e tente de novo.",
+      "missing": "Microfone não encontrado. Verifique o dispositivo de entrada.",
+      "recording": "Não foi possível gravar. Verifique o microfone."
+    },
+    "schedule": {
+      "load": "Não foi possível atualizar as mensagens agendadas",
+      "create": "Agendamento não confirmado. Confira a lista antes de tentar novamente.",
+      "cancel": "Cancelamento não confirmado. A mensagem ainda pode ser enviada.",
+      "check": "Conferir agendamento",
+      "failed": "Mensagem agendada não enviada"
+    }
+  },
+  "toolStatus": {
+    "running": "Em execução",
+    "completed": "Concluído",
+    "error": "Erro",
+    "denied": "Recusado",
+    "cancelled": "Cancelado",
+    "timedOut": "Prazo de aprovação esgotado",
+    "disallowed": "Desativado nas configurações",
+    "lines_one": "{{count}} linha",
+    "lines_other": "{{count}} linhas"
+  },
   "codeBlock": {
     "copy": "Copiar",
     "copied": "Copiado",
@@ -217,7 +297,9 @@
     },
     "loading": {
       "olderMessages": "Carregando mensagens mais antigas...",
-      "sessionMessages": "Carregando mensagens da sessão..."
+      "sessionMessages": "Carregando mensagens da sessão...",
+      "failed": "Não foi possível carregar a conversa",
+      "retry": "Recarregar"
     },
     "messages": {
       "showingOf": "Exibindo {{shown}} de {{total}} mensagens",

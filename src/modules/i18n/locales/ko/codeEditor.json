@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "파일을 열 수 없습니다",
+    "retry": "다시 읽기",
+    "saveFailed": "저장 여부를 확인할 수 없습니다. 편집 내용은 편집기에 남아 있습니다.",
+    "retrySave": "다시 저장",
+    "treeFailed": "파일 목록을 불러올 수 없습니다",
+    "treeStale": "새로 고침에 실패하여 이전 파일 목록을 표시합니다."
+  },
   "toolbar": {
     "changes": "변경사항",
     "previousChange": "이전 변경",

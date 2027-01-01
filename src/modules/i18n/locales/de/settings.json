@@ -91,7 +91,10 @@
       "title": "Ton",
       "description": "Spielt einen kurzen Ton ab, wenn ein Chat-Lauf abgeschlossen ist.",
       "enabled": "Aktiviert",
-      "test": "Ton testen"
+      "test": "Ton testen",
+      "speech": "Projekt- und Sitzungsnamen vorlesen",
+      "speechHint": "Nach dem Signalton liest der Browser die Namen vor. So erkennst du auch bei mehreren laufenden Sitzungen die richtige.",
+      "speechSample": "Mein Projekt, Anmeldefehler beheben"
     },
     "events": {
       "title": "Ereignistypen",
@@ -153,7 +156,48 @@
         "notConfigured": "Speichere zuerst eine Webhook-URL.",
         "requestFailed": "Die Anfrage ist fehlgeschlagen. Bitte versuche es erneut."
       }
-    }
+    },
+    "desktop": {
+      "title": "Diese Desktop-App benachrichtigen",
+      "enable": "Desktop-Benachrichtigungen aktivieren",
+      "disable": "Desktop-Benachrichtigungen deaktivieren",
+      "enabled": "Desktop-Benachrichtigungen sind aktiviert",
+      "unsupported": "Dieses System unterstützt keine Desktop-Benachrichtigungen.",
+      "failed": "Desktop-Benachrichtigungen sind nicht verfügbar"
+    },
+    "sessionCards": {
+      "title": "Sitzungsbenachrichtigungen",
+      "inApp": "Benachrichtigungen auf der Seite",
+      "inAppDescription": "Bei Handlungsbedarf und bei abgeschlossenen, gestoppten oder fehlgeschlagenen Ausführungen eine Karte anzeigen.",
+      "duration": "Anzeigedauer",
+      "durationDescription": "Der Timer pausiert, solange der Mauszeiger über der Karte liegt.",
+      "durationOptions": {
+        "0": "Bis zum Schließen",
+        "5": "5 Sekunden",
+        "10": "10 Sekunden",
+        "30": "30 Sekunden"
+      },
+      "system": "Systembenachrichtigungen",
+      "systemDescription": "Ein Klick auf eine Systembenachrichtigung des Browsers öffnet die zugehörige Unterhaltung.",
+      "unsupported": "Dieser Browser oder diese Verbindung unterstützt keine Systembenachrichtigungen.",
+      "denied": "Benachrichtigungen sind blockiert. Erlaube sie für diese Website in den Browsereinstellungen.",
+      "allow": "Benachrichtigungen erlauben",
+      "question": "Aktion erforderlich",
+      "finished": "Agent ist fertig",
+      "close": "Benachrichtigung schließen",
+      "background": "Auch bei geschlossener Seite benachrichtigen",
+      "backgroundDescription": "Der Browser empfängt dieselben Hinweise per Push. Browser und Server müssen den Push-Dienst erreichen können.",
+      "stopped": "Agent gestoppt",
+      "failed": "Ausführung fehlgeschlagen",
+      "autoExpand": "Benachrichtigungen automatisch aufklappen",
+      "autoExpandDescription": "Benachrichtigungen beim Laden der Seite aufklappen. Leere Listen bleiben ausgeblendet.",
+      "backgroundFailed": "Hintergrundbenachrichtigungen konnten nicht aktiviert werden",
+      "disableFailed": "Hintergrundbenachrichtigungen konnten nicht deaktiviert werden",
+      "permissionFailed": "Die Erlaubnis für Benachrichtigungen konnte nicht angefragt werden",
+      "backgroundUnavailable": "Dieser Browser kann bei geschlossener Seite keine Benachrichtigungen empfangen."
+    },
+    "loadFailed": "Benachrichtigungseinstellungen konnten nicht geladen werden",
+    "saveFailed": "Benachrichtigungseinstellungen wurden nicht gespeichert"
   },
   "appearanceSettings": {
     "composer": {

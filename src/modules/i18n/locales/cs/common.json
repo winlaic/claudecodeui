@@ -106,7 +106,7 @@
     "loading": "Načítání CloudCLI",
     "settingUpWorkspace": "Připravuje se váš pracovní prostor...",
     "chooseProject": "Vyberte projekt",
-    "selectProjectDescription": "Vyberte projekt v postranním panelu a začněte programovat s asistentem Claude. Každý projekt obsahuje vaše relace chatu a historii souborů.",
+    "selectProjectDescription": "Vyberte projekt na postranním panelu a pokračujte v konverzaci nebo si prohlédněte soubory.",
     "tip": "Tip",
     "createProjectMobile": "Projekty otevřete klepnutím na tlačítko nabídky nahoře",
     "createProjectDesktop": "Nový projekt vytvoříte kliknutím na ikonu složky v postranním panelu",
@@ -189,6 +189,15 @@
       "invalidChars": "Název souboru obsahuje neplatné znaky",
       "reserved": "Název souboru je vyhrazený",
       "dotsOnly": "Název souboru nesmí obsahovat jen tečky"
+    },
+    "recovery": {
+      "rename": "Přejmenování se nepodařilo ověřit",
+      "create": "Vytvoření se nepodařilo ověřit",
+      "delete": "Smazání se nepodařilo ověřit",
+      "download": "Soubor se nepodařilo stáhnout",
+      "selectProject": "Před nahráváním vyberte projekt.",
+      "tooMany": "Najednou lze nahrát nejvýše {{limit}} souborů.",
+      "tooLarge": "Soubor {{name}} překračuje limit {{size}}."
     }
   },
   "projectWizard": {
@@ -470,5 +479,28 @@
     "taskRowNotLoaded": "Spuštěno dříve v této konverzaci; kliknutím načtete",
     "taskOfAgent": "Spuštěno jedním z agentů této relace"
   },
-  "cancel": "Zrušit"
+  "cancel": "Zrušit",
+  "failure": {
+    "details": "Podrobnosti chyby",
+    "copy": "Kopírovat podrobnosti",
+    "copied": "Zkopírováno",
+    "copyFailed": "Vyberte text a zkopírujte ho ručně.",
+    "timeout": "Server neodpověděl včas.",
+    "rateLimit": "Příliš mnoho požadavků. Zkuste to za chvíli.",
+    "service": "Služba je dočasně nedostupná. Zkuste to později.",
+    "network": "Zkontrolujte připojení a zkuste to znovu.",
+    "invalidResponse": "Odpověď serveru se nepodařilo přečíst.",
+    "pageMissing": "Stránka nenalezena",
+    "missingHint": "Odkaz může být neúplný nebo zastaralý.",
+    "home": "Zpět do pracovního prostoru",
+    "module": "Zobrazení se nepodařilo načíst",
+    "refreshHint": "Aktuální verzi načtete obnovením stránky.",
+    "render": "Konverzaci nelze zobrazit",
+    "renderHint": "Opětovné načtení neodešle zprávy znovu.",
+    "offline": "Jste offline",
+    "onlineHint": "Po obnovení připojení to zkusíme znovu.",
+    "unreachable": "Nelze se připojit ke CloudCLI",
+    "assets": "Aplikaci nelze spustit",
+    "reconnect": "Znovu připojit"
+  }
 }

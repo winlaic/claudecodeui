@@ -44,7 +44,11 @@
     "noRepoTitle": "Git deposu yok",
     "noRepoDescription": "Bu proje henüz bir git deposu değil. Değişiklikleri izlemek ve sürüm kontrolünü kullanmak için bir depo başlatın.",
     "initializing": "Depo başlatılıyor...",
-    "runGitInit": "git init çalıştır"
+    "runGitInit": "git init çalıştır",
+    "statusFailed": "Depo durumu okunamadı",
+    "retry": "Durumu yenile",
+    "operationFailed": "Git işlemi başarısız oldu",
+    "initFailed": "Depo başlatılamadı"
   },
   "header": {
     "confirmPull_one": "{{remote}} üzerinden {{count}} kayıt çekilsin mi?",

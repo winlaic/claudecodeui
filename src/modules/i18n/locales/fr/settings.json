@@ -91,7 +91,10 @@
       "title": "Son",
       "description": "Jouer un court son lorsqu'une exécution de chat se termine.",
       "enabled": "Activé",
-      "test": "Tester le son"
+      "test": "Tester le son",
+      "speech": "Lire à voix haute le nom du projet et de la session",
+      "speechHint": "Après le signal sonore, le navigateur lit les noms pour vous aider à identifier la session parmi celles en cours.",
+      "speechSample": "Mon projet, Corriger le problème de connexion"
     },
     "events": {
       "title": "Types d'événements",
@@ -153,7 +156,48 @@
         "notConfigured": "Enregistrez d'abord une URL de webhook.",
         "requestFailed": "La requête a échoué. Veuillez réessayer."
       }
-    }
+    },
+    "desktop": {
+      "title": "Notifications dans cette application de bureau",
+      "enable": "Activer les notifications de bureau",
+      "disable": "Désactiver les notifications de bureau",
+      "enabled": "Les notifications de bureau sont activées",
+      "unsupported": "Ce système ne prend pas en charge les notifications de bureau.",
+      "failed": "Les notifications de bureau sont indisponibles"
+    },
+    "sessionCards": {
+      "title": "Notifications de session",
+      "inApp": "Notifications sur la page",
+      "inAppDescription": "Afficher une fiche si une action est requise ou si l’exécution se termine, s’arrête ou échoue.",
+      "duration": "Durée d’affichage",
+      "durationDescription": "Le décompte s’interrompt au survol de la fiche.",
+      "durationOptions": {
+        "0": "Jusqu’à la fermeture",
+        "5": "5 secondes",
+        "10": "10 secondes",
+        "30": "30 secondes"
+      },
+      "system": "Notifications système",
+      "systemDescription": "Un clic sur une notification système du navigateur ouvre la conversation correspondante.",
+      "unsupported": "Les notifications système ne sont pas disponibles avec ce navigateur ou cette connexion.",
+      "denied": "Les notifications sont bloquées. Autorisez-les pour ce site dans les paramètres du navigateur.",
+      "allow": "Autoriser les notifications",
+      "question": "Action requise",
+      "finished": "L’agent a terminé",
+      "close": "Fermer la notification",
+      "background": "Recevoir les notifications après la fermeture de la page",
+      "backgroundDescription": "Le navigateur reçoit les mêmes notifications par push. Le navigateur et le serveur doivent pouvoir joindre le service push.",
+      "stopped": "Agent arrêté",
+      "failed": "Échec de l’exécution",
+      "autoExpand": "Développer automatiquement les notifications",
+      "autoExpandDescription": "Développer les notifications à chaque chargement de la page. Les listes vides restent masquées.",
+      "backgroundFailed": "Impossible d’activer les notifications en arrière-plan",
+      "disableFailed": "Impossible de désactiver les notifications en arrière-plan",
+      "permissionFailed": "Impossible de demander l’autorisation d’envoyer des notifications",
+      "backgroundUnavailable": "Ce navigateur ne peut pas recevoir de notifications lorsque la page est fermée."
+    },
+    "loadFailed": "Impossible de charger les paramètres de notification",
+    "saveFailed": "Les paramètres de notification n’ont pas été enregistrés"
   },
   "appearanceSettings": {
     "composer": {

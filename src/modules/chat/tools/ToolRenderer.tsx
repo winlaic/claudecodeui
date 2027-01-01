@@ -49,27 +49,25 @@ function getToolCategory(toolName: string): string {
   return 'default';
 }
 
-// Exact denial messages from the Claude runtime adapter — other providers can't reliably signal denial
-const CLAUDE_DENIAL_MESSAGES = [
-  'user denied tool use',
-  'tool disallowed by settings',
-  'permission request timed out',
-  'permission request cancelled',
-];
+// Only the runtime's own permission outcomes should be presented as decisions.
+const PERMISSION_OUTCOMES: Record<string, ToolStatus> = {
+  'user denied tool use': 'denied',
+  'tool disallowed by settings': 'disallowed',
+  'permission request timed out': 'timedOut',
+  'permission request cancelled': 'cancelled',
+  'permission request canceled': 'cancelled',
+};
 
 function deriveToolStatus(toolResult: any, reportedStatus?: string): ToolStatus {
   // Codex reports a command's lifecycle directly, so a row can show as running
   // while its output is still streaming in rather than only once it finishes.
   if (reportedStatus === 'in_progress') return 'running';
-  if (reportedStatus === 'failed') return 'error';
-  if (!toolResult) return 'running';
-  if (toolResult.isError) {
-    const content = String(toolResult.content || '').toLowerCase().trim();
-    if (CLAUDE_DENIAL_MESSAGES.some((msg) => content.includes(msg))) {
-      return 'denied';
-    }
-    return 'error';
+  if (reportedStatus === 'cancelled' || reportedStatus === 'canceled') return 'cancelled';
+  if (reportedStatus === 'failed' || toolResult?.isError) {
+    const content = String(toolResult?.content || '').toLowerCase().trim().replace(/^<tool_use_error>|<\/tool_use_error>$/g, '').trim();
+    return Object.prototype.hasOwnProperty.call(PERMISSION_OUTCOMES, content) ? PERMISSION_OUTCOMES[content] : 'error';
   }
+  if (!toolResult) return reportedStatus === 'completed' ? 'completed' : 'running';
   return 'completed';
 }
 
@@ -138,7 +136,8 @@ export const ToolRenderer: React.FC<ToolRendererProps> = memo(({
         toolId={toolId}
         toolInput={parseToolPayload(toolInput)}
         toolResult={toolResult}
-        status={toolStatus ?? 'running'}
+        // Plugins still use the four-state contract. Only an explicit refusal is a denial.
+        status={toolStatus === 'cancelled' || toolStatus === 'timedOut' || toolStatus === 'disallowed' ? 'error' : toolStatus ?? 'running'}
         selectedProject={selectedProject}
         fallback={(
           <>

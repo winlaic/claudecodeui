@@ -42,7 +42,11 @@
     "noRepoTitle": "Žádný git repozitář",
     "noRepoDescription": "Tento projekt zatím není git repozitář. Inicializujte ho, abyste mohli sledovat změny a používat funkce správy verzí.",
     "initializing": "Inicializace repozitáře...",
-    "runGitInit": "Spustit git init"
+    "runGitInit": "Spustit git init",
+    "statusFailed": "Stav repozitáře se nepodařilo načíst",
+    "retry": "Obnovit stav",
+    "operationFailed": "Operace Git se nezdařila",
+    "initFailed": "Repozitář se nepodařilo inicializovat"
   },
   "header": {
     "confirmPull_one": "Pullnout {{count}} commit z {{remote}}?",

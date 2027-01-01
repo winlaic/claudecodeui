@@ -2,10 +2,14 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSessionStore } from '@/modules/chat/hooks/useSessionStore';
+import type * as SharedApiModule from '@/shared/api';
 import type { NormalizedMessage } from '@/shared/types';
 
 const sessionMessages = vi.hoisted(() => vi.fn());
-vi.mock('@/shared/api', () => ({ api: { providers: { sessionMessages } } }));
+vi.mock('@/shared/api', async (importOriginal) => ({
+  ...await importOriginal<typeof SharedApiModule>(),
+  api: { providers: { sessionMessages } },
+}));
 
 function row(id: string, index: number, role: 'user' | 'assistant' = 'assistant'): NormalizedMessage {
   return {

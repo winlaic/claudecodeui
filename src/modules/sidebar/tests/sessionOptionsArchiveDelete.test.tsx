@@ -2,17 +2,17 @@ import assert from 'node:assert/strict';
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
-import type { TFunction } from 'i18next';
 import { test, vi } from 'vitest';
 
+import { i18n } from '@/modules/i18n';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 
 vi.mock('@/shared/api', () => ({
   api: {
-    providerSessionId: async () => ({
+    providerSessionId: vi.fn(async () => ({
       ok: true,
       json: async () => ({ data: { sessionId: 'native-session-1' } }),
-    }),
+    })),
     providers: {
       capabilities: async () => ({
         json: async () => ({ success: true, data: { providers: [] } }),
@@ -21,7 +21,7 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-const t = ((key: string) => key) as TFunction;
+const t = i18n.getFixedT('en', 'sidebar');
 const noop = () => {};
 
 const optionsProps = (
@@ -84,4 +84,14 @@ test('a running session offers neither archive nor delete', async () => {
 
   assert.equal(screen.queryByRole('menuitem', { name: /Archive session/ }), null);
   assert.equal(screen.queryByRole('menuitem', { name: /Delete session/ }), null);
+});
+
+test('Chinese session menus localize actions and unavailable provider IDs', async () => {
+  const { api } = await import('@/shared/api');
+  vi.mocked(api.providerSessionId).mockResolvedValueOnce(new Response('Gateway', { status: 502 }));
+  render(<SessionOptions {...optionsProps({ t: i18n.getFixedT('zh-CN', 'sidebar') })} />);
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Session one/, expanded: false })); });
+  assert.ok(screen.getByRole('menuitem', { name: '重命名会话' }));
+  assert.ok(screen.getByRole('menuitem', { name: /暂时无法获取 .* 会话 ID/ }));
+  assert.ok(screen.getByTitle('点按以重试'));
 });

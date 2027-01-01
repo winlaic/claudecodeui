@@ -3,6 +3,7 @@ import { memo, useCallback } from 'react';
 import { useProjectMainState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import type { SessionEstablishedContext, SessionNavigationOptions,ProjectWorkspaceShellProps } from '@/shared/types';
 import WorkspaceMain from '@/modules/project-workspace/WorkspaceMain';
+import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
 
 /** Rendered by ProjectWorkspaceShell to bind this module's project state to WorkspaceMain. */
 function ProjectMainRegion({
@@ -18,6 +19,7 @@ function ProjectMainRegion({
     setActiveTab,
     setSidebarOpen,
     isLoadingProjects,
+    projectsError,
     openSettings,
     externalMessageUpdate,
     newSessionTrigger,
@@ -49,6 +51,11 @@ function ProjectMainRegion({
   const handleProjectsRefresh = useCallback(() => {
     void refreshProjectsSilently();
   }, [refreshProjectsSilently]);
+
+  if (projectsError && !selectedProject && !isLoadingProjects) {
+    return <WorkspaceStateView mode="failure" isMobile={isMobile} onMenuClick={handleOpenSidebar}
+      error={projectsError} onRetry={refreshProjectsSilently} />;
+  }
 
   return (
     <WorkspaceMain

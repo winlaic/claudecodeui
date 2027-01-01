@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { render, screen, waitFor } from '@testing-library/react';
 import { test, vi } from 'vitest';
 
+import type * as SharedApiModule from '@/shared/api';
 import type { Project } from '@/shared/types';
 
 /**
@@ -23,7 +24,8 @@ const tree = [
   },
 ];
 
-vi.mock('@/shared/api', () => ({
+vi.mock('@/shared/api', async importOriginal => ({
+  ...await importOriginal<typeof SharedApiModule>(),
   api: {
     getFiles: async () => ({ ok: true, json: async () => tree }),
   },

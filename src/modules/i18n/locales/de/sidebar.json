@@ -13,11 +13,12 @@
     "untitledSession": "Unbenannte Sitzung",
     "newSession": "Neue Sitzung",
     "codexSession": "Codex-Sitzung",
-    "fetchingProjects": "Deine Claude-Projekte und -Sitzungen werden abgerufen",
+    "fetchingProjects": "Projekte und Sitzungen werden geladen",
     "projects": "Projekte",
     "noMatchingProjects": "Keine passenden Projekte",
     "tryDifferentSearch": "Versuch, den Suchbegriff anzupassen",
-    "runClaudeCli": "Führ Claude CLI in einem Projektverzeichnis aus, um zu beginnen"
+    "addProjectHint": "Füge über die Ordnerschaltfläche oben ein Projekt hinzu.",
+    "loadFailed": "Projekte konnten nicht geladen werden"
   },
   "app": {
     "title": "CloudCLI",
@@ -40,7 +41,17 @@
     "deleteSelected_one": "{{count}} Sitzung löschen",
     "deleteSelected_other": "{{count}} Sitzungen löschen",
     "expandForks": "Abzweigungen von {{session}} aufklappen",
-    "collapseForks": "Abzweigungen von {{session}} zuklappen"
+    "collapseForks": "Abzweigungen von {{session}} zuklappen",
+    "options": "Sitzungsoptionen für {{session}}",
+    "archiveSession": "Sitzung archivieren",
+    "forkSession": "Sitzung verzweigen",
+    "forkHint": "Mit einer Kopie fortfahren. Die ursprüngliche Sitzung bleibt unverändert.",
+    "retryCopy": "Zum Wiederholen auswählen",
+    "copyProviderId": "Sitzungs-ID von {{provider}} kopieren",
+    "loadingProviderId": "Sitzungs-ID von {{provider}} wird geladen…",
+    "copiedProviderId": "Sitzungs-ID von {{provider}} kopiert",
+    "copyProviderIdFailed": "Sitzungs-ID von {{provider}} konnte nicht kopiert werden",
+    "providerIdUnavailable": "Sitzungs-ID von {{provider}} nicht verfügbar"
   },
   "tooltips": {
     "viewEnvironments": "Umgebungen anzeigen",
@@ -124,7 +135,11 @@
     "restoreSessionError": "Fehler beim Wiederherstellen der Sitzung. Bitte erneut versuchen.",
     "forkSessionError": "Diese Sitzung konnte nicht verzweigt werden. Bitte erneut versuchen.",
     "deleteSessionsPartialFailure_one": "{{count}} Sitzung von {{total}} konnte nicht gelöscht werden. Bitte erneut versuchen.",
-    "deleteSessionsPartialFailure_other": "{{count}} von {{total}} Sitzungen konnten nicht gelöscht werden. Bitte erneut versuchen."
+    "deleteSessionsPartialFailure_other": "{{count}} von {{total}} Sitzungen konnten nicht gelöscht werden. Bitte erneut versuchen.",
+    "showingPrevious": "Der zuletzt geladene Stand wird angezeigt.",
+    "renameProjectFailed": "Projekt konnte nicht umbenannt werden. Versuch es erneut.",
+    "archiveSessionsPartialFailure": "Nicht archivierte Sitzungen: {{count}} von {{total}}. Versuch es erneut.",
+    "archiveSessionFailed": "Sitzung konnte nicht archiviert werden. Versuch es erneut."
   },
   "version": {
     "updateAvailable": "Update verfügbar",
@@ -166,5 +181,10 @@
     "archiveSessions_other": "{{count}} Sitzungen archivieren",
     "archiveSessionsNotice_one": "Beim Archivieren verschwindet die Sitzung aus der aktiven Liste, ihr Verlauf bleibt erhalten.",
     "archiveSessionsNotice_other": "Beim Archivieren verschwinden die Sitzungen aus der aktiven Liste, ihr Verlauf bleibt erhalten."
+  },
+  "archived": {
+    "loadFailed": "Archiv konnte nicht geladen werden",
+    "collapseProject": "{{project}} einklappen",
+    "expandProject": "{{project}} ausklappen"
   }
 }

@@ -1,4 +1,89 @@
 {
+  "operationError": {
+    "title": "Opération inachevée",
+    "dismiss": "Fermer le message d’erreur",
+    "historyFailed": "Impossible de rétablir la conversation",
+    "historySendFailed": "Historique rétabli, mais nouveau message non envoyé",
+    "historyUnconfirmed": "Modification de l’historique non confirmée",
+    "fork": "Impossible de créer une branche de la conversation",
+    "metadata": "Impossible de terminer « {{action}} »",
+    "migration": "Échec de la migration de l’historique",
+    "queue": "Impossible de modifier la file d’attente",
+    "unconfirmed": "Résultat non confirmé. Vérifiez-le avant de réessayer.",
+    "unknown": "Échec de l’opération. Vérifiez l’état de la conversation.",
+    "nativeRun": "Impossible de terminer « {{action}} »"
+  },
+  "historyOperation": {
+    "reconcile": "Vérifier le résultat",
+    "restoreDraft": "Restaurer le brouillon",
+    "restoreQueued": "Restaurer le message en attente {{count}}",
+    "cancelUnsubmitted": "Annuler la modification non envoyée"
+  },
+  "nativeQueue": {
+    "retry": "Vérifier le résultat"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Renommer",
+      "archive": "Archiver",
+      "restore": "Restaurer",
+      "settings": "Réglages de la conversation",
+      "delete": "Supprimer définitivement"
+    }
+  },
+  "nativeCommands": {
+    "review": "Vérification",
+    "compact": "Compression du contexte",
+    "openSession": "Ouvrir la conversation"
+  },
+  "submissionQueue": {
+    "unknown": "Envoi non confirmé",
+    "failed": "Échec de l’envoi",
+    "retry": "Réessayer l’envoi",
+    "withdraw": "Renvoyer dans la zone de saisie",
+    "discard": "Retirer de la file",
+    "failureActions": "Options du message en échec",
+    "checkReceipt": "Vérifier la réception",
+    "sessionInUse": "Conversation en cours d’utilisation",
+    "writerOccupied": "Un autre processus Codex utilise cette conversation."
+  },
+  "voice": {
+    "input": "Saisie vocale",
+    "stopRecording": "Arrêter l’enregistrement",
+    "transcribing": "Transcription…"
+  },
+  "failure": {
+    "agent": "L’agent a signalé une erreur",
+    "upload": "Échec du téléversement. Le message n’a pas été envoyé.",
+    "retryUpload": "Téléverser à nouveau et envoyer",
+    "newChat": "Impossible de démarrer la conversation. Votre brouillon est conservé.",
+    "voice": {
+      "short": "Enregistrement trop court. Parlez un peu plus longtemps.",
+      "silent": "Aucune voix détectée. Réessayez d’enregistrer.",
+      "transcription": "Échec de la transcription. Réessayez d’enregistrer.",
+      "permission": "Autorisez l’accès au micro dans les paramètres du site et réessayez.",
+      "missing": "Aucun micro détecté. Vérifiez le périphérique d’entrée.",
+      "recording": "Impossible d’enregistrer. Vérifiez le micro."
+    },
+    "schedule": {
+      "load": "Impossible d’actualiser les messages programmés",
+      "create": "Programmation non confirmée. Vérifiez la liste avant de réessayer.",
+      "cancel": "Annulation non confirmée. Le message pourrait encore être envoyé.",
+      "check": "Vérifier la programmation",
+      "failed": "Message programmé non envoyé"
+    }
+  },
+  "toolStatus": {
+    "running": "En cours",
+    "completed": "Terminé",
+    "error": "Erreur",
+    "denied": "Refusé",
+    "cancelled": "Annulé",
+    "timedOut": "Délai d’approbation dépassé",
+    "disallowed": "Désactivé dans les réglages",
+    "lines_one": "{{count}} ligne",
+    "lines_other": "{{count}} lignes"
+  },
   "codeBlock": {
     "copy": "Copier",
     "copied": "Copié",
@@ -169,7 +254,9 @@
     },
     "loading": {
       "olderMessages": "Chargement des messages précédents...",
-      "sessionMessages": "Chargement des messages de la session..."
+      "sessionMessages": "Chargement des messages de la session...",
+      "failed": "Impossible de charger la conversation",
+      "retry": "Recharger"
     },
     "messages": {
       "showingOf": "Affichage de {{shown}} sur {{total}} messages",

@@ -13,11 +13,12 @@
     "untitledSession": "Relace bez názvu",
     "newSession": "Nová relace",
     "codexSession": "Relace Codex",
-    "fetchingProjects": "Načítání vašich projektů a relací Claude",
+    "fetchingProjects": "Načítání projektů a relací",
     "projects": "projektů",
     "noMatchingProjects": "Žádné odpovídající projekty",
     "tryDifferentSearch": "Zkuste upravit hledaný výraz",
-    "runClaudeCli": "Začněte spuštěním Claude CLI v adresáři projektu"
+    "addProjectHint": "Projekt přidáte tlačítkem složky nahoře.",
+    "loadFailed": "Projekty se nepodařilo načíst"
   },
   "app": {
     "title": "CloudCLI",
@@ -32,7 +33,17 @@
     "loadingSessions": "Načítání relací...",
     "unnamed": "Bez názvu",
     "loading": "Načítání...",
-    "showMore": "Zobrazit další relace"
+    "showMore": "Zobrazit další relace",
+    "options": "Možnosti relace {{session}}",
+    "archiveSession": "Archivovat relaci",
+    "forkSession": "Vytvořit větev relace",
+    "forkHint": "Pokračovat v kopii bez změny původní relace.",
+    "retryCopy": "Kliknutím to zkuste znovu",
+    "copyProviderId": "Kopírovat ID relace {{provider}}",
+    "loadingProviderId": "Načítání ID relace {{provider}}…",
+    "copiedProviderId": "ID relace {{provider}} zkopírováno",
+    "copyProviderIdFailed": "ID relace {{provider}} nelze zkopírovat",
+    "providerIdUnavailable": "ID relace {{provider}} není dostupné"
   },
   "tooltips": {
     "viewEnvironments": "Zobrazit prostředí",
@@ -125,7 +136,12 @@
     "restoreProjectError": "Při obnovování projektu došlo k chybě. Zkuste to prosím znovu.",
     "restoreSessionFailed": "Nepodařilo se obnovit relaci. Zkuste to prosím znovu.",
     "restoreSessionError": "Při obnovování relace došlo k chybě. Zkuste to prosím znovu.",
-    "forkSessionError": "Tuto relaci se nepodařilo forknout. Zkuste to prosím znovu."
+    "forkSessionError": "Tuto relaci se nepodařilo forknout. Zkuste to prosím znovu.",
+    "showingPrevious": "Zobrazují se naposledy načtené výsledky.",
+    "renameProjectFailed": "Projekt se nepodařilo přejmenovat. Zkuste to znovu.",
+    "archiveSessionsPartialFailure": "Počet nearchivovaných relací: {{count}} z {{total}}. Zkuste to znovu.",
+    "archiveSessionFailed": "Relaci se nepodařilo archivovat. Zkuste to znovu.",
+    "deleteSessionsPartialFailure": "Počet nesmazaných relací: {{count}} z {{total}}. Zkuste to znovu."
   },
   "version": {
     "updateAvailable": "Je dostupná aktualizace",
@@ -180,7 +196,10 @@
     "restoreAction": "Obnovit",
     "restoreProject": "Obnovit pracovní prostor",
     "restore": "Obnovit relaci",
-    "deletePermanently": "Trvale smazat"
+    "deletePermanently": "Trvale smazat",
+    "loadFailed": "Archiv se nepodařilo načíst",
+    "collapseProject": "Sbalit {{project}}",
+    "expandProject": "Rozbalit {{project}}"
   },
   "deleteConfirmation": {
     "deleteProject": "Odstranit projekt",

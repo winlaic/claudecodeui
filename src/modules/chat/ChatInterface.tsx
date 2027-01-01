@@ -24,6 +24,7 @@ import { MarkdownWorkspaceContext } from '@/modules/chat/context/MarkdownWorkspa
 import { TranscriptSessionContext } from '@/modules/chat/context/TranscriptSessionContext';
 import { api, readApiJson } from '@/shared/api';
 import { useChatProviderState } from '@/modules/chat/hooks/useChatProviderState';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 import { useChatSessionState } from '@/modules/chat/hooks/useChatSessionState';
 import { useChatResultRead } from '@/modules/chat/hooks/useChatResultRead';
@@ -98,8 +99,8 @@ function ChatInterface({
   const openModelLibrary = useCallback(() => setModelLibraryOpen(true), []);
   const operationScope = selectedSession?.id ?? (selectedProject ? `project:${selectedProject.projectId}` : 'new');
   const actionErrors = useComposerActionError(operationScope);
-  const reportInputFailure = useCallback((message: string) => {
-    actionErrors.begin()(t('operationError.title'), new Error(message));
+  const reportInputFailure = useCallback((message: string, title?: string) => {
+    actionErrors.begin()(title ?? t('operationError.title'), new Error(message));
   }, [actionErrors.begin, t]);
   const processingSessions = useProcessingSessions();
   const {
@@ -332,6 +333,7 @@ function ChatInterface({
     isDragActive,
     openAttachmentPicker,
     handleSubmit,
+    uploadFailure,
     handleSendMenuChoice,
     queuedDraft,
     editQueuedDraft,
@@ -542,8 +544,10 @@ function ChatInterface({
     readOnInteraction();
     handleEditorChange(text, cursor);
   }, [handleEditorChange, readOnInteraction]);
-  const { scheduledMessages, schedule: scheduleMessage, cancel: cancelScheduledMessage } =
-    useScheduledMessages(routedSessionId, subscribe);
+  const {
+    scheduledMessages, schedule: scheduleMessage, cancel: cancelScheduledMessage,
+    busy: scheduleBusy, failure: scheduleFailure, dismissFailure: dismissScheduleFailure, refresh: refreshSchedule,
+  } = useScheduledMessages(routedSessionId, subscribe);
 
   /**
    * Hands the composer's current text to the server to send later, and clears
@@ -697,6 +701,10 @@ function ChatInterface({
           actionError={actionErrors.error}
           onDismissActionError={actionErrors.dismiss}
           sessionOperations={<>
+            {uploadFailure && <div className="chat-content-width mx-auto mb-2">
+              <FailureNotice compact title={t('failure.upload')} details={uploadFailure.details}
+                onRetry={uploadFailure.retry} retryLabel={t('failure.retryUpload')} onDismiss={uploadFailure.dismiss} />
+            </div>}
             {sessionMetadata.data?.capabilities.history.supported && selectedSession?.id && <HistoryOperationError key={`history-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} onRestore={restoreHistoryDraft} isConnected={isConnected} />}
             {selectedSession?.id && <MigrationOperationError key={`migration-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
             {selectedSession?.id && <ForkOperationError key={`fork-${selectedSession.id}`} sessionId={selectedSession.id} subscribe={subscribe} />}
@@ -743,6 +751,12 @@ function ChatInterface({
           isEditingSentMessage={Boolean(editingAnchorId)}
           onCancelEditMessage={cancelEditMessage}
           scheduledMessages={scheduledMessages}
+          scheduleBusy={scheduleBusy}
+          scheduleNotice={scheduleFailure && (!sessionLoadError || scheduleFailure.action !== 'load') && (
+            <FailureNotice compact title={t('failure.schedule.' + scheduleFailure.action)}
+              details={scheduleFailure.details} onDismiss={dismissScheduleFailure}
+              retryLabel={t('failure.schedule.check')} onRetry={() => void refreshSchedule()} />
+          )}
           onScheduleMessage={handleScheduleMessage}
           onCancelScheduledMessage={cancelScheduledMessage}
           slashCommandsCount={slashCommandsCount}

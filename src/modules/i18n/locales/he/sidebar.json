@@ -13,11 +13,12 @@
     "untitledSession": "סשן ללא שם",
     "newSession": "סשן חדש",
     "codexSession": "סשן Codex",
-    "fetchingProjects": "טוען את הפרויקטים והסשנים של Claude",
+    "fetchingProjects": "טוען פרויקטים וסשנים",
     "projects": "פרויקטים",
     "noMatchingProjects": "אין פרויקטים תואמים",
     "tryDifferentSearch": "כדאי לנסות מונח חיפוש אחר",
-    "runClaudeCli": "כדי להתחיל, יש להריץ את Claude CLI בתיקיית פרויקט"
+    "addProjectHint": "להוספת פרויקט יש ללחוץ על כפתור התיקייה למעלה.",
+    "loadFailed": "לא ניתן לטעון את הפרויקטים"
   },
   "app": {
     "title": "CloudCLI",
@@ -39,7 +40,17 @@
     "clearSelection": "ניקוי",
     "deleteSelected_one": "מחיקת סשן אחד",
     "deleteSelected_two": "מחיקת שני סשנים",
-    "deleteSelected_other": "מחיקת {{count}} סשנים"
+    "deleteSelected_other": "מחיקת {{count}} סשנים",
+    "options": "אפשרויות לסשן {{session}}",
+    "archiveSession": "העברה לארכיון",
+    "forkSession": "יצירת ענף לסשן",
+    "forkHint": "המשך מעותק בלי לשנות את הסשן המקורי.",
+    "retryCopy": "יש ללחוץ כדי לנסות שוב",
+    "copyProviderId": "העתקת מזהה הסשן של {{provider}}",
+    "loadingProviderId": "טוען את מזהה הסשן של {{provider}}…",
+    "copiedProviderId": "מזהה הסשן של {{provider}} הועתק",
+    "copyProviderIdFailed": "לא ניתן להעתיק את מזהה הסשן של {{provider}}",
+    "providerIdUnavailable": "מזהה הסשן של {{provider}} אינו זמין"
   },
   "tooltips": {
     "viewEnvironments": "הצגת סביבות",
@@ -132,7 +143,11 @@
     "forkSessionError": "לא ניתן לפצל (fork) את הסשן. יש לנסות שוב.",
     "deleteSessionsPartialFailure_one": "סשן אחד מתוך {{total}} לא נמחק. יש לנסות שוב.",
     "deleteSessionsPartialFailure_two": "שני סשנים מתוך {{total}} לא נמחקו. יש לנסות שוב.",
-    "deleteSessionsPartialFailure_other": "{{count}} מתוך {{total}} סשנים לא נמחקו. יש לנסות שוב."
+    "deleteSessionsPartialFailure_other": "{{count}} מתוך {{total}} סשנים לא נמחקו. יש לנסות שוב.",
+    "showingPrevious": "מוצגות התוצאות האחרונות שנטענו.",
+    "renameProjectFailed": "שינוי שם הפרויקט נכשל. יש לנסות שוב.",
+    "archiveSessionsPartialFailure": "סשנים שלא הועברו לארכיון: {{count}} מתוך {{total}}. יש לנסות שוב.",
+    "archiveSessionFailed": "העברת הסשן לארכיון נכשלה. יש לנסות שוב."
   },
   "version": {
     "updateAvailable": "יש עדכון זמין",
@@ -185,7 +200,10 @@
     "restoreAction": "שחזור",
     "restoreProject": "שחזור סביבת עבודה",
     "restore": "שחזור סשן",
-    "deletePermanently": "מחיקה לצמיתות"
+    "deletePermanently": "מחיקה לצמיתות",
+    "loadFailed": "לא ניתן לטעון את הארכיון",
+    "collapseProject": "כיווץ {{project}}",
+    "expandProject": "הרחבת {{project}}"
   },
   "deleteConfirmation": {
     "deleteProject": "הסרת פרויקט",

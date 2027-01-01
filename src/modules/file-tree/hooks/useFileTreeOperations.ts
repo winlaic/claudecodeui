@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import JSZip from 'jszip';
 
-import { api } from '@/shared/api';
-import type { FileTreeNode,Project } from '@/shared/types';
+import { api, readApiJson } from '@/shared/api';
+import type { FileTreeNode, Project } from '@/shared/types';
 import { copyTextToClipboard, downloadBlob } from '@/shared/utils';
 
 // Invalid filename characters
@@ -21,7 +21,11 @@ export type UseFileTreeOperationsOptions = {
   showToast: (message: string, type: 'success' | 'error') => void;
 };
 
+type OperationFailure = { operation: 'rename' | 'create' | 'delete' | 'download'; details: unknown };
+
 export type UseFileTreeOperationsResult = {
+  failure: OperationFailure | null;
+  dismissFailure: () => void;
   // Rename operations
   renamingItem: FileTreeNode | null;
   renameValue: string;
@@ -53,7 +57,6 @@ export type UseFileTreeOperationsResult = {
   // Loading state
   operationLoading: boolean;
 
-  // Validation
 };
 
 export function useFileTreeOperations({
@@ -63,7 +66,8 @@ export function useFileTreeOperations({
 }: UseFileTreeOperationsOptions): UseFileTreeOperationsResult {
   const { t } = useTranslation();
 
-  // State
+  // Keep a failed mutation visible until the user dismisses it or starts a new action.
+  const [failure, setFailure] = useState<OperationFailure | null>(null);
   const [renamingItem, setRenamingItem] = useState<FileTreeNode | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [deleteConfirmation, setDeleteConfirmation] = useState<DeleteConfirmation>({
@@ -95,12 +99,14 @@ export function useFileTreeOperations({
 
   // Rename operations
   const handleStartRename = useCallback((item: FileTreeNode) => {
+    setFailure(null);
     setRenamingItem(item);
     setRenameValue(item.name);
     setIsCreating(false);
   }, []);
 
   const handleCancelRename = useCallback(() => {
+    setFailure(null);
     setRenamingItem(null);
     setRenameValue('');
   }, []);
@@ -119,6 +125,7 @@ export function useFileTreeOperations({
       return true;
     }
 
+    setFailure(null);
     setOperationLoading(true);
     try {
       const response = await api.renameFile(selectedProject.projectId, {
@@ -126,17 +133,14 @@ export function useFileTreeOperations({
         newName: renameValue,
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to rename');
-      }
+      if (response.status !== 204) await readApiJson(response);
 
       showToast(t('fileTree.toast.renamed', 'Renamed successfully'), 'success');
       onRefresh();
       handleCancelRename();
       return true;
     } catch (err) {
-      showToast((err as Error).message, 'error');
+      setFailure({ operation: 'rename', details: err });
       return false;
     } finally {
       setOperationLoading(false);
@@ -145,10 +149,12 @@ export function useFileTreeOperations({
 
   // Delete operations
   const handleStartDelete = useCallback((item: FileTreeNode) => {
+    setFailure(null);
     setDeleteConfirmation({ isOpen: true, item });
   }, []);
 
   const handleCancelDelete = useCallback(() => {
+    setFailure(null);
     setDeleteConfirmation({ isOpen: false, item: null });
   }, []);
 
@@ -156,6 +162,7 @@ export function useFileTreeOperations({
     const { item } = deleteConfirmation;
     if (!item || !selectedProject) return;
 
+    setFailure(null);
     setOperationLoading(true);
     try {
       const response = await api.deleteFile(selectedProject.projectId, {
@@ -163,10 +170,7 @@ export function useFileTreeOperations({
         type: item.type,
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to delete');
-      }
+      if (response.status !== 204) await readApiJson(response);
 
       showToast(
         item.type === 'directory'
@@ -177,7 +181,9 @@ export function useFileTreeOperations({
       onRefresh();
       handleCancelDelete();
     } catch (err) {
-      showToast((err as Error).message, 'error');
+      // The server may have already applied the mutation. Offer a fresh listing, never replay it.
+      handleCancelDelete();
+      setFailure({ operation: 'delete', details: err });
     } finally {
       setOperationLoading(false);
     }
@@ -185,6 +191,7 @@ export function useFileTreeOperations({
 
   // Create operations
   const handleStartCreate = useCallback((parentPath: string, type: 'file' | 'directory') => {
+    setFailure(null);
     setNewItemParent(parentPath || '');
     setNewItemType(type);
     setNewItemName(type === 'file' ? 'untitled.txt' : 'new-folder');
@@ -193,6 +200,7 @@ export function useFileTreeOperations({
   }, []);
 
   const handleCancelCreate = useCallback(() => {
+    setFailure(null);
     setIsCreating(false);
     setNewItemParent('');
     setNewItemName('');
@@ -207,6 +215,7 @@ export function useFileTreeOperations({
       return false;
     }
 
+    setFailure(null);
     setOperationLoading(true);
     try {
       const response = await api.createFile(selectedProject.projectId, {
@@ -215,10 +224,7 @@ export function useFileTreeOperations({
         name: newItemName,
       });
 
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Failed to create');
-      }
+      if (response.status !== 204) await readApiJson(response);
 
       showToast(
         newItemType === 'file'
@@ -230,7 +236,7 @@ export function useFileTreeOperations({
       handleCancelCreate();
       return true;
     } catch (err) {
-      showToast((err as Error).message, 'error');
+      setFailure({ operation: 'create', details: err });
       return false;
     } finally {
       setOperationLoading(false);
@@ -258,7 +264,7 @@ export function useFileTreeOperations({
     const response = await api.readFileBlob(selectedProject.projectId, item.path);
 
     if (!response.ok) {
-      throw new Error('Failed to download file');
+      throw new Error(`HTTP ${response.status}`);
     }
 
     const blob = await response.blob();
@@ -278,7 +284,7 @@ export function useFileTreeOperations({
       if (node.type === 'file') {
         const response = await api.readFileBlob(selectedProject.projectId, node.path);
         if (!response.ok) {
-          throw new Error(`Failed to download "${node.name}" for ZIP export`);
+          throw new Error(`HTTP ${response.status}`);
         }
 
         // Store raw bytes in the archive so binary files stay intact.
@@ -313,6 +319,7 @@ export function useFileTreeOperations({
   const handleDownload = useCallback(async (item: FileTreeNode) => {
     if (!selectedProject) return;
 
+    setFailure(null);
     setOperationLoading(true);
     try {
       if (item.type === 'directory') {
@@ -323,11 +330,11 @@ export function useFileTreeOperations({
         await downloadSingleFile(item);
       }
     } catch (err) {
-      showToast((err as Error).message, 'error');
+      setFailure({ operation: 'download', details: err });
     } finally {
       setOperationLoading(false);
     }
-  }, [downloadFolderAsZip, downloadSingleFile, selectedProject, showToast]);
+  }, [downloadFolderAsZip, downloadSingleFile, selectedProject]);
 
   return {
     // Rename operations
@@ -361,6 +368,7 @@ export function useFileTreeOperations({
     // Loading state
     operationLoading,
 
-    // Validation
+    failure,
+    dismissFailure: () => setFailure(null),
   };
 }

@@ -13,11 +13,12 @@
     "untitledSession": "Sessão sem título",
     "newSession": "Nova sessão",
     "codexSession": "Sessão Codex",
-    "fetchingProjects": "Buscando seus projetos e sessões do Claude",
+    "fetchingProjects": "Carregando projetos e sessões",
     "projects": "projetos",
     "noMatchingProjects": "Nenhum projeto encontrado",
     "tryDifferentSearch": "Tente ajustar o termo de pesquisa",
-    "runClaudeCli": "Execute o Claude CLI em um diretório de projeto para começar"
+    "addProjectHint": "Use o botão de pasta acima para adicionar um projeto.",
+    "loadFailed": "Não foi possível carregar os projetos"
   },
   "app": {
     "title": "CloudCLI",
@@ -39,7 +40,17 @@
     "clearSelection": "Limpar",
     "deleteSelected_one": "Excluir {{count}} sessão",
     "deleteSelected_other": "Excluir {{count}} sessões",
-    "deleteSelected_many": "Excluir {{count}} de sessões"
+    "deleteSelected_many": "Excluir {{count}} de sessões",
+    "options": "Opções da sessão {{session}}",
+    "archiveSession": "Arquivar sessão",
+    "forkSession": "Ramificar sessão",
+    "forkHint": "Continue em uma cópia sem alterar a sessão original.",
+    "retryCopy": "Selecione para tentar novamente",
+    "copyProviderId": "Copiar ID da sessão de {{provider}}",
+    "loadingProviderId": "Carregando ID da sessão de {{provider}}…",
+    "copiedProviderId": "ID da sessão de {{provider}} copiado",
+    "copyProviderIdFailed": "Não foi possível copiar o ID da sessão de {{provider}}",
+    "providerIdUnavailable": "ID da sessão de {{provider}} indisponível"
   },
   "tooltips": {
     "viewEnvironments": "Ver ambientes",
@@ -125,7 +136,11 @@
     "forkSessionError": "Não foi possível fazer fork desta sessão. Tente novamente.",
     "deleteSessionsPartialFailure_one": "{{count}} sessão de {{total}} não pôde ser excluída. Tente novamente.",
     "deleteSessionsPartialFailure_other": "{{count}} de {{total}} sessões não puderam ser excluídas. Tente novamente.",
-    "deleteSessionsPartialFailure_many": "{{count}} de {{total}} sessões não puderam ser excluídas. Tente novamente."
+    "deleteSessionsPartialFailure_many": "{{count}} de {{total}} sessões não puderam ser excluídas. Tente novamente.",
+    "showingPrevious": "Exibindo os últimos resultados disponíveis.",
+    "renameProjectFailed": "Não foi possível renomear o projeto. Tente novamente.",
+    "archiveSessionsPartialFailure": "Sessões não arquivadas: {{count}} de {{total}}. Tente novamente.",
+    "archiveSessionFailed": "Não foi possível arquivar a sessão. Tente novamente."
   },
   "version": {
     "updateAvailable": "Atualização disponível",
@@ -182,5 +197,10 @@
     "archiveSessionsNotice_one": "Arquivar mantém a sessão fora da lista ativa preservando seu histórico.",
     "archiveSessionsNotice_other": "Arquivar mantém as sessões fora da lista ativa preservando seu histórico.",
     "archiveSessionsNotice_many": "Arquivar mantém as sessões fora da lista ativa preservando seu histórico."
+  },
+  "archived": {
+    "loadFailed": "Não foi possível carregar os itens arquivados",
+    "collapseProject": "Recolher {{project}}",
+    "expandProject": "Expandir {{project}}"
   }
 }

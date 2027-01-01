@@ -7,7 +7,7 @@ import { api } from '@/shared/api';
 import { useScheduledMessages } from '@/modules/chat/composer/useScheduledMessages';
 
 function listResponse(data: unknown[]): Response {
-  return { json: async () => ({ data }) } as unknown as Response;
+  return Response.json({ data });
 }
 
 const MESSAGE_A = {

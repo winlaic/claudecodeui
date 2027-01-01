@@ -59,7 +59,7 @@ export function BashCommandDisplay({ command, description, output, isError = fal
         {(status || isError) && <ToolStatusBadge status={status ?? 'error'} />}
         {!open && hasOutput && !isRunning && (
           <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/60">
-            {outputLineCount} {outputLineCount === 1 ? 'line' : 'lines'}
+            {t('toolStatus.lines', { count: outputLineCount })}
           </span>
         )}
         {!isExporting && <span aria-hidden className="w-5 shrink-0" />}

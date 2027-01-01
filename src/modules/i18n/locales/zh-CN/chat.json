@@ -1,4 +1,36 @@
 {
+  "failure": {
+    "agent": "助手运行出错",
+    "upload": "附件上传失败，消息还未发送",
+    "retryUpload": "重新上传并发送",
+    "newChat": "暂时无法创建对话，草稿已保留",
+    "voice": {
+      "short": "录音太短，请说长一点再试。",
+      "silent": "没有听到说话声，请重新录音。",
+      "transcription": "语音转写失败，请重新录音。",
+      "permission": "请在网站设置中允许访问麦克风后再试。",
+      "missing": "未找到麦克风，请检查输入设备。",
+      "recording": "无法开始录音，请检查麦克风。"
+    },
+    "schedule": {
+      "load": "暂时无法更新定时消息",
+      "create": "未能确认是否已定时，请核对列表后再试。",
+      "cancel": "未能确认是否已取消，消息仍可能发送。",
+      "check": "核对定时消息",
+      "failed": "定时消息未发送"
+    }
+  },
+  "toolStatus": {
+    "running": "运行中",
+    "completed": "已完成",
+    "error": "出错",
+    "denied": "已拒绝",
+    "cancelled": "已取消",
+    "timedOut": "审批超时",
+    "disallowed": "设置已禁用",
+    "lines_one": "{{count}} 行",
+    "lines_other": "{{count}} 行"
+  },
   "agentGroup": {
     "title": "{{count}} 个 Agent",
     "progress": "已完成 {{completed}}/{{total}}",
@@ -329,8 +361,8 @@
     "loading": {
       "olderMessages": "正在加载更早的消息...",
       "sessionMessages": "正在加载会话消息...",
-      "failed": "会话载入失败",
-      "retry": "重试载入"
+      "failed": "暂时无法加载对话",
+      "retry": "重新加载"
     },
     "messages": {
       "showingOf": "显示 {{shown}} / {{total}} 条消息",

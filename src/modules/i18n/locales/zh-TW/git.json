@@ -44,7 +44,11 @@
     "noRepoTitle": "沒有 git 儲存庫",
     "noRepoDescription": "此專案還不是 git 儲存庫。初始化一個儲存庫即可開始追蹤變更並使用版本控制功能。",
     "initializing": "正在初始化儲存庫…",
-    "runGitInit": "執行 git init"
+    "runGitInit": "執行 git init",
+    "statusFailed": "暫時無法讀取儲存庫狀態",
+    "retry": "重新整理狀態",
+    "operationFailed": "Git 操作未完成",
+    "initFailed": "無法初始化儲存庫"
   },
   "header": {
     "confirmPull_one": "要從 {{remote}} 拉取 {{count}} 個提交嗎？",

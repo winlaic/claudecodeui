@@ -91,7 +91,10 @@
       "title": "Suono",
       "description": "Riproduci un breve tono quando termina un'esecuzione della chat.",
       "enabled": "Attivato",
-      "test": "Prova suono"
+      "test": "Prova suono",
+      "speech": "Leggi i nomi del progetto e della sessione",
+      "speechHint": "Dopo il segnale acustico, il browser legge i nomi per aiutarti a distinguere le sessioni in corso.",
+      "speechSample": "Il mio progetto, Correggere il problema di accesso"
     },
     "events": {
       "title": "Tipi di evento",
@@ -153,7 +156,48 @@
         "notConfigured": "Salva prima un URL del webhook.",
         "requestFailed": "La richiesta non è riuscita. Riprova."
       }
-    }
+    },
+    "desktop": {
+      "title": "Notifiche in questa app desktop",
+      "enable": "Attiva notifiche desktop",
+      "disable": "Disattiva notifiche desktop",
+      "enabled": "Notifiche desktop attive",
+      "unsupported": "Questo sistema non supporta le notifiche desktop.",
+      "failed": "Notifiche desktop non disponibili"
+    },
+    "sessionCards": {
+      "title": "Notifiche della sessione",
+      "inApp": "Notifiche nella pagina",
+      "inAppDescription": "Mostra una scheda quando serve un intervento o quando l’esecuzione termina, si interrompe o non riesce.",
+      "duration": "Durata della visualizzazione",
+      "durationDescription": "Il timer si ferma quando il puntatore è sulla scheda.",
+      "durationOptions": {
+        "0": "Fino alla chiusura",
+        "5": "5 secondi",
+        "10": "10 secondi",
+        "30": "30 secondi"
+      },
+      "system": "Notifiche di sistema",
+      "systemDescription": "Fai clic su una notifica di sistema del browser per aprire la conversazione corrispondente.",
+      "unsupported": "Le notifiche di sistema non sono disponibili con questo browser o questa connessione.",
+      "denied": "Le notifiche sono bloccate. Consentile per questo sito nelle impostazioni del browser.",
+      "allow": "Consenti notifiche",
+      "question": "Azione richiesta",
+      "finished": "L’agente ha terminato",
+      "close": "Chiudi notifica",
+      "background": "Ricevi notifiche anche dopo la chiusura della pagina",
+      "backgroundDescription": "Ricevi le stesse notifiche tramite push del browser. Il browser e il server devono poter raggiungere il servizio push.",
+      "stopped": "Agente arrestato",
+      "failed": "Esecuzione non riuscita",
+      "autoExpand": "Espandi automaticamente le notifiche",
+      "autoExpandDescription": "Espandi le notifiche a ogni caricamento della pagina. Gli elenchi vuoti restano nascosti.",
+      "backgroundFailed": "Impossibile attivare le notifiche in background",
+      "disableFailed": "Impossibile disattivare le notifiche in background",
+      "permissionFailed": "Impossibile richiedere il permesso di inviare notifiche",
+      "backgroundUnavailable": "Questo browser non può ricevere notifiche quando la pagina è chiusa."
+    },
+    "loadFailed": "Impossibile caricare le impostazioni delle notifiche",
+    "saveFailed": "Impostazioni delle notifiche non salvate"
   },
   "appearanceSettings": {
     "composer": {

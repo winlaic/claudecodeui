@@ -91,7 +91,7 @@
     "loading": "Carregando CloudCLI",
     "settingUpWorkspace": "Configurando seu espaço de trabalho...",
     "chooseProject": "Escolha seu projeto",
-    "selectProjectDescription": "Selecione um projeto na barra lateral para começar a codar com o Claude. Cada projeto contém suas sessões de chat e histórico de arquivos.",
+    "selectProjectDescription": "Escolha um projeto na barra lateral para continuar uma conversa ou ver arquivos.",
     "tip": "Dica",
     "createProjectMobile": "Toque no botão de menu acima para acessar projetos",
     "createProjectDesktop": "Crie um novo projeto clicando no ícone de pasta na barra lateral",
@@ -137,6 +137,42 @@
       "refresh": "Atualizar",
       "menuLabel": "Menu de contexto do arquivo",
       "loading": "Carregando..."
+    },
+    "recovery": {
+      "rename": "Não foi possível confirmar a alteração do nome",
+      "create": "Não foi possível confirmar a criação",
+      "delete": "Não foi possível confirmar a exclusão",
+      "download": "Não foi possível baixar o arquivo",
+      "selectProject": "Escolha um projeto antes de enviar os arquivos.",
+      "tooMany": "Envie até {{limit}} arquivos por vez.",
+      "tooLarge": "{{name}} excede o limite de {{size}}."
+    },
+    "uploadToFolder": "Enviar arquivos para “{{folder}}”",
+    "dropToUploadTo": "Solte os arquivos para enviá-los para “{{folder}}”",
+    "dropToUpload": "Solte os arquivos para enviar",
+    "uploadFiles": "Enviar arquivos (máx. {{size}} por arquivo)",
+    "delete": {
+      "folderWarning": "Esta pasta e todo o seu conteúdo serão excluídos permanentemente.",
+      "fileWarning": "Este arquivo será excluído permanentemente."
+    },
+    "uploadingFiles": "Enviando arquivos",
+    "uploadComplete": "Envio concluído",
+    "uploadFailed": "Falha no envio",
+    "validation": {
+      "emptyName": "O nome do arquivo não pode ficar em branco.",
+      "invalidChars": "O nome do arquivo contém caracteres inválidos.",
+      "reserved": "Este nome de arquivo é reservado.",
+      "dotsOnly": "O nome do arquivo não pode conter apenas pontos."
+    },
+    "toast": {
+      "renamed": "Nome alterado",
+      "folderDeleted": "Pasta excluída",
+      "fileDeleted": "Arquivo excluído",
+      "fileCreated": "Arquivo criado",
+      "folderCreated": "Pasta criada",
+      "pathCopied": "Caminho copiado para a área de transferência",
+      "copyFailed": "Não foi possível copiar o caminho",
+      "folderDownloaded": "Pasta baixada em formato ZIP"
     }
   },
   "projectWizard": {
@@ -399,5 +435,28 @@
     "taskRowNotLoaded": "Iniciado anteriormente nesta conversa; clique para carregar",
     "taskOfAgent": "Iniciado por um dos agentes desta sessão"
   },
-  "cancel": "Cancelar"
+  "cancel": "Cancelar",
+  "failure": {
+    "details": "Detalhes do erro",
+    "copy": "Copiar detalhes",
+    "copied": "Copiado",
+    "copyFailed": "Selecione o texto para copiá-lo.",
+    "timeout": "O servidor demorou para responder.",
+    "rateLimit": "Muitas solicitações. Tente de novo em instantes.",
+    "service": "Serviço temporariamente indisponível. Tente novamente em breve.",
+    "network": "Verifique a conexão e tente novamente.",
+    "invalidResponse": "Não foi possível ler a resposta do servidor.",
+    "pageMissing": "Página não encontrada",
+    "missingHint": "O link pode estar incompleto ou ter expirado.",
+    "home": "Voltar à área de trabalho",
+    "module": "Não foi possível carregar esta tela",
+    "refreshHint": "Atualize a página para carregar a versão mais recente.",
+    "render": "Não foi possível exibir a conversa",
+    "renderHint": "Recarregar não reenviará as mensagens.",
+    "offline": "Sem conexão",
+    "onlineHint": "Tentaremos de novo quando a conexão voltar.",
+    "unreachable": "Não foi possível conectar ao CloudCLI",
+    "assets": "Não foi possível iniciar o aplicativo",
+    "reconnect": "Reconectar"
+  }
 }

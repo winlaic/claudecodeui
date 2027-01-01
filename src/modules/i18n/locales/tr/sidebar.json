@@ -13,11 +13,12 @@
     "untitledSession": "Adsız Oturum",
     "newSession": "Yeni Oturum",
     "codexSession": "Codex Oturumu",
-    "fetchingProjects": "Claude projelerin ve oturumların getiriliyor",
+    "fetchingProjects": "Projeler ve oturumlar yükleniyor",
     "projects": "proje",
     "noMatchingProjects": "Eşleşen proje yok",
     "tryDifferentSearch": "Arama terimini değiştirmeyi dene",
-    "runClaudeCli": "Başlamak için bir proje dizininde Claude CLI çalıştır"
+    "addProjectHint": "Proje eklemek için yukarıdaki klasör düğmesini kullan.",
+    "loadFailed": "Projeler yüklenemedi"
   },
   "app": {
     "title": "CloudCLI",
@@ -40,7 +41,17 @@
     "deleteSelected_one": "{{count}} oturumu sil",
     "deleteSelected_other": "{{count}} oturumu sil",
     "expandForks": "{{session}} dallarını genişlet",
-    "collapseForks": "{{session}} dallarını daralt"
+    "collapseForks": "{{session}} dallarını daralt",
+    "options": "{{session}} oturum seçenekleri",
+    "archiveSession": "Oturumu arşivle",
+    "forkSession": "Oturumu dallandır",
+    "forkHint": "Asıl oturumu değiştirmeden bir kopya üzerinde devam edin.",
+    "retryCopy": "Tekrar denemek için seçin",
+    "copyProviderId": "{{provider}} oturum kimliğini kopyala",
+    "loadingProviderId": "{{provider}} oturum kimliği yükleniyor…",
+    "copiedProviderId": "{{provider}} oturum kimliği kopyalandı",
+    "copyProviderIdFailed": "{{provider}} oturum kimliği kopyalanamadı",
+    "providerIdUnavailable": "{{provider}} oturum kimliği alınamadı"
   },
   "tooltips": {
     "viewEnvironments": "Ortamları Görüntüle",
@@ -127,7 +138,10 @@
     "restoreSessionError": "Oturum geri yüklenirken hata oluştu. Lütfen tekrar dene.",
     "forkSessionError": "Bu oturum çatallanamadı. Lütfen tekrar deneyin.",
     "deleteSessionsPartialFailure_one": "{{total}} oturumdan {{count}} tanesi silinemedi. Lütfen tekrar dene.",
-    "deleteSessionsPartialFailure_other": "{{total}} oturumdan {{count}} tanesi silinemedi. Lütfen tekrar dene."
+    "deleteSessionsPartialFailure_other": "{{total}} oturumdan {{count}} tanesi silinemedi. Lütfen tekrar dene.",
+    "showingPrevious": "Son yüklenen sonuçlar gösteriliyor.",
+    "renameProjectFailed": "Proje adı değiştirilemedi. Lütfen tekrar dene.",
+    "archiveSessionsPartialFailure": "{{total}} oturumdan {{count}} tanesi arşivlenemedi. Lütfen tekrar dene."
   },
   "version": {
     "updateAvailable": "Güncelleme mevcut",
@@ -179,5 +193,10 @@
     "archiveSessions_other": "{{count}} oturumu arşivle",
     "archiveSessionsNotice_one": "Arşivleme, oturumu etkin listeden çıkarır ancak geçmişini korur.",
     "archiveSessionsNotice_other": "Arşivleme, oturumları etkin listeden çıkarır ancak geçmişlerini korur."
+  },
+  "archived": {
+    "loadFailed": "Arşiv yüklenemedi",
+    "collapseProject": "{{project}} projesini daralt",
+    "expandProject": "{{project}} projesini genişlet"
   }
 }

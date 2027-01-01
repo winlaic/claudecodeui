@@ -91,7 +91,7 @@
     "loading": "Caricamento CloudCLI",
     "settingUpWorkspace": "Preparazione dell'area di lavoro...",
     "chooseProject": "Scegli il tuo progetto",
-    "selectProjectDescription": "Seleziona un progetto dalla barra laterale per iniziare a programmare con Claude. Ogni progetto contiene le tue sessioni di chat e la cronologia dei file.",
+    "selectProjectDescription": "Seleziona un progetto nella barra laterale per continuare una conversazione o sfogliare i file.",
     "tip": "Suggerimento",
     "createProjectMobile": "Tocca il pulsante menu in alto per accedere ai progetti",
     "createProjectDesktop": "Crea un nuovo progetto cliccando l'icona cartella nella barra laterale",
@@ -134,6 +134,42 @@
       "refresh": "Aggiorna",
       "menuLabel": "Menu contestuale file",
       "loading": "Caricamento..."
+    },
+    "recovery": {
+      "rename": "Impossibile confermare la modifica del nome",
+      "create": "Impossibile confermare la creazione",
+      "delete": "Impossibile confermare l’eliminazione",
+      "download": "Impossibile scaricare il file",
+      "selectProject": "Scegli un progetto prima di caricare i file.",
+      "tooMany": "Puoi caricare fino a {{limit}} file per volta.",
+      "tooLarge": "{{name}} supera il limite di {{size}}."
+    },
+    "uploadToFolder": "Carica file in «{{folder}}»",
+    "dropToUploadTo": "Rilascia i file per caricarli in «{{folder}}»",
+    "dropToUpload": "Rilascia i file per caricarli",
+    "uploadFiles": "Carica file (max {{size}} ciascuno)",
+    "delete": {
+      "folderWarning": "Questa cartella e tutto il suo contenuto verranno eliminati definitivamente.",
+      "fileWarning": "Questo file verrà eliminato definitivamente."
+    },
+    "uploadingFiles": "Caricamento dei file",
+    "uploadComplete": "Caricamento completato",
+    "uploadFailed": "Caricamento non riuscito",
+    "validation": {
+      "emptyName": "Il nome del file non può essere vuoto.",
+      "invalidChars": "Il nome del file contiene caratteri non validi.",
+      "reserved": "Questo nome di file è riservato.",
+      "dotsOnly": "Il nome del file non può contenere solo punti."
+    },
+    "toast": {
+      "renamed": "Nome modificato",
+      "folderDeleted": "Cartella eliminata",
+      "fileDeleted": "File eliminato",
+      "fileCreated": "File creato",
+      "folderCreated": "Cartella creata",
+      "pathCopied": "Percorso copiato negli appunti",
+      "copyFailed": "Impossibile copiare il percorso",
+      "folderDownloaded": "Cartella scaricata in formato ZIP"
     }
   },
   "projectWizard": {
@@ -269,5 +305,28 @@
       "closeSidebar": "Chiudi barra laterale",
       "resizeSidebar": "Ridimensiona barra laterale"
     }
+  },
+  "failure": {
+    "details": "Dettagli errore",
+    "copy": "Copia dettagli",
+    "copied": "Copiato",
+    "copyFailed": "Seleziona il testo per copiarlo.",
+    "timeout": "Il server ha impiegato troppo tempo a rispondere.",
+    "rateLimit": "Troppe richieste. Riprova tra poco.",
+    "service": "Servizio temporaneamente non disponibile. Riprova tra poco.",
+    "network": "Controlla la connessione e riprova.",
+    "invalidResponse": "Impossibile leggere la risposta del server.",
+    "pageMissing": "Pagina non trovata",
+    "missingHint": "Il link potrebbe essere incompleto o scaduto.",
+    "home": "Torna all’area di lavoro",
+    "module": "Impossibile caricare la vista",
+    "refreshHint": "Aggiorna la pagina per caricare l’ultima versione.",
+    "render": "Impossibile visualizzare la conversazione",
+    "renderHint": "Puoi ricaricarla senza inviare di nuovo i messaggi.",
+    "offline": "Sei offline",
+    "onlineHint": "Riproveremo al ripristino della connessione.",
+    "unreachable": "Connessione a CloudCLI non riuscita",
+    "assets": "Impossibile avviare l’app",
+    "reconnect": "Riconnetti"
   }
 }

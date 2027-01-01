@@ -44,7 +44,11 @@
     "noRepoTitle": "Nenhum repositório git",
     "noRepoDescription": "Este projeto ainda não é um repositório git. Inicialize um para começar a rastrear alterações e usar recursos de controle de origem.",
     "initializing": "Inicializando repositório...",
-    "runGitInit": "Executar git init"
+    "runGitInit": "Executar git init",
+    "statusFailed": "Não foi possível consultar o status do repositório",
+    "retry": "Atualizar status",
+    "operationFailed": "Falha na operação do Git",
+    "initFailed": "Não foi possível inicializar o repositório"
   },
   "header": {
     "confirmPull_one": "Fazer pull de {{count}} commit de {{remote}}?",

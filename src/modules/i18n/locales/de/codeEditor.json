@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "Datei konnte nicht geöffnet werden",
+    "retry": "Erneut laden",
+    "saveFailed": "Speichern konnte nicht bestätigt werden. Deine Änderungen sind noch im Editor.",
+    "retrySave": "Erneut speichern",
+    "treeFailed": "Dateiliste konnte nicht geladen werden",
+    "treeStale": "Aktualisierung fehlgeschlagen. Die bisherige Dateiliste wird angezeigt."
+  },
   "toolbar": {
     "changes": "Änderungen",
     "previousChange": "Vorherige Änderung",
@@ -33,10 +41,18 @@
   },
   "binaryFile": {
     "title": "Binärdatei",
-    "message": "Die Datei \"{{fileName}}\" kann im Texteditor nicht angezeigt werden, da es sich um eine Binärdatei handelt."
+    "message": "Die Datei \"{{fileName}}\" kann im Texteditor nicht angezeigt werden, da es sich um eine Binärdatei handelt.",
+    "download": "Originaldatei herunterladen",
+    "downloading": "Wird heruntergeladen…",
+    "downloadFailed": "Download fehlgeschlagen. Bitte versuche es erneut."
   },
   "unsavedChanges": {
     "confirmClose": "Du hast ungespeicherte Änderungen. Diese Datei schließen und die Änderungen verwerfen?",
     "indicator": "Ungespeicherte Änderungen"
+  },
+  "filePreview": {
+    "loading": "Vorschau wird geladen…",
+    "error": "Diese Datei kann nicht angezeigt werden.",
+    "openInNewTab": "In neuem Tab öffnen"
   }
 }

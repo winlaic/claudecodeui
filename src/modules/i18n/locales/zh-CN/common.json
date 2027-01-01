@@ -1,4 +1,27 @@
 {
+  "failure": {
+    "details": "错误详情",
+    "copy": "复制详情",
+    "copied": "已复制",
+    "copyFailed": "请选中详情手动复制。",
+    "timeout": "服务器响应超时，请稍后重试。",
+    "rateLimit": "请求过于频繁，请稍后重试。",
+    "service": "服务暂时不可用，请稍后重试。",
+    "network": "网络连接中断，请检查网络后重试。",
+    "invalidResponse": "暂时无法读取服务器返回的内容。",
+    "pageMissing": "找不到这个页面",
+    "missingHint": "链接可能不完整或已失效。",
+    "home": "返回工作区",
+    "module": "暂时无法加载此页面",
+    "refreshHint": "请刷新页面以加载最新版本。",
+    "render": "暂时无法显示对话",
+    "renderHint": "可以尝试重新载入，不会重复发送消息。",
+    "offline": "当前离线",
+    "onlineHint": "网络恢复后将自动重试。",
+    "unreachable": "暂时无法连接到 CloudCLI",
+    "assets": "应用加载失败",
+    "reconnect": "重新连接"
+  },
   "buttons": {
     "save": "保存",
     "cancel": "取消",
@@ -97,7 +120,7 @@
     "loading": "正在加载 CloudCLI",
     "settingUpWorkspace": "正在设置您的工作空间...",
     "chooseProject": "选择您的项目",
-    "selectProjectDescription": "从侧边栏选择一个项目以开始使用 Claude 进行编程。每个项目包含您的聊天会话和文件历史。",
+    "selectProjectDescription": "从侧边栏选择一个项目，继续对话或查看文件。",
     "tip": "提示",
     "createProjectMobile": "点击上方的菜单按钮以访问项目",
     "createProjectDesktop": "点击侧边栏中的文件夹图标以创建新项目",
@@ -173,7 +196,16 @@
       "copyFailed": "路径复制失败",
       "folderDownloaded": "文件夹已打包为 ZIP 并下载"
     },
-    "uploadFiles": "上传文件（每个文件不超过 {{size}}）"
+    "uploadFiles": "上传文件（每个文件不超过 {{size}}）",
+    "recovery": {
+      "rename": "无法确认是否已重命名",
+      "create": "无法确认是否已创建",
+      "delete": "无法确认是否已删除",
+      "download": "无法下载文件",
+      "selectProject": "请先选择要上传到的项目。",
+      "tooMany": "一次最多上传 {{limit}} 个文件。",
+      "tooLarge": "{{name}} 超过了 {{size}} 的大小限制。"
+    }
   },
   "projectWizard": {
     "title": "创建新项目",

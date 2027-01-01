@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ListTodo, Loader2 } from 'lucide-react';
 
 import { Button } from '@/shared/ui';
-import { ComposerErrorNotice } from '@/modules/chat/composer/ComposerErrorNotice';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { SessionOperationDialog } from '@/modules/chat/modals/SessionOperationDialog';
 import type { SessionRestoredInput } from '@/shared/types';
 
@@ -31,6 +31,6 @@ export function NativeQueuedInputEditModal({ input, writable, onClose, onSave }:
       <textarea id={inputId} className="min-h-40 w-full resize-y rounded-xl border border-input bg-background p-3 text-sm leading-6 shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         value={content} onChange={(event) => setContent(event.target.value)} />
     </div>
-    {error && <ComposerErrorNotice title={t('operationError.queue')}><p className="mt-1 break-words">{error}</p></ComposerErrorNotice>}
+    {error && <FailureNotice compact title={t('operationError.queue')} details={error} />}
   </SessionOperationDialog>;
 }

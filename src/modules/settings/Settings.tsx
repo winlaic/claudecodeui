@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
+import { Spinner } from 'glisse';
 import { useTranslation } from 'react-i18next';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { ProviderLoginModal } from '@/modules/provider-auth';
 import { Button } from '@/shared/ui';
 import SettingsSidebar from '@/modules/settings/SettingsSidebar';
@@ -55,6 +57,11 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     claudePermissions,
     setClaudePermissions,
     notificationPreferences,
+    isLoadingNotificationPreferences,
+    notificationLoadError,
+    notificationSaveError,
+    loadNotificationPreferences,
+    retryNotificationSave,
     setNotificationPreferences,
     cursorPermissions,
     setCursorPermissions,
@@ -83,19 +90,19 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
   const handleEnablePush = async () => {
     if (!await pushSubscribe()) return;
     // Server sets webPush: true in preferences on subscribe; sync local state
-    setNotificationPreferences({
-      ...notificationPreferences,
-      channels: { ...notificationPreferences.channels, browser: true, webPush: true },
-    });
+    setNotificationPreferences(previous => ({
+      ...previous,
+      channels: { ...previous.channels, browser: true, webPush: true },
+    }));
   };
 
   const handleDisablePush = async () => {
     if (!await pushUnsubscribe()) return;
     // Server sets webPush: false in preferences on unsubscribe; sync local state
-    setNotificationPreferences({
-      ...notificationPreferences,
-      channels: { ...notificationPreferences.channels, webPush: false },
-    });
+    setNotificationPreferences(previous => ({
+      ...previous,
+      channels: { ...previous.channels, webPush: false },
+    }));
   };
 
   useEffect(() => {
@@ -121,20 +128,20 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     if (!desktopNotificationsBridge) return;
     const state = await desktopNotificationsBridge.update({ enabled: true });
     setDesktopNotificationsState(state?.desktopNotifications || null);
-    setNotificationPreferences({
-      ...notificationPreferences,
-      channels: { ...notificationPreferences.channels, desktop: true },
-    });
+    setNotificationPreferences(previous => ({
+      ...previous,
+      channels: { ...previous.channels, desktop: true },
+    }));
   };
 
   const handleDisableDesktopNotifications = async () => {
     if (!desktopNotificationsBridge) return;
     const state = await desktopNotificationsBridge.update({ enabled: false });
     setDesktopNotificationsState(state?.desktopNotifications || null);
-    setNotificationPreferences({
-      ...notificationPreferences,
-      channels: { ...notificationPreferences.channels, desktop: false },
-    });
+    setNotificationPreferences(previous => ({
+      ...previous,
+      channels: { ...previous.channels, desktop: false },
+    }));
   };
 
   // Escape closes Settings, matching the other modals in the app. Layers that open
@@ -256,7 +263,18 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
               {activeTab === 'browser' && <BrowserUseSettingsTab />}
 
-              {activeTab === 'notifications' && (
+              {activeTab === 'notifications' && isLoadingNotificationPreferences && (
+                <div role="status" className="flex justify-center py-8">
+                  <Spinner size="md" aria-label={t('common:status.loading')} />
+                </div>
+              )}
+              {activeTab === 'notifications' && notificationLoadError && (
+                <FailureNotice title={t('notifications.loadFailed')} details={notificationLoadError} onRetry={loadNotificationPreferences} />
+              )}
+              {activeTab === 'notifications' && notificationSaveError && (
+                <FailureNotice compact title={t('notifications.saveFailed')} details={notificationSaveError} onRetry={retryNotificationSave} />
+              )}
+              {activeTab === 'notifications' && !isLoadingNotificationPreferences && !notificationLoadError && (
                 <NotificationsSettingsTab
                   notificationPreferences={notificationPreferences}
                   onNotificationPreferencesChange={setNotificationPreferences}

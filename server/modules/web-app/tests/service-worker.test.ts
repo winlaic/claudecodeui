@@ -5,7 +5,7 @@ import test from 'node:test';
 
 type Client = { url: string; focus: () => Promise<void>; postMessage: (message: unknown) => void };
 
-function createWorker(scope: string, clients: Client[] = [], existingNotifications: Array<{ data?: { sessionNotice?: boolean } }> = [], stored = new Map<string, Response>()) {
+function createWorker(scope: string, clients: Client[] = [], existingNotifications: Array<{ data?: { sessionNotice?: boolean } }> = [], stored = new Map<string, Response>(), fetchPage = async () => new Response('network')) {
   const handlers = new Map<string, (event: Record<string, unknown>) => void>();
   const installedUrls: string[] = [];
   const deletedCaches: string[] = [];
@@ -14,7 +14,7 @@ function createWorker(scope: string, clients: Client[] = [], existingNotificatio
   const cacheNames = ['cloudcli-%2Fapps%2Fchat%2F-v2', 'cloudcli-%2Fapps%2Fother%2F-v2', 'unrelated-app'];
   const context = vm.createContext({
     URL, Response,
-    fetch: async () => new Response('network'),
+    fetch: fetchPage,
     caches: {
       open: async () => ({ addAll: async (urls: string[]) => { installedUrls.push(...urls); }, match: async (url: string) => stored.get(url)?.clone(), put: async (url: string, response: Response) => { stored.set(url, response.clone()); } }),
       keys: async () => cacheNames,
@@ -42,13 +42,21 @@ function createWorker(scope: string, clients: Client[] = [], existingNotificatio
     while (pending.length) await Promise.all(pending.splice(0));
     return intercepted;
   };
-  return { dispatch, installedUrls, deletedCaches, openedWindows, notifications, stored };
+  const navigate = async (path: string) => {
+    let result: Promise<Response> | undefined;
+    handlers.get('fetch')!({
+      request: { url: new URL(path, scope).href, mode: 'navigate', method: 'GET' },
+      respondWith: (response: Promise<Response>) => { result = response; },
+    });
+    return result;
+  };
+  return { dispatch, navigate, installedUrls, deletedCaches, openedWindows, notifications, stored };
 }
 
 test('PWA installs its scoped manifest and only removes caches owned by that deployment', async () => {
   const worker = createWorker('https://example.test/apps/chat/');
   await worker.dispatch('install');
-  assert.deepEqual(worker.installedUrls, ['https://example.test/apps/chat/manifest.json']);
+  assert.deepEqual(worker.installedUrls, ['https://example.test/apps/chat/manifest.json', 'https://example.test/apps/chat/recovery.html']);
   await worker.dispatch('activate');
   assert.deepEqual(worker.deletedCaches, ['cloudcli-%2Fapps%2Fchat%2F-v2']);
 });
@@ -59,6 +67,23 @@ test('PWA leaves other deployments and API requests outside its fetch handler', 
     assert.equal(await worker.dispatch('fetch', { request: new Request(url) }), false);
   }
   assert.equal(await worker.dispatch('fetch', { request: new Request('https://example.test/apps/chat/assets/main.js') }), true);
+});
+
+test('failed document navigations keep the status and use only the public recovery page', async () => {
+  const scope = 'https://example.test/app/';
+  for (const status of [0, 502, 503, 504]) {
+    const worker = createWorker(scope, [], [], new Map(), async () => {
+      if (!status) throw new TypeError('offline');
+      return new Response('<html>proxy failure</html>', { status });
+    });
+    worker.stored.set(scope + 'recovery.html', new Response('<main>Recovery</main>'));
+    const page = await worker.navigate('session/private');
+    assert.equal(page?.status, status || 503);
+    assert.equal(page?.headers.get('cache-control'), 'no-store');
+    assert.equal(await page?.text(), '<main>Recovery</main>');
+    assert.equal(await worker.navigate('api/assets/files/file'), undefined);
+    assert.deepEqual([...worker.stored.keys()], [scope + 'recovery.html']);
+  }
 });
 
 test('notification assets and newly opened session windows stay inside the deployment', async () => {

@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type { TFunction } from 'i18next';
 import { beforeEach, test, vi } from 'vitest';
 
+import { i18n } from '@/modules/i18n';
 import SidebarProjectSessions from '@/modules/sidebar/SidebarProjectSessions';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
 import type SessionOptionsComponent from '@/modules/sidebar/SessionOptions';
@@ -99,7 +100,7 @@ test.each([root, leaf])('the mobile fork tree archives $id without selecting or 
   const onSessionSelect = vi.fn();
   render(<SidebarProjectSessions {...props({
     sessions: [{ ...leaf, forkAncestors: [child, root] }],
-    onArchiveSession, onDeleteSession, onSessionSelect,
+    t: i18n.getFixedT('en', 'sidebar'), onArchiveSession, onDeleteSession, onSessionSelect,
   })} />);
 
   await act(async () => {

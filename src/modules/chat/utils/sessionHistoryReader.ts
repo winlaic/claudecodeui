@@ -1,4 +1,4 @@
-import { api, ApiRequestError } from '@/shared/api';
+import { api, readApiJson } from '@/shared/api';
 import type { NormalizedMessage, SessionMessagesRequestOptions, SessionHistoryPage, SessionSlot, LatestHistoryRefreshResult, CanRequestHistory } from '@/shared/types';
 import { olderPagePrecedesCachedHistory, isOlderHistoryVersion, retainHistoryRevisionMessages } from '@/shared/utils';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
@@ -16,9 +16,13 @@ export async function requestSessionHistoryPage(
   const response = await api.providers.sessionMessages(sessionId, options, {
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS)]) : AbortSignal.timeout(SESSION_HISTORY_REQUEST_TIMEOUT_MS),
   });
-  const body = await response.json();
-  if (!response.ok) throw new ApiRequestError(body?.error?.message ?? body?.message ?? `HTTP ${response.status}`, { status: response.status, code: body?.error?.code ?? body?.code ?? body?.details?.code });
-  const data = body?.data ?? body;
+  type HistoryPayload = Partial<SessionHistoryPage> & {
+    sideQuestions?: SessionHistoryPage['interactions']['sideQuestions'];
+    asyncQuestions?: SessionHistoryPage['interactions']['asyncQuestions'];
+    questionThreadId?: string;
+  };
+  const body = await readApiJson<HistoryPayload & { data?: HistoryPayload }>(response);
+  const data = body.data ?? body;
   const messages: NormalizedMessage[] = Array.isArray(data.messages) ? data.messages : [];
 
   // The server sends the session's whole side-question list on every page

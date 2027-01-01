@@ -11,6 +11,7 @@ import { useTaskMaster, useTasksSettings } from '@/modules/task-master';
 import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
 import type { SessionExportTarget, SessionSearchTarget, LLMProvider, LoadingProgress, MCPServerStatus, Project, ProjectRegistrationOutcome, ProjectSession, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { Toast } from '@/shared/ui';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { useToast } from '@/shared/hooks/useToast';
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 import SidebarModals from '@/modules/sidebar/SidebarModals';
@@ -33,6 +34,7 @@ type SidebarProps = {
   // when the delete flow completes.
   onProjectDelete?: (projectId: string) => void;
   isLoading: boolean;
+  projectsError?: Error | null;
   loadingProgress: LoadingProgress | null;
   onRefresh: () => Promise<void> | void;
   onShowSettings: () => void;
@@ -62,6 +64,7 @@ function Sidebar({
   onLoadMoreSessions,
   onProjectDelete,
   isLoading,
+  projectsError,
   loadingProgress,
   onRefresh,
   onShowSettings,
@@ -92,6 +95,10 @@ function Sidebar({
 
   const {
     isProjectExpanded,
+    archiveError,
+    reloadArchive,
+    operationError,
+    dismissOperationError,
     activeRename,
     showNewProject,
     initialSessionsLoaded,
@@ -293,6 +300,11 @@ function Sidebar({
       />
 
         <SidebarContent
+          operationNotice={operationError && <FailureNotice compact title={operationError.title}
+            details={operationError.details} onDismiss={dismissOperationError} />}
+          projectsError={projectsError}
+          archiveError={archiveError}
+          onRetryArchive={reloadArchive}
           createdProjectId={createdProjectId}
           presentationRevision={presentationRevision}
             isPWA={isPWA}

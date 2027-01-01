@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "暫時無法開啟檔案",
+    "retry": "重新讀取",
+    "saveFailed": "無法確認儲存結果，已保留編輯內容",
+    "retrySave": "重新儲存",
+    "treeFailed": "暫時無法載入檔案清單",
+    "treeStale": "重新整理失敗，正在顯示上次載入的檔案清單"
+  },
   "toolbar": {
     "changes": "個變更",
     "previousChange": "上一個變更",
@@ -31,10 +39,18 @@
   },
   "binaryFile": {
     "title": "二進位檔案",
-    "message": "檔案「{{fileName}}」無法在文字編輯器中顯示，因為它是二進位檔案。"
+    "message": "檔案「{{fileName}}」無法在文字編輯器中顯示，因為它是二進位檔案。",
+    "download": "下載原始檔案",
+    "downloading": "下載中…",
+    "downloadFailed": "無法下載檔案，請重試。"
   },
   "unsavedChanges": {
     "confirmClose": "您有未儲存的變更。關閉此檔案並放棄這些變更？",
     "indicator": "未儲存的變更"
+  },
+  "filePreview": {
+    "loading": "正在載入預覽…",
+    "error": "無法顯示此檔案。",
+    "openInNewTab": "在新分頁中開啟"
   }
 }

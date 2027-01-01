@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, readApiJson } from '@/shared/api';
 import type { ScheduledMessage, ServerEvent } from '@/shared/types';
 
 /**
@@ -21,6 +21,13 @@ export function useScheduledMessages(
   sessionId: string | null,
   subscribe?: (listener: (event: ServerEvent) => void) => () => void,
 ) {
+  // Mutations with no receipt can have succeeded. Preserve the draft and offer a read-only refresh.
+  const [failure, setFailure] = useState<{ action: 'load' | 'create' | 'cancel'; details: unknown } | null>(null);
+  const dismissFailure = useCallback(() => setFailure(null), []);
+  // Suppress repeated taps while waiting for a scheduling response.
+  const [busy, setBusy] = useState(false);
+  const pendingSession = useRef<string | null>(null);
+  // Keep the last confirmed list if a subsequent refresh fails.
   const [scheduledMessages, setScheduledMessages] = useState<ScheduledMessage[]>([]);
   // Which session the list on screen belongs to. A fetch that resolves after
   // the user has moved on must not put the old session's banner on the new one.
@@ -33,20 +40,24 @@ export function useScheduledMessages(
   const refresh = useCallback(async () => {
     // No session means nothing to fetch; the render-time reset below already
     // cleared whatever the previous session had on screen.
-    if (!sessionId) {
+    if (!sessionId || activeSessionRef.current !== sessionId) {
       return;
     }
 
     const request = ++latestRequestRef.current;
     try {
       const response = await api.scheduledMessages.list(sessionId);
-      const payload = await response.json();
+      const payload = await readApiJson<{ data: ScheduledMessage[] }>(response);
+      if (!Array.isArray(payload.data)) throw new Error('INVALID_RESPONSE');
       if (activeSessionRef.current !== sessionId || request !== latestRequestRef.current) {
         return;
       }
-      setScheduledMessages(Array.isArray(payload?.data) ? payload.data : []);
+      setScheduledMessages(payload.data);
+      setFailure(null);
     } catch (error) {
-      console.error('Failed to load scheduled messages:', error);
+      if (activeSessionRef.current === sessionId && request === latestRequestRef.current) {
+        setFailure({ action: 'load', details: error });
+      }
     }
   }, [sessionId]);
 
@@ -57,10 +68,13 @@ export function useScheduledMessages(
   if (renderedSessionId !== sessionId) {
     setRenderedSessionId(sessionId);
     setScheduledMessages([]);
+    setFailure(null);
+    setBusy(false);
   }
 
   useEffect(() => {
     activeSessionRef.current = sessionId;
+    pendingSession.current = null;
     void refresh();
   }, [refresh, sessionId]);
 
@@ -81,39 +95,40 @@ export function useScheduledMessages(
     });
   }, [refresh, sessionId, subscribe]);
 
-  const schedule = useCallback(async (input: {
-    content: string;
-    scheduledFor: Date;
-    options?: Record<string, unknown>;
-  }) => {
-    if (!sessionId) return false;
-
+  const mutate = useCallback(async (action: 'create' | 'cancel', request: () => Promise<Response>) => {
+    if (!sessionId || activeSessionRef.current !== sessionId || pendingSession.current === sessionId) return false;
+    pendingSession.current = sessionId;
+    setBusy(true);
     try {
-      const response = await api.scheduledMessages.create({
-        sessionId,
-        content: input.content,
-        scheduledFor: input.scheduledFor.toISOString(),
-        options: input.options,
-      });
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}`);
-      }
+      const response = await request();
+      if (response.status !== 204) await readApiJson(response);
       await refresh();
       return true;
     } catch (error) {
-      console.error('Failed to schedule message:', error);
+      // Reconcile uncertain writes with a read. Never retry the write automatically.
+      await refresh();
+      if (activeSessionRef.current === sessionId) setFailure({ action, details: error });
       return false;
+    } finally {
+      if (pendingSession.current === sessionId) {
+        pendingSession.current = null;
+        setBusy(false);
+      }
     }
   }, [refresh, sessionId]);
 
-  const cancel = useCallback(async (id: string) => {
-    try {
-      await api.scheduledMessages.cancel(id);
-    } catch (error) {
-      console.error('Failed to cancel scheduled message:', error);
-    }
-    await refresh();
-  }, [refresh]);
+  const schedule = useCallback((input: {
+    content: string;
+    scheduledFor: Date;
+    options?: Record<string, unknown>;
+  }) => sessionId ? mutate('create', () => api.scheduledMessages.create({
+    sessionId,
+    content: input.content,
+    scheduledFor: input.scheduledFor.toISOString(),
+    options: input.options,
+  })) : Promise.resolve(false), [mutate, sessionId]);
 
-  return { scheduledMessages, schedule, cancel, refresh };
+  const cancel = useCallback((id: string) => mutate('cancel', () => api.scheduledMessages.cancel(id)), [mutate]);
+
+  return { scheduledMessages, schedule, cancel, refresh, busy, failure, dismissFailure };
 }

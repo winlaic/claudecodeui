@@ -1,4 +1,89 @@
 {
+  "operationError": {
+    "title": "Vorgang nicht abgeschlossen",
+    "dismiss": "Fehlermeldung schließen",
+    "historyFailed": "Unterhaltung konnte nicht zurückgesetzt werden",
+    "historySendFailed": "Verlauf zurückgesetzt, neue Nachricht nicht gesendet",
+    "historyUnconfirmed": "Verlaufsänderung unbestätigt",
+    "fork": "Abzweigung konnte nicht erstellt werden",
+    "metadata": "„{{action}}“ konnte nicht abgeschlossen werden",
+    "migration": "Verlauf konnte nicht übertragen werden",
+    "queue": "Warteschlange konnte nicht geändert werden",
+    "unconfirmed": "Ergebnis unbestätigt. Prüfe es vor einem erneuten Versuch.",
+    "unknown": "Vorgang fehlgeschlagen. Prüfe den Status der Unterhaltung.",
+    "nativeRun": "„{{action}}“ konnte nicht abgeschlossen werden"
+  },
+  "historyOperation": {
+    "reconcile": "Ergebnis prüfen",
+    "restoreDraft": "Entwurf wiederherstellen",
+    "restoreQueued": "Nachricht {{count}} aus Warteschlange wiederherstellen",
+    "cancelUnsubmitted": "Nicht gesendete Änderung abbrechen"
+  },
+  "nativeQueue": {
+    "retry": "Ergebnis prüfen"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Umbenennen",
+      "archive": "Archivieren",
+      "restore": "Wiederherstellen",
+      "settings": "Unterhaltungseinstellungen",
+      "delete": "Endgültig löschen"
+    }
+  },
+  "nativeCommands": {
+    "review": "Überprüfung",
+    "compact": "Kontext verdichten",
+    "openSession": "Unterhaltung öffnen"
+  },
+  "submissionQueue": {
+    "unknown": "Übermittlung unbestätigt",
+    "failed": "Übermittlung fehlgeschlagen",
+    "retry": "Erneut senden",
+    "withdraw": "Zurück ins Eingabefeld",
+    "discard": "Aus Warteschlange entfernen",
+    "failureActions": "Optionen für fehlgeschlagene Nachricht",
+    "checkReceipt": "Empfang prüfen",
+    "sessionInUse": "Unterhaltung in Verwendung",
+    "writerOccupied": "Ein anderer Codex-Prozess verwendet diese Unterhaltung."
+  },
+  "voice": {
+    "input": "Spracheingabe",
+    "stopRecording": "Aufnahme beenden",
+    "transcribing": "Transkription läuft…"
+  },
+  "failure": {
+    "agent": "Fehler beim Ausführen des Agenten",
+    "upload": "Upload fehlgeschlagen. Nachricht nicht gesendet.",
+    "retryUpload": "Erneut hochladen und senden",
+    "newChat": "Unterhaltung konnte nicht gestartet werden. Der Entwurf bleibt erhalten.",
+    "voice": {
+      "short": "Aufnahme zu kurz. Bitte etwas länger sprechen.",
+      "silent": "Keine Sprache erkannt. Bitte erneut aufnehmen.",
+      "transcription": "Transkription fehlgeschlagen. Bitte erneut aufnehmen.",
+      "permission": "Erlaube in den Website-Einstellungen den Mikrofonzugriff und versuche es erneut.",
+      "missing": "Kein Mikrofon gefunden. Überprüfe das Eingabegerät.",
+      "recording": "Aufnahme nicht möglich. Überprüfe das Mikrofon."
+    },
+    "schedule": {
+      "load": "Geplante Nachrichten konnten nicht aktualisiert werden",
+      "create": "Planung unbestätigt. Prüfe vor einem erneuten Versuch die Liste.",
+      "cancel": "Stornierung unbestätigt. Die Nachricht wird möglicherweise noch gesendet.",
+      "check": "Zeitplan prüfen",
+      "failed": "Geplante Nachricht nicht gesendet"
+    }
+  },
+  "toolStatus": {
+    "running": "Läuft",
+    "completed": "Abgeschlossen",
+    "error": "Fehler",
+    "denied": "Abgelehnt",
+    "cancelled": "Abgebrochen",
+    "timedOut": "Freigabefrist abgelaufen",
+    "disallowed": "In Einstellungen deaktiviert",
+    "lines_one": "{{count}} Zeile",
+    "lines_other": "{{count}} Zeilen"
+  },
   "codeBlock": {
     "copy": "Kopieren",
     "copied": "Kopiert",
@@ -174,7 +259,9 @@
     },
     "loading": {
       "olderMessages": "Ältere Nachrichten werden geladen...",
-      "sessionMessages": "Sitzungsnachrichten werden geladen..."
+      "sessionMessages": "Sitzungsnachrichten werden geladen...",
+      "failed": "Unterhaltung konnte nicht geladen werden",
+      "retry": "Erneut laden"
     },
     "messages": {
       "showingOf": "{{shown}} von {{total}} Nachrichten werden angezeigt",

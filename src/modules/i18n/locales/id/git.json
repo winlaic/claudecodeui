@@ -44,7 +44,11 @@
     "noRepoTitle": "Bukan repositori Git",
     "noRepoDescription": "Proyek ini belum menjadi repositori Git. Inisialisasikan repositori untuk mulai melacak perubahan dan menggunakan fitur kontrol sumber.",
     "initializing": "Menginisialisasi repositori...",
-    "runGitInit": "Jalankan git init"
+    "runGitInit": "Jalankan git init",
+    "statusFailed": "Gagal membaca status repositori",
+    "retry": "Perbarui status",
+    "operationFailed": "Operasi Git gagal",
+    "initFailed": "Gagal menginisialisasi repositori"
   },
   "header": {
     "confirmPull_one": "Pull {{count}} commit dari {{remote}}?",

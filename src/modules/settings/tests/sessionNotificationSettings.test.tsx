@@ -52,9 +52,39 @@ test('background reception is a child of the system switch and disabling the mas
   expect(change).toHaveBeenCalledWith({ ...value, channels: { ...value.channels, browser: false, webPush: false } });
 });
 
-test('a subscription failure remains visible and never makes the background switch active', () => {
-  vi.stubGlobal('isSecureContext', true); vi.stubGlobal('Notification', { permission: 'granted' });
-  render(<SessionNotificationSettings preferences={{ ...preferences, channels: { ...preferences.channels, browser: true } }} onChange={vi.fn()} push={{ permission: 'granted', subscribed: false, loading: false, error: 'Server refused subscription', onEnable: vi.fn(), onDisable: vi.fn() }} />);
-  expect(screen.getByRole('alert').textContent).toContain('Server refused subscription');
-  expect(screen.getByRole('switch', { name: 'background' }).getAttribute('aria-checked')).toBe('false');
+test.each(['enable', 'disable'] as const)('a failure to %s background notifications retries the same action only', action => {
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('Notification', { permission: 'granted' });
+  const onEnable = vi.fn(); const onDisable = vi.fn();
+  const subscribed = action === 'disable';
+  const value = { ...preferences, channels: { ...preferences.channels, browser: true, webPush: subscribed } };
+  render(<SessionNotificationSettings preferences={value} onChange={vi.fn()} push={{
+    permission: 'granted', subscribed, loading: false, error: { action, details: 'Server refused subscription' }, onEnable, onDisable,
+  }} />);
+  expect(screen.getByRole('alert').textContent).toContain(subscribed ? 'disableFailed' : 'backgroundFailed');
+  expect(screen.getByText('Server refused subscription').closest('details')?.open).toBe(false);
+  expect(screen.getByRole('switch', { name: 'background' }).getAttribute('aria-checked')).toBe(String(subscribed));
+  fireEvent.click(screen.getByRole('button', { name: 'retry' }));
+  expect(onEnable).toHaveBeenCalledTimes(subscribed ? 0 : 1);
+  expect(onDisable).toHaveBeenCalledTimes(subscribed ? 1 : 0);
+});
+
+test('a permission prompt failure can be retried without changing the preference first', async () => {
+  vi.stubGlobal('isSecureContext', true);
+  const requestPermission = vi.fn().mockRejectedValueOnce(new Error('Prompt failed')).mockResolvedValueOnce('granted');
+  vi.stubGlobal('Notification', { permission: 'default', requestPermission });
+  const change = vi.fn();
+  render(<SessionNotificationSettings preferences={preferences} onChange={change} />);
+  await act(async () => { fireEvent.click(screen.getByRole('switch', { name: 'system' })); });
+  expect(change).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert').textContent).toContain('permissionFailed');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'retry' })); });
+  expect(change).toHaveBeenCalledWith({ ...preferences, channels: { ...preferences.channels, browser: true } });
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('desktop settings do not advertise unavailable browser permissions', () => {
+  vi.stubGlobal('isSecureContext', false);
+  render(<SessionNotificationSettings preferences={preferences} onChange={vi.fn()} isDesktop />);
+  expect(screen.queryByText('unsupported')).toBeNull();
 });

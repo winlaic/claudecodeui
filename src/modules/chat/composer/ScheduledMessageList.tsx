@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Clock, X } from 'lucide-react';
 
+import { FailureDetails } from '@/shared/ui/FailureNotice';
 import type { ScheduledMessage } from '@/shared/types';
 
 type ScheduledMessageListProps = {
   scheduledMessages: ScheduledMessage[];
+  busy?: boolean;
   onCancel: (id: string) => void;
 };
 
@@ -16,7 +18,7 @@ type ScheduledMessageListProps = {
  * user needs to know about, and the server records why. Dismissing one goes
  * through the same cancel endpoint, so it stays gone across reloads.
  */
-export function ScheduledMessageList({ scheduledMessages, onCancel }: ScheduledMessageListProps) {
+export function ScheduledMessageList({ scheduledMessages, onCancel, busy }: ScheduledMessageListProps) {
   const { t } = useTranslation('chat');
   const visible = scheduledMessages.filter(
     (message) => message.status === 'pending' || message.status === 'failed',
@@ -48,13 +50,15 @@ export function ScheduledMessageList({ scheduledMessages, onCancel }: ScheduledM
             <div className="min-w-0 flex-1">
               <p className="text-[11px] text-muted-foreground">
                 {isFailed
-                  ? t('schedule.failed', { reason: message.failureReason ?? '' })
+                  ? t('failure.schedule.failed')
                   : t('schedule.pending', { when: new Date(message.scheduledFor).toLocaleString() })}
               </p>
               <p className="mt-0.5 truncate text-foreground">{message.content}</p>
+              {isFailed && message.failureReason && <FailureDetails details={message.failureReason} />}
             </div>
             <button
               type="button"
+              disabled={busy}
               onClick={() => onCancel(message.id)}
               title={isFailed ? t('schedule.dismiss') : t('schedule.cancel')}
               aria-label={isFailed ? t('schedule.dismiss') : t('schedule.cancel')}

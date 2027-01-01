@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { api, readApiJson } from '@/shared/api';
 import type { CodeEditorFile } from '@/shared/types';
@@ -11,13 +11,7 @@ type UseCodeEditorDocumentParams = {
   projectPath?: string;
 };
 
-const getErrorMessage = (error: unknown) => {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
-};
+type DocumentLoad = { status: 'loading' } | { status: 'failed'; error: Error } | { status: 'ready'; generation: number };
 
 // CodeMirror reports its document with LF line endings whatever the file used,
 // so a CRLF file would look edited from the first keystroke (and stay "edited"
@@ -30,10 +24,16 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
   // compared against it to tell whether closing or switching files would
   // discard edits; nothing else in the app knows that baseline.
   const [savedContent, setSavedContent] = useState('');
-  const [loading, setLoading] = useState(true);
+  // Only a completed read of this generation can authorize a save or a text download.
+  const [load, setLoad] = useState<DocumentLoad>({ status: 'loading' });
+  // Retry the same path without closing the editor or changing the selected file.
+  const [attempt, setAttempt] = useState(0);
+  const loading = load.status === 'loading';
+  const loadError = load.status === 'failed' ? load.error : null;
+  const loadedGeneration = load.status === 'ready' ? load.generation : null;
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<Error | null>(null);
   const [isBinary, setIsBinary] = useState(false);
   // Some binaries (images, PDFs, audio, video) can be rendered natively, so the
   // editor shows an inline preview instead of the generic binary placeholder.
@@ -51,85 +51,61 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
   // on the new one's buffer, baseline or save state.
   const loadGenerationRef = useRef(0);
 
-  useEffect(() => {
-    const loadGeneration = ++loadGenerationRef.current;
-    const isStaleLoad = () => loadGenerationRef.current !== loadGeneration;
-
-    // Every load path resets the saved baseline together with the buffer, so a
-    // freshly opened file (or an error placeholder) never counts as dirty.
-    const applyLoadedContent = (text: string) => {
+  // Invalidate old keyboard and toolbar actions before painting a new file.
+  useLayoutEffect(() => {
+    const generation = ++loadGenerationRef.current;
+    const applyLoadedContent = (text: string, binary = false) => {
+      if (loadGenerationRef.current !== generation) return;
       setContent(text);
       setSavedContent(text);
+      setIsBinary(binary);
+      setLoad({ status: 'ready', generation });
     };
 
     const loadFileContent = async () => {
+      setSaving(false);
+      setSaveSuccess(false);
+      setSaveError(null);
       try {
-        setLoading(true);
-        setIsBinary(false);
-        // Any save still in flight or failed belongs to the previous file.
-        setSaving(false);
-        setSaveError(null);
-
-        // Natively previewable media (image/pdf/audio/video) is rendered by
-        // CodeEditorMediaPreview, so there is nothing to read as text here.
-        // Clear any buffer left over from a previously opened text file so a
-        // stray save can't write stale content over the binary file.
-        if (getPreviewKind(file.name)) {
-          applyLoadedContent('');
-          setLoading(false);
+        if (previewKind || isBinaryFile(fileName)) {
+          applyLoadedContent('', !previewKind);
           return;
         }
-
-        // Check if file is binary by extension
-        if (isBinaryFile(file.name)) {
-          applyLoadedContent('');
-          setIsBinary(true);
-          setLoading(false);
-          return;
-        }
-
-        // Diff payload may already include full old/new snapshots, so avoid disk read.
-        if (file.diffInfo && fileDiffNewString !== undefined && fileDiffOldString !== undefined) {
+        if (typeof fileDiffNewString === 'string' && typeof fileDiffOldString === 'string') {
           applyLoadedContent(fileDiffNewString);
-          setLoading(false);
           return;
         }
-
-        if (!fileProjectId) {
-          throw new Error('Missing project identifier');
-        }
+        setLoad({ status: 'loading' });
+        setContent('');
+        setSavedContent('');
+        setIsBinary(false);
+        if (!fileProjectId) throw new Error('Missing project identifier');
 
         const response = await api.readFile(fileProjectId, filePath);
-        // Read through readApiJson so the API's own explanation reaches the
-        // pane — a directory, a path outside the project root, a missing file.
-        // The bare status showed all of those as an opaque "403 Forbidden".
-        const data = await readApiJson<{ content: string; isBinary?: boolean }>(response);
-        if (isStaleLoad()) {
-          return;
+        const data = await readApiJson<{ content?: unknown; isBinary?: unknown; error?: unknown }>(response);
+        if (data.isBinary === true) {
+          applyLoadedContent('', true);
+        } else if (!data.error && typeof data.content === 'string' && (data.isBinary === undefined || data.isBinary === false)) {
+          applyLoadedContent(data.content);
+        } else {
+          throw new Error('INVALID_RESPONSE');
         }
-        setIsBinary(Boolean(data.isBinary));
-        applyLoadedContent(data.isBinary ? '' : data.content);
       } catch (error) {
-        if (isStaleLoad()) {
-          return;
-        }
-        const message = getErrorMessage(error);
-        console.error('Error loading file:', error);
-        applyLoadedContent(`// Error loading file: ${message}\n// File: ${fileName}\n// Path: ${filePath}`);
-      } finally {
-        if (!isStaleLoad()) {
-          setLoading(false);
+        if (loadGenerationRef.current === generation) {
+          setLoad({ status: 'failed', error: error instanceof Error ? error : new Error(String(error)) });
         }
       }
     };
 
-    loadFileContent();
-  }, [file.diffInfo, file.name, fileDiffNewString, fileDiffOldString, fileName, filePath, fileProjectId]);
+    void loadFileContent();
+    return () => { loadGenerationRef.current = generation + 1; };
+  }, [attempt, file.diffInfo, fileDiffNewString, fileDiffOldString, fileName, filePath, fileProjectId, previewKind]);
 
+  const canEdit = loadedGeneration !== null && !previewKind && !isBinary;
   const handleSave = useCallback(async () => {
     // Preview-only and binary files have no editable text buffer; never write
     // them back (e.g. via Cmd/Ctrl+S) or we'd corrupt the file on disk.
-    if (loading || previewKind || isBinary || isBinaryFile(fileName)) {
+    if (!canEdit || saving || loadedGeneration !== loadGenerationRef.current) {
       return;
     }
 
@@ -137,6 +113,7 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
     const isStaleSave = () => loadGenerationRef.current !== saveGeneration;
 
     setSaving(true);
+    setSaveSuccess(false);
     setSaveError(null);
 
     try {
@@ -146,19 +123,8 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
 
       const response = await api.saveFile(fileProjectId, filePath, content);
 
-      if (!response.ok) {
-        const contentType = response.headers.get('content-type');
-        if (contentType?.includes('application/json')) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || `Save failed: ${response.status}`);
-        }
-
-        const textError = await response.text();
-        console.error('Non-JSON error response:', textError);
-        throw new Error(`Save failed: ${response.status} ${response.statusText}`);
-      }
-
-      await response.json();
+      const result = await readApiJson<{ error?: unknown }>(response);
+      if (typeof result !== 'object' || Array.isArray(result) || result.error) throw new Error('INVALID_RESPONSE');
 
       // Another file loaded while this write was in flight: it owns the buffer,
       // the baseline and the save state now.
@@ -170,23 +136,22 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
       // request was in flight is still unsaved.
       setSavedContent(content);
       setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 2000);
+      setTimeout(() => { if (!isStaleSave()) setSaveSuccess(false); }, 2000);
     } catch (error) {
-      const message = getErrorMessage(error);
-      console.error('Error saving file:', error);
       if (!isStaleSave()) {
-        setSaveError(message);
+        setSaveError(error instanceof Error ? error : new Error(String(error)));
       }
     } finally {
       if (!isStaleSave()) {
         setSaving(false);
       }
     }
-  }, [content, filePath, fileProjectId, previewKind, fileName, isBinary, loading]);
+  }, [canEdit, content, filePath, fileProjectId, loadedGeneration, saving]);
 
   const handleDownload = useCallback(() => {
+    if (!canEdit || loadedGeneration !== loadGenerationRef.current) return;
     downloadBlob(new Blob([content], { type: 'text/plain' }), file.name);
-  }, [content, file.name]);
+  }, [canEdit, content, file.name, loadedGeneration]);
 
   // Binary files have no text buffer, so the bytes come from the raw content
   // endpoint (the one the Files tab downloads through) rather than `content`.
@@ -208,24 +173,22 @@ export const useCodeEditorDocument = ({ file, projectPath }: UseCodeEditorDocume
   // every keystroke.
   const normalizedSavedContent = useMemo(() => normalizeLineEndings(savedContent), [savedContent]);
 
-  // Preview and binary files have no editable buffer, and while a file loads
-  // the buffer still belongs to the previous one. Memoised so renders that do
-  // not change the buffer (a save's spinner and tick) skip the comparison.
+  // Keep confirmed edits distinct from loading, failed and preview-only files.
   const hasUnsavedChanges = useMemo(
     () => (
-      !loading
-      && !previewKind
-      && !isBinary
+      canEdit
       && content !== savedContent
       && normalizeLineEndings(content) !== normalizedSavedContent
     ),
-    [content, isBinary, loading, normalizedSavedContent, previewKind, savedContent],
+    [canEdit, content, normalizedSavedContent, savedContent],
   );
 
   return {
     content,
     setContent,
     loading,
+    loadError,
+    retryLoad: () => setAttempt(value => value + 1),
     saving,
     saveSuccess,
     saveError,

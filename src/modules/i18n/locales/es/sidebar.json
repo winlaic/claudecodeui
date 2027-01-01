@@ -13,11 +13,12 @@
     "untitledSession": "Sesión sin título",
     "newSession": "Nueva sesión",
     "codexSession": "Sesión de Codex",
-    "fetchingProjects": "Obteniendo tus proyectos y sesiones de Claude",
+    "fetchingProjects": "Cargando proyectos y sesiones",
     "projects": "proyectos",
     "noMatchingProjects": "No hay proyectos que coincidan",
     "tryDifferentSearch": "Prueba con otro término de búsqueda",
-    "runClaudeCli": "Ejecuta Claude CLI en el directorio de un proyecto para empezar"
+    "addProjectHint": "Usa el botón de carpeta de arriba para añadir un proyecto.",
+    "loadFailed": "No se pudieron cargar los proyectos"
   },
   "app": {
     "title": "CloudCLI",
@@ -41,7 +42,17 @@
     "deleteSelected_other": "Eliminar {{count}} sesiones",
     "expandForks": "Expandir bifurcaciones de {{session}}",
     "collapseForks": "Contraer bifurcaciones de {{session}}",
-    "deleteSelected_many": "Eliminar {{count}} sesiones"
+    "deleteSelected_many": "Eliminar {{count}} sesiones",
+    "options": "Opciones de sesión de {{session}}",
+    "archiveSession": "Archivar sesión",
+    "forkSession": "Crear rama de la sesión",
+    "forkHint": "Continuar desde una copia sin modificar la sesión original.",
+    "retryCopy": "Selecciona para reintentar",
+    "copyProviderId": "Copiar ID de sesión de {{provider}}",
+    "loadingProviderId": "Cargando ID de sesión de {{provider}}…",
+    "copiedProviderId": "ID de sesión de {{provider}} copiado",
+    "copyProviderIdFailed": "No se pudo copiar el ID de sesión de {{provider}}",
+    "providerIdUnavailable": "ID de sesión de {{provider}} no disponible"
   },
   "tooltips": {
     "viewEnvironments": "Ver entornos",
@@ -134,7 +145,11 @@
     "forkSessionError": "No se pudo bifurcar esta sesión. Inténtalo de nuevo.",
     "deleteSessionsPartialFailure_one": "No se pudo eliminar {{count}} sesión de {{total}}. Inténtalo de nuevo.",
     "deleteSessionsPartialFailure_other": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo.",
-    "deleteSessionsPartialFailure_many": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo."
+    "deleteSessionsPartialFailure_many": "No se pudieron eliminar {{count}} de {{total}} sesiones. Inténtalo de nuevo.",
+    "showingPrevious": "Se muestran los últimos resultados disponibles.",
+    "renameProjectFailed": "No se pudo cambiar el nombre del proyecto. Inténtalo de nuevo.",
+    "archiveSessionsPartialFailure": "Sesiones sin archivar: {{count}} de {{total}}. Inténtalo de nuevo.",
+    "archiveSessionFailed": "No se pudo archivar la sesión. Inténtalo de nuevo."
   },
   "version": {
     "updateAvailable": "Actualización disponible",
@@ -187,7 +202,10 @@
     "restoreAction": "Restaurar",
     "restoreProject": "Restaurar proyecto",
     "restore": "Restaurar sesión",
-    "deletePermanently": "Eliminar permanentemente"
+    "deletePermanently": "Eliminar permanentemente",
+    "loadFailed": "No se pudo cargar el archivo",
+    "collapseProject": "Contraer {{project}}",
+    "expandProject": "Expandir {{project}}"
   },
   "deleteConfirmation": {
     "deleteProject": "Quitar proyecto",

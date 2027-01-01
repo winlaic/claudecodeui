@@ -1,4 +1,84 @@
 {
+  "operationError": {
+    "title": "작업을 완료하지 못했습니다",
+    "dismiss": "오류 닫기",
+    "historyFailed": "대화를 되돌리지 못했습니다",
+    "historySendFailed": "기록을 되돌렸지만 새 메시지는 전송되지 않았습니다",
+    "historyUnconfirmed": "기록 변경을 확인할 수 없습니다",
+    "fork": "대화를 분기하지 못했습니다",
+    "metadata": "‘{{action}}’ 작업을 완료하지 못했습니다",
+    "migration": "기록을 이전하지 못했습니다",
+    "queue": "대기열을 변경하지 못했습니다",
+    "unconfirmed": "결과가 확인되지 않았습니다. 다시 시도하기 전에 확인하세요.",
+    "unknown": "작업에 실패했습니다. 대화 상태를 확인하세요.",
+    "nativeRun": "‘{{action}}’ 작업을 완료하지 못했습니다"
+  },
+  "historyOperation": {
+    "reconcile": "결과 확인",
+    "restoreDraft": "초안 복원",
+    "restoreQueued": "대기 메시지 {{count}} 복원",
+    "cancelUnsubmitted": "미전송 변경 취소"
+  },
+  "nativeQueue": {
+    "retry": "결과 확인"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "이름 변경",
+      "archive": "보관",
+      "restore": "복원",
+      "settings": "대화 설정",
+      "delete": "영구 삭제"
+    }
+  },
+  "nativeCommands": {
+    "review": "검토",
+    "compact": "컨텍스트 압축",
+    "openSession": "대화 열기"
+  },
+  "submissionQueue": {
+    "unknown": "전송 미확인",
+    "failed": "전송 실패",
+    "retry": "다시 보내기",
+    "withdraw": "입력란으로 되돌리기",
+    "discard": "대기열에서 삭제",
+    "failureActions": "전송 실패 옵션",
+    "checkReceipt": "수신 확인",
+    "sessionInUse": "사용 중인 대화",
+    "writerOccupied": "다른 Codex 프로세스가 이 대화를 사용 중입니다."
+  },
+  "failure": {
+    "agent": "에이전트에서 오류가 발생했습니다",
+    "upload": "첨부 파일을 업로드하지 못해 메시지를 보내지 않았습니다.",
+    "retryUpload": "다시 업로드하고 전송",
+    "newChat": "대화를 시작할 수 없습니다. 초안은 그대로 유지됩니다.",
+    "voice": {
+      "short": "녹음이 너무 짧습니다. 조금 더 길게 말씀해 주세요.",
+      "silent": "음성이 감지되지 않았습니다. 다시 녹음해 주세요.",
+      "transcription": "음성을 텍스트로 변환하지 못했습니다. 다시 녹음해 주세요.",
+      "permission": "사이트 설정에서 마이크 접근을 허용하고 다시 시도해 주세요.",
+      "missing": "마이크를 찾을 수 없습니다. 입력 장치를 확인해 주세요.",
+      "recording": "녹음을 시작할 수 없습니다. 마이크를 확인해 주세요."
+    },
+    "schedule": {
+      "load": "예약 메시지를 새로 고칠 수 없습니다",
+      "create": "예약 여부를 확인할 수 없습니다. 다시 시도하기 전에 목록을 확인해 주세요.",
+      "cancel": "취소 여부를 확인할 수 없습니다. 메시지가 전송될 수도 있습니다.",
+      "check": "예약 확인",
+      "failed": "예약 메시지가 전송되지 않았습니다"
+    }
+  },
+  "toolStatus": {
+    "running": "실행 중",
+    "completed": "완료",
+    "error": "오류",
+    "denied": "거부됨",
+    "cancelled": "취소됨",
+    "timedOut": "승인 시간 초과",
+    "disallowed": "설정에서 비활성화됨",
+    "lines_one": "{{count}}줄",
+    "lines_other": "{{count}}줄"
+  },
   "codeBlock": {
     "copy": "복사",
     "copied": "복사됨",
@@ -198,7 +278,9 @@
     },
     "loading": {
       "olderMessages": "이전 메시지 로딩 중...",
-      "sessionMessages": "세션 메시지 로딩 중..."
+      "sessionMessages": "세션 메시지 로딩 중...",
+      "failed": "대화를 불러올 수 없습니다",
+      "retry": "다시 불러오기"
     },
     "messages": {
       "showingOf": "{{total}}개 중 {{shown}}개 표시",

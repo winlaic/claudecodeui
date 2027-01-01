@@ -165,7 +165,7 @@ function WorkspaceMain({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
           <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
-            <WorkspaceErrorBoundary showDetails>
+            <WorkspaceErrorBoundary showDetails resetKeys={[selectedProject.projectId, routeSessionId, selectedSession?.id]}>
               <ChatInterface
                 isActive={activeTab === 'chat'}
                 selectedProject={selectedProject}

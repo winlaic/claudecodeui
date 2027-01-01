@@ -1112,7 +1112,7 @@ export type TodoItem = {
 };
 
 /** Display state of a tool call — 'running', 'completed', 'error' or 'denied' — used to choose the status badge and styling shown beside it in the transcript. */
-export type ToolStatus = 'running' | 'completed' | 'error' | 'denied';
+export type ToolStatus = 'running' | 'completed' | 'error' | 'denied' | 'cancelled' | 'timedOut' | 'disallowed';
 
 /** Props contract that every interactive permission panel implements, giving the panel the pending request, the name of the agent asking (for its header) and the callback it calls to allow or deny that request; use it when registering a panel in the permission panel registry. */
 export type PermissionPanelProps = {
@@ -1646,6 +1646,12 @@ export type ClaudeSettingsPermissionSource = {
   allow: string[];
   deny: string[];
   ask: string[];
+};
+
+/** Identifies which background notification action the settings UI can safely retry. */
+export type WebPushFailure = {
+  action: 'enable' | 'disable';
+  details: unknown;
 };
 
 /** The user's notification delivery, event and initial tray visibility settings; mirrors the notification preferences API. */

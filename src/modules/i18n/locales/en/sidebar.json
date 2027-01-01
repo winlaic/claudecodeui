@@ -22,11 +22,12 @@
     "untitledSession": "Untitled Session",
     "newSession": "New Session",
     "codexSession": "Codex Session",
-    "fetchingProjects": "Fetching your Claude projects and sessions",
+    "fetchingProjects": "Loading projects and sessions",
     "projects": "projects",
     "noMatchingProjects": "No matching projects",
     "tryDifferentSearch": "Try adjusting your search term",
-    "runClaudeCli": "Run Claude CLI in a project directory to get started"
+    "addProjectHint": "Use the folder button above to add a project.",
+    "loadFailed": "Could not load projects"
   },
   "app": {
     "title": "CloudCLI",
@@ -36,8 +37,8 @@
     "backgroundTasks": "Background",
     "title": "Sessions",
     "newSession": "New Session",
-    "deleteSession": "Delete Session",
-    "renameSession": "Rename Session",
+    "deleteSession": "Delete session",
+    "renameSession": "Rename session",
     "noSessions": "No sessions yet",
     "loadingSessions": "Loading sessions...",
     "unnamed": "Unnamed",
@@ -50,7 +51,17 @@
     "deleteSelected_one": "Delete {{count}} session",
     "deleteSelected_other": "Delete {{count}} sessions",
     "expandForks": "Expand forks of {{session}}",
-    "collapseForks": "Collapse forks of {{session}}"
+    "collapseForks": "Collapse forks of {{session}}",
+    "options": "Session options for {{session}}",
+    "archiveSession": "Archive session",
+    "forkSession": "Fork session",
+    "forkHint": "Continue from a copy without changing the original session.",
+    "retryCopy": "Select to try again",
+    "copyProviderId": "Copy {{provider}} session ID",
+    "loadingProviderId": "Loading {{provider}} session ID…",
+    "copiedProviderId": "{{provider}} session ID copied",
+    "copyProviderIdFailed": "Couldn’t copy {{provider}} session ID",
+    "providerIdUnavailable": "{{provider}} session ID unavailable"
   },
   "tooltips": {
     "viewEnvironments": "View Environments",
@@ -145,7 +156,10 @@
     "restoreSessionError": "Error restoring session. Please try again.",
     "forkSessionError": "Could not fork this session. Please try again.",
     "deleteSessionsPartialFailure_one": "{{count}} session out of {{total}} could not be deleted. Please try again.",
-    "deleteSessionsPartialFailure_other": "{{count}} of {{total}} sessions could not be deleted. Please try again."
+    "deleteSessionsPartialFailure_other": "{{count}} of {{total}} sessions could not be deleted. Please try again.",
+    "showingPrevious": "Showing the last available results.",
+    "renameProjectFailed": "Could not rename the project. Try again.",
+    "archiveSessionsPartialFailure": "Sessions not archived: {{count}} of {{total}}. Try again."
   },
   "version": {
     "updateAvailable": "Update available",
@@ -223,6 +237,7 @@
     "restoreProject": "Restore workspace",
     "restoreAction": "Restore",
     "restore": "Restore session",
-    "deletePermanently": "Delete permanently"
+    "deletePermanently": "Delete permanently",
+    "loadFailed": "Could not load the archive"
   }
 }

@@ -1,115 +1,53 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import { api } from '@/shared/api';
-import type { Project,FileTreeNode } from '@/shared/types';
+import { api, readApiJson } from '@/shared/api';
+import type { FileTreeNode, Project } from '@/shared/types';
 
-type UseFileTreeDataResult = {
+type FileTreeSnapshot = {
+  request: { projectId: string };
   files: FileTreeNode[];
-  loading: boolean;
-  error: string | null;
-  refreshFiles: () => void;
+  error: Error | null;
 };
 
-const DEFAULT_LOAD_ERROR = 'Unable to load the file tree for this project.';
+const EMPTY_TREE: FileTreeNode[] = [];
 
-// The API reports refusals such as FILE_TREE_TOO_LARGE as { error: message }.
-// Surfacing that message tells the user why the tree is missing and what to do
-// about it, instead of leaving them with an unexplained empty tree.
-function readResponseErrorMessage(responseBody: string): string | null {
-  try {
-    const parsedBody = JSON.parse(responseBody) as unknown;
-    const message = typeof parsedBody === 'object' && parsedBody !== null && 'error' in parsedBody
-      ? (parsedBody as { error: unknown }).error
-      : null;
-    return typeof message === 'string' && message.trim() ? message : null;
-  } catch {
-    return null;
-  }
-}
-
-export function useFileTreeData(selectedProject: Project | null): UseFileTreeDataResult {
-  const [files, setFiles] = useState<FileTreeNode[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  const refreshFiles = useCallback(() => {
-    setRefreshKey((prev) => prev + 1);
-  }, []);
+/** FileTree keeps a known-good list visible through refreshes of that project only. */
+export function useFileTreeData(selectedProject: Project | null) {
+  // Keep the last completed request with its result so switching projects cannot leak rows.
+  const [snapshot, setSnapshot] = useState<FileTreeSnapshot | null>(null);
+  // Refresh requests also cover explicit retries and post-mutation reloads.
+  const [revision, setRevision] = useState(0);
+  const refreshFiles = useCallback(() => setRevision(value => value + 1), []);
+  const projectId = selectedProject?.projectId;
+  const request = useMemo(() => projectId ? { projectId, revision } : null, [projectId, revision]);
 
   useEffect(() => {
-    // File-tree requests use the DB projectId; the backend resolves it to the
-    // project's absolute path through the projects table.
-    const projectId = selectedProject?.projectId;
-
-    if (!projectId) {
-      setFiles([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    // Abort previous request
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    abortControllerRef.current = new AbortController();
-
-    // Track mount state so aborted or late responses do not enqueue stale state updates.
-    let isActive = true;
-
+    if (!request) return;
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchFiles = async () => {
-      if (isActive) {
-        setLoading(true);
-        setError(null);
-      }
       try {
-        const response = await api.getFiles(projectId, { signal: abortControllerRef.current!.signal });
-
-        if (!response.ok) {
-          const errorText = await response.text();
-          console.error('File fetch failed:', response.status, errorText);
-          if (isActive) {
-            setFiles([]);
-            setError(readResponseErrorMessage(errorText) ?? DEFAULT_LOAD_ERROR);
-          }
-          return;
-        }
-
-        const data = (await response.json()) as FileTreeNode[];
-        if (isActive) {
-          setFiles(data);
-        }
+        const response = await api.getFiles(request.projectId, { signal });
+        const files = await readApiJson<FileTreeNode[]>(response);
+        if (!Array.isArray(files)) throw new Error('Invalid file list response');
+        if (!signal.aborted) setSnapshot({ request, files, error: null });
       } catch (error) {
-        if ((error as { name?: string }).name === 'AbortError') {
-          return;
-        }
-
-        console.error('Error fetching files:', error);
-        if (isActive) {
-          setFiles([]);
-          setError(DEFAULT_LOAD_ERROR);
-        }
-      } finally {
-        if (isActive) {
-          setLoading(false);
-        }
+        if (signal.aborted) return;
+        setSnapshot(previous => ({
+          request,
+          files: previous?.request.projectId === request.projectId ? previous.files : EMPTY_TREE,
+          error: error instanceof Error ? error : new Error(String(error)),
+        }));
       }
     };
-
     void fetchFiles();
-
-    return () => {
-      isActive = false;
-      abortControllerRef.current?.abort();
-    };
-  }, [selectedProject?.projectId, refreshKey]);
+    return () => controller.abort();
+  }, [request]);
 
   return {
-    files,
-    loading,
-    error,
+    files: snapshot && snapshot.request.projectId === projectId ? snapshot.files : EMPTY_TREE,
+    loading: Boolean(request && request !== snapshot?.request),
+    error: snapshot && snapshot.request === request ? snapshot.error : null,
     refreshFiles,
   };
 }

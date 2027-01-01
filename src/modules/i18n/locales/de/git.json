@@ -1,0 +1,12 @@
+{
+  "errorState": {
+    "noRepoTitle": "Kein Git-Repository",
+    "noRepoDescription": "Dieses Projekt hat noch kein Git-Repository. Initialisiere eins, um Änderungen zu verfolgen.",
+    "initializing": "Repository wird initialisiert…",
+    "runGitInit": "git init ausführen",
+    "statusFailed": "Repository-Status konnte nicht geladen werden",
+    "retry": "Status aktualisieren",
+    "operationFailed": "Git-Vorgang fehlgeschlagen",
+    "initFailed": "Repository konnte nicht initialisiert werden"
+  }
+}

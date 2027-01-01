@@ -109,13 +109,17 @@
       "enable": "启用通知",
       "disable": "关闭通知",
       "enabled": "此桌面应用已启用通知",
-      "unsupported": "此系统不支持桌面通知。"
+      "unsupported": "此系统不支持桌面通知。",
+      "failed": "桌面通知暂不可用"
     },
     "sound": {
       "title": "声音",
       "description": "聊天运行完成时播放短提示音。",
       "enabled": "已启用",
-      "test": "测试声音"
+      "test": "测试声音",
+      "speech": "朗读项目和对话名称",
+      "speechHint": "提示音后，浏览器会读出项目和对话名称，方便你在多段对话同时运行时辨认来源。",
+      "speechSample": "我的项目，修复登录问题"
     },
     "events": {
       "title": "事件类型",
@@ -185,10 +189,10 @@
       "duration": "显示时长",
       "durationDescription": "鼠标悬停时暂停计时。",
       "durationOptions": {
+        "0": "点击后关闭",
         "5": "5 秒",
         "10": "10 秒",
-        "30": "30 秒",
-        "0": "点击后关闭"
+        "30": "30 秒"
       },
       "system": "系统通知",
       "systemDescription": "通过浏览器显示系统通知；点击可打开对应对话。",
@@ -200,11 +204,14 @@
       "close": "关闭通知",
       "background": "页面关闭后继续接收",
       "backgroundDescription": "通过浏览器后台推送接收同样的通知，需要浏览器及服务器能连接推送服务。",
-      "backgroundFailed": "后台接收更新失败：",
+      "backgroundFailed": "未能开启后台推送",
       "stopped": "Agent 已停止",
       "failed": "运行失败",
       "autoExpand": "自动展开通知",
-      "autoExpandDescription": "每次打开页面时展开通知；没有通知时不显示。"
+      "autoExpandDescription": "每次打开页面时展开通知；没有通知时不显示。",
+      "disableFailed": "未能关闭后台推送",
+      "permissionFailed": "无法请求通知权限",
+      "backgroundUnavailable": "此浏览器无法在页面关闭后接收通知。"
     },
     "center": {
       "title": "通知中心",
@@ -217,7 +224,9 @@
       "loadFailed": "暂时无法读取通知。",
       "clearFailed": "通知清除失败，请重试。",
       "retry": "重试"
-    }
+    },
+    "loadFailed": "无法加载通知设置",
+    "saveFailed": "通知设置未保存"
   },
   "appearanceSettings": {
     "composer": {

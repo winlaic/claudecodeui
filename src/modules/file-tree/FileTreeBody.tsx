@@ -1,7 +1,8 @@
 import type { DragEvent, ReactNode, RefObject } from 'react';
-import { AlertTriangle, Folder, Search } from 'lucide-react';
+import { Folder, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import type { FileTreeNode, FileTreeViewMode } from '@/shared/types';
 import FileTreeEmptyState from '@/modules/file-tree/FileTreeEmptyState';
 import FileTreeList from '@/modules/file-tree/FileTreeList';
@@ -9,7 +10,7 @@ import FileTreeList from '@/modules/file-tree/FileTreeList';
 type FileTreeBodyProps = {
   files: FileTreeNode[];
   filteredFiles: FileTreeNode[];
-  error?: string | null;
+  error?: Error | null;
   searchQuery: string;
   viewMode: FileTreeViewMode;
   expandedDirs: Set<string>;
@@ -70,15 +71,14 @@ export default function FileTreeBody({
 }: FileTreeBodyProps) {
   const { t } = useTranslation();
 
+  if (error && files.length === 0) {
+    return <FailureNotice title={t('codeEditor:recovery.treeFailed')} details={error} onRetry={onRefresh} />;
+  }
+
   return (
     <>
-      {error ? (
-        <FileTreeEmptyState
-          icon={AlertTriangle}
-          title={t('fileTree.loadFailed')}
-          description={error}
-        />
-      ) : files.length === 0 ? (
+      {error && <FailureNotice compact title={t('codeEditor:recovery.treeStale')} details={error} onRetry={onRefresh} />}
+      {files.length === 0 ? (
         <FileTreeEmptyState
           icon={Folder}
           title={t('fileTree.noFilesFound')}

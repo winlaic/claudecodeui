@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "Couldn’t open this file",
+    "retry": "Read again",
+    "saveFailed": "Couldn’t confirm the save. Your edits are still here.",
+    "retrySave": "Save again",
+    "treeFailed": "Couldn’t load the file list",
+    "treeStale": "Refresh failed. Showing the previous file list."
+  },
   "toolbar": {
     "changes": "changes",
     "previousChange": "Previous change",

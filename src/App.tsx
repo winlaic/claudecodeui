@@ -1,9 +1,11 @@
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import { I18nextProvider } from 'react-i18next';
+import { BrowserRouter as Router, Route, Routes, useNavigate } from 'react-router-dom';
+import { I18nextProvider, useTranslation } from 'react-i18next';
+import { ErrorBoundary } from 'react-error-boundary';
 
 import { ThemeProvider } from '@/shared/context/ThemeContext';
 import { UiPreferencesProvider } from '@/shared/context/UiPreferencesContext';
 import { LiquidGlassAppearance } from '@/shared/ui/LiquidGlass';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { AuthProvider, ProtectedRoute } from '@/modules/auth';
 import { TaskMasterProvider,TasksSettingsProvider } from '@/modules/task-master';
 import { WebSocketProvider } from '@/shared/context/WebSocketContext';
@@ -106,12 +108,27 @@ function detectRouterBasename() {
   return detectedBasename;
 }
 
+function MissingPage() {
+  const { t } = useTranslation('common');
+  const navigate = useNavigate();
+  return <main className="grid h-dvh place-items-center overflow-auto bg-background">
+    <FailureNotice title={t('failure.pageMissing')} description={t('failure.missingHint')}
+      onRetry={() => navigate('/', { replace: true })} retryLabel={t('failure.home')} />
+  </main>;
+}
+
 /** Rendered by main.tsx; mounts the shared providers, the auth gate and the project workspace routes. */
 export default function App() {
   const routerBasename = detectRouterBasename();
 
   return (
     <I18nextProvider i18n={i18n}>
+      <ErrorBoundary fallbackRender={({ error }) => (
+        <main className="grid h-dvh place-items-center overflow-auto bg-background">
+          <FailureNotice title={i18n.t('failure.module')} description={i18n.t('failure.refreshHint')} details={error}
+            onRetry={() => window.location.reload()} retryLabel={i18n.t('buttons.refresh')} />
+        </main>
+      )}>
       <ThemeProvider>
         <LiquidGlassAppearance />
         <UiPreferencesProvider>
@@ -125,6 +142,7 @@ export default function App() {
                     <Routes>
                       <Route path="/" element={<ProjectWorkspaceRoute />} />
                       <Route path="/session/:sessionId" element={<ProjectWorkspaceRoute />} />
+                      <Route path="*" element={<MissingPage />} />
                     </Routes>
                   </Router>
                 </ProtectedRoute>
@@ -135,6 +153,7 @@ export default function App() {
         </AuthProvider>
         </UiPreferencesProvider>
       </ThemeProvider>
+      </ErrorBoundary>
     </I18nextProvider>
   );
 }

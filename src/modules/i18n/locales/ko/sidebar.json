@@ -19,11 +19,12 @@
     "untitledSession": "제목 없는 세션",
     "newSession": "새 세션",
     "codexSession": "Codex 세션",
-    "fetchingProjects": "Claude 프로젝트와 세션을 가져오는 중",
+    "fetchingProjects": "프로젝트와 세션을 불러오는 중",
     "projects": "프로젝트",
     "noMatchingProjects": "일치하는 프로젝트 없음",
     "tryDifferentSearch": "검색어를 변경해보세요",
-    "runClaudeCli": "프로젝트 디렉토리에서 Claude CLI를 실행하여 시작하세요"
+    "addProjectHint": "위의 폴더 버튼을 눌러 프로젝트를 추가하세요.",
+    "loadFailed": "프로젝트를 불러오지 못했습니다"
   },
   "app": {
     "title": "CloudCLI",
@@ -46,7 +47,17 @@
     "deleteSelected_one": "세션 {{count}}개 삭제",
     "deleteSelected_other": "세션 {{count}}개 삭제",
     "expandForks": "{{session}}의 포크 펼치기",
-    "collapseForks": "{{session}}의 포크 접기"
+    "collapseForks": "{{session}}의 포크 접기",
+    "options": "{{session}} 세션 옵션",
+    "archiveSession": "세션 보관",
+    "forkSession": "세션 분기",
+    "forkHint": "원래 세션을 그대로 두고 복사본에서 계속합니다.",
+    "retryCopy": "선택하여 다시 시도",
+    "copyProviderId": "{{provider}} 세션 ID 복사",
+    "loadingProviderId": "{{provider}} 세션 ID 불러오는 중…",
+    "copiedProviderId": "{{provider}} 세션 ID 복사됨",
+    "copyProviderIdFailed": "{{provider}} 세션 ID 복사 실패",
+    "providerIdUnavailable": "{{provider}} 세션 ID를 불러올 수 없습니다"
   },
   "tooltips": {
     "viewEnvironments": "환경 보기",
@@ -134,7 +145,10 @@
     "deleteSessionsPartialFailure_one": "세션 {{total}}개 중 {{count}}개를 삭제하지 못했습니다. 다시 시도해주세요.",
     "deleteSessionsPartialFailure_other": "세션 {{total}}개 중 {{count}}개를 삭제하지 못했습니다. 다시 시도해주세요.",
     "archiveSessionFailed": "세션을 보관하지 못했습니다. 다시 시도해 주세요.",
-    "archiveSessionError": "세션을 보관하는 중 오류가 발생했습니다. 다시 시도해 주세요."
+    "archiveSessionError": "세션을 보관하는 중 오류가 발생했습니다. 다시 시도해 주세요.",
+    "showingPrevious": "마지막으로 불러온 내용을 표시합니다.",
+    "renameProjectFailed": "프로젝트 이름을 변경하지 못했습니다. 다시 시도해 주세요.",
+    "archiveSessionsPartialFailure": "세션 {{total}}개 중 {{count}}개를 보관하지 못했습니다. 다시 시도해 주세요."
   },
   "version": {
     "updateAvailable": "업데이트 가능",
@@ -211,6 +225,7 @@
     "restoreProject": "작업 공간 복원",
     "restoreAction": "복원",
     "restore": "세션 복원",
-    "deletePermanently": "영구 삭제"
+    "deletePermanently": "영구 삭제",
+    "loadFailed": "보관함을 불러오지 못했습니다"
   }
 }

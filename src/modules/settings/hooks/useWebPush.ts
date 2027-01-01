@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, readApiJson } from '@/shared/api';
+import type { WebPushFailure } from '@/shared/types';
 
 type WebPushState = {
   permission: NotificationPermission | 'unsupported';
   isSubscribed: boolean;
   isLoading: boolean;
-  error: string | null;
+  error: WebPushFailure | null;
   subscribe: () => Promise<boolean>;
   unsubscribe: () => Promise<boolean>;
 };
@@ -29,7 +30,7 @@ export function useWebPush(): WebPushState {
   const [isLoading, setIsLoading] = useState(false);
   const changing = useRef(false);
   // Failures remain visible beside the setting instead of falsely reporting enabled.
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<WebPushFailure | null>(null);
   useEffect(() => {
     let active = true;
     const refresh = () => { if (permission !== 'unsupported') setPermission(Notification.permission); };
@@ -49,21 +50,20 @@ export function useWebPush(): WebPushState {
       const nextPermission = await Notification.requestPermission();
       setPermission(nextPermission);
       if (nextPermission !== 'granted') return false;
-      const keyResponse = await api.settings.push.vapidPublicKey();
-      if (!keyResponse.ok) throw new Error('Could not obtain the push subscription key.');
-      const { publicKey } = await keyResponse.json();
+      const { publicKey } = await readApiJson<{ publicKey: string }>(await api.settings.push.vapidPublicKey());
+      if (!publicKey || typeof publicKey !== 'string') throw new Error('INVALID_RESPONSE');
       const registration = await navigator.serviceWorker.ready;
       const existing = await registration.pushManager.getSubscription();
       const subscription = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(publicKey).buffer as ArrayBuffer });
       if (!existing) newlyCreated = subscription;
       const { endpoint, keys } = subscription.toJSON();
       const response = await api.settings.push.subscribe({ endpoint, keys });
-      if (!response.ok || !(await response.json()).success) throw new Error('The server did not accept the push subscription.');
+      if (!(await readApiJson<{ success: boolean }>(response)).success) throw new Error('INVALID_RESPONSE');
       setIsSubscribed(true);
       return true;
     } catch (failure) {
       if (newlyCreated) await newlyCreated.unsubscribe().catch(() => {});
-      setError(failure instanceof Error ? failure.message : String(failure));
+      setError({ action: 'enable', details: failure });
       return false;
     } finally { changing.current = false; setIsLoading(false); }
   }, [permission]);
@@ -75,12 +75,12 @@ export function useWebPush(): WebPushState {
       const subscription = await registration.pushManager.getSubscription();
       if (subscription) {
         const response = await api.settings.push.unsubscribe(subscription.endpoint);
-        if (!response.ok || !(await response.json()).success) throw new Error('The server did not remove the push subscription.');
-        if (!await subscription.unsubscribe()) throw new Error('The browser did not remove the push subscription.');
+        if (!(await readApiJson<{ success: boolean }>(response)).success) throw new Error('INVALID_RESPONSE');
+        if (!await subscription.unsubscribe()) throw new Error('PUSH_UNSUBSCRIBE_FAILED');
       }
       setIsSubscribed(false);
       return true;
-    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); return false; }
+    } catch (failure) { setError({ action: 'disable', details: failure }); return false; }
     finally { changing.current = false; setIsLoading(false); }
   }, []);
   return { permission, isSubscribed, isLoading, error, subscribe, unsubscribe };

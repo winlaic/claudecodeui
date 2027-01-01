@@ -91,7 +91,7 @@
     "loading": "Memuat CloudCLI",
     "settingUpWorkspace": "Menyiapkan workspace...",
     "chooseProject": "Pilih Proyek",
-    "selectProjectDescription": "Pilih proyek dari sidebar untuk mulai coding dengan Claude. Setiap proyek berisi sesi chat dan riwayat file.",
+    "selectProjectDescription": "Pilih proyek di bilah samping untuk melanjutkan percakapan atau melihat berkas.",
     "tip": "Tips",
     "createProjectMobile": "Ketuk tombol menu di atas untuk mengakses proyek",
     "createProjectDesktop": "Buat proyek baru dengan mengeklik ikon folder di sidebar",
@@ -135,6 +135,42 @@
       "refresh": "Segarkan",
       "menuLabel": "Menu konteks file",
       "loading": "Memuat..."
+    },
+    "recovery": {
+      "rename": "Perubahan nama tidak dapat dikonfirmasi",
+      "create": "Pembuatan tidak dapat dikonfirmasi",
+      "delete": "Penghapusan tidak dapat dikonfirmasi",
+      "download": "File tidak dapat diunduh",
+      "selectProject": "Pilih proyek sebelum mengunggah.",
+      "tooMany": "Unggah hingga {{limit}} file sekaligus.",
+      "tooLarge": "{{name}} melebihi batas ukuran {{size}}."
+    },
+    "uploadToFolder": "Unggah file ke “{{folder}}”",
+    "dropToUploadTo": "Letakkan file untuk mengunggah ke “{{folder}}”",
+    "dropToUpload": "Letakkan file untuk mengunggah",
+    "uploadFiles": "Unggah file (maks. {{size}} per file)",
+    "delete": {
+      "folderWarning": "Folder ini dan seluruh isinya akan dihapus secara permanen.",
+      "fileWarning": "File ini akan dihapus secara permanen."
+    },
+    "uploadingFiles": "Mengunggah file",
+    "uploadComplete": "Unggahan selesai",
+    "uploadFailed": "Unggahan gagal",
+    "validation": {
+      "emptyName": "Nama file tidak boleh kosong.",
+      "invalidChars": "Nama file berisi karakter yang tidak valid.",
+      "reserved": "Nama file ini dicadangkan oleh sistem.",
+      "dotsOnly": "Nama file tidak boleh hanya berisi titik."
+    },
+    "toast": {
+      "renamed": "Nama berhasil diubah",
+      "folderDeleted": "Folder dihapus",
+      "fileDeleted": "File dihapus",
+      "fileCreated": "File dibuat",
+      "folderCreated": "Folder dibuat",
+      "pathCopied": "Jalur disalin ke papan klip",
+      "copyFailed": "Gagal menyalin jalur",
+      "folderDownloaded": "Folder diunduh sebagai ZIP"
     }
   },
   "projectWizard": {
@@ -351,5 +387,28 @@
     "closeLoginModal": "Tutup modal login",
     "pluginLoadFailed": "Plugin gagal dimuat: {{error}}"
   },
-  "cancel": "Batal"
+  "cancel": "Batal",
+  "failure": {
+    "details": "Detail kesalahan",
+    "copy": "Salin detail",
+    "copied": "Disalin",
+    "copyFailed": "Pilih teks untuk menyalinnya.",
+    "timeout": "Server terlalu lama merespons.",
+    "rateLimit": "Terlalu banyak permintaan. Coba lagi nanti.",
+    "service": "Layanan sementara tidak tersedia. Coba lagi nanti.",
+    "network": "Periksa koneksi lalu coba lagi.",
+    "invalidResponse": "Respons server tidak dapat dibaca.",
+    "pageMissing": "Halaman tidak ditemukan",
+    "missingHint": "Tautan mungkin tidak lengkap atau sudah kedaluwarsa.",
+    "home": "Kembali ke ruang kerja",
+    "module": "Tampilan tidak dapat dimuat",
+    "refreshHint": "Segarkan halaman untuk memuat versi terbaru.",
+    "render": "Percakapan tidak dapat ditampilkan",
+    "renderHint": "Memuat ulang tidak akan mengirim ulang pesan.",
+    "offline": "Anda sedang offline",
+    "onlineHint": "Kami akan mencoba lagi saat Anda kembali online.",
+    "unreachable": "Tidak dapat terhubung ke CloudCLI",
+    "assets": "Aplikasi gagal dimulai",
+    "reconnect": "Hubungkan kembali"
+  }
 }

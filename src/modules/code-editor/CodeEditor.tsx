@@ -1,11 +1,14 @@
 import { EditorView } from '@codemirror/view';
 import { unifiedMergeView } from '@codemirror/merge';
 import type { Extension } from '@codemirror/state';
+import { Button } from 'glisse';
+import { X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePaletteOps } from '@/modules/command-palette';
 import { useTheme } from '@/shared/context/ThemeContext';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import { useCodeEditorDocument } from '@/modules/code-editor/hooks/useCodeEditorDocument';
 import { useCodeEditorSettings } from '@/modules/code-editor/hooks/useCodeEditorSettings';
 import { useEditorKeyboardShortcuts } from '@/modules/code-editor/hooks/useEditorKeyboardShortcuts';
@@ -64,6 +67,8 @@ export default function CodeEditor({
     content,
     setContent,
     loading,
+    loadError,
+    retryLoad,
     saving,
     saveSuccess,
     saveError,
@@ -295,6 +300,25 @@ export default function CodeEditor({
       isFullscreen ? ' md:w-full md:h-full md:rounded-none' : ' md:w-full md:max-w-6xl md:h-[80vh] md:max-h-[80vh]'
     }`;
 
+  if (loadError) {
+    // Keep the filename and close action, without mounting an editor or its save/download controls.
+    return (
+      <div className={outerContainerClassName}>
+        <div className={innerContainerClassName}>
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-3 py-2">
+            <h3 className="truncate text-sm font-medium" title={file.path}>{file.name}</h3>
+            <Button aria-label={t('actions.close')} icon={<X />} onClick={requestClose} />
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+            <div className="my-auto">
+              <FailureNotice title={t('recovery.loadFailed')} details={loadError} onRetry={retryLoad} retryLabel={t('recovery.retry')} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <>
       <style>{getEditorStyles(isDarkMode)}</style>
@@ -337,8 +361,9 @@ export default function CodeEditor({
           />
 
           {saveError && (
-            <div className="border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-300">
-              {saveError}
+            <div className="max-h-[40%] overflow-auto border-b border-border">
+              <FailureNotice compact title={t('recovery.saveFailed')} details={saveError}
+                onRetry={handleSave} retryLabel={t('recovery.retrySave')} />
             </div>
           )}
 

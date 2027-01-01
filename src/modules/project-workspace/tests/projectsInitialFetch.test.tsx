@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 
 import { StrictMode } from 'react';
 import type { ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import type { Project } from '@/shared/types';
@@ -101,4 +101,24 @@ test('an explicit refresh still reaches the server after the mount fetch', async
   await result.current.refreshProjectsSilently();
 
   assert.equal(projectsResponse.mock.calls.length, 2);
+});
+
+test('a gateway error cannot masquerade as an empty project list or discard loaded sessions', async () => {
+  projectsResponse.mockResolvedValueOnce(new Response('<html>Bad gateway</html>', { status: 502 }));
+  const { result } = await renderProjectsState();
+  await waitFor(() => assert.equal(result.current.isLoadingProjects, false));
+  assert.match(String(result.current.projectsError), /502/);
+  assert.equal(result.current.sidebarSharedProps.projectsError, result.current.projectsError);
+  await act(async () => result.current.handleSidebarRefresh());
+  assert.equal(result.current.projectsError, null);
+  const loaded = result.current.projects;
+
+  projectsResponse.mockResolvedValueOnce(Response.json({ error: 'unavailable' }, { status: 503 }));
+  await act(async () => result.current.refreshProjectsSilently());
+  assert.equal(result.current.projects, loaded);
+  assert.match(String(result.current.projectsError), /503/);
+  projectsResponse.mockResolvedValueOnce(Response.json([]));
+  await act(async () => result.current.handleSidebarRefresh());
+  assert.equal(result.current.projectsError, null);
+  assert.deepEqual(result.current.projects, []);
 });

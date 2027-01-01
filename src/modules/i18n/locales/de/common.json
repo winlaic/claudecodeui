@@ -91,7 +91,7 @@
     "loading": "CloudCLI wird geladen",
     "settingUpWorkspace": "Arbeitsbereich wird eingerichtet...",
     "chooseProject": "Projekt auswählen",
-    "selectProjectDescription": "Wähl ein Projekt aus der Seitenleiste, um mit Claude zu programmieren. Jedes Projekt enthält deine Chat-Sitzungen und den Dateiverlauf.",
+    "selectProjectDescription": "Wähle ein Projekt in der Seitenleiste aus, um eine Unterhaltung fortzusetzen oder Dateien anzusehen.",
     "tip": "Tipp",
     "createProjectMobile": "Tipp oben auf die Menüschaltfläche, um auf Projekte zuzugreifen",
     "createProjectDesktop": "Erstell ein neues Projekt, indem du auf das Ordnersymbol in der Seitenleiste klickst",
@@ -134,6 +134,42 @@
       "refresh": "Aktualisieren",
       "menuLabel": "Datei-Kontextmenü",
       "loading": "Lädt..."
+    },
+    "recovery": {
+      "rename": "Umbenennen konnte nicht bestätigt werden",
+      "create": "Erstellen konnte nicht bestätigt werden",
+      "delete": "Löschen konnte nicht bestätigt werden",
+      "download": "Datei konnte nicht heruntergeladen werden",
+      "selectProject": "Wähle vor dem Hochladen ein Projekt aus.",
+      "tooMany": "Lade höchstens {{limit}} Dateien gleichzeitig hoch.",
+      "tooLarge": "{{name}} überschreitet die Größenbeschränkung von {{size}}."
+    },
+    "uploadToFolder": "Dateien in „{{folder}}“ hochladen",
+    "dropToUploadTo": "Dateien hier ablegen, um sie in „{{folder}}“ hochzuladen",
+    "dropToUpload": "Dateien zum Hochladen hier ablegen",
+    "uploadFiles": "Dateien hochladen (jeweils max. {{size}})",
+    "delete": {
+      "folderWarning": "Dieser Ordner und sein gesamter Inhalt werden endgültig gelöscht.",
+      "fileWarning": "Diese Datei wird endgültig gelöscht."
+    },
+    "uploadingFiles": "Dateien werden hochgeladen",
+    "uploadComplete": "Hochladen abgeschlossen",
+    "uploadFailed": "Hochladen fehlgeschlagen",
+    "validation": {
+      "emptyName": "Der Dateiname darf nicht leer sein.",
+      "invalidChars": "Der Dateiname enthält ungültige Zeichen.",
+      "reserved": "Dieser Dateiname ist reserviert.",
+      "dotsOnly": "Der Dateiname darf nicht nur aus Punkten bestehen."
+    },
+    "toast": {
+      "renamed": "Erfolgreich umbenannt",
+      "folderDeleted": "Ordner gelöscht",
+      "fileDeleted": "Datei gelöscht",
+      "fileCreated": "Datei erstellt",
+      "folderCreated": "Ordner erstellt",
+      "pathCopied": "Pfad in die Zwischenablage kopiert",
+      "copyFailed": "Pfad konnte nicht kopiert werden",
+      "folderDownloaded": "Ordner als ZIP-Datei heruntergeladen"
     }
   },
   "projectWizard": {
@@ -239,5 +275,28 @@
       "closeSidebar": "Seitenleiste schließen",
       "resizeSidebar": "Seitenleistenbreite ändern"
     }
+  },
+  "failure": {
+    "details": "Fehlerdetails",
+    "copy": "Details kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Text zum Kopieren markieren.",
+    "timeout": "Der Server hat nicht rechtzeitig geantwortet.",
+    "rateLimit": "Zu viele Anfragen. Bitte später erneut versuchen.",
+    "service": "Der Dienst ist vorübergehend nicht verfügbar. Bitte später erneut versuchen.",
+    "network": "Verbindung prüfen und erneut versuchen.",
+    "invalidResponse": "Die Serverantwort konnte nicht gelesen werden.",
+    "pageMissing": "Seite nicht gefunden",
+    "missingHint": "Der Link ist möglicherweise unvollständig oder veraltet.",
+    "home": "Zurück zum Arbeitsbereich",
+    "module": "Ansicht konnte nicht geladen werden",
+    "refreshHint": "Aktualisiere die Seite, um die neueste Version zu laden.",
+    "render": "Unterhaltung kann nicht angezeigt werden",
+    "renderHint": "Beim Neuladen werden keine Nachrichten erneut gesendet.",
+    "offline": "Du bist offline",
+    "onlineHint": "Sobald du wieder online bist, versuchen wir es erneut.",
+    "unreachable": "Keine Verbindung zu CloudCLI",
+    "assets": "Die App konnte nicht starten",
+    "reconnect": "Neu verbinden"
   }
 }

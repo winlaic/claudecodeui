@@ -229,7 +229,13 @@ test.each([false, true])('an upload refusal keeps the draft and reports outside 
   assert.equal(view.result.current.pendingInputs.length, 0);
   assert.equal(sent.length, 0);
   assert.equal(addMessage.mock.calls.length, 0);
-  assert.equal(onInputFailure.mock.calls.length, 1);
+  assert.equal(onInputFailure.mock.calls.length, 0);
+  const failure = view.result.current.uploadFailure;
+  assert.ok(failure?.details instanceof Error);
+  assert.match(failure.details.message, /Upload unavailable/);
+  assert.equal(typeof failure.retry, 'function');
+  act(() => failure.dismiss());
+  assert.equal(view.result.current.uploadFailure, null);
 });
 
 test('a refused native queue reports outside history and retains its original input', async () => {

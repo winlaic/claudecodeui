@@ -323,6 +323,18 @@ describe('ProviderCliVersion', () => {
     expect(screen.getByText('Installed: v2.1.300')).toBeTruthy();
   });
 
+  it('checks the installed version without replaying an update after a malformed success response', async () => {
+    responses.status = [claudeStatus()];
+    responses.update = () => new Response('<html>proxy page</html>');
+    renderRow();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Update to v2\.1\.300/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('The update may have run anyway');
+    expect(alert.textContent).not.toContain('proxy page');
+    expect(calls).toEqual(['status:claude', 'update:claude', 'status:claude']);
+  });
+
   it('treats an error answer without a server error code as lost, not as refused', async () => {
     responses.status = [claudeStatus()];
     // A proxy's own JSON error page: the server's refusals always carry a code.

@@ -94,7 +94,7 @@ type UseChatComposerStateArgs = {
   scrollToBottom: () => void;
   addMessage: (msg: ChatMessage, sessionId?: string) => void;
   /** Failed submissions use the existing input-area error notice, never transcript history. */
-  onInputFailure?: (message: string) => void;
+  onInputFailure?: (message: string, title?: string) => void;
   setIsUserScrolledUp: (isScrolledUp: boolean) => void;
   setPendingPermissionRequests: Dispatch<SetStateAction<PendingPermissionRequest[]>>;
   /** From the capability matrix, exactly like `supportsSessionForking`; false until it has loaded. Gates the `/btw` branch. */
@@ -990,6 +990,23 @@ export function useChatComposerState({
     [pendingInputs, sessionKey],
   );
 
+  // An upload error precedes every queue, steer and chat write. Offer one
+  // explicit retry only while its exact draft and destination still apply.
+  const uploadAttempt = useRef<symbol | null>(null);
+  const [uploadFailure, setUploadFailure] = useState<{
+    details: unknown; retry: () => void; dismiss: () => void;
+  } | null>(null);
+  const dismissUploadFailure = useCallback(() => {
+    if (!uploadAttempt.current) return;
+    uploadAttempt.current = null;
+    setUploadFailure(null);
+  }, []);
+  const annotationKey = JSON.stringify(transcriptComments);
+  useLayoutEffect(dismissUploadFailure, [
+    dismissUploadFailure, draftScope, sessionKey, newSessionTrigger, provider, inputState,
+    attachedFiles, quotedSelection, annotationKey, editingAnchorId, isLoading, expectedTurnId, supportsSteering,
+  ]);
+
   const submitMessage = useCallback(
     async (
       event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | ComposerEditorKeyEvent,
@@ -1015,6 +1032,25 @@ export function useChatComposerState({
       // chat switch, and the cleanup at the end must not empty whichever chat is open by then.
       const submittedScope = draftScopeRef.current;
       const submittedRevision = readInputRevision(submittedScope);
+
+      const attempt = Symbol();
+      if (!queuedSubmission && currentAttachments.length > 0) uploadAttempt.current = attempt;
+      const reportUploadFailure = (error: unknown) => {
+        if (queuedSubmission) {
+          onInputFailure?.(error instanceof Error ? error.message : String(error), t('failure.upload'));
+          return;
+        }
+        if (uploadAttempt.current !== attempt) return;
+        setUploadFailure({
+          details: error,
+          dismiss: dismissUploadFailure,
+          retry: () => {
+            if (uploadAttempt.current !== attempt || draftScopeRef.current !== submittedScope
+              || readInputRevision(submittedScope) !== submittedRevision || inputValueRef.current !== currentInput) return;
+            void handleSubmitRef.current?.(createFakeSubmitEvent(), undefined, submitOptions);
+          },
+        });
+      };
 
       // Resolve the routed session before commands, queues or native turn submissions.
       if (refuseUnresolvedRouteSession()) {
@@ -1064,9 +1100,7 @@ export function useChatComposerState({
         try {
           uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createClientMessageId());
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
-          console.error('Queued file upload failed:', error);
-          onInputFailure?.(`Failed to upload files: ${message}`);
+          reportUploadFailure(error);
           return;
         }
 
@@ -1132,9 +1166,7 @@ export function useChatComposerState({
         try {
           uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createClientMessageId());
         } catch (error) {
-          const message = error instanceof Error ? error.message : 'Unknown error';
-          console.error('File upload failed:', error);
-          onInputFailure?.(`Failed to upload files: ${message}`);
+          reportUploadFailure(error);
           return;
         }
       }
@@ -1176,12 +1208,12 @@ export function useChatComposerState({
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('Session creation failed:', error);
-          onInputFailure?.(`Failed to start a new session: ${message}`);
+          onInputFailure?.(message, t('failure.newChat'));
           return;
         }
 
         if (!targetSessionId) {
-          onInputFailure?.('Failed to start a new session: no session id returned.');
+          onInputFailure?.('INVALID_RESPONSE', t('failure.newChat'));
           return;
         }
 
@@ -1266,6 +1298,7 @@ export function useChatComposerState({
     [
       selectedSession,
       askSideQuestionAndClear,
+      dismissUploadFailure,
       attachedFiles,
       buildSendOptions,
       currentSessionId,
@@ -1319,6 +1352,7 @@ export function useChatComposerState({
         return;
       }
       submittingScopesRef.current.add(scope);
+      if (!queuedSubmission) dismissUploadFailure();
       try {
         // Ordinary follow-ups enter the active turn; explicit queue choices and queued dispatch retain their own intent.
         const options = submitOptions ?? (!queuedSubmission && isLoading && supportsSteering && !inputValueRef.current.trimStart().startsWith('/')
@@ -1328,7 +1362,7 @@ export function useChatComposerState({
         submittingScopesRef.current.delete(scope);
       }
     },
-    [isLoading, submitMessage, supportsSteering],
+    [dismissUploadFailure, isLoading, submitMessage, supportsSteering],
   );
 
   // The send menu's entry point: side question never becomes a turn, so it never goes
@@ -1659,6 +1693,7 @@ export function useChatComposerState({
     isDragActive,
     openAttachmentPicker: open,
     handleSubmit,
+    uploadFailure,
     handleSendMenuChoice,
     queuedDraft,
     editQueuedDraft,

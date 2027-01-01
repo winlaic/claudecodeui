@@ -4,6 +4,7 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { getConnectableHost, normalizeLoopbackHost } from './shared/networkHosts.js'
 import { precompressedAssets } from './scripts/precompressed-assets.mjs'
+import { recoveryPage } from './scripts/recovery-page.mjs'
 
 // The client shows the installed package version so it can be compared against the
 // version the server process is actually running. Reading package.json here and
@@ -26,7 +27,7 @@ export default defineConfig(({ mode }) => {
   const serverPort = env.SERVER_PORT || env.PORT || 3001
 
   return {
-    plugins: [react(), precompressedAssets()],
+    plugins: [react(), recoveryPage(), precompressedAssets()],
     // Relative chunks allow one build to run at any runtime-configured public prefix.
     base: './',
     define: {

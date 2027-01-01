@@ -2,6 +2,7 @@ import { memo, useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Bot, BrainIcon, CircleHelp, ImageIcon, Info, LoaderCircle, RotateCcwIcon, GitBranchIcon, PencilIcon, TriangleAlert, XIcon } from 'lucide-react';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import type { ChatMessage, ClaudePermissionSuggestion, PermissionGrantResult, LLMProvider,DiffLine,Project } from '@/shared/types';
 import { formatUsageLimitText, stripProposedPlanEnvelope } from '@/modules/chat/utils/chatFormatting';
 import { AgentGroup } from '@/modules/chat/tools/AgentGroup';
@@ -323,8 +324,12 @@ const MessageComponent = memo(({ message, prevMessage, isInToolGroup = false, cr
         >
           {message.images?.length ? <ChatMessageImages images={message.images} projectId={selectedProject?.projectId} variant="preview" /> : null}
         </TranscriptNotice>
+      ) : message.type === 'error' && !isExporting ? (
+        <div className="transcript-prose-inset">
+          <FailureNotice compact title={t('failure.agent')} details={formattedMessageContent} />
+        </div>
       ) : (
-        /* Claude/Error/Tool messages on the left */
+        /* Assistant and tool messages. Exports retain the original error text. */
         <div className="w-full">
           {!isGrouped && message.type !== 'assistant' && (
             <div className="transcript-prose-inset mb-2 flex items-center space-x-3">

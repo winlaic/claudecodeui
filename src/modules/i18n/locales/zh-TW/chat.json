@@ -1,4 +1,78 @@
 {
+  "operationError": {
+    "title": "操作未完成",
+    "dismiss": "關閉錯誤提示",
+    "historyFailed": "無法還原對話",
+    "historySendFailed": "已還原歷史記錄，但新訊息未送出",
+    "historyUnconfirmed": "尚未確認歷史記錄的操作結果",
+    "fork": "無法建立對話分支",
+    "metadata": "{{action}}未完成",
+    "migration": "歷史記錄移轉失敗",
+    "queue": "無法更新待傳送訊息",
+    "unconfirmed": "尚未確認結果，請先核對再試。",
+    "unknown": "操作失敗，請檢查對話狀態。",
+    "nativeRun": "{{action}}未完成"
+  },
+  "historyOperation": {
+    "reconcile": "核對執行結果",
+    "restoreDraft": "復原草稿",
+    "restoreQueued": "復原第 {{count}} 則待傳送訊息",
+    "cancelUnsubmitted": "取消未提交的變更"
+  },
+  "nativeQueue": {
+    "retry": "核對執行結果"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "重新命名",
+      "archive": "封存",
+      "restore": "復原",
+      "settings": "對話設定",
+      "delete": "永久刪除"
+    }
+  },
+  "nativeCommands": {
+    "review": "審查",
+    "compact": "壓縮上下文",
+    "openSession": "開啟對話"
+  },
+  "voice": {
+    "input": "語音輸入",
+    "stopRecording": "停止錄音",
+    "transcribing": "轉錄中…"
+  },
+  "failure": {
+    "agent": "助理執行時發生錯誤",
+    "upload": "附件上傳失敗，訊息尚未傳送",
+    "retryUpload": "重新上傳並傳送",
+    "newChat": "暫時無法建立對話，已保留草稿",
+    "voice": {
+      "short": "錄音太短，請說久一點再試。",
+      "silent": "未偵測到人聲，請重新錄音。",
+      "transcription": "語音轉文字失敗，請重新錄音。",
+      "permission": "請在網站設定中允許存取麥克風後再試。",
+      "missing": "找不到麥克風，請檢查輸入裝置。",
+      "recording": "無法開始錄音，請檢查麥克風。"
+    },
+    "schedule": {
+      "load": "暫時無法更新排程訊息",
+      "create": "無法確認排程是否成功，請先核對清單再試。",
+      "cancel": "無法確認是否已取消，訊息仍可能送出。",
+      "check": "核對排程訊息",
+      "failed": "排程訊息未傳送"
+    }
+  },
+  "toolStatus": {
+    "running": "執行中",
+    "completed": "已完成",
+    "error": "發生錯誤",
+    "denied": "已拒絕",
+    "cancelled": "已取消",
+    "timedOut": "審核逾時",
+    "disallowed": "已在設定中停用",
+    "lines_one": "{{count}} 行",
+    "lines_other": "{{count}} 行"
+  },
   "misc": {
     "imageZoom": "圖片縮放",
     "zoomIn": "放大",
@@ -254,7 +328,9 @@
     },
     "loading": {
       "olderMessages": "正在載入較早的訊息...",
-      "sessionMessages": "正在載入工作階段訊息..."
+      "sessionMessages": "正在載入工作階段訊息...",
+      "failed": "暫時無法載入對話",
+      "retry": "重新載入"
     },
     "messages": {
       "showingOf": "顯示 {{shown}} / {{total}} 則訊息",

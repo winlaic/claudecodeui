@@ -3,15 +3,16 @@ import { useTranslation } from 'react-i18next';
 
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
 import { useLiquidGlassDeviceGroup } from '@/shared/hooks/useLiquidGlassDeviceGroup';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 
 type WorkspaceStateViewProps = {
-  mode: 'loading' | 'empty';
   isMobile: boolean;
   onMenuClick: () => void;
-};
+} & ({ mode: 'loading' | 'empty' } | { mode: 'failure'; error: Error; onRetry: () => void });
 
 /** Rendered by WorkspaceMain instead of the workspace while projects load or when none is selected. */
-export default function WorkspaceStateView({ mode, isMobile, onMenuClick }: WorkspaceStateViewProps) {
+export default function WorkspaceStateView(props: WorkspaceStateViewProps) {
+  const { mode, isMobile, onMenuClick } = props;
   const { t } = useTranslation();
 
   const isLoading = mode === 'loading';
@@ -24,7 +25,13 @@ export default function WorkspaceStateView({ mode, isMobile, onMenuClick }: Work
         {!compactDevice && isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
       </div>
 
-      {isLoading ? (
+      {props.mode === 'failure' ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4">
+          <div className="my-auto">
+            <FailureNotice title={t('sidebar:projects.loadFailed')} details={props.error} onRetry={props.onRetry} />
+          </div>
+        </div>
+      ) : isLoading ? (
         <div className="flex flex-1 items-center justify-center">
           <div className="text-center text-muted-foreground">
             <div className="mx-auto mb-4 h-10 w-10">

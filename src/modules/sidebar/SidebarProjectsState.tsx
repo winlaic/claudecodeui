@@ -61,7 +61,7 @@ export default function SidebarProjectsState({
           <Folder className="h-6 w-6 text-muted-foreground" />
         </div>
         <h3 className="mb-2 text-base font-medium text-foreground md:mb-1">{t('projects.noProjects')}</h3>
-        <p className="text-sm text-muted-foreground">{t('projects.runClaudeCli')}</p>
+        <p className="text-sm text-muted-foreground">{t('projects.addProjectHint')}</p>
       </div>
     );
   }

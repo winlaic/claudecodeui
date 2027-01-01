@@ -74,7 +74,7 @@ export default function SessionOptions({
   const showRename = isEditing;
   const providerLabel = PROVIDER_LABELS[provider];
   const { copyState, copyLabel, setOptionsOpen, handleCopyAction, isCopyPending, CopyStateIcon } =
-    useProviderSessionIdCopy(sessionId, providerLabel);
+    useProviderSessionIdCopy(sessionId, providerLabel, t);
 
   // Read from the backend capability matrix rather than branching on the
   // provider id here; the request is cached module-side, so every row shares one.
@@ -89,6 +89,8 @@ export default function SessionOptions({
     }
 
     const handlePointerDown = (event: MouseEvent) => {
+      // Reading or dismissing the failure details must not discard a rename.
+      if (event.target instanceof Element && event.target.closest('[data-sidebar-operation]')) return;
       const container = containerRef.current;
       if (container && !container.contains(event.target as Node)) {
         onCancelEditingSession();
@@ -107,17 +109,17 @@ export default function SessionOptions({
     onSaveEditingSession(projectId, sessionId, renameDraft, provider);
   };
   const items: MenuEntry[] = [];
-  if (projectId !== null) items.push({ label: 'Rename session', icon: <Edit2 />,
+  if (projectId !== null) items.push({ label: t('sessions.renameSession'), icon: <Edit2 />,
     onSelect: () => onStartEditingSession(projectId, sessionId, sessionName) });
-  items.push({ label: <span title={copyState === 'error' ? 'Open the menu to try again.' : undefined}>{copyLabel}</span>,
+  items.push({ label: <span title={copyState === 'error' ? t('sessions.retryCopy') : undefined}>{copyLabel}</span>,
     icon: isCopyPending ? <Spinner size="sm" /> : <CopyStateIcon />, disabled: isCopyPending, onSelect: handleCopyAction });
-  if (canFork && onFork) items.push({ label: <span title="Continue from a copy, leaving this one untouched.">Fork session</span>,
+  if (canFork && onFork) items.push({ label: <span title={t('sessions.forkHint')}>{t('sessions.forkSession')}</span>,
     icon: <GitBranch />, onSelect: onFork });
   if (openExport) items.push({ label: t('chat:export.trigger'), icon: <Download />,
     onSelect: () => openExport({ sessionId, sessionName, provider, projectId }) });
   if (canDelete && !isProcessing) items.push('separator',
-    { label: 'Archive session', icon: <Archive />, onSelect: () => onArchiveSession(sessionId) },
-    { label: 'Delete session', icon: <Trash2 />, destructive: true, onSelect: () => onDeleteSession(sessionId, sessionName) });
+    { label: t('sessions.archiveSession'), icon: <Archive />, onSelect: () => onArchiveSession(sessionId) },
+    { label: t('sessions.deleteSession'), icon: <Trash2 />, destructive: true, onSelect: () => onDeleteSession(sessionId, sessionName) });
 
   return (
     <div ref={containerRef} className={cn('flex items-center gap-1', className)}>
@@ -164,7 +166,7 @@ export default function SessionOptions({
         <>
         <SessionPinButton sessionId={sessionId} sessionName={sessionName} t={t} />
         <LiquidGlassMenu
-          aria-label={`Session options for ${sessionName}`}
+          aria-label={t('sessions.options', { session: sessionName })}
           className="sidebar-action-menu"
           onOpenChange={setOptionsOpen}
           items={items}

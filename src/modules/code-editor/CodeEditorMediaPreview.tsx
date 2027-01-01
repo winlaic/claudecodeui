@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { api } from '@/shared/api';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import type { CodeEditorFile,PreviewKind } from '@/shared/types';
 import { getPreviewMimeType } from '@/modules/code-editor/utils/previewableFile';
 
@@ -46,7 +47,10 @@ export default function CodeEditorMediaPreview({
   labels,
 }: CodeEditorMediaPreviewProps) {
   const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Include diagnostic information only in the notice's collapsible details.
+  const [error, setError] = useState<Error | null>(null);
+  // Re-fetch the current media without closing the preview.
+  const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
   // Identifies which file the current `url` was loaded for. Rendering is gated on
   // this so a blob from a previously-opened file can never show under the new
@@ -58,7 +62,7 @@ export default function CodeEditorMediaPreview({
     if (!projectId) {
       setUrl(null);
       setLoadedKey(null);
-      setError(labels.error);
+      setError(new Error('Missing project identifier'));
       setLoading(false);
       return;
     }
@@ -78,7 +82,7 @@ export default function CodeEditorMediaPreview({
         const response = await api.readFileBlob(projectId, file.path, { signal: controller.signal });
 
         if (!response.ok) {
-          throw new Error(`Request failed with status ${response.status}`);
+          throw new Error(`HTTP ${response.status}`);
         }
 
         const blob = await response.blob();
@@ -118,13 +122,10 @@ export default function CodeEditorMediaPreview({
         setUrl(objectUrl);
         setLoadedKey(sourceKey);
       } catch (loadError: unknown) {
-        if (loadError instanceof Error && loadError.name === 'AbortError') {
-          return;
-        }
-        console.error('Error loading preview:', loadError);
-        setError(labels.error);
+        if (controller.signal.aborted) return;
+        setError(loadError instanceof Error ? loadError : new Error(String(loadError)));
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     };
 
@@ -136,11 +137,11 @@ export default function CodeEditorMediaPreview({
         URL.revokeObjectURL(objectUrl);
       }
     };
-  }, [file.path, file.name, projectId, kind, sourceKey, labels.error]);
+  }, [attempt, file.path, file.name, projectId, kind, sourceKey]);
 
   // Only expose the blob once it matches the file currently being shown, so a
   // stale URL from the previous file is never rendered during a switch.
-  const currentUrl = url && loadedKey === sourceKey ? url : null;
+  const currentUrl = !error && url && loadedKey === sourceKey ? url : null;
 
   // SVGs render safely inline via <img> (scripts don't execute there), but the
   // open-in-new-tab link is a top-level navigation. A blob URL inherits the
@@ -149,6 +150,7 @@ export default function CodeEditorMediaPreview({
   const isSvg = getPreviewMimeType(file.name) === 'image/svg+xml';
   const canOpenInNewTab = Boolean(currentUrl) && !isSvg;
 
+  const failDecode = () => setError(new Error('Media decoding failed'));
   const renderMedia = () => {
     if (!currentUrl) return null;
     switch (kind) {
@@ -156,6 +158,7 @@ export default function CodeEditorMediaPreview({
         return (
           <img
             src={currentUrl}
+            onError={failDecode}
             alt={file.name}
             className="max-h-full max-w-full object-contain"
           />
@@ -168,7 +171,7 @@ export default function CodeEditorMediaPreview({
         return <iframe src={currentUrl} title={file.name} className="h-full w-full border-0 bg-white" />;
       case 'video':
         return (
-          <video src={currentUrl} controls className="max-h-full max-w-full" autoPlay={false}>
+          <video src={currentUrl} controls className="max-h-full max-w-full" autoPlay={false} onError={failDecode}>
             {labels.error}
           </video>
         );
@@ -176,7 +179,7 @@ export default function CodeEditorMediaPreview({
         return (
           <div className="flex w-full max-w-xl flex-col items-center gap-4 px-6">
             <p className="max-w-full truncate text-sm text-muted-foreground">{file.name}</p>
-            <audio src={currentUrl} controls className="w-full">
+            <audio src={currentUrl} controls className="w-full" onError={failDecode}>
               {labels.error}
             </audio>
           </div>
@@ -195,9 +198,8 @@ export default function CodeEditorMediaPreview({
       {!loading && currentUrl && renderMedia()}
 
       {!loading && !currentUrl && (
-        <div className="flex flex-col items-center gap-3 p-8 text-center text-muted-foreground">
-          <p className="text-sm">{error || labels.error}</p>
-          <p className="break-all text-xs">{file.path}</p>
+        <div className="max-h-full w-full overflow-auto">
+          <FailureNotice title={labels.error} details={error} onRetry={() => setAttempt(value => value + 1)} />
         </div>
       )}
     </div>

@@ -13,11 +13,12 @@
     "untitledSession": "Безымянный сеанс",
     "newSession": "Новый сеанс",
     "codexSession": "Сеанс Codex",
-    "fetchingProjects": "Получение ваших проектов и сеансов Claude",
+    "fetchingProjects": "Загрузка проектов и сеансов",
     "projects": "проекты",
     "noMatchingProjects": "Нет подходящих проектов",
     "tryDifferentSearch": "Попробуйте изменить поисковый запрос",
-    "runClaudeCli": "Запустите Claude CLI в каталоге проекта для начала работы"
+    "addProjectHint": "Чтобы добавить проект, нажмите кнопку с папкой вверху.",
+    "loadFailed": "Не удалось загрузить проекты"
   },
   "app": {
     "title": "CloudCLI",
@@ -42,7 +43,17 @@
     "deleteSelected_many": "Удалить {{count}} сеансов",
     "deleteSelected_other": "Удалить {{count}} сеансов",
     "expandForks": "Развернуть ответвления {{session}}",
-    "collapseForks": "Свернуть ответвления {{session}}"
+    "collapseForks": "Свернуть ответвления {{session}}",
+    "options": "Параметры сеанса «{{session}}»",
+    "archiveSession": "Архивировать сеанс",
+    "forkSession": "Создать ветку сеанса",
+    "forkHint": "Продолжить в копии, сохранив исходный сеанс без изменений.",
+    "retryCopy": "Нажмите, чтобы повторить",
+    "copyProviderId": "Скопировать ID сеанса {{provider}}",
+    "loadingProviderId": "Загрузка ID сеанса {{provider}}…",
+    "copiedProviderId": "ID сеанса {{provider}} скопирован",
+    "copyProviderIdFailed": "Не удалось скопировать ID сеанса {{provider}}",
+    "providerIdUnavailable": "ID сеанса {{provider}} недоступен"
   },
   "tooltips": {
     "viewEnvironments": "Просмотр окружений",
@@ -128,7 +139,11 @@
     "deleteSessionsPartialFailure_one": "Не удалось удалить {{count}} сеанс из {{total}}. Попробуйте снова.",
     "deleteSessionsPartialFailure_few": "Не удалось удалить {{count}} сеанса из {{total}}. Попробуйте снова.",
     "deleteSessionsPartialFailure_many": "Не удалось удалить {{count}} сеансов из {{total}}. Попробуйте снова.",
-    "deleteSessionsPartialFailure_other": "Не удалось удалить {{count}} сеансов из {{total}}. Попробуйте снова."
+    "deleteSessionsPartialFailure_other": "Не удалось удалить {{count}} сеансов из {{total}}. Попробуйте снова.",
+    "showingPrevious": "Показаны последние загруженные данные.",
+    "renameProjectFailed": "Не удалось переименовать проект. Попробуйте ещё раз.",
+    "archiveSessionsPartialFailure": "Не удалось архивировать сеансы: {{count}} из {{total}}. Попробуйте ещё раз.",
+    "archiveSessionFailed": "Не удалось архивировать сеанс. Попробуйте ещё раз."
   },
   "version": {
     "updateAvailable": "Доступно обновление",
@@ -184,5 +199,10 @@
     "archiveSessionsNotice_few": "Архивирование убирает сеансы из активного списка, сохраняя их историю.",
     "archiveSessionsNotice_many": "Архивирование убирает сеансы из активного списка, сохраняя их историю.",
     "archiveSessionsNotice_other": "Архивирование убирает сеансы из активного списка, сохраняя их историю."
+  },
+  "archived": {
+    "loadFailed": "Не удалось загрузить архив",
+    "collapseProject": "Свернуть {{project}}",
+    "expandProject": "Развернуть {{project}}"
   }
 }

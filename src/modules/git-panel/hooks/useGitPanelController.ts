@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { api } from '@/shared/api';
+import { api, readApiErrorMessage } from '@/shared/api';
 import type { FileOpenHandler, GitApiErrorResponse, GitCommitSummary, GitDiffMap, GitFileDiffResponse, GitOperationResponse, GitPanelView, GitRemoteStatus, GitStatusResponse, Project } from '@/shared/types';
 import { getAllChangedFiles } from '@/modules/git-panel/utils/gitPanelUtils';
 import { useSelectedProvider } from '@/shared/hooks/useSelectedProvider';
@@ -89,7 +89,16 @@ async function readJson<T>(response: Response, signal?: AbortSignal): Promise<T>
     throw new DOMException('Request aborted', 'AbortError');
   }
 
-  const data = (await response.json()) as T;
+  // Some Git endpoints describe expected states (including a missing
+  // repository) in a non-2xx body. Preserve those flags, but never surface
+  // the proxy's HTML via the browser's JSON parser error.
+  let data: T;
+  try {
+    data = await response.json() as T;
+  } catch (error) {
+    if (signal?.aborted || isAbortError(error)) throw error;
+    throw new Error(response.ok ? 'INVALID_RESPONSE' : `HTTP ${response.status}`);
+  }
 
   if (signal?.aborted) {
     throw new DOMException('Request aborted', 'AbortError');
@@ -134,6 +143,8 @@ export function useGitPanelController({
   // Tracks the DB projectId so async requests can detect stale responses when
   // the user switches projects mid-flight.
   const selectedProjectIdRef = useRef<string | null>(selectedProject?.projectId ?? null);
+  // The latest status request owns the recovery screen and its busy indicator.
+  const statusRequestRef = useRef(0);
 
   useEffect(() => {
     selectedProjectIdRef.current = selectedProject?.projectId ?? null;
@@ -186,32 +197,30 @@ export function useGitPanelController({
     // `project` query param carries the DB projectId everywhere now.
     const projectId = selectedProject.projectId;
 
+    if (selectedProjectIdRef.current !== projectId) return;
+    const requestId = ++statusRequestRef.current;
+    const isCurrent = () => !signal?.aborted && selectedProjectIdRef.current === projectId && statusRequestRef.current === requestId;
     setIsLoading(true);
     try {
       const response = await api.git.status(projectId, { signal });
       const data = await readJson<GitStatusResponse>(response, signal);
 
-      if (
-        signal?.aborted ||
-        selectedProjectIdRef.current !== projectId
-      ) {
-        return;
-      }
+      if (!isCurrent()) return;
 
-      if (data.error) {
-        // A missing repository is an expected state, not an error.
-        if (!data.notGitRepository) {
-          console.error('Git status error:', data.error);
-        }
+      if (!response.ok || data?.error || data?.notGitRepository) {
+        const message = readApiErrorMessage(data);
         setGitStatus({
-          error: data.error,
-          details: data.details,
-          notGitRepository: data.notGitRepository,
+          error: response.ok ? message || 'INVALID_RESPONSE' : `HTTP ${response.status}`,
+          details: [!response.ok && message, typeof data?.details === 'string' && data.details].filter(Boolean).join('\n'),
+          notGitRepository: data?.notGitRepository === true,
         });
         setCurrentBranch('');
         return;
       }
 
+      if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.keys(data).length) {
+        throw new Error('INVALID_RESPONSE');
+      }
       setGitStatus(data);
       setCurrentBranch(data.branch || DEFAULT_BRANCH);
 
@@ -220,21 +229,11 @@ export function useGitPanelController({
         void fetchFileDiff(filePath, signal);
       });
     } catch (error) {
-      if (signal?.aborted || isAbortError(error)) {
-        return;
-      }
-
-      if (
-        selectedProjectIdRef.current !== projectId
-      ) {
-        return;
-      }
-
-      console.error('Error fetching git status:', error);
-      setGitStatus({ error: 'Git operation failed', details: String(error) });
+      if (!isCurrent() || isAbortError(error)) return;
+      setGitStatus({ error: (error instanceof Error ? error.message : String(error)) || 'INVALID_RESPONSE' });
       setCurrentBranch('');
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) setIsLoading(false);
     }
   }, [fetchFileDiff, selectedProject]);
 

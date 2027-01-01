@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "Soubor se nepodařilo otevřít",
+    "retry": "Načíst znovu",
+    "saveFailed": "Uložení se nepodařilo ověřit. Úpravy zůstaly v editoru.",
+    "retrySave": "Uložit znovu",
+    "treeFailed": "Seznam souborů se nepodařilo načíst",
+    "treeStale": "Obnovení se nezdařilo. Zobrazuje se předchozí seznam souborů."
+  },
   "toolbar": {
     "changes": "změn",
     "previousChange": "Předchozí změna",
@@ -34,7 +42,10 @@
   },
   "binaryFile": {
     "title": "Binární soubor",
-    "message": "Soubor „{{fileName}}“ nelze zobrazit v textovém editoru, protože je binární."
+    "message": "Soubor „{{fileName}}“ nelze zobrazit v textovém editoru, protože je binární.",
+    "download": "Stáhnout původní soubor",
+    "downloading": "Stahování…",
+    "downloadFailed": "Soubor nelze stáhnout. Zkuste to znovu."
   },
   "filePreview": {
     "loading": "Načítání náhledu...",

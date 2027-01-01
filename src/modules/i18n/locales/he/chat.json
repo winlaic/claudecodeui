@@ -1,4 +1,85 @@
 {
+  "operationError": {
+    "title": "לא ניתן להשלים את הפעולה",
+    "dismiss": "סגירת השגיאה",
+    "historyFailed": "לא ניתן להחזיר את השיחה למצב קודם",
+    "historySendFailed": "ההיסטוריה שוחזרה אך ההודעה החדשה לא נשלחה",
+    "historyUnconfirmed": "השינוי בהיסטוריה לא אושר",
+    "fork": "לא ניתן לפצל את השיחה",
+    "metadata": "לא ניתן להשלים את הפעולה ״{{action}}״",
+    "migration": "לא ניתן להעביר את ההיסטוריה",
+    "queue": "לא ניתן לשנות את התור",
+    "unconfirmed": "התוצאה לא אושרה. יש לבדוק אותה לפני ניסיון נוסף.",
+    "unknown": "הפעולה נכשלה. יש לבדוק את מצב השיחה.",
+    "nativeRun": "לא ניתן להשלים את הפעולה ״{{action}}״"
+  },
+  "historyOperation": {
+    "reconcile": "בדיקת התוצאה",
+    "restoreDraft": "שחזור טיוטה",
+    "restoreQueued": "שחזור הודעה {{count}} מהתור",
+    "cancelUnsubmitted": "ביטול שינוי שלא נשלח"
+  },
+  "nativeQueue": {
+    "retry": "בדיקת התוצאה"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "שינוי שם",
+      "archive": "העברה לארכיון",
+      "restore": "שחזור",
+      "settings": "הגדרות השיחה",
+      "delete": "מחיקה לצמיתות"
+    }
+  },
+  "nativeCommands": {
+    "review": "בדיקה",
+    "compact": "דחיסת ההקשר",
+    "openSession": "פתיחת השיחה"
+  },
+  "submissionQueue": {
+    "unknown": "השליחה לא אושרה",
+    "failed": "השליחה נכשלה",
+    "retry": "ניסיון שליחה נוסף",
+    "withdraw": "החזרה לשדה ההקלדה",
+    "discard": "הסרה מהתור",
+    "failureActions": "אפשרויות להודעה שנכשלה",
+    "checkReceipt": "בדיקת קבלה",
+    "sessionInUse": "השיחה בשימוש",
+    "writerOccupied": "תהליך אחר של Codex משתמש בשיחה זו."
+  },
+  "failure": {
+    "agent": "הסוכן דיווח על שגיאה",
+    "upload": "ההעלאה נכשלה. ההודעה לא נשלחה.",
+    "retryUpload": "העלאה מחדש ושליחה",
+    "newChat": "לא ניתן לפתוח שיחה. הטיוטה נשמרה.",
+    "voice": {
+      "short": "ההקלטה קצרה מדי. כדאי לדבר קצת יותר.",
+      "silent": "לא זוהה דיבור. יש להקליט שוב.",
+      "transcription": "התמלול נכשל. יש להקליט שוב.",
+      "permission": "יש לאפשר גישה למיקרופון בהגדרות האתר ולנסות שוב.",
+      "missing": "לא נמצא מיקרופון. יש לבדוק את התקן הקלט.",
+      "recording": "לא ניתן להתחיל בהקלטה. יש לבדוק את המיקרופון."
+    },
+    "schedule": {
+      "load": "לא ניתן לרענן את ההודעות המתוזמנות",
+      "create": "התזמון לא אושר. יש לבדוק את הרשימה לפני ניסיון נוסף.",
+      "cancel": "הביטול לא אושר. ייתכן שההודעה עדיין תישלח.",
+      "check": "בדיקת התזמון",
+      "failed": "ההודעה המתוזמנת לא נשלחה"
+    }
+  },
+  "toolStatus": {
+    "running": "בתהליך",
+    "completed": "הושלם",
+    "error": "שגיאה",
+    "denied": "נדחה",
+    "cancelled": "בוטל",
+    "timedOut": "זמן האישור חלף",
+    "disallowed": "מושבת בהגדרות",
+    "lines_one": "שורה {{count}}",
+    "lines_other": "{{count}} שורות",
+    "lines_two": "{{count}} שורות"
+  },
   "codeBlock": {
     "copy": "העתקה",
     "copied": "הועתק",
@@ -195,7 +276,9 @@
     },
     "loading": {
       "olderMessages": "טוען הודעות ישנות…",
-      "sessionMessages": "טוען את הודעות הסשן…"
+      "sessionMessages": "טוען את הודעות הסשן…",
+      "failed": "לא ניתן לטעון את השיחה",
+      "retry": "טעינה מחדש"
     },
     "messages": {
       "showingOf": "מוצגות {{shown}} מתוך {{total}} הודעות",

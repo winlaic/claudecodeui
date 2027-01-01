@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "Dosya açılamadı",
+    "retry": "Yeniden oku",
+    "saveFailed": "Kayıt doğrulanamadı. Değişiklikleriniz hâlâ düzenleyicide.",
+    "retrySave": "Yeniden kaydet",
+    "treeFailed": "Dosya listesi yüklenemedi",
+    "treeStale": "Yenileme başarısız oldu. Önceki dosya listesi gösteriliyor."
+  },
   "toolbar": {
     "changes": "değişiklik",
     "previousChange": "Önceki değişiklik",

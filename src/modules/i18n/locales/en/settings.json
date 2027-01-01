@@ -109,7 +109,8 @@
       "enable": "Enable notifications",
       "disable": "Disable notifications",
       "enabled": "Notifications are enabled for this desktop app",
-      "unsupported": "Desktop notifications are not supported on this system."
+      "unsupported": "Desktop notifications are not supported on this system.",
+      "failed": "Desktop notifications are unavailable"
     },
     "sound": {
       "title": "Sound",
@@ -188,10 +189,10 @@
       "duration": "Display duration",
       "durationDescription": "The timer pauses while the pointer is over a card.",
       "durationOptions": {
+        "0": "Until dismissed",
         "5": "5 seconds",
         "10": "10 seconds",
-        "30": "30 seconds",
-        "0": "Until dismissed"
+        "30": "30 seconds"
       },
       "system": "System notifications",
       "systemDescription": "Show browser system notifications; clicking opens the corresponding conversation.",
@@ -203,11 +204,14 @@
       "close": "Dismiss notification",
       "background": "Keep receiving after closing the page",
       "backgroundDescription": "Receive the same notifications through browser push while the page is closed. The browser and server must reach the push service.",
-      "backgroundFailed": "Could not update background delivery:",
+      "backgroundFailed": "Could not enable background notifications",
       "stopped": "Agent stopped",
       "failed": "Run failed",
       "autoExpand": "Automatically expand notifications",
-      "autoExpandDescription": "Expand notifications on each page load. Empty lists stay invisible."
+      "autoExpandDescription": "Expand notifications on each page load. Empty lists stay invisible.",
+      "disableFailed": "Could not disable background notifications",
+      "permissionFailed": "Could not request notification permission",
+      "backgroundUnavailable": "This browser cannot receive notifications when the page is closed."
     },
     "center": {
       "title": "Notifications",
@@ -220,7 +224,9 @@
       "loadFailed": "Notifications could not be loaded.",
       "clearFailed": "Notifications could not be cleared. Please retry.",
       "retry": "Retry"
-    }
+    },
+    "loadFailed": "Could not load notification settings",
+    "saveFailed": "Could not save notification settings"
   },
   "appearanceSettings": {
     "composer": {

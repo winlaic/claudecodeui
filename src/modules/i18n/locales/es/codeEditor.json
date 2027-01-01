@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "No se pudo abrir el archivo",
+    "retry": "Volver a leer",
+    "saveFailed": "No se pudo confirmar el guardado. Los cambios siguen en el editor.",
+    "retrySave": "Volver a guardar",
+    "treeFailed": "No se pudo cargar la lista de archivos",
+    "treeStale": "No se pudo actualizar. Se muestra la lista de archivos anterior."
+  },
   "toolbar": {
     "changes": "cambios",
     "previousChange": "Cambio anterior",
@@ -34,7 +42,10 @@
   },
   "binaryFile": {
     "title": "Archivo binario",
-    "message": "El archivo \"{{fileName}}\" no se puede mostrar en el editor de texto porque es un archivo binario."
+    "message": "El archivo \"{{fileName}}\" no se puede mostrar en el editor de texto porque es un archivo binario.",
+    "download": "Descargar archivo original",
+    "downloading": "Descargando…",
+    "downloadFailed": "No se pudo descargar el archivo. Vuelve a intentarlo."
   },
   "filePreview": {
     "loading": "Cargando vista previa...",

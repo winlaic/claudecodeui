@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "暂时无法打开文件",
+    "retry": "重新读取",
+    "saveFailed": "未能确认保存结果，编辑内容已保留",
+    "retrySave": "重新保存",
+    "treeFailed": "暂时无法加载文件列表",
+    "treeStale": "刷新失败，正在显示上次加载的文件列表"
+  },
   "toolbar": {
     "changes": "个更改",
     "previousChange": "上一个更改",

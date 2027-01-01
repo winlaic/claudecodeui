@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { SidebarContent as GlisseSidebarContent, Spinner } from 'glisse';
 
 import { LLMProviderLogo } from '@/shared/ui';
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import type { SessionSearchTarget, ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import SidebarHeader from '@/modules/sidebar/SidebarHeader';
@@ -86,6 +87,10 @@ function groupArchivedSessionsByProject(sessions: ArchivedSessionListItem[]): Ar
 }
 
 type SidebarContentProps = {
+  operationNotice?: ReactNode;
+  projectsError?: Error | null;
+  archiveError?: Error | null;
+  onRetryArchive?: () => void;
   /** The latest confirmed registration or reuse, used to reveal its newly ordered row. */
   createdProjectId?: string | null;
   /** Each explicit registration/reuse reveals its workspace even when the project id stays the same. */
@@ -133,6 +138,10 @@ type SidebarContentProps = {
 
 /** Sidebar renders this expanded panel with a fixed header and one list filling the remaining space. */
 export default function SidebarContent({
+  operationNotice,
+  projectsError,
+  archiveError,
+  onRetryArchive,
   createdProjectId,
   presentationRevision,
   isPWA,
@@ -186,6 +195,9 @@ export default function SidebarContent({
   );
   const groupedArchivedSessions = groupArchivedSessionsByProject(archivedSessions);
   const visibleArchivedItemsCount = archivedProjects.length + archivedSessions.length;
+  const showsProjects = searchMode === 'projects' || searchMode === 'running';
+  const listError = showsProjects ? projectsError : searchMode === 'archived' ? archiveError : null;
+  const hasRows = showsProjects ? projectListProps.filteredProjects.length > 0 : visibleArchivedItemsCount > 0;
 
   const archiveSessionsId = (projectKey: string) => `${archiveId}-${encodeURIComponent(projectKey)}`;
 
@@ -247,7 +259,13 @@ export default function SidebarContent({
         t={t}
       />
 
+      {operationNotice && <div data-sidebar-operation="" className="max-h-[32%] shrink-0 overflow-y-auto px-3 pt-2">{operationNotice}</div>}
       <GlisseSidebarContent ref={projectViewport} className="sidebar-list-material scroll-overlay-scrollbar" style={{ padding: '8px 8px 4px', touchAction: 'pan-y' }}>
+        {listError && <div className="mx-1 my-2">
+          <FailureNotice compact title={t(showsProjects ? 'projects.loadFailed' : 'archived.loadFailed')} details={listError}
+            description={hasRows ? t('messages.showingPrevious') : undefined}
+            onRetry={showsProjects ? onRefresh : onRetryArchive} />
+        </div>}
         {(showPinsAboveLists || showConversationSearch) && (
           <SidebarPinnedSessions
             showSessions={showPinsAboveLists && searchMode === 'conversations'}
@@ -258,7 +276,7 @@ export default function SidebarContent({
             t={t}
           />
         )}
-        {showConversationSearch ? (
+        {listError && !hasRows ? null : showConversationSearch ? (
           isSearching && !conversationResults ? (
             <div className="px-4 py-12 text-center md:py-8">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-muted md:mb-3">
@@ -488,7 +506,7 @@ export default function SidebarContent({
             </div>
           )
         ) : searchMode === 'archived' ? (
-          isArchivedSessionsLoading ? (
+          isArchivedSessionsLoading && !archivedSessionsCount ? (
             <div className="space-y-2 px-2 py-1" aria-live="polite" aria-busy="true">
               <div className="flex items-center gap-2 px-1 py-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/70">

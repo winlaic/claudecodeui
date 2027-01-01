@@ -1,7 +1,8 @@
-import { AlertCircle, Check, ChevronDown, Download, GitBranch, Plus, RefreshCw, RotateCcw, Search, Upload, X } from 'lucide-react';
+import { Check, ChevronDown, Download, GitBranch, Plus, RefreshCw, RotateCcw, Search, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { FailureNotice } from '@/shared/ui/FailureNotice';
 import type { ConfirmationRequest, GitRemoteStatus } from '@/shared/types';
 import NewBranchModal from '@/modules/git-panel/modals/NewBranchModal';
 
@@ -307,16 +308,8 @@ export default function GitPanelHeader({
 
       {/* Inline error banner */}
       {operationError && (
-        <div className="flex items-start gap-2 border-b border-destructive/20 bg-destructive/10 px-4 py-2.5 text-sm text-destructive">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span className="flex-1 leading-snug">{operationError}</span>
-          <button
-            onClick={onClearError}
-            className="shrink-0 rounded p-0.5 hover:bg-destructive/20"
-            aria-label={t('git:header.dismissError')}
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
+        <div className="max-h-[40%] overflow-auto p-2">
+          <FailureNotice compact title={t('git:errorState.operationFailed')} details={operationError} onDismiss={onClearError} />
         </div>
       )}
 

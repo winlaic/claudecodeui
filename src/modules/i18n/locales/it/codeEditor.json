@@ -1,4 +1,12 @@
 {
+  "recovery": {
+    "loadFailed": "Impossibile aprire il file",
+    "retry": "Ricarica",
+    "saveFailed": "Salvataggio non confermato. Le modifiche sono ancora nell’editor.",
+    "retrySave": "Salva di nuovo",
+    "treeFailed": "Impossibile caricare l’elenco dei file",
+    "treeStale": "Aggiornamento non riuscito. È visualizzato l’elenco di file precedente."
+  },
   "toolbar": {
     "changes": "modifiche",
     "previousChange": "Modifica precedente",
@@ -33,10 +41,18 @@
   },
   "binaryFile": {
     "title": "File binario",
-    "message": "Il file \"{{fileName}}\" non può essere visualizzato nell'editor di testo perché è un file binario."
+    "message": "Il file \"{{fileName}}\" non può essere visualizzato nell'editor di testo perché è un file binario.",
+    "download": "Scarica il file originale",
+    "downloading": "Download in corso…",
+    "downloadFailed": "Impossibile scaricare il file. Riprova."
   },
   "unsavedChanges": {
     "confirmClose": "Ci sono modifiche non salvate. Chiudere questo file e scartarle?",
     "indicator": "Modifiche non salvate"
+  },
+  "filePreview": {
+    "loading": "Caricamento anteprima…",
+    "error": "Impossibile visualizzare questo file.",
+    "openInNewTab": "Apri in una nuova scheda"
   }
 }

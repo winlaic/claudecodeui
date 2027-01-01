@@ -194,6 +194,54 @@ test('submitting again while an attachment uploads sends the message once', asyn
   );
 });
 
+async function failComposerUpload() {
+  const composer = renderComposer({ id: 'session-existing' });
+  const { view, chatSends } = composer;
+  await act(async () => {
+    view.result.current.setInput('test draft');
+    view.result.current.setAttachedFiles([new File(['png'], 'shot.png', { type: 'image/png' })]);
+  });
+  await act(async () => {
+    void view.result.current.handleSubmit({ preventDefault() {} } as never);
+  });
+  await act(async () => {
+    pendingUploads.shift()!.resolve(new Response('<html>Bad gateway</html>', { status: 502 }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(chatSends().length, 0);
+  assert.equal(view.result.current.input, 'test draft');
+  assert.equal(view.result.current.attachedFiles.length, 1);
+  assert.ok(view.result.current.uploadFailure);
+  return composer;
+}
+
+test('a failed upload retries only on request and sends at most once', async () => {
+  const { view, chatSends } = await failComposerUpload();
+  const retry = view.result.current.uploadFailure!.retry;
+  await act(async () => { retry(); retry(); });
+  assert.equal(uploadRequests().length, 2);
+  await act(async () => {
+    pendingUploads.shift()!.resolve(jsonResponse({ attachments: [{ name: 'shot.png', mimeType: 'image/png' }] }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  assert.equal(view.result.current.uploadFailure, null);
+  assert.deepEqual(chatSends().map(({ content }) => content), ['test draft']);
+});
+
+test.each(['text', 'files', 'scope'])('changing %s invalidates an old upload retry', async (field) => {
+  const { view, chatSends } = await failComposerUpload();
+  const retry = view.result.current.uploadFailure!.retry;
+  await act(async () => {
+    if (field === 'text') view.result.current.setInput('another message');
+    if (field === 'files') view.result.current.setAttachedFiles([]);
+    if (field === 'scope') view.rerender({ session: { id: 'session-other' } });
+  });
+  assert.equal(view.result.current.uploadFailure, null);
+  await act(async () => { retry(); });
+  assert.equal(uploadRequests().length, 1);
+  assert.equal(chatSends().length, 0);
+});
+
 test('a pending new chat does not hold up a submit in another session', async () => {
   const { view, chatSends } = renderNewChat();
   await act(async () => { view.result.current.setInput('hello'); });

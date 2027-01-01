@@ -1,4 +1,85 @@
 {
+  "operationError": {
+    "title": "Akci nelze dokončit",
+    "dismiss": "Zavřít chybu",
+    "historyFailed": "Konverzaci nelze vrátit zpět",
+    "historySendFailed": "Historie vrácena, ale zpráva nebyla odeslána",
+    "historyUnconfirmed": "Změna historie není potvrzena",
+    "fork": "Větev konverzace nelze vytvořit",
+    "metadata": "Akci „{{action}}“ nelze dokončit",
+    "migration": "Historii nelze přenést",
+    "queue": "Úprava fronty se nezdařila",
+    "unconfirmed": "Výsledek není potvrzen. Před dalším pokusem ho zkontrolujte.",
+    "unknown": "Akce se nezdařila. Zkontrolujte stav konverzace.",
+    "nativeRun": "Akci „{{action}}“ nelze dokončit"
+  },
+  "historyOperation": {
+    "reconcile": "Zkontrolovat výsledek",
+    "restoreDraft": "Obnovit koncept",
+    "restoreQueued": "Obnovit zprávu ve frontě {{count}}",
+    "cancelUnsubmitted": "Zrušit neodeslanou změnu"
+  },
+  "nativeQueue": {
+    "retry": "Zkontrolovat výsledek"
+  },
+  "metadataOperation": {
+    "kind": {
+      "rename": "Přejmenovat",
+      "archive": "Archivovat",
+      "restore": "Obnovit",
+      "settings": "Nastavení konverzace",
+      "delete": "Trvale odstranit"
+    }
+  },
+  "nativeCommands": {
+    "review": "Kontrola",
+    "compact": "Zkrácení kontextu",
+    "openSession": "Otevřít konverzaci"
+  },
+  "submissionQueue": {
+    "unknown": "Odeslání nepotvrzeno",
+    "failed": "Odeslání selhalo",
+    "retry": "Zkusit odeslat znovu",
+    "withdraw": "Vrátit do editoru",
+    "discard": "Odebrat z fronty",
+    "failureActions": "Možnosti zprávy",
+    "checkReceipt": "Ověřit doručení",
+    "sessionInUse": "Konverzace je používána",
+    "writerOccupied": "Konverzaci používá jiný proces Codexu."
+  },
+  "failure": {
+    "agent": "Agent ohlásil chybu",
+    "upload": "Nahrávání selhalo. Zpráva nebyla odeslána.",
+    "retryUpload": "Znovu nahrát a odeslat",
+    "newChat": "Konverzaci nelze zahájit. Koncept zůstal zachován.",
+    "voice": {
+      "short": "Nahrávka je příliš krátká. Mluvte déle.",
+      "silent": "Nebyla zjištěna řeč. Zkuste nahrávat znovu.",
+      "transcription": "Přepis se nezdařil. Zkuste nahrávat znovu.",
+      "permission": "V nastavení webu povolte přístup k mikrofonu a zkuste to znovu.",
+      "missing": "Mikrofon nenalezen. Zkontrolujte vstupní zařízení.",
+      "recording": "Nahrávání nelze spustit. Zkontrolujte mikrofon."
+    },
+    "schedule": {
+      "load": "Naplánované zprávy nelze aktualizovat",
+      "create": "Naplánování nelze potvrdit. Před dalším pokusem zkontrolujte seznam.",
+      "cancel": "Zrušení nelze potvrdit. Zpráva může být přesto odeslána.",
+      "check": "Zkontrolovat plán",
+      "failed": "Naplánovaná zpráva nebyla odeslána"
+    }
+  },
+  "toolStatus": {
+    "running": "Probíhá",
+    "completed": "Dokončeno",
+    "error": "Chyba",
+    "denied": "Zamítnuto",
+    "cancelled": "Zrušeno",
+    "timedOut": "Čas na schválení vypršel",
+    "disallowed": "Vypnuto v nastavení",
+    "lines_one": "{{count}} řádek",
+    "lines_other": "{{count}} řádků",
+    "lines_few": "{{count}} řádky"
+  },
   "codeBlock": {
     "copy": "Kopírovat",
     "copied": "Zkopírováno",
@@ -231,7 +312,9 @@
     },
     "loading": {
       "olderMessages": "Načítání starších zpráv...",
-      "sessionMessages": "Načítání zpráv relace..."
+      "sessionMessages": "Načítání zpráv relace...",
+      "failed": "Konverzaci nelze načíst",
+      "retry": "Načíst znovu"
     },
     "messages": {
       "showingOf": "Zobrazené zprávy: {{shown}} z {{total}}",

@@ -111,13 +111,17 @@
       "enable": "Bildirimleri aç",
       "disable": "Bildirimleri kapat",
       "enabled": "Bu masaüstü uygulaması için bildirimler açık",
-      "unsupported": "Bu sistemde masaüstü bildirimleri desteklenmiyor."
+      "unsupported": "Bu sistemde masaüstü bildirimleri desteklenmiyor.",
+      "failed": "Masaüstü bildirimleri kullanılamıyor"
     },
     "sound": {
       "title": "Ses",
       "description": "Sohbet çalışması tamamlandığında kısa bir ton çal.",
       "enabled": "Etkin",
-      "test": "Sesi test et"
+      "test": "Sesi test et",
+      "speech": "Proje ve oturum adlarını seslendir",
+      "speechHint": "Bildirim sesinden sonra tarayıcı adları okur. Böylece aynı anda çalışan oturumları ayırt edebilirsiniz.",
+      "speechSample": "Projem, Giriş hatasını düzelt"
     },
     "events": {
       "title": "Etkinlik Türleri",
@@ -179,7 +183,40 @@
         "notConfigured": "Önce bir webhook URL'si kaydet.",
         "requestFailed": "İstek başarısız oldu. Lütfen tekrar dene."
       }
-    }
+    },
+    "sessionCards": {
+      "title": "Oturum bildirimleri",
+      "inApp": "Sayfa içi bildirimler",
+      "inAppDescription": "İşlem gerektiğinde veya çalışma tamamlandığında, durduğunda ya da başarısız olduğunda bir kart göster.",
+      "duration": "Gösterim süresi",
+      "durationDescription": "İşaretçi kartın üzerindeyken sayaç durur.",
+      "durationOptions": {
+        "0": "Kapatılana kadar",
+        "5": "5 saniye",
+        "10": "10 saniye",
+        "30": "30 saniye"
+      },
+      "system": "Sistem bildirimleri",
+      "systemDescription": "İlgili konuşmayı açmak için tarayıcının sistem bildirimine tıklayın.",
+      "unsupported": "Bu tarayıcıda veya bağlantıda sistem bildirimleri kullanılamıyor.",
+      "denied": "Bildirimler engellendi. Tarayıcı ayarlarından bu sitenin bildirim göndermesine izin verin.",
+      "allow": "Bildirimlere izin ver",
+      "question": "İşlem gerekiyor",
+      "finished": "Ajan işini tamamladı",
+      "close": "Bildirimi kapat",
+      "background": "Sayfayı kapattıktan sonra da bildirim al",
+      "backgroundDescription": "Tarayıcı, sayfa kapalıyken de aynı bildirimleri alır. Hem tarayıcının hem de sunucunun anlık bildirim hizmetine erişebilmesi gerekir.",
+      "stopped": "Ajan durduruldu",
+      "failed": "Çalışma başarısız oldu",
+      "autoExpand": "Bildirimleri otomatik genişlet",
+      "autoExpandDescription": "Sayfa her yüklendiğinde bildirimleri genişlet. Boş listeler gizli kalır.",
+      "backgroundFailed": "Arka plan bildirimleri açılamadı",
+      "disableFailed": "Arka plan bildirimleri kapatılamadı",
+      "permissionFailed": "Bildirim izni istenemedi",
+      "backgroundUnavailable": "Bu tarayıcı sayfa kapalıyken bildirim alamıyor."
+    },
+    "loadFailed": "Bildirim ayarları yüklenemedi",
+    "saveFailed": "Bildirim ayarları kaydedilemedi"
   },
   "appearanceSettings": {
     "composer": {
