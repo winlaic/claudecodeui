@@ -36,6 +36,41 @@
 .image-lightbox-previous { left: -50%; }
 .image-lightbox-next { left: 150%; }
 .image-lightbox .image-lightbox-stage .image-lightbox-adjacent { position: absolute; translate: -50% 0; pointer-events: none; }
+
+/* Only the current photo follows a vertical pull. Keep its hit-test surface
+   stationary and let the photo pass over the fading toolbar edges. */
+.image-lightbox.lg-modal[data-photo-pull] { background: transparent; }
+.image-lightbox[data-photo-pull]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #101318;
+  pointer-events: none;
+}
+.image-lightbox[data-photo-pull]::before,
+.image-lightbox[data-photo-pull] > .lg-dialog-scrim {
+  opacity: var(--photo-shade) !important;
+}
+.image-lightbox[data-photo-pull] :is(.lg-modal-bar, .lg-modal-footer) {
+  opacity: var(--photo-controls);
+  pointer-events: none;
+}
+.image-lightbox[data-photo-pull] .image-lightbox-adjacent { visibility: hidden; }
+.image-lightbox.lg-modal[data-photo-pull] .lg-modal-card :is(.lg-modal-scroll, .lg-modal-body, .image-lightbox-stage) {
+  overflow: visible;
+}
+.image-lightbox[data-photo-pull] .image-lightbox-track > img {
+  border-radius: calc(18px * (1 - var(--photo-shade)));
+  transition: border-radius var(--photo-settle, 0ms) ease-out;
+}
+.image-lightbox[data-photo-pull] .lg-modal-scroll { z-index: 2; }
+.image-lightbox[data-photo-pull="return"] { --photo-settle: 240ms; }
+.image-lightbox[data-photo-pull="exit"] { --photo-settle: 175ms; }
+.image-lightbox:is([data-photo-pull="return"], [data-photo-pull="exit"])::before,
+.image-lightbox:is([data-photo-pull="return"], [data-photo-pull="exit"]) :is(.lg-dialog-scrim, .lg-modal-bar, .lg-modal-footer) {
+  transition: opacity var(--photo-settle) ease-out;
+}
+
 @media (max-width: 560px) {
   .image-lightbox.lg-modal .lg-modal-bar.lg-sheet-bar:has(>.image-lightbox-pages) {
     grid-template-columns: auto minmax(0, 1fr);

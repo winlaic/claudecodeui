@@ -86,12 +86,56 @@ for (const width of [390, 1280]) test(`gallery navigates Codex records and repea
       }
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
+    const photoBounds = () => viewer.getByRole('img').evaluate(node => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      const dialog = node.closest('dialog')!;
+      const shade = Number(getComputedStyle(dialog, '::before').opacity);
+      const controls = Number(getComputedStyle(dialog.querySelector('.lg-modal-bar')!).opacity);
+      const overflow = getComputedStyle(node.closest('.lg-modal-body')!).overflow;
+      return { x, centerY: y + height / 2, width, height, shade, controls, overflow };
+    });
+    const dragVertically = async (distance: number, pause = 0, zoomed = false) => {
+      const x = width / 2;
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: 450 }] });
+      const frames = [];
+      for (const dy of [distance / 2, distance]) {
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: 450 + dy }] });
+        // Chrome can acknowledge a CDP touch before dispatching the coalesced pointer move.
+        if (!zoomed) await expect.poll(async () => Math.abs((await photoBounds()).centerY - 450)).toBeGreaterThan(Math.abs(dy) - 10);
+        frames.push(await photoBounds());
+      }
+      if (pause) await page.waitForTimeout(pause);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      return frames;
+    };
     try {
       await viewer.getByRole('button', { name: 'Zoom in' }).tap();
       await swipe(1);
       await expect(later).toBeDisabled();
+      if (width === 390) {
+        await dragVertically(200, 0, true);
+        await expect(viewer.locator('.image-lightbox-percentage')).toHaveText('150%');
+      }
       await viewer.getByRole('button', { name: 'Fit image' }).tap();
       if (width === 390) {
+        const origin = await photoBounds();
+        const [, short] = await dragVertically(40, 130);
+        expect(short.centerY).toBeGreaterThan(origin.centerY);
+        await expect.poll(photoBounds).toEqual(origin);
+        for (const distance of [-200, 200]) {
+          const [middle, end] = await dragVertically(distance);
+          for (const [before, after] of [[origin, middle], [middle, end]]) {
+            expect(after.shade).toBeLessThan(before.shade);
+            expect(after.controls).toBeLessThan(after.shade);
+            expect(after.overflow).toBe('visible');
+            expect(after.width).toBeLessThan(before.width);
+            expect(after.height).toBeLessThan(before.height);
+            expect((after.centerY - before.centerY) * Math.sign(distance)).toBeGreaterThan(0);
+          }
+          await expect(viewer).toHaveCount(0);
+          await image.click();
+          await expect.poll(photoBounds).toEqual(origin);
+        }
         // Hold the earlier page open long enough to inspect the loading indicator.
         let release!: () => void;
         const hold = new Promise<void>(resolve => { release = resolve; });

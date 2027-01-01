@@ -33,7 +33,7 @@ export function ImageLightbox({ src, alt, onClose, loadVariant, gallery }: {
   const originalRequest = useRef<AbortController | null>(null);
   // Count from the end so a newly prepended previous photo still changes the viewport key.
   const slide = gallery ? gallery.index - gallery.count : undefined;
-  const { stageRef, trackRef, imageRef, view, reset, zoom, stageProps, wasDragged } = useImageViewport(slide ?? (src || alt), gallery);
+  const { stageRef, trackRef, imageRef, view, reset, zoom, stageProps, wasDragged } = useImageViewport(slide ?? (src || alt), gallery, onClose);
   const backdropPress = useRef(false);
 
   useEffect(() => {

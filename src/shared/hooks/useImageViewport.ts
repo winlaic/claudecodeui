@@ -2,16 +2,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MouseEvent, PointerEvent as ReactPointerEvent } from 'react';
 
 import type { ImageGalleryNavigation } from '@/shared/types';
+import { useImageDismiss } from '@/shared/hooks/useImageDismiss';
 
 /** Shared viewer gestures keep photo paging separate from pinch zoom and bounded panning. */
-export function useImageViewport(source: string | number, gallery?: ImageGalleryNavigation) {
+export function useImageViewport(source: string | number, gallery?: ImageGalleryNavigation, onDismiss?: () => void) {
   const stageRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const dismiss = useImageDismiss(onDismiss);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{ x: number; y: number; distance: number } | null>(null);
   const current = useRef({ scale: 1, x: 0, y: 0 });
-  // A second finger cancels paging for the entire gesture, including its one-finger tail.
-  const swipe = useRef<{ x: number; y: number; horizontal: boolean; lastX: number; lastTime: number; velocity: number } | null>(null);
+  // Lock one axis per drag. A second finger cancels both axes, including its one-finger tail.
+  const swipe = useRef<{ x: number; y: number; axis?: 'x' | 'y'; last: number; lastTime: number; velocity: number } | null>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const previousSource = useRef(source);
   const offset = useRef(0);
@@ -44,8 +46,15 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     current.current = { scale, x: Math.max(-maxX, Math.min(maxX, x)), y: Math.max(-maxY, Math.min(maxY, y)) };
     setView(current.current);
   };
-  const reset = () => update(1, 0, 0);
+  const reset = () => {
+    swipe.current = null;
+    dismiss.reset();
+    update(1, 0, 0);
+  };
   const zoom = (scale: number, anchorX = 0, anchorY = 0) => {
+    if (dismiss.active.current?.closing) return;
+    swipe.current = null;
+    dismiss.reset();
     const before = current.current;
     const ratio = Math.max(1, Math.min(8, scale)) / before.scale;
     update(scale, anchorX - (anchorX - before.x) * ratio, anchorY - (anchorY - before.y) * ratio);
@@ -62,14 +71,17 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     return { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 };
   };
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.pointerType === 'mouse' && event.button !== 0) return;
-    if (!pointers.current.size) dragged.current = false;
+    if (dismiss.active.current?.closing || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    // Ease the outer track back while a pinch starts zooming the image inside it.
+    if (pointers.current.size && swipe.current?.axis === 'y') dismiss.release(0, 0, true);
+    else dismiss.reset();
+    dragged.current = pointers.current.size > 0;
     const start = point(event);
     pointers.current.set(event.pointerId, start);
     event.currentTarget.setPointerCapture(event.pointerId);
     gesture.current = measureGesture();
-    swipe.current = gallery && (gallery.count > 1 || gallery.hasEarlier) && pointers.current.size === 1 && current.current.scale === 1
-      ? { ...start, horizontal: false, lastX: start.x, lastTime: event.timeStamp, velocity: 0 } : null;
+    swipe.current = gallery && pointers.current.size === 1 && current.current.scale === 1
+      ? { ...start, last: 0, lastTime: event.timeStamp, velocity: 0 } : null;
     if (!swipe.current) settle(offset.current);
   };
   const onPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -82,20 +94,28 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     if (start && gallery && current.current.scale === 1) {
       const dx = nextPoint.x - start.x;
       const dy = nextPoint.y - start.y;
-      if (!start.horizontal && Math.hypot(dx, dy) < 8) return;
+      const distance = Math.hypot(dx, dy);
+      if (!start.axis && distance < 8) return;
       dragged.current = true;
-      if (start.horizontal || Math.abs(dx) > Math.abs(dy) * 1.2) {
-        if (!start.horizontal) motion.current?.cancel();
-        start.horizontal = true;
-        const elapsed = event.timeStamp - start.lastTime;
-        if (elapsed > 0) start.velocity = (nextPoint.x - start.lastX) / elapsed;
-        start.lastTime = event.timeStamp;
-        start.lastX = nextPoint.x;
+      if (!start.axis) {
+        if (Math.abs(dx) > Math.abs(dy) * 1.2) start.axis = 'x';
+        else if (Math.abs(dy) > Math.abs(dx) * 1.2) start.axis = 'y';
+        else if (distance >= 20) start.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        else return;
+        motion.current?.cancel();
+      }
+      const delta = start.axis === 'x' ? dx : dy;
+      const elapsed = event.timeStamp - start.lastTime;
+      if (elapsed > 0) start.velocity = (delta - start.last) / elapsed;
+      start.lastTime = event.timeStamp;
+      start.last = delta;
+      if (start.axis === 'y') {
+        if (onDismiss && trackRef.current) dismiss.move(trackRef.current, start, dx, dy);
+      } else if (gallery.count > 1 || gallery.hasEarlier) {
         const edge = dx > 0 ? gallery.index === 0 : gallery.index === gallery.count - 1;
         moveTrack(edge ? dx * 0.18 : dx);
-        return;
       }
-      swipe.current = null;
+      return;
     }
     const before = gesture.current;
     const next = measureGesture();
@@ -113,7 +133,12 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     const start = swipe.current;
     swipe.current = null;
     gesture.current = measureGesture();
-    if (event.type === 'pointerup' && start?.horizontal && gallery && current.current.scale === 1) {
+    if (start?.axis === 'y') {
+      const velocity = event.timeStamp - start.lastTime < 90 ? start.velocity : 0;
+      dismiss.release(start.last, velocity, event.type !== 'pointerup');
+      return;
+    }
+    if (event.type === 'pointerup' && start?.axis === 'x' && gallery && current.current.scale === 1) {
       const dx = point(event).x - start.x;
       const threshold = Math.min(80, event.currentTarget.clientWidth * 0.2);
       const flick = Math.abs(dx) >= 24 && event.timeStamp - start.lastTime < 90
@@ -131,7 +156,9 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     if (offset.current) settle(offset.current);
   };
 
+  const resetDismiss = dismiss.reset;
   useLayoutEffect(() => {
+    resetDismiss();
     swipe.current = null;
     const before = previousSource.current;
     previousSource.current = source;
@@ -143,7 +170,7 @@ export function useImageViewport(source: string | number, gallery?: ImageGallery
     setView(current.current);
     pointers.current.clear();
     gesture.current = null;
-  }, [source]);
+  }, [source, resetDismiss]);
 
   useEffect(() => {
     const stage = stageRef.current;
